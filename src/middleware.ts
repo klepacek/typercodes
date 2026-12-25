@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 export function middleware(req: NextRequest) {
+  const host = (req.headers.get("host") || req.nextUrl.host || "").toLowerCase();
+  if (host === "www.typer.codes") {
+    const target = new URL(req.nextUrl.pathname + req.nextUrl.search, "https://typer.codes");
+    return NextResponse.redirect(target, 301);
+  }
+
   const res = NextResponse.next();
   const isDev = process.env.NODE_ENV !== "production";
   const pathname = req.nextUrl.pathname;
