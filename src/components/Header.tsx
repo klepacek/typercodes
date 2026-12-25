@@ -60,7 +60,7 @@ export function Header() {
       {/* Left: Brand mark + wordmark + Monkeytype-style icon links */}
       <div className="flex items-center gap-6">
         <Link href="/" className="flex items-center gap-2.5 group no-focus-ring">
-          <BrandLogo width={40} height={25} className="shrink-0" />
+          <BrandLogo width={40} height={26} className="shrink-0" />
           <span className="font-brand text-[1.75rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
             {siteSettings.siteName || "typer.codes"}
           </span>

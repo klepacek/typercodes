@@ -1,6 +1,7 @@
 import {
   Bug,
   Code2,
+  Heart,
   Info,
   Keyboard,
   LineChart,
@@ -367,6 +368,18 @@ export default async function AboutPage() {
             </span>
           </li>
           <li>
+            <span className="text-[var(--sub)]">My girlfriend</span>{" "}
+            <span className="text-[var(--text)]/90">
+              for being so supportive throughout the way
+            </span>
+          </li>
+          <li>
+            <span className="text-[var(--sub)]">Pacewoven</span>{" "}
+            <span className="text-[var(--text)]/90">
+              for playtesting typer.codes and sharing valuable feedback
+            </span>
+          </li>
+          <li>
             <span className="text-[var(--sub)]">Open-source maintainers</span>{" "}
             <span className="text-[var(--text)]/90">
               whose public GitHub repositories power live code practice mode
@@ -379,6 +392,28 @@ export default async function AboutPage() {
             </span>
           </li>
         </ul>
+      </section>
+
+      {/* Supporters */}
+      <section id="supporters" className="flex flex-col gap-3.5 scroll-mt-10">
+        <div className="flex items-center gap-2.5 text-[var(--sub)]">
+          <Heart size={20} strokeWidth={2} />
+          <h2 className="text-[1.75rem] font-normal tracking-tight">supporters</h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-[var(--text)]">Pacewoven</span>
+            <span className="text-xs text-[var(--sub)]">
+              playtester &amp; feedback supporter
+            </span>
+          </div>
+          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-[var(--text)]">My girlfriend</span>
+            <span className="text-xs text-[var(--sub)]">
+              for being so supportive throughout the way
+            </span>
+          </div>
+        </div>
       </section>
 
       <ScrollToTop />

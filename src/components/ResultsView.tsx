@@ -152,47 +152,42 @@ export function ResultsView({
     ctx.roundRect(64, 64, 1072, 502, 24);
     ctx.fill();
 
-    // Brand mark (rounded t=c keyboard frame) + wordmark
+    // Brand mark (rounded {t.c} keyboard frame) + wordmark
     ctx.save();
     ctx.translate(116, 108);
-    ctx.scale(0.85, 0.85);
+    ctx.scale(0.84, 0.84);
     ctx.strokeStyle = theme.main;
     ctx.fillStyle = theme.main;
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 3.6;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.roundRect(3, 3, 58, 34, 10);
+    ctx.roundRect(2.5, 2.5, 59, 37, 10);
     ctx.stroke();
-    // t
+
+    // {t.c} label
+    ctx.font = "700 20px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("{t.c}", 32, 18.5);
+
+    // Bottom keyboard key row
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.moveTo(16.5, 11.5);
-    ctx.lineTo(16.5, 25.2);
-    ctx.quadraticCurveTo(16.5, 28.5, 19.8, 28.5);
-    ctx.lineTo(21.2, 28.5);
-    ctx.moveTo(12.2, 16.8);
-    ctx.lineTo(21.0, 16.8);
+    ctx.moveTo(10.5, 32);
+    ctx.lineTo(13.6, 32);
+    ctx.moveTo(19.2, 32);
+    ctx.lineTo(28.8, 32);
+    ctx.moveTo(38.2, 32);
+    ctx.lineTo(46.8, 32);
     ctx.stroke();
-    // = with dot
     ctx.beginPath();
-    ctx.arc(35.8, 12.5, 2.3, 0, Math.PI * 2);
+    ctx.arc(52.6, 32, 1.7, 0, Math.PI * 2);
     ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(27.5, 19.6);
-    ctx.lineTo(36.2, 19.6);
-    ctx.moveTo(29.2, 26.8);
-    ctx.lineTo(36.2, 26.8);
-    ctx.stroke();
-    // c with macron
-    ctx.beginPath();
-    ctx.moveTo(44.5, 12.5);
-    ctx.lineTo(51.8, 12.5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(48.3, 23, 5.4, -0.68, 0.68, true);
-    ctx.stroke();
     ctx.restore();
 
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
     ctx.fillStyle = theme.text;
     ctx.font = "600 34px monospace";
     ctx.fillText("typer.codes", 184, 137);
