@@ -49,7 +49,7 @@ export function AboutStatsChart({
           {/* Hover tooltip */}
           {hovered && hoveredIdx !== null && (
             <div
-              className="pointer-events-none absolute -top-3 z-20 px-2.5 py-1.5 rounded-md bg-[#18191b] text-[var(--text)] text-[0.7rem] shadow-lg whitespace-nowrap tc-tooltip-in"
+              className="pointer-events-none absolute -top-3 z-20 -translate-x-1/2 px-2.5 py-1.5 rounded-md bg-[#18191b] text-[var(--text)] text-[0.7rem] shadow-lg whitespace-nowrap tc-tooltip-in"
               style={{
                 left: `${((hoveredIdx + 0.5) / buckets.length) * 100}%`,
               }}

@@ -202,9 +202,9 @@ export function TypingTest() {
   } = useApp();
 
   const [code, setCode] = useState<string>("");
-  const [snippetVersion, setSnippetVersion] = useState<number>(0);
   const [meta, setMeta] = useState<SnippetResponse["meta"]>({ source: "procedural" });
   const [loading, setLoading] = useState(true);
+  const [showOutOfFocus, setShowOutOfFocus] = useState(false);
   const [loadNotice, setLoadNotice] = useState<string | null>(null);
 
   // Typing session state
@@ -336,7 +336,6 @@ export function TypingTest() {
 
       setLoading(true);
       setLoadNotice(null);
-      resetSessionState();
 
       try {
         let url: string;
@@ -370,8 +369,8 @@ export function TypingTest() {
         } else if (prefs.funbox === "nospace") {
           nextCode = nextCode.replace(/ {2,}/g, " ").replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "").replace(/(?<=[=+\-*/:;,.()[\]{}]) /g, "");
         }
+        resetSessionState();
         setCode(nextCode);
-        setSnippetVersion((v) => v + 1);
         setMeta(data.meta || { source: "procedural" });
         if (data.meta?.fallbackReason) {
           setLoadNotice(data.meta.fallbackReason);
@@ -380,10 +379,11 @@ export function TypingTest() {
         setLoadNotice("could not load code snippet — try refreshing.");
       } finally {
         setLoading(false);
-        setTimeout(() => {
+        setFocused(true);
+        setRestartFocused(false);
+        requestAnimationFrame(() => {
           inputRef.current?.focus();
-          setFocused(true);
-        }, 20);
+        });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -415,6 +415,18 @@ export function TypingTest() {
     prefs.symbolBoost,
     prefs.funbox,
   ]);
+
+  // Debounced out-of-focus blur/overlay (matches Monkeytype: no flash during Tab + Enter restart)
+  useEffect(() => {
+    if (focused || loading || finished) {
+      setShowOutOfFocus(false);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setShowOutOfFocus(true);
+    }, 550);
+    return () => window.clearTimeout(id);
+  }, [focused, loading, finished]);
 
   // Restore chrome only when test ends, blurs (not when tabbing to restart), or command palette opens
   useEffect(() => {
@@ -1536,10 +1548,10 @@ export function TypingTest() {
               maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
               WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
             }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-250 h-[360px] ${
-              loading && code
-                ? "opacity-30 blur-[1px]"
-                : !focused && !loading
+            className={`relative overflow-hidden transition-[filter,opacity] duration-150 ease-out h-[360px] ${
+              loading
+                ? "opacity-0 blur-0"
+                : showOutOfFocus
                 ? "blur-[4px] opacity-35"
                 : "blur-0 opacity-100"
             } ${funboxCanvasClass}`}
@@ -1550,7 +1562,6 @@ export function TypingTest() {
               </div>
             ) : (
               <div
-                key={snippetVersion}
                 ref={codeContainerRef}
                 style={{
                   fontSize: `${prefs.fontSize}px`,
@@ -1560,7 +1571,7 @@ export function TypingTest() {
                     ? "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
                     : "none",
                 }}
-                className="relative will-change-transform font-mono-code whitespace-pre pb-16 tc-words-enter"
+                className="relative will-change-transform font-mono-code whitespace-pre pb-16"
               >
                 {/* Pace caret (ghost cursor) */}
                 {pacePos && !loading && prefs.paceCaretStyle !== "off" && (
@@ -1662,8 +1673,8 @@ export function TypingTest() {
             )}
           </div>
 
-          {!focused && !loading && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          {showOutOfFocus && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center tc-modal-backdrop">
               <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight">
                 <MousePointer2 size={18} className="fill-current opacity-85" />
                 <span>Click here or press any key to focus</span>
@@ -1672,7 +1683,7 @@ export function TypingTest() {
           )}
         </div>
 
-        {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (idle and while writing) */}
+        {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (fixed size, no bounce) */}
         <div
           className={`flex items-center justify-center pt-3 min-h-[68px] transition-opacity duration-200 ${
             !startedAt || restartFocused ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
@@ -1686,19 +1697,19 @@ export function TypingTest() {
               onBlur={() => setRestartFocused(false)}
               onClick={() => {
                 setRestartFocused(false);
+                inputRef.current?.focus();
+                setFocused(true);
                 if (prefs.mode === "custom") {
                   resetSessionState();
-                  inputRef.current?.focus();
-                  setFocused(true);
                 } else {
                   void fetchSnippet({ weak: activeWeakDrill });
                 }
               }}
               aria-label="Restart test"
-              className={`no-focus-ring flex items-center justify-center rounded-lg cursor-pointer transition-all duration-150 ${
+              className={`no-focus-ring flex items-center justify-center rounded-lg cursor-pointer px-7 py-2.5 border-2 transition-colors duration-125 ${
                 restartFocused
-                  ? "px-7 py-2.5 border-2 border-[var(--text)] bg-[var(--bg-alt)]/80 text-[var(--text)]"
-                  : "px-4 py-2 border-2 border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                  ? "border-[var(--text)] bg-[var(--bg-alt)]/80 text-[var(--text)]"
+                  : "border-transparent bg-transparent text-[var(--sub)] hover:text-[var(--text)]"
               }`}
             >
               <RotateCw size={18} strokeWidth={2.2} />
