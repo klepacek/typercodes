@@ -16,6 +16,9 @@ export interface RuntimeEnv {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
   GITHUB_TOKEN?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  APP_URL?: string;
   DATABASE_PATH?: string;
   SITE_URL?: string;
 }
@@ -43,6 +46,9 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
     ADMIN_EMAIL: process.env.ADMIN_EMAIL,
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
     GITHUB_TOKEN: process.env.GITHUB_TOKEN,
+    GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID,
+    GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
+    APP_URL: process.env.APP_URL,
     DATABASE_PATH: process.env.DATABASE_PATH,
     SITE_URL: process.env.SITE_URL,
   };
@@ -52,4 +58,12 @@ export async function getEnvVar(key: keyof Omit<RuntimeEnv, "DB">): Promise<stri
   const env = await getRuntimeEnv();
   const val = env[key] ?? process.env[key];
   return typeof val === "string" ? val.trim() : "";
+}
+
+export async function isGithubOAuthConfigured(): Promise<boolean> {
+  const [clientId, clientSecret] = await Promise.all([
+    getEnvVar("GITHUB_CLIENT_ID"),
+    getEnvVar("GITHUB_CLIENT_SECRET"),
+  ]);
+  return Boolean(clientId && clientSecret);
 }

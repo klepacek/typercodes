@@ -3,15 +3,20 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { generateToken, hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession } from "@/lib/auth/session";
+import { getEnvVar } from "@/lib/env";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  const baseUrl = process.env.SITE_URL?.trim() || process.env.APP_URL?.trim() || url.origin;
-  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
+  const [clientId, clientSecret, appUrl] = await Promise.all([
+    getEnvVar("GITHUB_CLIENT_ID"),
+    getEnvVar("GITHUB_CLIENT_SECRET"),
+    getEnvVar("APP_URL"),
+  ]);
+  const baseUrl = appUrl || url.origin;
+  const redirectUri = `${baseUrl.replace(/\/$/, "")}/api/auth/github/callback`;
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(new URL("/login?error=github_unconfigured", baseUrl));
@@ -27,7 +32,7 @@ export async function GET(req: Request) {
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code }),
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }),
     });
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) {
@@ -97,7 +102,11 @@ export async function GET(req: Request) {
     const { token, expiresAt } = await createSession(userId, true, req.headers.get("user-agent") ?? "");
     const res = NextResponse.redirect(new URL("/", baseUrl));
     attachSessionCookie(res, token, expiresAt);
-    res.cookies.set("tc_oauth_state", "", { path: "/", maxAge: 0 });
+    res.cookies.set("tc_oauth_state", "", {
+      path: "/",
+      maxAge: 0,
+      secure: baseUrl.startsWith("https://"),
+    });
     return res;
   } catch {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));

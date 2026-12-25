@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { generateToken } from "@/lib/auth/crypto";
+import { getEnvVar } from "@/lib/env";
 
 export async function GET(req: Request) {
-  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
-  const baseUrl = process.env.APP_URL?.trim() || new URL(req.url).origin;
+  const [clientId, clientSecret, appUrl] = await Promise.all([
+    getEnvVar("GITHUB_CLIENT_ID"),
+    getEnvVar("GITHUB_CLIENT_SECRET"),
+    getEnvVar("APP_URL"),
+  ]);
+  const baseUrl = appUrl || new URL(req.url).origin;
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(new URL("/login?error=github_unconfigured", baseUrl));
@@ -24,7 +28,7 @@ export async function GET(req: Request) {
     sameSite: "lax",
     path: "/",
     maxAge: 600,
-    secure: process.env.NODE_ENV === "production",
+    secure: baseUrl.startsWith("https://"),
   });
   return res;
 }
