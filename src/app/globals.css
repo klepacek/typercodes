@@ -157,18 +157,18 @@
   animation: tc-error-shake 160ms ease-in-out;
 }
 
-/* Caret blink animation */
-@keyframes tc-caret-blink {
+/* Smooth caret breathing animation */
+@keyframes tc-caret-pulse {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0;
+    opacity: 0.15;
   }
 }
 
 .tc-caret-blink {
-  animation: tc-caret-blink 1.05s infinite;
+  animation: tc-caret-pulse 1.1s ease-in-out infinite;
 }
 
 /* Subtle spinner */

@@ -126,6 +126,7 @@ const CodeLine = React.memo(function CodeLine({
                 ref={(el) => registerCharRef(absIdx, el)}
                 style={{
                   color,
+                  transition: "color 110ms ease-out",
                   opacity: !isTyped && highlightMode === "full" ? 0.48 : 1,
                   backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
                   borderRadius: isError && ch === " " ? "2px" : undefined,
@@ -213,9 +214,11 @@ export function TypingTest() {
   });
   const [scrollOffset, setScrollOffset] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
+  const [isKeying, setIsKeying] = useState(false);
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
+  const keyingTimerRef = useRef<number | null>(null);
   const typedRef = useRef<string>("");
   const totalKeystrokesRef = useRef<number>(0);
   const totalKeyErrorsRef = useRef<number>(0);
@@ -242,6 +245,24 @@ export function TypingTest() {
     return 14;
   }, [prefs.mode, prefs.linesSubMode, prefs.snippetSubMode, prefs.timeSubMode]);
 
+  const markKeying = useCallback(() => {
+    setIsKeying(true);
+    if (keyingTimerRef.current !== null) {
+      window.clearTimeout(keyingTimerRef.current);
+    }
+    keyingTimerRef.current = window.setTimeout(() => {
+      setIsKeying(false);
+    }, 500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (keyingTimerRef.current !== null) {
+        window.clearTimeout(keyingTimerRef.current);
+      }
+    };
+  }, []);
+
   const resetSessionState = useCallback(() => {
     setTyped("");
     typedRef.current = "";
@@ -250,6 +271,8 @@ export function TypingTest() {
     setFinished(false);
     setCompletedStats(null);
     setScrollOffset(0);
+    setIsKeying(false);
+    if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
     setTypingActive(false);
     totalKeystrokesRef.current = 0;
     totalKeyErrorsRef.current = 0;
@@ -647,6 +670,7 @@ export function TypingTest() {
     if (prefs.mode === "zen") {
       if (e.key === "Backspace") {
         e.preventDefault();
+        markKeying();
         setTyped((prev) => prev.slice(0, -1));
         return;
       }
@@ -660,6 +684,7 @@ export function TypingTest() {
           setStartedAt(Date.now());
           setTypingActive(true);
         }
+        markKeying();
         setTyped((prev) => `${prev}\n`);
         lastKeyMsRef.current = performance.now();
         playKeySound(prefs.soundPack, "enter", prefs.soundVolume);
@@ -671,6 +696,7 @@ export function TypingTest() {
           setStartedAt(Date.now());
           setTypingActive(true);
         }
+        markKeying();
         totalKeystrokesRef.current += 1;
         setTyped((prev) => prev + e.key);
         lastKeyMsRef.current = performance.now();
@@ -684,6 +710,7 @@ export function TypingTest() {
     if (e.key === "Backspace") {
       e.preventDefault();
       if (typed.length === 0) return;
+      markKeying();
       const lastNewline = typed.lastIndexOf("\n");
       if (
         prefs.autoIndent &&
@@ -706,6 +733,7 @@ export function TypingTest() {
         setStartedAt(Date.now());
         setTypingActive(true);
       }
+      markKeying();
       const isOk = expected === "\n";
       totalKeystrokesRef.current += 1;
       if (!isOk) {
@@ -744,6 +772,7 @@ export function TypingTest() {
         setStartedAt(Date.now());
         setTypingActive(true);
       }
+      markKeying();
 
       const expected = code[typed.length]!;
       const isOk = e.key === expected;
@@ -777,8 +806,11 @@ export function TypingTest() {
     }
   };
 
-  // Synchronous pre-paint GPU caret tracking — zero lag
+  // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
+    if (scrollWrapRef.current && scrollWrapRef.current.scrollTop !== 0) {
+      scrollWrapRef.current.scrollTop = 0;
+    }
     const container = codeContainerRef.current;
     if (!container || finished) return;
     const targetSpan = charRefs.current.get(typed.length);
@@ -1067,6 +1099,7 @@ export function TypingTest() {
         <div
           onClick={() => {
             setRestartFocused(false);
+            if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
             inputRef.current?.focus();
             setFocused(true);
           }}
@@ -1122,14 +1155,14 @@ export function TypingTest() {
                   lineHeight: 1.6,
                   transform: `translate3d(0, -${scrollOffset}px, 0)`,
                 }}
-                className="relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-16"
+                className="relative transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-16"
               >
-                {/* GPU-composited caret */}
+                {/* Liquid GPU-composited caret */}
                 {focused && !loading && (
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-0 left-0 z-10 will-change-transform ${
-                      !startedAt ? "tc-caret-blink" : ""
+                      !isKeying ? "tc-caret-blink" : ""
                     }`}
                     style={{
                       transform: `translate3d(${
@@ -1137,20 +1170,24 @@ export function TypingTest() {
                       }px, ${
                         prefs.caretStyle === "underline"
                           ? caretPos.top + caretPos.height - 3
-                          : caretPos.top + 3
+                          : caretPos.top + 2
                       }px, 0)`,
                       transition: prefs.smoothCaret
-                        ? "transform 55ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease"
-                        : "opacity 120ms ease",
+                        ? "transform 105ms cubic-bezier(0.22, 0.9, 0.32, 1), opacity 140ms ease"
+                        : "opacity 140ms ease",
                       width:
                         prefs.caretStyle === "line" ? "2.5px" : `${caretPos.width}px`,
                       height:
-                        prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 6}px`,
+                        prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 4}px`,
                       backgroundColor:
                         prefs.caretStyle === "outline" ? "transparent" : "var(--caret)",
                       border:
                         prefs.caretStyle === "outline" ? "2px solid var(--caret)" : "none",
-                      borderRadius: "2px",
+                      borderRadius: "9999px",
+                      boxShadow:
+                        prefs.caretStyle === "line"
+                          ? "0 0 8px color-mix(in srgb, var(--caret) 30%, transparent)"
+                          : undefined,
                       opacity: prefs.caretStyle === "block" ? 0.4 : 1,
                     }}
                   />
