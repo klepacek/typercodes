@@ -2,6 +2,14 @@
 
 All notable changes to **typer.codes** are documented here. See also the live changelog at [typer.codes/changelog](https://typer.codes/changelog).
 
+## [v2.1.0] — 2026-12-25
+
+### Added
+- Privacy-friendly analytics (`analytics_events`) tracking daily hashed unique visitors, page views, tests started vs completed, referrers, countries, devices, and browsers (zero cookies or raw IPs stored).
+- Guest completed runs are now saved anonymously (`user_id = NULL`) for accurate stats and admin analytics while staying excluded from ranked leaderboards.
+- Upgraded Admin Panel Overview with traffic & gameplay KPIs, interactive 14-day trend chart, referrers, countries, devices/browsers, modes/sources breakdown, and recent completed runs feed.
+- Added **High Contrast** readability toggle (Settings → Appearance and `Esc` command palette) and a **High Contrast Dark** theme (`sub: #9ea3ae` on `#111214`).
+
 ## [v2.0.2] — 2026-12-25
 
 ### Added

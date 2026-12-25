@@ -143,6 +143,7 @@ export interface UserPreferences {
   liveProgressOpacity: 0.25 | 0.5 | 0.75 | 1;
   flipTestColors: boolean;
   colorfulMode: boolean;
+  highContrast: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -197,6 +198,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   liveProgressOpacity: 1,
   flipTestColors: false,
   colorfulMode: false,
+  highContrast: false,
 };
 
 export interface AnnouncementDTO {

@@ -23,6 +23,26 @@ export interface ThemeDefinition {
 
 export const THEMES: ThemeDefinition[] = [
   {
+    id: "high-contrast-dark",
+    name: "high contrast dark",
+    bg: "#111214",
+    bgAlt: "#1a1c20",
+    main: "#f5c518",
+    caret: "#f5c518",
+    sub: "#9ea3ae",
+    subAlt: "#2e323a",
+    text: "#ffffff",
+    error: "#ff5c6c",
+    errorExtra: "#6e1f29",
+    synKw: "#ffd54f",
+    synType: "#7dd3fc",
+    synFn: "#ffffff",
+    synStr: "#86efac",
+    synNum: "#fdba74",
+    synCmt: "#cbd5e1",
+    synOp: "#e2e8f0",
+  },
+  {
     id: "serika-dark",
     name: "serika dark",
     bg: "#323437",

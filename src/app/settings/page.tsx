@@ -1078,6 +1078,18 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<Eye size={13} />}
+          title="high contrast"
+          description="Brightens untyped code against the background for easier reading on any theme."
+          visible={match("high contrast", "readability", "bright", "untyped", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.highContrast}
+            onChange={(highContrast) => updatePrefs({ highContrast })}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<Palette size={13} />}
           title="flip test colors"
           description="By default typed text is brighter than untyped text. Enable to flip the contrast."

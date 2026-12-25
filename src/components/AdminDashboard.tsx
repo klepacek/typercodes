@@ -52,14 +52,57 @@ interface OverviewData {
   driver?: "d1" | "sqlite";
   metrics: {
     totalUsers: number;
+    newUsers24h?: number;
     totalTests: number;
+    signedInTests?: number;
+    guestTests?: number;
     tests24h: number;
+    avgWpm?: number;
+    avgAccuracy?: number;
+    totalTypingSec?: number;
+    visitors24h?: number;
+    visitors7d?: number;
+    visitorsAll?: number;
+    pageViews24h?: number;
+    pageViews7d?: number;
+    testsStarted24h?: number;
+    testsStartedAll?: number;
+    testsCompleted24h?: number;
+    testsCompletedAll?: number;
+    completionRate?: number;
     activeAnnouncements: number;
     flaggedCount: number;
     cachedSnippets: number;
   };
-  byLanguage: Array<{ language: string; count: number; avgWpm: number }>;
-  dailyTrend?: Array<{ date: string; tests: number; users: number }>;
+  byLanguage: Array<{ language: string; count: number; avgWpm: number; guestCount?: number }>;
+  byMode?: Array<{ mode: string; count: number }>;
+  bySource?: Array<{ source: string; count: number }>;
+  topReferrers?: Array<{ host: string; count: number }>;
+  topCountries?: Array<{ country: string; visitors: number }>;
+  byDevice?: Array<{ device: string; count: number }>;
+  byBrowser?: Array<{ browser: string; count: number }>;
+  recentTests?: Array<{
+    id: string;
+    username: string;
+    isGuest: boolean;
+    language: string;
+    mode: string;
+    subMode: string;
+    source: string;
+    wpm: number;
+    accuracy: number;
+    durationSec: number;
+    isFlagged: boolean;
+    createdAt: string;
+  }>;
+  dailyTrend?: Array<{
+    date: string;
+    visitors: number;
+    pageViews: number;
+    started: number;
+    completed: number;
+    signups: number;
+  }>;
   flaggedResults: Array<{
     id: string;
     username: string;
@@ -117,6 +160,7 @@ function previewBannerColors(variant: AnnouncementVariant) {
 export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const { refreshAnnouncements, refreshAuth } = useApp();
   const [tab, setTab] = useState<TabId>("overview");
+  const [trendMetric, setTrendMetric] = useState<"visitors" | "started" | "completed" | "pageViews">("visitors");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -528,123 +572,375 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       </div>
 
       {/* OVERVIEW TAB */}
-      {tab === "overview" && overview && (
-        <div className="flex flex-col gap-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {[
-              { label: "users", value: overview.metrics.totalUsers },
-              { label: "total tests", value: overview.metrics.totalTests },
-              { label: "last 24h", value: overview.metrics.tests24h },
-              { label: "announcements", value: overview.metrics.activeAnnouncements },
-              { label: "flagged", value: overview.metrics.flaggedCount, err: overview.metrics.flaggedCount > 0 },
-              { label: "cached snippets", value: overview.metrics.cachedSnippets },
-            ].map((m) => (
-              <div key={m.label} className="rounded-xl bg-[var(--bg-alt)] p-4">
-                <div className="text-[0.7rem] text-[var(--sub)] mb-1">{m.label}</div>
-                <div
-                  className={`text-2xl font-medium ${
-                    m.err ? "text-[var(--error)]" : "text-[var(--main)]"
-                  }`}
-                >
-                  {m.value}
+      {tab === "overview" && overview && (() => {
+        const m = overview.metrics;
+        const fmtTime = (sec: number) => {
+          if (sec >= 3600) return `${(sec / 3600).toFixed(1)}h`;
+          if (sec >= 60) return `${Math.round(sec / 60)}m`;
+          return `${sec}s`;
+        };
+        const trend = overview.dailyTrend ?? [];
+        const trendMax = Math.max(1, ...trend.map((d) => d[trendMetric]));
+        const trendTotal = trend.reduce((a, b) => a + b[trendMetric], 0);
+        const totalSignups14d = trend.reduce((a, b) => a + b.signups, 0);
+
+        return (
+          <div className="flex flex-col gap-5">
+            {/* Row 1: Traffic & engagement KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {[
+                {
+                  label: "visitors (24h)",
+                  value: m.visitors24h ?? 0,
+                  sub: `${m.visitors7d ?? 0} 7d · ${m.visitorsAll ?? 0} all`,
+                },
+                {
+                  label: "page views (24h)",
+                  value: m.pageViews24h ?? 0,
+                  sub: `${m.pageViews7d ?? 0} in 7d`,
+                },
+                {
+                  label: "tests started",
+                  value: m.testsStartedAll ?? 0,
+                  sub: `${m.testsStarted24h ?? 0} in 24h`,
+                },
+                {
+                  label: "tests completed",
+                  value: m.totalTests,
+                  sub: `${m.signedInTests ?? 0} user · ${m.guestTests ?? 0} guest`,
+                },
+                {
+                  label: "completion rate",
+                  value: `${m.completionRate ?? 0}%`,
+                  sub: `${m.testsCompleted24h ?? m.tests24h} done 24h`,
+                },
+                {
+                  label: "users",
+                  value: m.totalUsers,
+                  sub: `+${m.newUsers24h ?? 0} in 24h`,
+                },
+              ].map((card) => (
+                <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
+                  <div className="text-[0.68rem] text-[var(--sub)]">{card.label}</div>
+                  <div className="text-2xl font-medium text-[var(--main)] tabular-nums">
+                    {card.value}
+                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)] truncate">{card.sub}</div>
                 </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 14-day activity trend chart */}
-          {overview.dailyTrend && overview.dailyTrend.length > 0 && (
-            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--sub)]">14-day tests &amp; signups</span>
-                <span className="text-[var(--main)]">
-                  {overview.dailyTrend.reduce((a, b) => a + b.tests, 0)} tests ·{" "}
-                  {overview.dailyTrend.reduce((a, b) => a + b.users, 0)} signups
-                </span>
-              </div>
-              <div className="flex items-end gap-1.5 h-24 pt-2">
-                {overview.dailyTrend.map((d) => {
-                  const maxT = Math.max(1, ...overview.dailyTrend!.map((x) => x.tests));
-                  const pct = d.tests > 0 ? Math.max(10, Math.round((d.tests / maxT) * 100)) : 4;
-                  return (
-                    <div
-                      key={d.date}
-                      title={`${d.date}: ${d.tests} tests, ${d.users} signups`}
-                      className="flex-1 flex flex-col items-center justify-end gap-1 h-full"
-                    >
-                      <div
-                        className="w-full rounded-sm transition-all"
-                        style={{
-                          height: `${pct}%`,
-                          backgroundColor: d.tests > 0 ? "var(--main)" : "var(--bg)",
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex justify-between text-[0.65rem] text-[var(--sub)]">
-                <span>{overview.dailyTrend[0]?.date.slice(5)}</span>
-                <span>{overview.dailyTrend[overview.dailyTrend.length - 1]?.date.slice(5)}</span>
-              </div>
+              ))}
             </div>
-          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-              <h2 className="text-xs text-[var(--sub)]">tests by language</h2>
-              {overview.byLanguage.length === 0 ? (
-                <p className="text-xs text-[var(--sub)] py-4">no completed tests yet.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {overview.byLanguage.map((row) => {
-                    const maxCount = Math.max(1, ...overview.byLanguage.map((r) => r.count));
-                    const pct = Math.max(6, Math.round((row.count / maxCount) * 100));
+            {/* Row 2: Performance & ops KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {[
+                { label: "avg wpm", value: m.avgWpm ?? 0 },
+                { label: "avg accuracy", value: `${m.avgAccuracy ?? 0}%` },
+                { label: "typing time", value: fmtTime(m.totalTypingSec ?? 0) },
+                { label: "flagged", value: m.flaggedCount, err: m.flaggedCount > 0 },
+                { label: "cached snippets", value: m.cachedSnippets },
+              ].map((card) => (
+                <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] px-4 py-3 flex items-center justify-between gap-2">
+                  <span className="text-[0.7rem] text-[var(--sub)]">{card.label}</span>
+                  <span
+                    className={`text-sm font-medium tabular-nums ${
+                      card.err ? "text-[var(--error)]" : "text-[var(--text)]"
+                    }`}
+                  >
+                    {card.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* 14-day trend chart with metric switcher */}
+            {trend.length > 0 && (
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--sub)]">14-day trend</span>
+                    <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
+                      {(
+                        [
+                          { id: "visitors", label: "visitors" },
+                          { id: "pageViews", label: "views" },
+                          { id: "started", label: "started" },
+                          { id: "completed", label: "completed" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setTrendMetric(opt.id)}
+                          className={`px-2 py-0.5 rounded text-[0.66rem] cursor-pointer transition-colors ${
+                            trendMetric === opt.id
+                              ? "bg-[var(--bg-alt)] text-[var(--main)]"
+                              : "text-[var(--sub)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-[var(--main)] tabular-nums">
+                    {trendTotal} {trendMetric === "pageViews" ? "views" : trendMetric} · {totalSignups14d} signups
+                  </span>
+                </div>
+
+                <div className="flex items-end gap-1.5 h-28 pt-3">
+                  {trend.map((d) => {
+                    const val = d[trendMetric];
+                    const pct = val > 0 ? Math.max(10, Math.round((val / trendMax) * 100)) : 4;
                     return (
-                      <div key={row.language} className="flex items-center gap-3 text-xs">
-                        <span className="w-20 text-[var(--text)] truncate">{row.language}</span>
-                        <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[var(--main)]"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="w-16 text-right text-[var(--sub)]">
-                          {row.count} ({Math.round(row.avgWpm)})
-                        </span>
+                      <div
+                        key={d.date}
+                        title={`${d.date} — visitors: ${d.visitors}, views: ${d.pageViews}, started: ${d.started}, completed: ${d.completed}, signups: ${d.signups}`}
+                        className="flex-1 flex flex-col items-center justify-end gap-1 h-full"
+                      >
+                        {val > 0 && (
+                          <span className="text-[0.6rem] text-[var(--sub)] tabular-nums leading-none">
+                            {val}
+                          </span>
+                        )}
+                        <div
+                          className="w-full rounded-sm transition-all"
+                          style={{
+                            height: `${pct}%`,
+                            backgroundColor: val > 0 ? "var(--main)" : "var(--bg)",
+                          }}
+                        />
                       </div>
                     );
                   })}
                 </div>
-              )}
+                <div className="flex justify-between text-[0.65rem] text-[var(--sub)]">
+                  <span>{trend[0]?.date.slice(5)}</span>
+                  <span>{trend[trend.length - 1]?.date.slice(5)}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Traffic breakdown: referrers, countries, devices & browsers */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">top referrers (30d)</h2>
+                {!overview.topReferrers || overview.topReferrers.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)]">waiting for page views...</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {overview.topReferrers.map((r) => (
+                      <div key={r.host} className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text)] truncate">{r.host}</span>
+                        <span className="text-[var(--sub)] tabular-nums">{r.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">top countries (30d)</h2>
+                {!overview.topCountries || overview.topCountries.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)]">waiting for edge traffic...</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {overview.topCountries.map((c) => (
+                      <div key={c.country} className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text)]">{c.country}</span>
+                        <span className="text-[var(--sub)] tabular-nums">{c.visitors}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">devices &amp; browsers (30d)</h2>
+                {(!overview.byDevice || overview.byDevice.length === 0) &&
+                (!overview.byBrowser || overview.byBrowser.length === 0) ? (
+                  <p className="text-xs text-[var(--sub)]">waiting for visits...</p>
+                ) : (
+                  <div className="flex flex-col gap-3 text-xs">
+                    <div className="flex flex-wrap gap-2">
+                      {(overview.byDevice ?? []).map((d) => (
+                        <span
+                          key={d.device}
+                          className="px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--text)] tabular-nums"
+                        >
+                          {d.device}: {d.count}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5">
+                      {(overview.byBrowser ?? []).map((b) => (
+                        <div key={b.browser} className="flex items-center justify-between">
+                          <span className="text-[var(--text)]">{b.browser}</span>
+                          <span className="text-[var(--sub)] tabular-nums">{b.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-              <h2 className="text-xs text-[var(--sub)]">recent admin actions</h2>
-              {overview.auditLogs.length === 0 ? (
-                <p className="text-xs text-[var(--sub)] py-4">no admin changes logged yet.</p>
-              ) : (
-                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                  {overview.auditLogs.slice(0, 12).map((log) => (
-                    <div
-                      key={log.id}
-                      className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--bg)]/70 last:border-b-0"
-                    >
-                      <div className="truncate">
-                        <span className="text-[var(--main)]">{log.action}</span>{" "}
-                        <span className="text-[var(--sub)]">by {log.adminUsername}</span>
-                      </div>
-                      <span className="text-[0.68rem] text-[var(--sub)] shrink-0">
-                        {new Date(log.createdAt).toLocaleString()}
-                      </span>
-                    </div>
-                  ))}
+            {/* Gameplay breakdown: languages + modes & sources */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">tests by language (avg wpm)</h2>
+                {overview.byLanguage.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)] py-4">no completed tests yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {overview.byLanguage.map((row) => {
+                      const maxCount = Math.max(1, ...overview.byLanguage.map((r) => r.count));
+                      const pct = Math.max(6, Math.round((row.count / maxCount) * 100));
+                      return (
+                        <div key={row.language} className="flex items-center gap-3 text-xs">
+                          <span className="w-20 text-[var(--text)] truncate">{row.language}</span>
+                          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--main)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-24 text-right text-[var(--sub)] tabular-nums">
+                            {row.count} ({Math.round(row.avgWpm)})
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-xs text-[var(--sub)]">modes</h2>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {(overview.byMode ?? []).length === 0 ? (
+                      <span className="text-[var(--sub)]">no runs yet.</span>
+                    ) : (
+                      (overview.byMode ?? []).map((row) => (
+                        <span
+                          key={row.mode}
+                          className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--text)] tabular-nums"
+                        >
+                          {row.mode}: <span className="text-[var(--main)]">{row.count}</span>
+                        </span>
+                      ))
+                    )}
+                  </div>
                 </div>
-              )}
+
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-xs text-[var(--sub)]">snippet sources</h2>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {(overview.bySource ?? []).length === 0 ? (
+                      <span className="text-[var(--sub)]">no runs yet.</span>
+                    ) : (
+                      (overview.bySource ?? []).map((row) => (
+                        <span
+                          key={row.source}
+                          className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--text)] tabular-nums"
+                        >
+                          {row.source}: <span className="text-[var(--main)]">{row.count}</span>
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent completed runs + recent admin actions */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">recent completed runs (users + guests)</h2>
+                {!overview.recentTests || overview.recentTests.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)] py-4">no completed runs yet.</p>
+                ) : (
+                  <div className="overflow-x-auto max-h-[280px] overflow-y-auto">
+                    <table className="w-full text-xs">
+                      <thead className="text-[0.66rem] text-[var(--sub)] border-b border-[var(--bg)] sticky top-0 bg-[var(--bg-alt)]">
+                        <tr>
+                          <th className="text-left py-2 pr-3 font-normal">player</th>
+                          <th className="text-left py-2 pr-3 font-normal">lang</th>
+                          <th className="text-left py-2 pr-3 font-normal">mode</th>
+                          <th className="text-right py-2 pr-3 font-normal">wpm</th>
+                          <th className="text-right py-2 pr-3 font-normal">acc</th>
+                          <th className="text-right py-2 font-normal">when</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overview.recentTests.map((r) => (
+                          <tr
+                            key={r.id}
+                            className="border-b border-[var(--bg)]/60 last:border-b-0"
+                          >
+                            <td className="py-2 pr-3 whitespace-nowrap">
+                              <span className={r.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
+                                {r.username}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-3 text-[var(--text)]">{r.language}</td>
+                            <td className="py-2 pr-3 text-[var(--sub)]">
+                              {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
+                            </td>
+                            <td
+                              className={`py-2 pr-3 text-right tabular-nums ${
+                                r.isFlagged ? "text-[var(--error)]" : "text-[var(--main)]"
+                              }`}
+                            >
+                              {Math.round(r.wpm)}
+                            </td>
+                            <td className="py-2 pr-3 text-right text-[var(--text)] tabular-nums">
+                              {Math.round(r.accuracy)}%
+                            </td>
+                            <td className="py-2 text-right text-[0.66rem] text-[var(--sub)] whitespace-nowrap">
+                              {new Date(r.createdAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">recent admin actions</h2>
+                {overview.auditLogs.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)] py-4">no admin changes logged yet.</p>
+                ) : (
+                  <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+                    {overview.auditLogs.slice(0, 12).map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--bg)]/70 last:border-b-0"
+                      >
+                        <div className="truncate">
+                          <span className="text-[var(--main)]">{log.action}</span>{" "}
+                          <span className="text-[var(--sub)]">by {log.adminUsername}</span>
+                        </div>
+                        <span className="text-[0.65rem] text-[var(--sub)] shrink-0">
+                          {new Date(log.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ANNOUNCEMENTS TAB */}
       {tab === "announcements" && (

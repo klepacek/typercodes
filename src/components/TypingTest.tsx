@@ -78,6 +78,7 @@ interface CodeLineProps {
   indicateTypos: "off" | "replace";
   flipTestColors: boolean;
   colorfulMode: boolean;
+  highContrast: boolean;
   registerCharRef: (idx: number, el: HTMLSpanElement | null) => void;
 }
 
@@ -94,6 +95,7 @@ const CodeLine = React.memo(function CodeLine({
   indicateTypos,
   flipTestColors,
   colorfulMode,
+  highContrast,
   registerCharRef,
 }: CodeLineProps) {
   return (
@@ -117,12 +119,18 @@ const CodeLine = React.memo(function CodeLine({
             const isError = isTyped && !isZen && !blindMode && typedChar !== ch;
             const tok = line.tokenSlice[localIdx] ?? "plain";
 
-            let color = flipTestColors ? "var(--text)" : "var(--sub)";
+            let color = flipTestColors
+              ? "var(--text)"
+              : highContrast
+              ? "color-mix(in srgb, var(--text) 72%, var(--sub))"
+              : "var(--sub)";
             if (isError) {
               color = "var(--error)";
             } else if (isCorrect) {
               if (flipTestColors) {
-                color = "var(--sub)";
+                color = highContrast
+                  ? "color-mix(in srgb, var(--text) 72%, var(--sub))"
+                  : "var(--sub)";
               } else {
                 color = highlightMode === "mono" && !colorfulMode ? "var(--text)" : tokenColorVar(tok);
               }
@@ -148,10 +156,13 @@ const CodeLine = React.memo(function CodeLine({
                   transition: "color 110ms ease-out",
                   opacity:
                     !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
-                      ? colorfulMode
+                      ? highContrast
+                        ? 0.84
+                        : colorfulMode
                         ? 0.58
                         : 0.48
                       : 1,
+                  textDecoration: isError && highContrast ? "underline" : undefined,
                   backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
                   borderRadius: isError && ch === " " ? "2px" : undefined,
                 }}
@@ -260,6 +271,7 @@ export function TypingTest() {
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
+  const startTrackedRef = useRef<boolean>(false);
   const recentArchetypesRef = useRef<string[]>([]);
   const recentDomainsRef = useRef<string[]>([]);
   const lastLangRef = useRef<string>(prefs.language);
@@ -328,6 +340,7 @@ export function TypingTest() {
     timelineRef.current = [];
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
+    startTrackedRef.current = false;
   }, [setTypingActive]);
 
   const fetchSnippet = useCallback(
@@ -468,6 +481,24 @@ export function TypingTest() {
     }, 550);
     return () => window.clearTimeout(id);
   }, [focused, loading, finished]);
+
+  // Track test start once per session (captures started-but-unfinished runs too)
+  useEffect(() => {
+    if (!startedAt || startTrackedRef.current) return;
+    startTrackedRef.current = true;
+    void fetch("/api/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: "test_start",
+        path: "/",
+        language: prefs.language,
+        mode: prefs.mode,
+        source: prefs.mode === "custom" ? "custom" : meta.source || "procedural",
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [meta.source, prefs.language, prefs.mode, startedAt]);
 
   // Restore chrome only when test ends, blurs (not when tabbing to restart), or command palette opens
   useEffect(() => {
@@ -694,6 +725,20 @@ export function TypingTest() {
 
       setCompletedStats(payload);
 
+      // Fire privacy-friendly completion beacon (includes zen mode)
+      void fetch("/api/analytics/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: "test_complete",
+          path: "/",
+          language: prefs.language,
+          mode: prefs.mode,
+          source,
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
+
       if (prefs.mode !== "zen") {
         try {
           const res = await fetch("/api/results", {
@@ -704,6 +749,7 @@ export function TypingTest() {
           if (res.ok) {
             const savedData = await safeJson<{
               saved?: boolean;
+              guest?: boolean;
               isFlagged?: boolean;
               flagReason?: string | null;
               isNewPb?: boolean;
@@ -713,10 +759,13 @@ export function TypingTest() {
                 prev
                   ? {
                       ...prev,
-                      saved: savedData.saved,
+                      saved: savedData.saved && !savedData.guest,
                       isFlagged: savedData.isFlagged,
                       flagReason: savedData.flagReason,
-                      isNewPb: savedData.saved ? Boolean(savedData.isNewPb) : prev.isNewPb,
+                      isNewPb:
+                        savedData.saved && !savedData.guest
+                          ? Boolean(savedData.isNewPb)
+                          : prev.isNewPb,
                     }
                   : prev
               );
@@ -1742,6 +1791,7 @@ export function TypingTest() {
                       indicateTypos={prefs.indicateTypos}
                       flipTestColors={prefs.flipTestColors}
                       colorfulMode={prefs.colorfulMode}
+                      highContrast={prefs.highContrast}
                       registerCharRef={registerCharRef}
                     />
                   );

@@ -110,6 +110,7 @@ export default async function RootLayout({
                   if (!raw) return;
                   var p = JSON.parse(raw);
                   var themes = {
+                    "high-contrast-dark": ["#111214","#1a1c20","#f5c518","#ffffff","#9ea3ae","#2e323a","#ff5c6c","#6e1f29"],
                     "carbon-dark": ["#111215","#191b20","#e5b920","#e6e8ed","#5e6573","#262a33","#e05260","#5c1f27"],
                     "serika-dark": ["#323437","#2c2e31","#e2b714","#d1d0c5","#646669","#45474a","#ca4754","#7e2a33"],
                     "tokyo-night": ["#1a1b26","#16161e","#7aa2f7","#c0caf5","#565f89","#292e42","#f7768e","#914c54"],

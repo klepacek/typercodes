@@ -262,6 +262,14 @@ export function CommandPalette() {
         },
       },
       {
+        id: "toggle-high-contrast",
+        label: `high contrast: ${prefs.highContrast ? "on" : "off"}`,
+        action: () => {
+          updatePrefs({ highContrast: !prefs.highContrast });
+          closePalette();
+        },
+      },
+      {
         id: "toggle-flip",
         label: `flip test colors: ${prefs.flipTestColors ? "on" : "off"}`,
         action: () => {

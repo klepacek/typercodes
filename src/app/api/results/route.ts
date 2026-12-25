@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage } from "@/lib/languages";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
@@ -104,18 +105,19 @@ export async function POST(req: Request) {
     durationSec,
   });
 
-  if (!user) {
-    return NextResponse.json({
-      saved: false,
-      reason: "guest",
-      isFlagged: check.isFlagged,
-      isNewPb: false,
-    });
-  }
-
   const db = await getDb();
   let isNewPb = false;
-  if (!check.isFlagged) {
+
+  if (!user) {
+    const ip = getClientIp(req);
+    const rl = await checkPersistentRateLimit(`results_guest:${ip}`, 40, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { saved: false, reason: "rate_limited", isFlagged: check.isFlagged, isNewPb: false },
+        { status: 429 }
+      );
+    }
+  } else if (!check.isFlagged) {
     const prevBest = await db.first<{ best_wpm: number | null }>(
       `SELECT MAX(wpm) as best_wpm
        FROM test_results
@@ -137,7 +139,7 @@ export async function POST(req: Request) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
-      user.id,
+      user ? user.id : null,
       language,
       mode,
       subMode,
@@ -163,6 +165,7 @@ export async function POST(req: Request) {
   return NextResponse.json(
     {
       saved: true,
+      guest: !user,
       id,
       isFlagged: check.isFlagged,
       flagReason: check.flagReason,

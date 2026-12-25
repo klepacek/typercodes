@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import type {
   AnnouncementDTO,
   PublicUser,
@@ -59,6 +60,7 @@ export function AppProvider({
   initialSettings: SiteSettingsDTO;
   initialAnnouncements: AnnouncementDTO[];
 }) {
+  const pathname = usePathname();
   const [user, setUserState] = useState<PublicUser | null>(initialUser);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsDTO>(initialSettings);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>(initialAnnouncements);
@@ -143,6 +145,21 @@ export function AppProvider({
   useEffect(() => {
     applyThemeToDom(prefs.theme);
   }, [prefs.theme]);
+
+  // Lightweight privacy-friendly page view beacon (daily hashed visitor, no cookies/PII)
+  useEffect(() => {
+    if (!pathname || pathname.startsWith("/admin")) return;
+    void fetch("/api/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: "page_view",
+        path: pathname,
+        referrer: typeof document !== "undefined" ? document.referrer || "" : "",
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [pathname]);
 
   // Global Esc / Tab / Cmd+K shortcut for Command Palette
   useEffect(() => {

@@ -1,4 +1,4 @@
-export const APP_VERSION = "v2.0.2";
+export const APP_VERSION = "v2.1.0";
 
 export interface ChangelogChange {
   kind: "feat" | "fix" | "security";
@@ -13,6 +13,29 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: "v2.1.0",
+    date: "Dec 25, 2026",
+    title: "live analytics, guest run tracking & high contrast",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added privacy-friendly analytics tracking unique daily visitors, page views, tests started vs completed, referrers, countries, devices, and browsers without cookies or stored IPs.",
+      },
+      {
+        kind: "feat",
+        text: "Guest completed runs are now persisted anonymously for accurate global stats and admin analytics (excluded from ranked leaderboards).",
+      },
+      {
+        kind: "feat",
+        text: "Expanded the Admin overview with a 14-day trend switcher, traffic breakdowns, modes/sources breakdown, average WPM/accuracy, and a live recent runs feed.",
+      },
+      {
+        kind: "feat",
+        text: "Added a High Contrast toggle (Settings → Appearance or Esc command palette) and a new High Contrast Dark theme for sharper untyped code readability.",
+      },
+    ],
+  },
   {
     version: "v2.0.2",
     date: "Dec 25, 2026",
