@@ -1,0 +1,190 @@
+export type LanguageId =
+  | "typescript"
+  | "javascript"
+  | "python"
+  | "rust"
+  | "go"
+  | "cpp"
+  | "java"
+  | "csharp"
+  | "php"
+  | "ruby"
+  | "swift"
+  | "kotlin"
+  | "sql"
+  | "bash";
+
+export type TestMode = "time" | "lines" | "snippet" | "github" | "daily" | "zen" | "custom";
+
+export type CodeSource = "procedural" | "github" | "custom";
+
+export type CaretStyle = "line" | "block" | "underline" | "outline";
+
+export type HighlightMode = "typed" | "full" | "mono";
+
+export type SoundPack = "off" | "mechanical" | "soft" | "typewriter";
+
+export type AnnouncementPlacement = "banner" | "inbox" | "both";
+export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  email: string;
+  role: "user" | "admin";
+  bio: string;
+  githubHandle: string;
+  preferences: UserPreferences;
+  createdAt: string;
+}
+
+export interface UserPreferences {
+  theme: string;
+  language: LanguageId;
+  mode: TestMode;
+  timeSubMode: 15 | 30 | 60 | 120;
+  linesSubMode: 6 | 12 | 24 | 40;
+  snippetSubMode: "short" | "medium" | "long";
+  includeComments: boolean;
+  includeTypes: boolean;
+  symbolBoost: boolean;
+  fontSize: number; // rem * 10 or px; we'll use px e.g. 20
+  lineNumbers: boolean;
+  showWhitespaces: boolean;
+  autoIndent: boolean;
+  tabSize: 2 | 4;
+  strictMode: boolean;
+  stopOnError: boolean;
+  highlightMode: HighlightMode;
+  caretStyle: CaretStyle;
+  smoothCaret: boolean;
+  soundPack: SoundPack;
+  soundVolume: number;
+  showLiveWpm: boolean;
+  showLiveAcc: boolean;
+  focusFade: boolean;
+  cookieConsent: "all" | "essential" | null;
+}
+
+export const DEFAULT_PREFERENCES: UserPreferences = {
+  theme: "serika-dark",
+  language: "typescript",
+  mode: "time",
+  timeSubMode: 30,
+  linesSubMode: 12,
+  snippetSubMode: "medium",
+  includeComments: true,
+  includeTypes: true,
+  symbolBoost: false,
+  fontSize: 21,
+  lineNumbers: false,
+  showWhitespaces: false,
+  autoIndent: true,
+  tabSize: 2,
+  strictMode: false,
+  stopOnError: false,
+  highlightMode: "typed",
+  caretStyle: "line",
+  smoothCaret: true,
+  soundPack: "off",
+  soundVolume: 0.4,
+  showLiveWpm: true,
+  showLiveAcc: true,
+  focusFade: true,
+  cookieConsent: null,
+};
+
+export interface AnnouncementDTO {
+  id: string;
+  title: string;
+  message: string;
+  linkText: string | null;
+  linkUrl: string | null;
+  placement: AnnouncementPlacement;
+  variant: AnnouncementVariant;
+  isActive: boolean;
+  dismissible: boolean;
+  priority: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GithubSourceDTO {
+  id: string;
+  language: LanguageId;
+  repo: string;
+  branch: string;
+  pathPrefix: string;
+  isActive: boolean;
+  lastFetchedAt: string | null;
+  createdAt: string;
+}
+
+export interface SyntaxDnaEntry {
+  symbol: string;
+  attempts: number;
+  errors: number;
+  totalLatencyMs: number;
+}
+
+export interface TestResultRecord {
+  id: string;
+  userId: string | null;
+  username?: string;
+  language: LanguageId;
+  mode: TestMode;
+  subMode: string;
+  source: CodeSource;
+  wpm: number;
+  rawWpm: number;
+  cpm: number;
+  accuracy: number;
+  consistency: number;
+  charsCorrect: number;
+  charsIncorrect: number;
+  charsExtra: number;
+  charsMissed: number;
+  durationSec: number;
+  syntaxDna: SyntaxDnaEntry[];
+  isFlagged: boolean;
+  flagReason: string | null;
+  dailyDate: string | null;
+  createdAt: string;
+}
+
+export interface SnippetResponse {
+  code: string;
+  language: LanguageId;
+  meta: {
+    source: CodeSource;
+    seed?: number;
+    dailyDate?: string;
+    domain?: string;
+    repo?: string;
+    filePath?: string;
+    url?: string;
+    cached?: boolean;
+    fallbackReason?: string;
+    weakSymbols?: string[];
+  };
+}
+
+export interface SiteSettingsDTO {
+  siteName: string;
+  tagline: string;
+  maintenanceMode: boolean;
+  registrationOpen: boolean;
+  bannerEnabled: boolean;
+  githubFetcherEnabled: boolean;
+  defaultLanguage: LanguageId;
+  defaultTheme: string;
+  enabledLanguages: LanguageId[];
+  generatorDefaults: {
+    includeComments: boolean;
+    includeTypes: boolean;
+    symbolBoost: boolean;
+    defaultLines: number;
+  };
+}

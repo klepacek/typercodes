@@ -1,0 +1,113 @@
+export const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  is_banned INTEGER NOT NULL DEFAULT 0,
+  bio TEXT NOT NULL DEFAULT '',
+  github_handle TEXT NOT NULL DEFAULT '',
+  preferences_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  user_agent TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS test_results (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  language TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  sub_mode TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'procedural',
+  wpm REAL NOT NULL,
+  raw_wpm REAL NOT NULL,
+  cpm REAL NOT NULL,
+  accuracy REAL NOT NULL,
+  consistency REAL NOT NULL,
+  chars_correct INTEGER NOT NULL,
+  chars_incorrect INTEGER NOT NULL,
+  chars_extra INTEGER NOT NULL,
+  chars_missed INTEGER NOT NULL,
+  duration_sec REAL NOT NULL,
+  syntax_dna_json TEXT NOT NULL DEFAULT '[]',
+  is_flagged INTEGER NOT NULL DEFAULT 0,
+  flag_reason TEXT,
+  daily_date TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  link_text TEXT,
+  link_url TEXT,
+  placement TEXT NOT NULL DEFAULT 'both' CHECK (placement IN ('banner', 'inbox', 'both')),
+  variant TEXT NOT NULL DEFAULT 'accent' CHECK (variant IN ('accent', 'info', 'warning', 'release')),
+  is_active INTEGER NOT NULL DEFAULT 1,
+  dismissible INTEGER NOT NULL DEFAULT 1,
+  priority INTEGER NOT NULL DEFAULT 0,
+  starts_at TEXT,
+  ends_at TEXT,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS github_sources (
+  id TEXT PRIMARY KEY,
+  language TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT 'main',
+  path_prefix TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  last_fetched_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS snippet_cache (
+  id TEXT PRIMARY KEY,
+  language TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  sha TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id TEXT PRIMARY KEY,
+  admin_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id TEXT,
+  details_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
+CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash);
+CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active, placement, priority DESC);
+CREATE INDEX IF NOT EXISTS idx_github_sources_lang ON github_sources(language, is_active);
+CREATE INDEX IF NOT EXISTS idx_snippet_cache_lang ON snippet_cache(language, fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON admin_audit_logs(created_at DESC);
+`;

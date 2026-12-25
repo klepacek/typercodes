@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { isValidLanguage } from "@/lib/languages";
+import { generateProceduralSnippet } from "@/lib/generator";
+import { getSiteSettings } from "@/lib/db";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const settings = getSiteSettings();
+  const rawLang = url.searchParams.get("lang") || settings.defaultLanguage;
+  const language = isValidLanguage(rawLang) ? rawLang : settings.defaultLanguage;
+
+  const linesParam = Number(url.searchParams.get("lines") || settings.generatorDefaults.defaultLines || 12);
+  const targetLines = Number.isFinite(linesParam) ? Math.max(4, Math.min(60, Math.floor(linesParam))) : 12;
+
+  const commentsParam = url.searchParams.get("comments");
+  const typesParam = url.searchParams.get("types");
+  const symbolsParam = url.searchParams.get("symbols");
+  const daily = url.searchParams.get("daily") === "1" || url.searchParams.get("daily") === "true";
+
+  const seedRaw = url.searchParams.get("seed");
+  const seed = seedRaw && /^\d+$/.test(seedRaw) ? Number(seedRaw) : undefined;
+
+  const weakRaw = url.searchParams.get("weak") || "";
+  const weakSymbols = weakRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 4)
+    .slice(0, 8);
+
+  const snippet = generateProceduralSnippet({
+    language,
+    targetLines,
+    includeComments: commentsParam === null ? settings.generatorDefaults.includeComments : commentsParam === "1" || commentsParam === "true",
+    includeTypes: typesParam === null ? settings.generatorDefaults.includeTypes : typesParam === "1" || typesParam === "true",
+    symbolBoost: symbolsParam === null ? settings.generatorDefaults.symbolBoost : symbolsParam === "1" || symbolsParam === "true",
+    weakSymbols,
+    seed,
+    daily,
+  });
+
+  return NextResponse.json(snippet, {
+    headers: { "Cache-Control": "no-store" },
+  });
+}

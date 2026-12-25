@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #323437;
+  --bg-alt: #2c2e31;
+  --main: #e2b714;
+  --caret: #e2b714;
+  --sub: #646669;
+  --sub-alt: #45474a;
+  --text: #d1d0c5;
+  --error: #ca4754;
+  --error-extra: #7e2a33;
+
+  --syn-kw: #e2b714;
+  --syn-type: #c5a75b;
+  --syn-fn: #e6dec8;
+  --syn-str: #a3b88c;
+  --syn-num: #d99b66;
+  --syn-cmt: #6d7074;
+  --syn-op: #b5b4a8;
+
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+::selection {
+  background-color: var(--main);
+  color: var(--bg-alt);
+}
+
+.font-brand {
+  font-family: var(--font-brand);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--sub-alt);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--sub);
+}
+
+/* Caret blink animation */
+@keyframes tc-caret-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.tc-caret-blink {
+  animation: tc-caret-blink 1.05s infinite;
+}
+
+/* Subtle spinner */
+@keyframes tc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tc-spin {
+  animation: tc-spin 0.8s linear infinite;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .tc-caret-blink,
+  .tc-spin {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean focus outlines for keyboard users */
+:focus-visible {
+  outline: 2px solid var(--main);
+  outline-offset: 2px;
+}
+
+.no-focus-ring:focus-visible {
+  outline: none;
+}
+
+/* Keycap badge */
+.tc-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--sub);
+  color: var(--bg);
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Minimalist input style */
+.tc-input {
+  width: 100%;
+  background-color: var(--bg-alt);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.tc-input::placeholder {
+  color: var(--sub);
+}
+
+.tc-input:focus {
+  outline: none;
+  border-color: var(--main);
+}
+
+/* Button styles */
+.tc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--main);
+  color: var(--bg-alt);
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 90ms ease;
+}
+
+.tc-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.tc-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.tc-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tc-btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--bg-alt);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.tc-btn-subtle:hover {
+  background-color: var(--sub-alt);
+}
+
+.tc-btn-subtle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

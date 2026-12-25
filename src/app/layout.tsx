@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
+import "./globals.css";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getActiveAnnouncements, getSiteSettings } from "@/lib/db";
+import { getThemeCssVars } from "@/lib/themes";
+import { AppProvider } from "@/components/AppContext";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { CommandPalette } from "@/components/CommandPalette";
+import { NotificationDrawer } from "@/components/NotificationDrawer";
+import { CookieNotice } from "@/components/CookieNotice";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+const lexendDeca = Lexend_Deca({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-lexend-deca",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "typer.codes — a minimal typing test for developers",
+  description:
+    "Practice typing real, procedurally generated and live GitHub code across 14 programming languages with Syntax DNA tracking.",
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [user, settings, announcements] = await Promise.all([
+    getCurrentUser(),
+    Promise.resolve(getSiteSettings()),
+    Promise.resolve(getActiveAnnouncements()),
+  ]);
+
+  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
+  const cssVars = getThemeCssVars(initialThemeId);
+
+  return (
+    <html
+      lang="en"
+      className={`${jetbrainsMono.variable} ${lexendDeca.variable}`}
+      style={cssVars as React.CSSProperties}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var raw = localStorage.getItem("typercodes:prefs");
+                  if (!raw) return;
+                  var p = JSON.parse(raw);
+                  var themes = {
+                    "serika-dark": ["#323437","#2c2e31","#e2b714","#d1d0c5","#646669","#45474a","#ca4754","#7e2a33"],
+                    "tokyo-night": ["#1a1b26","#16161e","#7aa2f7","#c0caf5","#565f89","#292e42","#f7768e","#914c54"],
+                    "gruvbox-dark": ["#282828","#212121","#d79921","#ebdbb2","#7c6f64","#3c3836","#fb4934","#9d0006"],
+                    "catppuccin-mocha": ["#1e1e2e","#181825","#cba6f7","#cdd6f4","#6c7086","#313244","#f38ba8","#a64d68"],
+                    "nord": ["#2e3440","#272c36","#88c0d0","#d8dee9","#616e88","#3b4252","#bf616a","#7c3f45"],
+                    "dracula": ["#282a36","#21222c","#bd93f9","#f8f8f2","#6272a4","#343746","#ff5555","#9c3030"],
+                    "monokai-pro": ["#2d2a2e","#221f22","#ffd866","#fcfcfa","#727072","#403e41","#ff6188","#9e3a53"],
+                    "github-dark": ["#0d1117","#161b22","#58a6ff","#c9d1d9","#6e7681","#21262d","#f85149","#8e2d29"],
+                    "rose-pine": ["#191724","#1f1d2e","#ebbcba","#e0def4","#6e6a86","#26233a","#eb6f92","#8a3e54"],
+                    "solarized-dark": ["#002b36","#073642","#b58900","#eee8d5","#586e75","#0e4352","#dc322f","#7c1d1b"],
+                    "vesper": ["#101010","#181818","#ffc799","#eaeaea","#5c5c5c","#232323","#ff8080","#8c3c3c"],
+                    "paper-light": ["#f2f0ec","#e6e2da","#b87a00","#2c2b29","#8a857b","#d8d3c8","#c23b42","#e5a6aa"]
+                  };
+                  var t = themes[p.theme];
+                  if (!t) return;
+                  var r = document.documentElement.style;
+                  r.setProperty("--bg", t[0]);
+                  r.setProperty("--bg-alt", t[1]);
+                  r.setProperty("--main", t[2]);
+                  r.setProperty("--caret", t[2]);
+                  r.setProperty("--text", t[3]);
+                  r.setProperty("--sub", t[4]);
+                  r.setProperty("--sub-alt", t[5]);
+                  r.setProperty("--error", t[6]);
+                  r.setProperty("--error-extra", t[7]);
+                } catch(e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+        <AppProvider
+          initialUser={user}
+          initialSettings={settings}
+          initialAnnouncements={announcements}
+        >
+          <AnnouncementBanner />
+          <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-6 sm:px-10">
+            <Header />
+            <main className="flex-1 flex flex-col justify-center">{children}</main>
+            <Footer />
+          </div>
+          <CommandPalette />
+          <NotificationDrawer />
+          <CookieNotice />
+        </AppProvider>
+      </body>
+    </html>
+  );
+}

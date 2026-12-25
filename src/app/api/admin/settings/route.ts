@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings } from "@/lib/db";
+import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { isValidLanguage } from "@/lib/languages";
+import type { SiteSettingsDTO } from "@/lib/types";
+
+export async function GET(req: Request) {
+  const auth = requireAdmin(req);
+  if (auth.error) return auth.error;
+  return NextResponse.json({ settings: getSiteSettings() });
+}
+
+export async function PATCH(req: Request) {
+  const auth = requireAdmin(req);
+  if (auth.error) return auth.error;
+
+  let body: Partial<SiteSettingsDTO>;
+  try {
+    body = (await req.json()) as Partial<SiteSettingsDTO>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const current = getSiteSettings();
+  const enabledLanguages = Array.isArray(body.enabledLanguages)
+    ? body.enabledLanguages.filter((l) => isValidLanguage(l))
+    : current.enabledLanguages;
+
+  const next: SiteSettingsDTO = {
+    siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,
+    tagline: typeof body.tagline === "string" ? body.tagline.trim().slice(0, 40) : current.tagline,
+    maintenanceMode: typeof body.maintenanceMode === "boolean" ? body.maintenanceMode : current.maintenanceMode,
+    registrationOpen: typeof body.registrationOpen === "boolean" ? body.registrationOpen : current.registrationOpen,
+    bannerEnabled: typeof body.bannerEnabled === "boolean" ? body.bannerEnabled : current.bannerEnabled,
+    githubFetcherEnabled: typeof body.githubFetcherEnabled === "boolean" ? body.githubFetcherEnabled : current.githubFetcherEnabled,
+    defaultLanguage: isValidLanguage(body.defaultLanguage) ? body.defaultLanguage : current.defaultLanguage,
+    defaultTheme: typeof body.defaultTheme === "string" && body.defaultTheme.trim() ? body.defaultTheme.trim() : current.defaultTheme,
+    enabledLanguages: enabledLanguages.length > 0 ? enabledLanguages : DEFAULT_SITE_SETTINGS.enabledLanguages,
+    generatorDefaults: {
+      includeComments:
+        typeof body.generatorDefaults?.includeComments === "boolean"
+          ? body.generatorDefaults.includeComments
+          : current.generatorDefaults.includeComments,
+      includeTypes:
+        typeof body.generatorDefaults?.includeTypes === "boolean"
+          ? body.generatorDefaults.includeTypes
+          : current.generatorDefaults.includeTypes,
+      symbolBoost:
+        typeof body.generatorDefaults?.symbolBoost === "boolean"
+          ? body.generatorDefaults.symbolBoost
+          : current.generatorDefaults.symbolBoost,
+      defaultLines:
+        body.generatorDefaults?.defaultLines !== undefined
+          ? Math.max(6, Math.min(40, Math.floor(Number(body.generatorDefaults.defaultLines))))
+          : current.generatorDefaults.defaultLines,
+    },
+  };
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO site_settings (key, value_json, updated_at, updated_by)
+     VALUES ('config', ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+  ).run(JSON.stringify(next), now, auth.user.id);
+
+  logAdminAction(auth.user.id, "settings.update", "site_settings", "config", {
+    maintenanceMode: next.maintenanceMode,
+    registrationOpen: next.registrationOpen,
+    bannerEnabled: next.bannerEnabled,
+    githubFetcherEnabled: next.githubFetcherEnabled,
+  });
+
+  return NextResponse.json({ settings: next });
+}

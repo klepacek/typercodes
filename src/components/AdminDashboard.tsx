@@ -1,0 +1,1084 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  Ban,
+  CheckCircle2,
+  GitBranch,
+  Megaphone,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Shield,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { useApp } from "./AppContext";
+import { LANGUAGES } from "@/lib/languages";
+import { THEMES } from "@/lib/themes";
+import type {
+  AnnouncementDTO,
+  AnnouncementPlacement,
+  AnnouncementVariant,
+  GithubSourceDTO,
+  LanguageId,
+  SiteSettingsDTO,
+} from "@/lib/types";
+
+type TabId = "overview" | "announcements" | "sources" | "settings" | "users" | "moderation";
+
+interface OverviewData {
+  metrics: {
+    totalUsers: number;
+    totalTests: number;
+    tests24h: number;
+    activeAnnouncements: number;
+    flaggedCount: number;
+    cachedSnippets: number;
+  };
+  byLanguage: Array<{ language: string; count: number; avgWpm: number }>;
+  flaggedResults: Array<{
+    id: string;
+    username: string;
+    language: string;
+    mode: string;
+    subMode: string;
+    wpm: number;
+    rawWpm: number;
+    accuracy: number;
+    durationSec: number;
+    flagReason: string;
+    createdAt: string;
+  }>;
+  auditLogs: Array<{
+    id: string;
+    adminUsername: string;
+    action: string;
+    targetType: string;
+    targetId: string | null;
+    details: string;
+    createdAt: string;
+  }>;
+}
+
+interface AdminUserRow {
+  id: string;
+  username: string;
+  email: string;
+  role: "user" | "admin";
+  isBanned: boolean;
+  testCount: number;
+  bestWpm: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+function previewBannerColors(variant: AnnouncementVariant) {
+  switch (variant) {
+    case "info": return { bg: "#3b82f6", fg: "#0f172a" };
+    case "warning": return { bg: "#ca4754", fg: "#fdf6f6" };
+    case "release": return { bg: "#5fa886", fg: "#0e1e17" };
+    default: return { bg: "var(--main)", fg: "var(--bg-alt)" };
+  }
+}
+
+export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
+  const { refreshAnnouncements, refreshAuth } = useApp();
+  const [tab, setTab] = useState<TabId>("overview");
+  const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>([]);
+  const [sources, setSources] = useState<GithubSourceDTO[]>([]);
+  const [cacheCount, setCacheCount] = useState(0);
+  const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+
+  // Announcement form state
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [annTitle, setAnnTitle] = useState("");
+  const [annMessage, setAnnMessage] = useState("");
+  const [annLinkText, setAnnLinkText] = useState("");
+  const [annLinkUrl, setAnnLinkUrl] = useState("");
+  const [annPlacement, setAnnPlacement] = useState<AnnouncementPlacement>("both");
+  const [annVariant, setAnnVariant] = useState<AnnouncementVariant>("accent");
+  const [annPriority, setAnnPriority] = useState(0);
+  const [annDismissible, setAnnDismissible] = useState(true);
+  const [annActive, setAnnActive] = useState(true);
+
+  // GitHub source form state
+  const [srcLang, setSrcLang] = useState<LanguageId>("typescript");
+  const [srcRepo, setSrcRepo] = useState("");
+  const [srcBranch, setSrcBranch] = useState("main");
+  const [srcPrefix, setSrcPrefix] = useState("");
+  const [testPreview, setTestPreview] = useState<{ repo: string; filePath: string; code: string } | null>(null);
+
+  const notify = useCallback((kind: "ok" | "err", msg: string) => {
+    setToast({ kind, msg });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const loadOverview = useCallback(async () => {
+    const res = await fetch("/api/admin/overview", { cache: "no-store" });
+    if (res.ok) setOverview(await res.json());
+  }, []);
+
+  const loadAnnouncements = useCallback(async () => {
+    const res = await fetch("/api/admin/announcements", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { announcements: AnnouncementDTO[] };
+      setAnnouncements(data.announcements);
+    }
+  }, []);
+
+  const loadSources = useCallback(async () => {
+    const res = await fetch("/api/admin/sources", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { sources: GithubSourceDTO[]; cacheCount: number };
+      setSources(data.sources);
+      setCacheCount(data.cacheCount);
+    }
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    const res = await fetch("/api/admin/settings", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { settings: SiteSettingsDTO };
+      setSettings(data.settings);
+    }
+  }, []);
+
+  const loadUsers = useCallback(async (q = "") => {
+    const res = await fetch(`/api/admin/users?q=${encodeURIComponent(q)}`, { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { users: AdminUserRow[] };
+      setUsers(data.users);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverview();
+    void loadAnnouncements();
+    void loadSources();
+    void loadSettings();
+    void loadUsers();
+  }, [loadOverview, loadAnnouncements, loadSources, loadSettings, loadUsers]);
+
+  const resetAnnForm = () => {
+    setEditingAnnId(null);
+    setAnnTitle("");
+    setAnnMessage("");
+    setAnnLinkText("");
+    setAnnLinkUrl("");
+    setAnnPlacement("both");
+    setAnnVariant("accent");
+    setAnnPriority(0);
+    setAnnDismissible(true);
+    setAnnActive(true);
+  };
+
+  const handleSaveAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = {
+      id: editingAnnId ?? undefined,
+      title: annTitle,
+      message: annMessage,
+      linkText: annLinkText || null,
+      linkUrl: annLinkUrl || null,
+      placement: annPlacement,
+      variant: annVariant,
+      priority: annPriority,
+      dismissible: annDismissible,
+      isActive: annActive,
+    };
+    const res = await fetch("/api/admin/announcements", {
+      method: editingAnnId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify("err", err.error || "Failed to save announcement.");
+      return;
+    }
+    notify("ok", editingAnnId ? "Announcement updated." : "Announcement published.");
+    resetAnnForm();
+    await Promise.all([loadAnnouncements(), loadOverview(), refreshAnnouncements()]);
+  };
+
+  const handleToggleAnnouncement = async (a: AnnouncementDTO) => {
+    const res = await fetch("/api/admin/announcements", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id, isActive: !a.isActive }),
+    });
+    if (res.ok) {
+      notify("ok", a.isActive ? "Announcement paused." : "Announcement activated.");
+      await Promise.all([loadAnnouncements(), loadOverview(), refreshAnnouncements()]);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id: string) => {
+    const res = await fetch(`/api/admin/announcements?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      notify("ok", "Announcement deleted.");
+      await Promise.all([loadAnnouncements(), loadOverview(), refreshAnnouncements()]);
+    }
+  };
+
+  const handleAddSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        language: srcLang,
+        repo: srcRepo,
+        branch: srcBranch,
+        pathPrefix: srcPrefix,
+      }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify("err", err.error || "Could not add GitHub source.");
+      return;
+    }
+    setSrcRepo("");
+    setSrcPrefix("");
+    notify("ok", "GitHub source added.");
+    await loadSources();
+  };
+
+  const handleTestSource = async (source: GithubSourceDTO) => {
+    notify("ok", `Testing ${source.repo}...`);
+    const res = await fetch("/api/admin/sources?action=test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: source.id }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      code?: string;
+      filePath?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Test fetch failed.");
+      return;
+    }
+    setTestPreview({ repo: source.repo, filePath: data.filePath || "", code: data.code || "" });
+    await loadSources();
+  };
+
+  const handleClearCache = async () => {
+    const res = await fetch("/api/admin/sources?action=clear-cache", { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { deleted: number };
+      notify("ok", `Cleared ${data.deleted} cached snippets.`);
+      await Promise.all([loadSources(), loadOverview()]);
+    }
+  };
+
+  const handleSaveSettings = async (patch: Partial<SiteSettingsDTO>) => {
+    if (!settings) return;
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      notify("err", "Failed to save site settings.");
+      return;
+    }
+    const data = (await res.json()) as { settings: SiteSettingsDTO };
+    setSettings(data.settings);
+    notify("ok", "Site settings saved.");
+    await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
+  };
+
+  const handleUpdateUser = async (targetId: string, patch: { role?: "user" | "admin"; isBanned?: boolean }) => {
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: targetId, ...patch }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify("err", err.error || "Could not update user.");
+      return;
+    }
+    notify("ok", "User updated.");
+    await Promise.all([loadUsers(userSearch), loadOverview()]);
+  };
+
+  const handleModerateResult = async (id: string, action: "approve" | "delete") => {
+    const res =
+      action === "approve"
+        ? await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isFlagged: false }),
+          })
+        : await fetch(`/api/admin/results/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (res.ok) {
+      notify("ok", action === "approve" ? "Result approved." : "Result deleted.");
+      await loadOverview();
+    }
+  };
+
+  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
+    { id: "overview", label: "overview", icon: <Activity size={14} /> },
+    { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
+    { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
+    { id: "settings", label: "site settings", icon: <Settings size={14} /> },
+    { id: "users", label: "users", icon: <Users size={14} /> },
+    { id: "moderation", label: "moderation & logs", icon: <Shield size={14} /> },
+  ];
+
+  const previewColors = previewBannerColors(annVariant);
+
+  return (
+    <div className="w-full max-w-[1080px] mx-auto py-8 flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Shield size={20} className="text-[var(--main)]" />
+          <h1 className="text-xl font-medium text-[var(--text)]">admin panel</h1>
+        </div>
+        {toast && (
+          <div
+            className={`px-3 py-1.5 rounded-lg text-xs ${
+              toast.kind === "ok"
+                ? "bg-[var(--main)]/15 text-[var(--main)]"
+                : "bg-[var(--error)]/15 text-[var(--error)]"
+            }`}
+          >
+            {toast.msg}
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 bg-[var(--bg-alt)] p-1.5 rounded-lg">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
+              tab === t.id
+                ? "bg-[var(--bg)] text-[var(--main)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            {t.icon}
+            <span>{t.label}</span>
+            {t.id === "moderation" && overview && overview.metrics.flaggedCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.2 rounded bg-[var(--error)]/20 text-[var(--error)] text-[0.65rem]">
+                {overview.metrics.flaggedCount}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* OVERVIEW TAB */}
+      {tab === "overview" && overview && (
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: "users", value: overview.metrics.totalUsers },
+              { label: "total tests", value: overview.metrics.totalTests },
+              { label: "last 24h", value: overview.metrics.tests24h },
+              { label: "announcements", value: overview.metrics.activeAnnouncements },
+              { label: "flagged", value: overview.metrics.flaggedCount, err: overview.metrics.flaggedCount > 0 },
+              { label: "cached snippets", value: overview.metrics.cachedSnippets },
+            ].map((m) => (
+              <div key={m.label} className="rounded-xl bg-[var(--bg-alt)] p-4">
+                <div className="text-[0.7rem] text-[var(--sub)] mb-1">{m.label}</div>
+                <div
+                  className={`text-2xl font-medium ${
+                    m.err ? "text-[var(--error)]" : "text-[var(--main)]"
+                  }`}
+                >
+                  {m.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+              <h2 className="text-xs text-[var(--sub)]">tests by language</h2>
+              {overview.byLanguage.length === 0 ? (
+                <p className="text-xs text-[var(--sub)] py-4">no completed tests yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {overview.byLanguage.map((row) => {
+                    const maxCount = Math.max(1, ...overview.byLanguage.map((r) => r.count));
+                    const pct = Math.max(6, Math.round((row.count / maxCount) * 100));
+                    return (
+                      <div key={row.language} className="flex items-center gap-3 text-xs">
+                        <span className="w-20 text-[var(--text)] truncate">{row.language}</span>
+                        <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--main)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-16 text-right text-[var(--sub)]">
+                          {row.count} ({Math.round(row.avgWpm)})
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+              <h2 className="text-xs text-[var(--sub)]">recent admin actions</h2>
+              {overview.auditLogs.length === 0 ? (
+                <p className="text-xs text-[var(--sub)] py-4">no admin changes logged yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                  {overview.auditLogs.slice(0, 12).map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--bg)]/70 last:border-b-0"
+                    >
+                      <div className="truncate">
+                        <span className="text-[var(--main)]">{log.action}</span>{" "}
+                        <span className="text-[var(--sub)]">by {log.adminUsername}</span>
+                      </div>
+                      <span className="text-[0.68rem] text-[var(--sub)] shrink-0">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ANNOUNCEMENTS TAB */}
+      {tab === "announcements" && (
+        <div className="flex flex-col gap-6">
+          <form onSubmit={handleSaveAnnouncement} className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-medium text-[var(--text)]">
+                {editingAnnId ? "edit announcement" : "new announcement"}
+              </h2>
+              {editingAnnId && (
+                <button type="button" onClick={resetAnnForm} className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer">
+                  cancel edit
+                </button>
+              )}
+            </div>
+
+            {/* Live Banner Preview */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[0.68rem] text-[var(--sub)]">live banner preview</span>
+              <div
+                className="w-full py-2 px-4 rounded-md text-center text-xs font-medium"
+                style={{ backgroundColor: previewColors.bg, color: previewColors.fg }}
+              >
+                <span className="font-semibold">{annTitle || "announcement title"}:</span>{" "}
+                <span className="opacity-90">
+                  {annMessage || "Your message will appear across the top of typer.codes."}
+                </span>{" "}
+                {annLinkText && <span className="underline">{annLinkText}</span>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder="title (e.g. new rust generator)"
+                value={annTitle}
+                onChange={(e) => setAnnTitle(e.target.value)}
+                required
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={annPlacement}
+                  onChange={(e) => setAnnPlacement(e.target.value as AnnouncementPlacement)}
+                  className="tc-input bg-[var(--bg)] text-xs"
+                >
+                  <option value="both">banner + inbox</option>
+                  <option value="banner">banner only</option>
+                  <option value="inbox">inbox only</option>
+                </select>
+                <select
+                  value={annVariant}
+                  onChange={(e) => setAnnVariant(e.target.value as AnnouncementVariant)}
+                  className="tc-input bg-[var(--bg)] text-xs"
+                >
+                  <option value="accent">accent (main)</option>
+                  <option value="info">info (blue)</option>
+                  <option value="release">release (green)</option>
+                  <option value="warning">warning (red)</option>
+                </select>
+              </div>
+            </div>
+
+            <textarea
+              placeholder="announcement message..."
+              value={annMessage}
+              onChange={(e) => setAnnMessage(e.target.value)}
+              required
+              rows={2}
+              className="tc-input bg-[var(--bg)] text-xs"
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                type="text"
+                placeholder="link text (optional)"
+                value={annLinkText}
+                onChange={(e) => setAnnLinkText(e.target.value)}
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <input
+                type="text"
+                placeholder="link url (/about or https://...)"
+                value={annLinkUrl}
+                onChange={(e) => setAnnLinkUrl(e.target.value)}
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <input
+                type="number"
+                placeholder="priority (higher = first)"
+                value={annPriority}
+                onChange={(e) => setAnnPriority(Number(e.target.value))}
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+              <div className="flex items-center gap-5 text-xs text-[var(--text)]">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={annActive}
+                    onChange={(e) => setAnnActive(e.target.checked)}
+                    className="accent-[var(--main)]"
+                  />
+                  active
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={annDismissible}
+                    onChange={(e) => setAnnDismissible(e.target.checked)}
+                    className="accent-[var(--main)]"
+                  />
+                  dismissible
+                </label>
+              </div>
+
+              <button type="submit" className="tc-btn-primary text-xs py-2">
+                <Plus size={14} />
+                <span>{editingAnnId ? "save changes" : "publish announcement"}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-2.5">
+            {announcements.map((a) => (
+              <div
+                key={a.id}
+                className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="text-sm font-medium text-[var(--text)]">{a.title}</span>
+                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
+                      {a.placement}
+                    </span>
+                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
+                      {a.variant}
+                    </span>
+                    <span
+                      className={`text-[0.65rem] px-2 py-0.5 rounded ${
+                        a.isActive
+                          ? "bg-[var(--main)]/15 text-[var(--main)]"
+                          : "bg-[var(--bg)] text-[var(--sub)]"
+                      }`}
+                    >
+                      {a.isActive ? "active" : "paused"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--sub)] truncate">{a.message}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAnnId(a.id);
+                      setAnnTitle(a.title);
+                      setAnnMessage(a.message);
+                      setAnnLinkText(a.linkText || "");
+                      setAnnLinkUrl(a.linkUrl || "");
+                      setAnnPlacement(a.placement);
+                      setAnnVariant(a.variant);
+                      setAnnPriority(a.priority);
+                      setAnnDismissible(a.dismissible);
+                      setAnnActive(a.isActive);
+                    }}
+                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
+                  >
+                    edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAnnouncement(a)}
+                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
+                  >
+                    {a.isActive ? "pause" : "activate"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAnnouncement(a.id)}
+                    aria-label="Delete announcement"
+                    className="p-2 rounded-lg text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* GITHUB SOURCES TAB */}
+      {tab === "sources" && (
+        <div className="flex flex-col gap-6">
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-[var(--text)]">add open-source repo</h2>
+              <button type="button" onClick={handleClearCache} className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3">
+                <RefreshCw size={13} />
+                clear snippet cache ({cacheCount})
+              </button>
+            </div>
+            <form onSubmit={handleAddSource} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[140px_1fr_110px_1fr_auto] gap-2.5">
+              <select
+                value={srcLang}
+                onChange={(e) => setSrcLang(e.target.value as LanguageId)}
+                className="tc-input bg-[var(--bg)] text-xs"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="owner/repo (e.g. sindresorhus/ky)"
+                value={srcRepo}
+                onChange={(e) => setSrcRepo(e.target.value)}
+                required
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <input
+                type="text"
+                placeholder="branch"
+                value={srcBranch}
+                onChange={(e) => setSrcBranch(e.target.value)}
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <input
+                type="text"
+                placeholder="path prefix (optional)"
+                value={srcPrefix}
+                onChange={(e) => setSrcPrefix(e.target.value)}
+                className="tc-input bg-[var(--bg)] text-xs"
+              />
+              <button type="submit" className="tc-btn-primary text-xs py-2">
+                <Plus size={14} />
+                add
+              </button>
+            </form>
+          </div>
+
+          {testPreview && (
+            <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--main)]/40 p-4 flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[var(--main)]">
+                  preview: {testPreview.repo} / {testPreview.filePath}
+                </span>
+                <button type="button" onClick={() => setTestPreview(null)} className="text-[var(--sub)] cursor-pointer">
+                  <X size={15} />
+                </button>
+              </div>
+              <pre className="p-3 rounded-lg bg-[var(--bg)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
+                {testPreview.code}
+              </pre>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-3 px-4 font-normal">language</th>
+                  <th className="py-3 px-4 font-normal">repository</th>
+                  <th className="py-3 px-4 font-normal">branch</th>
+                  <th className="py-3 px-4 font-normal">prefix</th>
+                  <th className="py-3 px-4 font-normal">status</th>
+                  <th className="py-3 px-4 font-normal text-right">actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sources.map((s) => (
+                  <tr key={s.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                    <td className="py-2.5 px-4 text-[var(--main)]">{s.language}</td>
+                    <td className="py-2.5 px-4 text-[var(--text)]">{s.repo}</td>
+                    <td className="py-2.5 px-4 text-[var(--sub)]">{s.branch}</td>
+                    <td className="py-2.5 px-4 text-[var(--sub)]">{s.pathPrefix || "/"}</td>
+                    <td className="py-2.5 px-4">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/admin/sources", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: s.id, isActive: !s.isActive }),
+                          });
+                          if (res.ok) await loadSources();
+                        }}
+                        className={`text-[0.68rem] px-2 py-0.5 rounded cursor-pointer ${
+                          s.isActive
+                            ? "bg-[var(--main)]/15 text-[var(--main)]"
+                            : "bg-[var(--bg)] text-[var(--sub)]"
+                        }`}
+                      >
+                        {s.isActive ? "active" : "disabled"}
+                      </button>
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleTestSource(s)}
+                          className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                        >
+                          test
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch(`/api/admin/sources?id=${encodeURIComponent(s.id)}`, {
+                              method: "DELETE",
+                            });
+                            if (res.ok) {
+                              notify("ok", "Source removed.");
+                              await loadSources();
+                            }
+                          }}
+                          className="text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
+                        >
+                          delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SITE SETTINGS TAB */}
+      {tab === "settings" && settings && (
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { key: "maintenanceMode" as const, label: "maintenance mode", desc: "only admins can access the typing canvas" },
+              { key: "registrationOpen" as const, label: "allow registrations", desc: "let new developers create accounts" },
+              { key: "bannerEnabled" as const, label: "top announcement banner", desc: "globally show or hide active banners" },
+              { key: "githubFetcherEnabled" as const, label: "live github fetcher", desc: "allow fetching snippets from github repos" },
+            ].map((item) => (
+              <div key={item.key} className="rounded-lg bg-[var(--bg)] p-4 flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm text-[var(--text)]">{item.label}</div>
+                  <div className="text-xs text-[var(--sub)]">{item.desc}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSaveSettings({ [item.key]: !settings[item.key] })}
+                  className={`px-3 py-1.5 rounded text-xs cursor-pointer shrink-0 ${
+                    settings[item.key]
+                      ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                      : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                  }`}
+                >
+                  {settings[item.key] ? "on" : "off"}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs text-[var(--sub)]">default language</label>
+              <select
+                value={settings.defaultLanguage}
+                onChange={(e) => handleSaveSettings({ defaultLanguage: e.target.value as LanguageId })}
+                className="tc-input bg-[var(--bg)] text-xs"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs text-[var(--sub)]">default theme</label>
+              <select
+                value={settings.defaultTheme}
+                onChange={(e) => handleSaveSettings({ defaultTheme: e.target.value })}
+                className="tc-input bg-[var(--bg)] text-xs"
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="text-xs text-[var(--sub)]">enabled languages</div>
+            <div className="flex flex-wrap gap-2">
+              {LANGUAGES.map((l) => {
+                const enabled = settings.enabledLanguages.includes(l.id);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => {
+                      const next = enabled
+                        ? settings.enabledLanguages.filter((x) => x !== l.id)
+                        : [...settings.enabledLanguages, l.id];
+                      if (next.length === 0) return;
+                      void handleSaveSettings({ enabledLanguages: next });
+                    }}
+                    className={`px-3 py-1.5 rounded text-xs cursor-pointer transition-colors ${
+                      enabled
+                        ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                        : "bg-[var(--bg)] text-[var(--sub)]"
+                    }`}
+                  >
+                    {l.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* USERS TAB */}
+      {tab === "users" && (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-2 max-w-sm">
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--sub)]" />
+              <input
+                type="text"
+                placeholder="search username or email..."
+                value={userSearch}
+                onChange={(e) => {
+                  setUserSearch(e.target.value);
+                  void loadUsers(e.target.value);
+                }}
+                className="tc-input pl-9 text-xs py-2"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-3 px-4 font-normal">user</th>
+                  <th className="py-3 px-4 font-normal">role</th>
+                  <th className="py-3 px-4 font-normal text-right">tests</th>
+                  <th className="py-3 px-4 font-normal text-right">best wpm</th>
+                  <th className="py-3 px-4 font-normal text-right">status</th>
+                  <th className="py-3 px-4 font-normal text-right">actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => {
+                  const isSelf = u.id === currentAdminId;
+                  return (
+                    <tr key={u.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                      <td className="py-2.5 px-4">
+                        <div className="text-[var(--text)]">{u.username}</div>
+                        <div className="text-[0.68rem] text-[var(--sub)]">{u.email}</div>
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <span
+                          className={
+                            u.role === "admin" ? "text-[var(--main)]" : "text-[var(--sub)]"
+                          }
+                        >
+                          {u.role}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right text-[var(--text)]">{u.testCount}</td>
+                      <td className="py-2.5 px-4 text-right text-[var(--main)]">
+                        {Math.round(u.bestWpm)}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {u.isBanned ? (
+                          <span className="text-[var(--error)]">banned</span>
+                        ) : (
+                          <span className="text-[var(--sub)]">active</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {!isSelf && (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateUser(u.id, {
+                                  role: u.role === "admin" ? "user" : "admin",
+                                })
+                              }
+                              className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                            >
+                              {u.role === "admin" ? "demote" : "make admin"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateUser(u.id, { isBanned: !u.isBanned })}
+                              className="inline-flex items-center gap-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
+                            >
+                              <Ban size={12} />
+                              {u.isBanned ? "unban" : "ban"}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODERATION & AUDIT TAB */}
+      {tab === "moderation" && overview && (
+        <div className="flex flex-col gap-6">
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <div className="px-4 pt-4 pb-2 text-xs text-[var(--sub)]">flagged test results</div>
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-2.5 px-4 font-normal">user</th>
+                  <th className="py-2.5 px-4 font-normal">lang</th>
+                  <th className="py-2.5 px-4 font-normal text-right">wpm</th>
+                  <th className="py-2.5 px-4 font-normal">reason</th>
+                  <th className="py-2.5 px-4 font-normal text-right">actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.flaggedResults.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[var(--sub)]">
+                      no flagged results right now.
+                    </td>
+                  </tr>
+                ) : (
+                  overview.flaggedResults.map((r) => (
+                    <tr key={r.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                      <td className="py-2.5 px-4 text-[var(--text)]">{r.username}</td>
+                      <td className="py-2.5 px-4 text-[var(--sub)]">{r.language}</td>
+                      <td className="py-2.5 px-4 text-right text-[var(--error)]">{Math.round(r.wpm)}</td>
+                      <td className="py-2.5 px-4 text-[var(--sub)]">{r.flagReason}</td>
+                      <td className="py-2.5 px-4 text-right">
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleModerateResult(r.id, "approve")}
+                            className="inline-flex items-center gap-1 text-[var(--main)] hover:underline cursor-pointer"
+                          >
+                            <CheckCircle2 size={12} />
+                            approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleModerateResult(r.id, "delete")}
+                            className="text-[var(--error)] hover:underline cursor-pointer"
+                          >
+                            delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <div className="px-4 pt-4 pb-2 text-xs text-[var(--sub)]">admin audit log</div>
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-2.5 px-4 font-normal">action</th>
+                  <th className="py-2.5 px-4 font-normal">admin</th>
+                  <th className="py-2.5 px-4 font-normal">target</th>
+                  <th className="py-2.5 px-4 font-normal text-right">time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-[var(--sub)]">
+                      audit log is empty.
+                    </td>
+                  </tr>
+                ) : (
+                  overview.auditLogs.map((l) => (
+                    <tr key={l.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                      <td className="py-2.5 px-4 text-[var(--main)]">{l.action}</td>
+                      <td className="py-2.5 px-4 text-[var(--text)]">{l.adminUsername}</td>
+                      <td className="py-2.5 px-4 text-[var(--sub)]">{l.targetType}</td>
+                      <td className="py-2.5 px-4 text-right text-[var(--sub)]">
+                        {new Date(l.createdAt).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

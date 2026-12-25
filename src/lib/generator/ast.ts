@@ -1,0 +1,188 @@
+import type { LanguageId } from "../types";
+import { createRng, dailySeed, type Rng } from "./prng";
+import {
+  DOMAIN_PACKS,
+  type AbstractType,
+  type DomainField,
+  type DomainPack,
+} from "./vocab";
+
+export interface GenerateOptions {
+  language: LanguageId;
+  targetLines?: number;
+  includeComments?: boolean;
+  includeTypes?: boolean;
+  symbolBoost?: boolean;
+  weakSymbols?: string[];
+  seed?: number;
+  daily?: boolean;
+}
+
+export interface ModuleField {
+  words: string[];
+  type: AbstractType;
+  sample: string;
+}
+
+export interface ModuleFn {
+  verbWords: string[];
+  targetWords: string[];
+  paramWords: string[];
+  paramType: AbstractType;
+  collectionWords: string[];
+  entityWords: string[];
+  numericField: ModuleField;
+  boolField: ModuleField;
+  stringField: ModuleField;
+  threshold: number;
+  multiplier: number;
+  stepLimit: number;
+  statusOk: string;
+  statusFallback: string;
+  errorMsg: string;
+  comment: string;
+  includeGuard: boolean;
+  includeLoop: boolean;
+  includeMapLookup: boolean;
+  includeBitwise: boolean;
+  includeTernary: boolean;
+  includeTryCatch: boolean;
+  includeNestedBranch: boolean;
+}
+
+export interface ProceduralModule {
+  pack: DomainPack;
+  seed: number;
+  dailyDate?: string;
+  entityWords: string[];
+  altEntityWords: string[];
+  collectionWords: string[];
+  fields: ModuleField[];
+  functions: ModuleFn[];
+  includeComments: boolean;
+  includeTypes: boolean;
+  symbolBoost: boolean;
+  weakSymbols: string[];
+  targetLines: number;
+}
+
+function wantsAny(weak: string[], targets: string[]): boolean {
+  if (weak.length === 0) return false;
+  return targets.some((t) => weak.some((w) => w.includes(t)));
+}
+
+function pickFieldOfType(rng: Rng, fields: DomainField[], type: AbstractType): ModuleField {
+  const matches = fields.filter((f) => f.type === type);
+  const chosen = matches.length > 0 ? rng.pick(matches) : rng.pick(fields);
+  return {
+    words: chosen.words,
+    type: chosen.type,
+    sample: rng.pick(chosen.sampleValues),
+  };
+}
+
+function buildFn(
+  rng: Rng,
+  pack: DomainPack,
+  entityWords: string[],
+  collectionWords: string[],
+  opts: { symbolBoost: boolean; weakSymbols: string[] }
+): ModuleFn {
+  const numericField = pickFieldOfType(rng, pack.fields, rng.chance(0.6) ? "int" : "float");
+  const boolField = pickFieldOfType(rng, pack.fields, "bool");
+  const stringField = pickFieldOfType(rng, pack.fields, "string");
+  const boost = opts.symbolBoost || opts.weakSymbols.length > 0;
+
+  return {
+    verbWords: rng.pick(pack.verbs),
+    targetWords: rng.pick(pack.entities),
+    paramWords: rng.pick([["item"], ["items"], ["config"], ["input"], ["limit"], ["cursor"], ["entry"]]),
+    paramType: rng.pick(["int", "string", "float"]),
+    collectionWords,
+    entityWords,
+    numericField,
+    boolField,
+    stringField,
+    threshold: rng.pick([8, 16, 24, 32, 60, 100, 250, 500, 1024]),
+    multiplier: rng.pick([2, 3, 4, 5]),
+    stepLimit: rng.int(3, 12),
+    statusOk: rng.pick(pack.statuses.slice(0, 2)),
+    statusFallback: rng.pick(pack.statuses.slice(2)),
+    errorMsg: rng.pick(pack.errors),
+    comment: rng.pick(pack.comments),
+    includeGuard: boost || rng.chance(0.8),
+    includeLoop: boost || rng.chance(0.75),
+    includeMapLookup: boost || wantsAny(opts.weakSymbols, ["[", "]", "{", "}"]) || rng.chance(0.55),
+    includeBitwise: wantsAny(opts.weakSymbols, ["&", "|", "^", "~", "<", ">"]) || (opts.symbolBoost && rng.chance(0.65)) || rng.chance(0.18),
+    includeTernary: wantsAny(opts.weakSymbols, ["?", ":"]) || (opts.symbolBoost && rng.chance(0.7)) || rng.chance(0.45),
+    includeTryCatch: rng.chance(0.35),
+    includeNestedBranch: boost || rng.chance(0.5),
+  };
+}
+
+export function buildProceduralModule(options: GenerateOptions): ProceduralModule {
+  const dailyInfo = options.daily ? dailySeed(options.language) : null;
+  const seed =
+    dailyInfo?.seed ??
+    (typeof options.seed === "number" && Number.isFinite(options.seed)
+      ? Math.abs(Math.floor(options.seed))
+      : Math.floor(Math.random() * 0xffffffff));
+
+  const rng = createRng(seed);
+  const pack = rng.pick(DOMAIN_PACKS);
+  const [entityWords, altEntityWords] = rng.pickN(pack.entities, 2) as [string[], string[]];
+  const collectionWords = rng.pick(pack.collections);
+  const targetLines = Math.max(4, Math.min(60, Math.floor(options.targetLines ?? 14)));
+  const weakSymbols = (options.weakSymbols ?? []).filter((s) => typeof s === "string" && s.length <= 4).slice(0, 8);
+  const symbolBoost = Boolean(options.symbolBoost);
+
+  const fnCount = targetLines <= 8 ? 1 : targetLines <= 18 ? 1 : targetLines <= 30 ? 2 : 3;
+  const functions: ModuleFn[] = [];
+  const usedVerbs = new Set<string>();
+  const requiredFields = new Map<string, ModuleField>();
+  for (let i = 0; i < fnCount; i++) {
+    let fn = buildFn(rng, pack, entityWords, collectionWords, { symbolBoost, weakSymbols });
+    let tries = 0;
+    while (usedVerbs.has(fn.verbWords.join("_")) && tries < 6) {
+      fn = buildFn(rng, pack, entityWords, collectionWords, { symbolBoost, weakSymbols });
+      tries++;
+    }
+    usedVerbs.add(fn.verbWords.join("_"));
+    functions.push(fn);
+    requiredFields.set(fn.numericField.words.join("_"), fn.numericField);
+    requiredFields.set(fn.boolField.words.join("_"), fn.boolField);
+    requiredFields.set(fn.stringField.words.join("_"), fn.stringField);
+  }
+
+  // Ensure every field referenced in generated functions exists in the type/struct definition
+  const fields: ModuleField[] = Array.from(requiredFields.values());
+  const extraPool = rng.shuffle(pack.fields);
+  for (const extra of extraPool) {
+    if (fields.length >= 4) break;
+    const key = extra.words.join("_");
+    if (!requiredFields.has(key)) {
+      requiredFields.set(key, {
+        words: extra.words,
+        type: extra.type,
+        sample: rng.pick(extra.sampleValues),
+      });
+      fields.push(requiredFields.get(key)!);
+    }
+  }
+
+  return {
+    pack,
+    seed,
+    dailyDate: dailyInfo?.date,
+    entityWords,
+    altEntityWords: altEntityWords ?? entityWords,
+    collectionWords,
+    fields,
+    functions,
+    includeComments: options.includeComments ?? true,
+    includeTypes: options.includeTypes ?? true,
+    symbolBoost,
+    weakSymbols,
+    targetLines,
+  };
+}
