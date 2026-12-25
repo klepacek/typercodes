@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { parseIdList } from "@/lib/gamification";
 import { getWeakSymbols, mergeSyntaxDna, round1 } from "@/lib/scoring";
 import type { SyntaxDnaEntry } from "@/lib/types";
 
@@ -10,7 +11,9 @@ export async function GET(
   const { username } = await context.params;
   const db = await getDb();
   const userRow = await db.first<Record<string, unknown>>(
-    "SELECT id, username, role, bio, github_handle, avatar_url, custom_tag, created_at FROM users WHERE username = ? AND is_banned = 0 LIMIT 1",
+    `SELECT id, username, role, bio, github_handle, avatar_url, custom_tag,
+            level_override, granted_achievements_json, revoked_achievements_json, created_at
+     FROM users WHERE username = ? AND is_banned = 0 LIMIT 1`,
     [username]
   );
   if (!userRow) {
@@ -74,6 +77,9 @@ export async function GET(
       githubHandle: String(userRow.github_handle ?? ""),
       avatarUrl: String(userRow.avatar_url ?? ""),
       customTag: String(userRow.custom_tag ?? ""),
+      levelOverride: String(userRow.level_override ?? ""),
+      grantedAchievements: parseIdList(userRow.granted_achievements_json),
+      revokedAchievements: parseIdList(userRow.revoked_achievements_json),
       createdAt: String(userRow.created_at),
     },
     stats: {

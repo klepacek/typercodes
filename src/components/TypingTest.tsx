@@ -1675,10 +1675,6 @@ export function TypingTest() {
                       border:
                         prefs.caretStyle === "outline" ? "2px solid var(--caret)" : "none",
                       borderRadius: "9999px",
-                      boxShadow:
-                        prefs.caretStyle === "line"
-                          ? "0 0 8px color-mix(in srgb, var(--caret) 30%, transparent)"
-                          : undefined,
                       opacity: prefs.caretStyle === "block" ? 0.4 : 1,
                     }}
                   />
@@ -1782,7 +1778,7 @@ export function TypingTest() {
       {/* Custom Duration / Lines Modal */}
       {customAmountOpen && (
         <div
-          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 backdrop-blur-[2px]"
+          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65"
           onMouseDown={() => setCustomAmountOpen(false)}
         >
           <form
@@ -1836,7 +1832,7 @@ export function TypingTest() {
       {/* Custom Code / GitHub URL Modal */}
       {customModalOpen && (
         <div
-          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 backdrop-blur-[2px]"
+          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65"
           onMouseDown={() => setCustomModalOpen(false)}
         >
           <div

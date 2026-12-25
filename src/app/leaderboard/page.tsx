@@ -14,7 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
-import { getTypingTier, isCreatorUsername } from "@/lib/gamification";
+import { isCreatorUsername, resolveTypingTier, tierBadgeClass } from "@/lib/gamification";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import type { LanguageId } from "@/lib/types";
@@ -30,6 +30,7 @@ interface LeaderboardEntry {
   githubHandle: string;
   avatarUrl?: string;
   customTag?: string;
+  levelOverride?: string;
   language: string;
   mode: string;
   subMode: string;
@@ -69,30 +70,30 @@ function formatCountdown(nextUpdateAt: string | null): string {
 
 function UserBadge({ entry }: { entry: LeaderboardEntry }) {
   const isCreator = isCreatorUsername(entry.username);
-  const tier = getTypingTier(entry.wpm);
+  const tier = resolveTypingTier(entry.wpm, entry.levelOverride);
   return (
-    <span className="inline-flex items-center gap-1 shrink-0">
-      {isCreator && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.62rem] font-bold bg-[var(--main)] text-[var(--bg)]">
-          <Crown size={9} className="fill-current" />
-          Creator
+    <span className="inline-flex items-center gap-1.5 shrink-0">
+      {isCreator ? (
+        <span className="inline-flex items-center gap-1 text-[0.68rem] text-[var(--main)]">
+          <Crown size={11} strokeWidth={1.75} />
+          creator
         </span>
-      )}
-      {!isCreator && entry.role === "admin" && (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.62rem] font-semibold bg-[var(--main)]/18 text-[var(--main)] border border-[var(--main)]/35">
-          Admin
+      ) : entry.role === "admin" ? (
+        <span className="inline-flex items-center text-[0.68rem] text-[var(--main)]">
+          admin
         </span>
-      )}
+      ) : null}
       {entry.mode !== "weekly-xp" && (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.62rem] font-medium border"
-          style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
+          className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[0.64rem] border ${tierBadgeClass(
+            tier.tone
+          )}`}
         >
           {tier.label}
         </span>
       )}
       {entry.customTag && (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.62rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[0.64rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
           {entry.customTag}
         </span>
       )}

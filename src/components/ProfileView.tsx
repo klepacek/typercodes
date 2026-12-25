@@ -12,8 +12,8 @@ import {
   Flame,
   GitBranch,
   Shield,
-  Sparkles,
   Target,
+  Terminal,
   Trophy,
   User,
   Zap,
@@ -21,8 +21,9 @@ import {
 import { LANGUAGE_MAP } from "@/lib/languages";
 import {
   computeAchievements,
-  getTypingTier,
   isCreatorUsername,
+  resolveTypingTier,
+  tierBadgeClass,
   type AchievementItem,
 } from "@/lib/gamification";
 import { AvatarCropperModal } from "./AvatarCropperModal";
@@ -37,6 +38,9 @@ interface ProfilePayload {
     githubHandle: string;
     avatarUrl: string;
     customTag: string;
+    levelOverride?: string;
+    grantedAchievements?: string[];
+    revokedAchievements?: string[];
     createdAt: string;
   };
   stats: {
@@ -88,18 +92,19 @@ function formatDuration(totalSec: number): string {
   return `${totalSec}s`;
 }
 
-function AchievementIcon({ kind, className }: { kind: AchievementItem["icon"]; className?: string }) {
+function AchievementIcon({ kind }: { kind: AchievementItem["icon"] }) {
+  const props = { size: 15, strokeWidth: 1.75 };
   switch (kind) {
-    case "zap": return <Zap size={16} className={className} />;
-    case "target": return <Target size={16} className={className} />;
-    case "trophy": return <Trophy size={16} className={className} />;
-    case "flame": return <Flame size={16} className={className} />;
-    case "git": return <GitBranch size={16} className={className} />;
-    case "clock": return <Clock size={16} className={className} />;
-    case "crown": return <Crown size={16} className={className} />;
-    case "award": return <Award size={16} className={className} />;
-    case "sparkles": return <Sparkles size={16} className={className} />;
-    default: return <Code2 size={16} className={className} />;
+    case "zap": return <Zap {...props} />;
+    case "target": return <Target {...props} />;
+    case "trophy": return <Trophy {...props} />;
+    case "flame": return <Flame {...props} />;
+    case "git": return <GitBranch {...props} />;
+    case "clock": return <Clock {...props} />;
+    case "crown": return <Crown {...props} />;
+    case "award": return <Award {...props} />;
+    case "terminal": return <Terminal {...props} />;
+    default: return <Code2 {...props} />;
   }
 }
 
@@ -113,7 +118,6 @@ export function ProfileView({ username }: { username: string }) {
   const [loading, setLoading] = useState(true);
   const [avatarOpen, setAvatarOpen] = useState(false);
 
-  // Account self-service state
   const [manageOpen, setManageOpen] = useState(false);
   const [bioDraft, setBioDraft] = useState("");
   const [ghDraft, setGhDraft] = useState("");
@@ -163,6 +167,8 @@ export function ProfileView({ username }: { username: string }) {
       totalTimeSec: data.stats.totalTimeSec,
       distinctLanguages: data.stats.distinctLanguages ?? data.personalBests.length,
       githubTests: data.stats.githubTests ?? 0,
+      grantedIds: data.profile.grantedAchievements ?? [],
+      revokedIds: data.profile.revokedAchievements ?? [],
     });
   }, [data]);
 
@@ -176,7 +182,7 @@ export function ProfileView({ username }: { username: string }) {
     });
     const j = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
     if (!res.ok || !j.user) {
-      setMsg({ kind: "err", text: j.error || "Could not update profile." });
+      setMsg({ kind: "err", text: j.error || "Could not update profile" });
       return;
     }
     setUser(j.user);
@@ -185,7 +191,7 @@ export function ProfileView({ username }: { username: string }) {
         ? { ...prev, profile: { ...prev.profile, bio: j.user!.bio, githubHandle: j.user!.githubHandle } }
         : prev
     );
-    setMsg({ kind: "ok", text: "Profile updated." });
+    setMsg({ kind: "ok", text: "Profile updated" });
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -198,12 +204,12 @@ export function ProfileView({ username }: { username: string }) {
     });
     const j = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
-      setMsg({ kind: "err", text: j.error || "Could not change password." });
+      setMsg({ kind: "err", text: j.error || "Could not change password" });
       return;
     }
     setCurPw("");
     setNewPw("");
-    setMsg({ kind: "ok", text: "Password updated." });
+    setMsg({ kind: "ok", text: "Password updated" });
   };
 
   const handleDeleteAccount = async (e: React.FormEvent) => {
@@ -216,7 +222,7 @@ export function ProfileView({ username }: { username: string }) {
     });
     const j = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
-      setMsg({ kind: "err", text: j.error || "Could not delete account." });
+      setMsg({ kind: "err", text: j.error || "Could not delete account" });
       return;
     }
     setUser(null);
@@ -225,7 +231,7 @@ export function ProfileView({ username }: { username: string }) {
   };
 
   if (loading) {
-    return <div className="py-16 text-center text-sm text-[var(--sub)]">loading profile...</div>;
+    return <div className="py-16 text-center text-sm text-[var(--sub)]">loading profile</div>;
   }
   if (error || !data) {
     return (
@@ -236,10 +242,16 @@ export function ProfileView({ username }: { username: string }) {
   }
 
   const isCreator = isCreatorUsername(data.profile.username);
-  const tier = getTypingTier(data.stats.bestWpm);
+  const tier = resolveTypingTier(data.stats.bestWpm, data.profile.levelOverride);
   const nextTierPct = tier.nextWpm
     ? Math.min(100, Math.max(0, ((data.stats.bestWpm - tier.minWpm) / (tier.nextWpm - tier.minWpm)) * 100))
     : 100;
+  const barColor =
+    tier.tone === "accent"
+      ? "var(--main)"
+      : tier.tone === "text"
+      ? "var(--text)"
+      : "var(--sub)";
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   const avatarSrc =
@@ -255,53 +267,29 @@ export function ProfileView({ username }: { username: string }) {
   });
 
   return (
-    <div className="w-full max-w-[1000px] mx-auto py-8 flex flex-col gap-7">
-      {/* Header card — custom gold Creator hero for vojtikk */}
+    <div className="w-full max-w-[1000px] mx-auto py-8 flex flex-col gap-6">
+      {/* Header card — flat, theme-native, quiet top hairline for creator */}
       <div
-        className={`relative rounded-2xl overflow-hidden p-6 flex flex-col gap-5 ${
-          isCreator
-            ? "bg-[var(--bg-alt)] border border-[var(--main)]/45 shadow-[0_0_40px_rgba(226,183,20,0.08)]"
-            : "bg-[var(--bg-alt)]"
+        className={`rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6 ${
+          isCreator ? "border-t-2 border-[var(--main)]" : ""
         }`}
       >
-        {isCreator && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at top left, rgba(226,183,20,0.45), transparent 52%), linear-gradient(to right, rgba(226,183,20,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(226,183,20,0.08) 1px, transparent 1px)",
-              backgroundSize: "100% 100%, 28px 28px, 28px 28px",
-            }}
-          />
-        )}
-
-        {isCreator && (
-          <div className="relative z-10 flex items-center gap-2 text-[0.72rem] text-[var(--main)] tracking-wide">
-            <Crown size={14} className="fill-current" />
-            <span>Creator &amp; Founder of typer.codes</span>
-          </div>
-        )}
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-5 min-w-0">
-            {/* Avatar with optional owner crop/upload trigger */}
             <div className="relative shrink-0 group">
               <div
-                className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg)] ${
-                  isCreator
-                    ? "ring-2 ring-[var(--main)] shadow-[0_0_24px_rgba(226,183,20,0.3)]"
-                    : "ring-2 ring-[var(--sub-alt)]"
+                className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg)] border ${
+                  isCreator ? "border-[var(--main)]" : "border-[var(--sub-alt)]"
                 }`}
               >
                 {avatarSrc ? (
                   <img
                     src={avatarSrc}
-                    alt={`${data.profile.username}'s avatar`}
+                    alt={`${data.profile.username} avatar`}
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <User size={30} className="text-[var(--sub)]" />
+                  <User size={28} strokeWidth={1.75} className="text-[var(--sub)]" />
                 )}
               </div>
 
@@ -310,61 +298,61 @@ export function ProfileView({ username }: { username: string }) {
                   type="button"
                   onClick={() => setAvatarOpen(true)}
                   aria-label="Upload profile picture"
-                  title="Upload & crop profile picture"
-                  className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 focus:opacity-100 flex flex-col items-center justify-center gap-0.5 text-[0.65rem] text-white transition-opacity cursor-pointer"
+                  title="Upload and crop avatar"
+                  className="absolute inset-0 rounded-full bg-black/65 opacity-0 group-hover:opacity-100 focus:opacity-100 flex flex-col items-center justify-center gap-1 text-[0.68rem] text-[var(--text)] transition-opacity cursor-pointer"
                 >
-                  <Camera size={16} />
+                  <Camera size={16} strokeWidth={1.75} />
                   <span>edit</span>
                 </button>
               )}
             </div>
 
-            <div className="flex flex-col gap-1.5 min-w-0">
+            <div className="flex flex-col gap-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-medium text-[var(--text)] truncate">
                   {data.profile.username}
                 </h1>
-                {isCreator && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--main)] text-[var(--bg)] text-[0.68rem] font-bold">
-                    <Crown size={11} className="fill-current" />
-                    creator
+
+                {isCreator ? (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--main)]">
+                    <Crown size={13} strokeWidth={1.75} />
+                    <span>creator</span>
                   </span>
-                )}
-                {data.profile.role === "admin" && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--main)]/15 text-[var(--main)] border border-[var(--main)]/35 text-[0.68rem]">
-                    <Shield size={11} />
-                    admin
+                ) : data.profile.role === "admin" ? (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--main)]">
+                    <Shield size={13} strokeWidth={1.75} />
+                    <span>admin</span>
                   </span>
-                )}
+                ) : null}
+
                 <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.68rem] font-medium border"
-                  style={{
-                    backgroundColor: tier.bg,
-                    color: tier.text,
-                    borderColor: tier.border,
-                  }}
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[0.7rem] border ${tierBadgeClass(
+                    tier.tone
+                  )}`}
                 >
-                  <Zap size={10} />
                   {tier.label}
                 </span>
+
                 {data.profile.customTag && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)] text-[0.68rem]">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[0.7rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
                     {data.profile.customTag}
                   </span>
                 )}
               </div>
 
               {data.profile.bio ? (
-                <p className="text-xs text-[var(--text)]/85 max-w-md">{data.profile.bio}</p>
+                <p className="text-xs text-[var(--text)]/85 max-w-md leading-relaxed">
+                  {data.profile.bio}
+                </p>
               ) : isCreator ? (
-                <p className="text-xs text-[var(--text)]/80 max-w-md">
-                  Building typer.codes — a minimal, zero-hardcoded typing platform for developers.
+                <p className="text-xs text-[var(--sub)] max-w-md leading-relaxed">
+                  founder of typer.codes
                 </p>
               ) : null}
 
               <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--sub)]">
                 <span className="flex items-center gap-1.5">
-                  <Calendar size={12} />
+                  <Calendar size={12} strokeWidth={1.75} />
                   joined {joined}
                 </span>
                 {data.profile.githubHandle && (
@@ -372,7 +360,7 @@ export function ProfileView({ username }: { username: string }) {
                     href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-[var(--main)] transition-colors"
+                    className="hover:text-[var(--text)] transition-colors"
                   >
                     github.com/{data.profile.githubHandle}
                   </a>
@@ -393,7 +381,7 @@ export function ProfileView({ username }: { username: string }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 text-sm shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-sm shrink-0">
             <div>
               <div className="text-[0.7rem] text-[var(--sub)]">tests</div>
               <div className="text-xl text-[var(--text)] tabular-nums">{data.stats.totalTests}</div>
@@ -419,40 +407,48 @@ export function ProfileView({ username }: { username: string }) {
           </div>
         </div>
 
-        {/* Typing Level Progress Bar */}
-        <div className="relative z-10 flex flex-col gap-1.5 pt-1">
-          <div className="flex items-center justify-between text-[0.7rem] text-[var(--sub)]">
+        {/* Typing rank progress bar — theme-native neutral + accent */}
+        <div className="flex flex-col gap-2 pt-2 border-t border-[var(--bg)]">
+          <div className="flex items-center justify-between text-[0.72rem] text-[var(--sub)]">
             <span>
-              typing rank:{" "}
-              <span style={{ color: tier.text }} className="font-medium">
+              rank:{" "}
+              <span className={tier.tone === "accent" ? "text-[var(--main)]" : tier.tone === "text" ? "text-[var(--text)]" : "text-[var(--sub)]"}>
                 {tier.label}
               </span>
+              {data.profile.levelOverride && (
+                <span className="ml-2 text-[0.68rem] text-[var(--sub)]">(assigned)</span>
+              )}
             </span>
             <span className="tabular-nums">
-              {tier.nextWpm
-                ? `${Math.round(data.stats.bestWpm)} / ${tier.nextWpm} wpm to next rank`
-                : "max rank reached"}
+              {tier.nextWpm && !data.profile.levelOverride
+                ? `${Math.round(data.stats.bestWpm)} / ${tier.nextWpm} wpm`
+                : tier.nextWpm
+                ? `min ${tier.minWpm} wpm tier`
+                : "max rank"}
             </span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
             <div
-              className="h-full rounded-full transition-[width] duration-500 ease-out"
-              style={{ width: `${nextTierPct}%`, backgroundColor: tier.text }}
+              className="h-full rounded-full transition-[width] duration-300 ease-out"
+              style={{
+                width: `${data.profile.levelOverride ? 100 : nextTierPct}%`,
+                backgroundColor: barColor,
+              }}
             />
           </div>
         </div>
 
         {/* Account self-service panel */}
         {isOwner && manageOpen && (
-          <div className="relative z-10 pt-5 border-t border-[var(--bg)] grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+          <div className="pt-5 border-t border-[var(--bg)] grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-2.5">
-              <div className="text-[var(--main)] font-medium">profile details</div>
+              <div className="text-[var(--text)] font-medium">profile details</div>
               <button
                 type="button"
                 onClick={() => setAvatarOpen(true)}
                 className="tc-mt-btn bg-[var(--bg)] text-xs py-2 justify-center"
               >
-                <Camera size={13} />
+                <Camera size={14} strokeWidth={1.75} />
                 <span>upload / crop avatar</span>
               </button>
               <input
@@ -476,7 +472,7 @@ export function ProfileView({ username }: { username: string }) {
             </form>
 
             <form onSubmit={handleChangePassword} className="flex flex-col gap-2.5">
-              <div className="text-[var(--main)] font-medium">change password</div>
+              <div className="text-[var(--text)] font-medium">change password</div>
               <input
                 type="password"
                 value={curPw}
@@ -514,7 +510,7 @@ export function ProfileView({ username }: { username: string }) {
               />
               <button
                 type="submit"
-                className="py-2 px-3 rounded-lg bg-[var(--error)]/20 text-[var(--error)] hover:bg-[var(--error)]/30 transition-colors cursor-pointer"
+                className="py-2 px-3 rounded-lg bg-[var(--bg)] text-[var(--error)] border border-[var(--error)]/30 hover:bg-[var(--error)] hover:text-white transition-colors cursor-pointer"
               >
                 delete my account
               </button>
@@ -533,55 +529,60 @@ export function ProfileView({ username }: { username: string }) {
         )}
       </div>
 
-      {/* Achievements */}
+      {/* Achievements — flat, monochrome neutrals + main accent for legendary/creator */}
       <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[var(--sub)]">
-            <Award size={14} className="text-[var(--main)]" />
+            <Award size={14} strokeWidth={1.75} />
             <span>achievements</span>
           </div>
-          <span className="text-[var(--text)] tabular-nums">
+          <span className="text-[var(--sub)] tabular-nums">
             {unlockedCount} / {achievements.length} unlocked
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {achievements.map((ach) => {
             const pct = Math.min(100, Math.round((ach.progress / Math.max(1, ach.target)) * 100));
-            const rarityColor =
-              ach.rarity === "legendary"
-                ? "#e2b714"
-                : ach.rarity === "epic"
-                ? "#c4b5fd"
-                : ach.rarity === "rare"
-                ? "#7dd3fc"
-                : "var(--text)";
+            const isAccent = ach.unlocked && (ach.id === "creator" || ach.rarity === "legendary");
 
             return (
               <div
                 key={ach.id}
                 className={`rounded-lg bg-[var(--bg)] p-3 flex items-start gap-3 border transition-opacity ${
                   ach.unlocked
-                    ? "border-[var(--sub-alt)] opacity-100"
+                    ? isAccent
+                      ? "border-[var(--main)]/40 opacity-100"
+                      : "border-[var(--sub-alt)] opacity-100"
                     : "border-transparent opacity-50"
                 }`}
               >
                 <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--bg-alt)]"
-                  style={{ color: ach.unlocked ? rarityColor : "var(--sub)" }}
+                  className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 bg-[var(--bg-alt)] ${
+                    !ach.unlocked
+                      ? "text-[var(--sub)]"
+                      : isAccent
+                      ? "text-[var(--main)]"
+                      : "text-[var(--text)]"
+                  }`}
                 >
                   <AchievementIcon kind={ach.icon} />
                 </div>
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="text-xs font-medium truncate"
-                      style={{ color: ach.unlocked ? rarityColor : "var(--sub)" }}
+                      className={`text-xs font-medium truncate ${
+                        !ach.unlocked
+                          ? "text-[var(--sub)]"
+                          : isAccent
+                          ? "text-[var(--main)]"
+                          : "text-[var(--text)]"
+                      }`}
                     >
                       {ach.title}
                     </span>
-                    <span className="text-[0.62rem] uppercase tracking-wider text-[var(--sub)] shrink-0">
-                      {ach.rarity}
+                    <span className="text-[0.65rem] text-[var(--sub)] shrink-0">
+                      {ach.source === "granted" ? "granted" : ach.rarity}
                     </span>
                   </div>
                   <p className="text-[0.68rem] text-[var(--sub)] leading-snug">
@@ -595,7 +596,7 @@ export function ProfileView({ username }: { username: string }) {
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-[0.62rem] text-[var(--sub)] tabular-nums">
+                      <span className="text-[0.64rem] text-[var(--sub)] tabular-nums">
                         {ach.progress}/{ach.target}
                       </span>
                     </div>
@@ -611,7 +612,7 @@ export function ProfileView({ username }: { username: string }) {
       <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-6">
         <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-[var(--sub)]">
-            <Flame size={13} className="text-[var(--main)]" />
+            <Flame size={14} strokeWidth={1.75} />
             <span>activity (last 12 weeks)</span>
           </div>
           <div className="grid grid-cols-12 gap-1.5">
@@ -622,7 +623,7 @@ export function ProfileView({ username }: { username: string }) {
                 <div
                   key={day.date}
                   title={`${day.date}: ${day.count} test${day.count === 1 ? "" : "s"}`}
-                  className="aspect-square rounded-sm transition-transform hover:scale-110"
+                  className="aspect-square rounded-sm transition-opacity hover:opacity-100"
                   style={{
                     backgroundColor: day.count === 0 ? "var(--sub)" : "var(--main)",
                     opacity,
@@ -635,11 +636,11 @@ export function ProfileView({ username }: { username: string }) {
 
         <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-[var(--sub)]">
-            <Trophy size={13} className="text-[var(--main)]" />
+            <Trophy size={14} strokeWidth={1.75} />
             <span>personal bests by language</span>
           </div>
           {data.personalBests.length === 0 ? (
-            <div className="text-xs text-[var(--sub)] py-4">no tests recorded yet.</div>
+            <div className="text-xs text-[var(--sub)] py-4">no tests recorded yet</div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5">
               {data.personalBests.slice(0, 6).map((pb) => (
@@ -665,18 +666,18 @@ export function ProfileView({ username }: { username: string }) {
       {/* Lifetime Syntax DNA */}
       {data.weakSymbols.length > 0 && (
         <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-          <div className="text-xs text-[var(--sub)]">lifetime syntax dna — symbols needing work</div>
+          <div className="text-xs text-[var(--sub)]">syntax dna — symbols needing practice</div>
           <div className="flex flex-wrap gap-2">
             {data.weakSymbols.map((s) => (
               <div
                 key={s.symbol}
-                className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-xs flex items-center gap-2.5"
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-xs flex items-center gap-2.5 tabular-nums"
               >
-                <span className="text-[var(--main)] font-semibold">{s.symbol}</span>
+                <span className="text-[var(--main)] font-medium">{s.symbol}</span>
                 <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--text)]"}>
                   {Math.round(s.accuracy)}%
                 </span>
-                <span className="text-[var(--sub)]">{s.attempts} hits</span>
+                <span className="text-[var(--sub)]">{s.attempts}</span>
                 <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
               </div>
             ))}
@@ -703,7 +704,7 @@ export function ProfileView({ username }: { username: string }) {
             {data.recentTests.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-[var(--sub)]">
-                  no runs saved yet.
+                  no runs saved yet
                 </td>
               </tr>
             ) : (

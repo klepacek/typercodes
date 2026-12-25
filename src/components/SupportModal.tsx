@@ -93,7 +93,7 @@ export function SupportModal() {
             ) : (
               <Share2 size={28} strokeWidth={2.1} />
             )}
-            <span>{copied ? "Copied!" : "Share Link"}</span>
+            <span>{copied ? "Copied" : "Share Link"}</span>
           </button>
 
           <a

@@ -13,7 +13,6 @@ import {
   Search,
   Settings,
   Shield,
-  Sparkles,
   User,
   Volume2,
 } from "lucide-react";
@@ -178,7 +177,7 @@ export function CommandPalette() {
         id: "open-highlight",
         label: "syntax highlighting...",
         hint: prefs.highlightMode,
-        icon: <Sparkles size={15} />,
+        icon: <Code2 size={15} />,
         action: () => {
           setView("highlight");
           setQuery("");
@@ -569,7 +568,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/65 backdrop-blur-[2px] ${
+      className={`fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/65 ${
         closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
       }`}
       onMouseDown={closePalette}

@@ -178,6 +178,9 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN custom_tag TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN level_override TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN granted_achievements_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE users ADD COLUMN revoked_achievements_json TEXT NOT NULL DEFAULT '[]'",
   ];
   for (const sql of statements) {
     try {

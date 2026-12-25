@@ -1,8 +1,22 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { hashPassword } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
-import { isCreatorUsername } from "@/lib/gamification";
-import { validateUsername } from "@/lib/moderation/contentFilter";
+import {
+  ALL_ACHIEVEMENT_DEFS,
+  getNextTierId,
+  isCreatorUsername,
+  isValidTierId,
+  parseIdList,
+  resolveTypingTier,
+} from "@/lib/gamification";
+import {
+  validateAvatarDataUrl,
+  validateBio,
+  validateUsername,
+} from "@/lib/moderation/contentFilter";
+
+const VALID_ACH_IDS = new Set(ALL_ACHIEVEMENT_DEFS.map((a) => a.id));
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
@@ -33,7 +47,9 @@ export async function GET(req: Request) {
 
   const rows = await db.all<Record<string, unknown>>(
     `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.custom_tag,
-            u.bio, u.avatar_url, u.github_handle, u.created_at, u.last_login_at,
+            u.bio, u.avatar_url, u.github_handle, u.level_override,
+            u.granted_achievements_json, u.revoked_achievements_json,
+            u.created_at, u.last_login_at,
             COUNT(DISTINCT r.id) as test_count,
             COALESCE(MAX(CASE WHEN r.is_flagged = 0 THEN r.wpm ELSE 0 END), 0) as best_wpm,
             (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) as active_sessions
@@ -58,6 +74,9 @@ export async function GET(req: Request) {
       bio: String(u.bio ?? ""),
       avatarUrl: String(u.avatar_url ?? ""),
       githubHandle: String(u.github_handle ?? ""),
+      levelOverride: String(u.level_override ?? ""),
+      grantedAchievements: parseIdList(u.granted_achievements_json),
+      revokedAchievements: parseIdList(u.revoked_achievements_json),
       testCount: Number(u.test_count ?? 0),
       bestWpm: Number(u.best_wpm ?? 0),
       activeSessions: Number(u.active_sessions ?? 0),
@@ -77,8 +96,20 @@ export async function PATCH(req: Request) {
     isBanned?: boolean;
     banReason?: string;
     customTag?: string;
+    bio?: string;
+    githubHandle?: string;
+    avatarUrl?: string;
     newUsername?: string;
-    action?: "kick_sessions" | "clear_profile" | "wipe_scores";
+    newPassword?: string;
+    levelOverride?: string;
+    achievementId?: string;
+    action?:
+      | "kick_sessions"
+      | "clear_profile"
+      | "wipe_scores"
+      | "grant_achievement"
+      | "revoke_achievement"
+      | "level_up";
   };
   try {
     body = (await req.json()) as typeof body;
@@ -87,16 +118,16 @@ export async function PATCH(req: Request) {
   }
 
   const targetId = body.id ?? "";
-  if (!targetId) return NextResponse.json({ error: "User id required." }, { status: 400 });
+  if (!targetId) return NextResponse.json({ error: "User id required" }, { status: 400 });
 
   const db = await getDb();
   const target = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [targetId]);
-  if (!target) return NextResponse.json({ error: "User not found." }, { status: 404 });
+  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const targetName = String(target.username);
   const isProtected = targetId === auth.user.id || isCreatorUsername(targetName);
 
-  // Instant moderation actions
+  // Instant moderation / progression actions
   if (body.action === "kick_sessions") {
     const res = await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
     await logAdminAction(auth.user.id, "user.kick_sessions", "user", targetId, {
@@ -123,12 +154,62 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, deleted: res.changes });
   }
 
+  if (body.action === "grant_achievement" || body.action === "revoke_achievement") {
+    const achId = typeof body.achievementId === "string" ? body.achievementId.trim() : "";
+    if (!VALID_ACH_IDS.has(achId)) {
+      return NextResponse.json({ error: "Unknown achievement id" }, { status: 400 });
+    }
+    const granted = new Set(parseIdList(target.granted_achievements_json));
+    const revoked = new Set(parseIdList(target.revoked_achievements_json));
+
+    if (body.action === "grant_achievement") {
+      granted.add(achId);
+      revoked.delete(achId);
+    } else {
+      revoked.add(achId);
+      granted.delete(achId);
+    }
+
+    const grantedArr = Array.from(granted);
+    const revokedArr = Array.from(revoked);
+    await db.run(
+      "UPDATE users SET granted_achievements_json = ?, revoked_achievements_json = ? WHERE id = ?",
+      [JSON.stringify(grantedArr), JSON.stringify(revokedArr), targetId]
+    );
+    await logAdminAction(auth.user.id, `user.${body.action}`, "user", targetId, {
+      username: targetName,
+      achievementId: achId,
+    });
+    return NextResponse.json({
+      ok: true,
+      grantedAchievements: grantedArr,
+      revokedAchievements: revokedArr,
+    });
+  }
+
+  if (body.action === "level_up") {
+    const bestRow = await db.first<{ best_wpm: number }>(
+      "SELECT COALESCE(MAX(wpm), 0) as best_wpm FROM test_results WHERE user_id = ? AND is_flagged = 0",
+      [targetId]
+    );
+    const bestWpm = Number(bestRow?.best_wpm ?? 0);
+    const current = resolveTypingTier(bestWpm, String(target.level_override ?? ""));
+    const nextId = getNextTierId(current.id) ?? current.id;
+    await db.run("UPDATE users SET level_override = ? WHERE id = ?", [nextId, targetId]);
+    await logAdminAction(auth.user.id, "user.level_up", "user", targetId, {
+      username: targetName,
+      from: current.id,
+      to: nextId,
+    });
+    return NextResponse.json({ ok: true, levelOverride: nextId });
+  }
+
   // Guard self / creator against destructive state edits
   if (isProtected && body.role === "user") {
-    return NextResponse.json({ error: "You cannot demote yourself or the creator account." }, { status: 400 });
+    return NextResponse.json({ error: "Cannot demote yourself or the creator account" }, { status: 400 });
   }
   if (isProtected && body.isBanned === true) {
-    return NextResponse.json({ error: "You cannot ban yourself or the creator account." }, { status: 400 });
+    return NextResponse.json({ error: "Cannot ban yourself or the creator account" }, { status: 400 });
   }
 
   const nextRole =
@@ -146,6 +227,42 @@ export async function PATCH(req: Request) {
       ? body.customTag.trim().slice(0, 24)
       : String(target.custom_tag ?? "");
 
+  let nextBio = String(target.bio ?? "");
+  if (typeof body.bio === "string") {
+    const bioTrimmed = body.bio.trim().slice(0, 220);
+    const bioCheck = validateBio(bioTrimmed);
+    if (!bioCheck.ok) {
+      return NextResponse.json({ error: bioCheck.error }, { status: 400 });
+    }
+    nextBio = bioTrimmed;
+  }
+
+  let nextGithub = String(target.github_handle ?? "");
+  if (typeof body.githubHandle === "string") {
+    const cleaned = body.githubHandle.trim().replace(/^@/, "").slice(0, 39);
+    if (cleaned && !/^[a-zA-Z0-9-]{1,39}$/.test(cleaned)) {
+      return NextResponse.json({ error: "Invalid GitHub username format" }, { status: 400 });
+    }
+    nextGithub = cleaned;
+  }
+
+  let nextAvatar = String(target.avatar_url ?? "");
+  if (typeof body.avatarUrl === "string") {
+    if (!validateAvatarDataUrl(body.avatarUrl)) {
+      return NextResponse.json({ error: "Invalid avatar image" }, { status: 400 });
+    }
+    nextAvatar = body.avatarUrl;
+  }
+
+  let nextLevelOverride = String(target.level_override ?? "");
+  if (typeof body.levelOverride === "string") {
+    const candidate = body.levelOverride.trim().toLowerCase();
+    if (candidate !== "" && !isValidTierId(candidate)) {
+      return NextResponse.json({ error: "Invalid typing rank override" }, { status: 400 });
+    }
+    nextLevelOverride = candidate;
+  }
+
   let nextUsername = targetName;
   if (typeof body.newUsername === "string" && body.newUsername.trim() && body.newUsername.trim() !== targetName) {
     const candidate = body.newUsername.trim();
@@ -158,15 +275,40 @@ export async function PATCH(req: Request) {
       [candidate, targetId]
     );
     if (conflict) {
-      return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
+      return NextResponse.json({ error: "That username is already taken" }, { status: 409 });
     }
     nextUsername = candidate;
   }
 
   await db.run(
-    "UPDATE users SET username = ?, role = ?, is_banned = ?, ban_reason = ?, custom_tag = ? WHERE id = ?",
-    [nextUsername, nextRole, nextBanned, nextBanReason, nextCustomTag, targetId]
+    `UPDATE users
+     SET username = ?, role = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
+         bio = ?, github_handle = ?, avatar_url = ?, level_override = ?
+     WHERE id = ?`,
+    [
+      nextUsername,
+      nextRole,
+      nextBanned,
+      nextBanReason,
+      nextCustomTag,
+      nextBio,
+      nextGithub,
+      nextAvatar,
+      nextLevelOverride,
+      targetId,
+    ]
   );
+
+  if (typeof body.newPassword === "string" && body.newPassword.length > 0) {
+    if (body.newPassword.length < 8 || body.newPassword.length > 128) {
+      return NextResponse.json({ error: "Temporary password must be at least 8 characters" }, { status: 400 });
+    }
+    await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [
+      await hashPassword(body.newPassword),
+      targetId,
+    ]);
+    await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
+  }
 
   if (nextBanned === 1) {
     await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
@@ -179,6 +321,8 @@ export async function PATCH(req: Request) {
     isBanned: Boolean(nextBanned),
     banReason: nextBanReason || undefined,
     customTag: nextCustomTag || undefined,
+    levelOverride: nextLevelOverride || undefined,
+    passwordReset: Boolean(body.newPassword),
   });
 
   return NextResponse.json({
@@ -190,6 +334,10 @@ export async function PATCH(req: Request) {
       isBanned: Boolean(nextBanned),
       banReason: nextBanReason,
       customTag: nextCustomTag,
+      bio: nextBio,
+      githubHandle: nextGithub,
+      avatarUrl: nextAvatar,
+      levelOverride: nextLevelOverride,
     },
   });
 }
@@ -201,19 +349,19 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const targetId = url.searchParams.get("id") || "";
   if (!targetId) {
-    return NextResponse.json({ error: "User id required." }, { status: 400 });
+    return NextResponse.json({ error: "User id required" }, { status: 400 });
   }
 
   const db = await getDb();
   const target = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [targetId]);
   if (!target) {
-    return NextResponse.json({ error: "User not found." }, { status: 404 });
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
   const targetName = String(target.username);
   if (targetId === auth.user.id || isCreatorUsername(targetName) || target.role === "admin") {
     return NextResponse.json(
-      { error: "Cannot delete your own account, an admin, or the creator." },
+      { error: "Cannot delete your own account, an admin, or the creator" },
       { status: 400 }
     );
   }

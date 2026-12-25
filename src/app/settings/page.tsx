@@ -26,7 +26,6 @@ import {
   RotateCw,
   Search,
   Shield,
-  Sparkles,
   Square,
   Star,
   Trash2,
@@ -602,7 +601,7 @@ function SettingsContent() {
         <SettingRow
           icon={<Gamepad2 size={13} />}
           title="funbox"
-          description="Special modes that alter code generation, visuals, or the behavior of the test. Give each one a try!"
+          description="Special modes that alter code generation, visuals, or the behavior of the test."
           stack
           visible={match("funbox", "caps", "crt", "earthquake", "nausea", "mirror", "weakspot", "nospace", "behavior")}
         >
@@ -696,7 +695,7 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
-          icon={<Sparkles size={13} />}
+          icon={<Code2 size={13} />}
           title="syntax highlighting"
           description="Choose whether syntax colors appear as you type, upfront, or pure monochrome."
           visible={match("syntax highlighting", "typed", "full", "mono", "input")}
@@ -1079,7 +1078,7 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
-          icon={<Sparkles size={13} />}
+          icon={<Palette size={13} />}
           title="flip test colors"
           description="By default typed text is brighter than untyped text. Enable to flip the contrast."
           visible={match("flip test colors", "contrast", "appearance")}
@@ -1126,8 +1125,8 @@ function SettingsContent() {
                   type="button"
                   onMouseEnter={() => applyThemeToDom(theme.id)}
                   onClick={() => updatePrefs({ theme: theme.id })}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-xs cursor-pointer transition-transform duration-125 hover:scale-[1.02] ${
-                    active ? "ring-2 ring-[var(--main)]" : ""
+                  className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-xs cursor-pointer transition-colors duration-125 ${
+                    active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
                   }`}
                   style={{ backgroundColor: theme.bgAlt, color: theme.text }}
                 >

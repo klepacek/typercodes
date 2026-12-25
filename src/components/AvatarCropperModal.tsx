@@ -11,13 +11,17 @@ const EXPORT_SIZE = 192;
 export function AvatarCropperModal({
   open,
   currentAvatarUrl,
+  title = "profile picture",
   onClose,
   onSaved,
+  onPersist,
 }: {
   open: boolean;
   currentAvatarUrl: string;
+  title?: string;
   onClose: () => void;
   onSaved: (nextAvatarUrl: string) => void;
+  onPersist?: (dataUrl: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const { setUser } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -133,6 +137,17 @@ export function AvatarCropperModal({
         dataUrl = outCanvas.toDataURL("image/jpeg", 0.58);
       }
 
+      if (onPersist) {
+        const result = await onPersist(dataUrl);
+        if (!result.ok) {
+          setError(result.error || "Could not save avatar");
+          return;
+        }
+        onSaved(dataUrl);
+        onClose();
+        return;
+      }
+
       const res = await fetch("/api/profile/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -140,7 +155,7 @@ export function AvatarCropperModal({
       });
       const data = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
       if (!res.ok || !data.user) {
-        setError(data.error || "Could not save avatar.");
+        setError(data.error || "Could not save avatar");
         return;
       }
       setUser(data.user);
@@ -157,6 +172,17 @@ export function AvatarCropperModal({
     setSaving(true);
     setError(null);
     try {
+      if (onPersist) {
+        const result = await onPersist("");
+        if (!result.ok) {
+          setError(result.error || "Could not remove avatar");
+          return;
+        }
+        onSaved("");
+        onClose();
+        return;
+      }
+
       const res = await fetch("/api/profile/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -164,7 +190,7 @@ export function AvatarCropperModal({
       });
       const data = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
       if (!res.ok || !data.user) {
-        setError(data.error || "Could not remove avatar.");
+        setError(data.error || "Could not remove avatar");
         return;
       }
       setUser(data.user);
@@ -177,18 +203,18 @@ export function AvatarCropperModal({
 
   return (
     <div
-      className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/70 backdrop-blur-[2px]"
+      className="tc-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center px-4 bg-black/70"
       onMouseDown={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Upload and crop avatar"
-        className="tc-modal-panel w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-2xl p-6 flex flex-col gap-5"
+        aria-label={title}
+        className="tc-modal-panel w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-5"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-medium text-[var(--text)]">profile picture</h2>
+          <h2 className="text-base font-medium text-[var(--text)]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -210,7 +236,7 @@ export function AvatarCropperModal({
           className="flex flex-col items-center gap-3"
         >
           <div
-            className={`relative rounded-full overflow-hidden border-2 border-[var(--main)]/60 select-none touch-none ${
+            className={`relative rounded-full overflow-hidden border border-[var(--sub-alt)] select-none touch-none ${
               imgLoaded ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             }`}
             style={{ width: VIEWPORT, height: VIEWPORT }}
