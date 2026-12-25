@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   const rawLang = url.searchParams.get("lang") || settings.defaultLanguage;
   const language = isValidLanguage(rawLang) ? rawLang : settings.defaultLanguage;
   const linesParam = Number(url.searchParams.get("lines") || 14);

@@ -8,20 +8,36 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "wrangler dev --config dist/server/wrangler.json",
+    "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json"
   },
   "dependencies": {
+    "@vinext/cloudflare": "^1.5.1",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react": "latest",
+    "react-dom": "latest"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "react-server-dom-webpack": "latest",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vinext": "^1.4.9",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261217.1": true,
+    "esbuild@0.28.2": true
   }
 }

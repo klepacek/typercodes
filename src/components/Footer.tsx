@@ -4,11 +4,14 @@ import Link from "next/link";
 import {
   Code2,
   Crown,
+  FileText,
   GitBranch,
   Info,
+  Lock,
   Palette,
   Settings,
   Shield,
+  ShieldCheck,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
@@ -69,6 +72,27 @@ export function Footer() {
             <Settings size={13} />
             <span>settings</span>
           </Link>
+          <Link
+            href="/terms"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <FileText size={13} />
+            <span>terms</span>
+          </Link>
+          <Link
+            href="/security"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <ShieldCheck size={13} />
+            <span>security</span>
+          </Link>
+          <Link
+            href="/privacy"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <Lock size={13} />
+            <span>privacy</span>
+          </Link>
           {user?.role === "admin" && (
             <Link
               href="/admin"
@@ -91,7 +115,7 @@ export function Footer() {
           </button>
           <span className="flex items-center gap-1.5">
             <GitBranch size={12} />
-            <span>v1.1.0</span>
+            <span>v1.2.0</span>
           </span>
         </div>
       </div>

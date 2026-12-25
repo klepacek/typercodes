@@ -1,42 +1,35 @@
 import { NextResponse } from "next/server";
-import { getDb, plain, plainAll } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 
 export async function GET(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") || "").trim();
-  const db = getDb();
+  const db = await getDb();
 
   const rows = q
-    ? plainAll<Record<string, unknown>>(
-        db
-          .prepare(
-            `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.created_at, u.last_login_at,
-                    COUNT(r.id) as test_count, MAX(r.wpm) as best_wpm
-             FROM users u
-             LEFT JOIN test_results r ON r.user_id = u.id AND r.is_flagged = 0
-             WHERE u.username LIKE ? OR u.email LIKE ?
-             GROUP BY u.id
-             ORDER BY u.created_at DESC
-             LIMIT 100`
-          )
-          .all(`%${q}%`, `%${q}%`)
+    ? await db.all<Record<string, unknown>>(
+        `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.created_at, u.last_login_at,
+                COUNT(r.id) as test_count, MAX(r.wpm) as best_wpm
+         FROM users u
+         LEFT JOIN test_results r ON r.user_id = u.id AND r.is_flagged = 0
+         WHERE u.username LIKE ? OR u.email LIKE ?
+         GROUP BY u.id
+         ORDER BY u.created_at DESC
+         LIMIT 100`,
+        [`%${q}%`, `%${q}%`]
       )
-    : plainAll<Record<string, unknown>>(
-        db
-          .prepare(
-            `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.created_at, u.last_login_at,
-                    COUNT(r.id) as test_count, MAX(r.wpm) as best_wpm
-             FROM users u
-             LEFT JOIN test_results r ON r.user_id = u.id AND r.is_flagged = 0
-             GROUP BY u.id
-             ORDER BY u.created_at DESC
-             LIMIT 100`
-          )
-          .all()
+    : await db.all<Record<string, unknown>>(
+        `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.created_at, u.last_login_at,
+                COUNT(r.id) as test_count, MAX(r.wpm) as best_wpm
+         FROM users u
+         LEFT JOIN test_results r ON r.user_id = u.id AND r.is_flagged = 0
+         GROUP BY u.id
+         ORDER BY u.created_at DESC
+         LIMIT 100`
       );
 
   return NextResponse.json({
@@ -55,7 +48,7 @@ export async function GET(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: { id?: string; role?: "user" | "admin"; isBanned?: boolean };
@@ -68,10 +61,8 @@ export async function PATCH(req: Request) {
   const targetId = body.id ?? "";
   if (!targetId) return NextResponse.json({ error: "User id required." }, { status: 400 });
 
-  const db = getDb();
-  const target = plain<Record<string, unknown>>(
-    db.prepare("SELECT * FROM users WHERE id = ?").get(targetId)
-  );
+  const db = await getDb();
+  const target = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [targetId]);
   if (!target) return NextResponse.json({ error: "User not found." }, { status: 404 });
 
   if (targetId === auth.user.id && body.role === "user") {
@@ -84,13 +75,13 @@ export async function PATCH(req: Request) {
   const nextRole = body.role === "admin" || body.role === "user" ? body.role : String(target.role);
   const nextBanned = typeof body.isBanned === "boolean" ? (body.isBanned ? 1 : 0) : Number(target.is_banned);
 
-  db.prepare("UPDATE users SET role = ?, is_banned = ? WHERE id = ?").run(nextRole, nextBanned, targetId);
+  await db.run("UPDATE users SET role = ?, is_banned = ? WHERE id = ?", [nextRole, nextBanned, targetId]);
 
   if (nextBanned === 1) {
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(targetId);
+    await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
   }
 
-  logAdminAction(auth.user.id, "user.update", "user", targetId, {
+  await logAdminAction(auth.user.id, "user.update", "user", targetId, {
     username: String(target.username),
     role: nextRole,
     isBanned: Boolean(nextBanned),

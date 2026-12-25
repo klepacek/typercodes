@@ -27,9 +27,26 @@ const lexendDeca = Lexend_Deca({
 });
 
 export const metadata: Metadata = {
-  title: "typer.codes — a minimal typing test for developers",
+  metadataBase: new URL(process.env.SITE_URL || "https://typer.codes"),
+  title: {
+    default: "typer.codes — a minimal typing test for developers",
+    template: "%s · typer.codes",
+  },
   description:
     "Practice typing real, procedurally generated and live GitHub code across 14 programming languages with Syntax DNA tracking.",
+  openGraph: {
+    title: "typer.codes — a minimal typing test for developers",
+    description:
+      "Minimal, zero-hardcoded typing practice across 14 programming languages with live GitHub snippets and Syntax DNA tracking.",
+    type: "website",
+    siteName: "typer.codes",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "typer.codes — typing test for developers",
+    description:
+      "Practice real procedural and open-source GitHub code across 14 programming languages.",
+  },
 };
 
 export const dynamic = "force-dynamic";
@@ -41,8 +58,8 @@ export default async function RootLayout({
 }) {
   const [user, settings, announcements] = await Promise.all([
     getCurrentUser(),
-    Promise.resolve(getSiteSettings()),
-    Promise.resolve(getActiveAnnouncements()),
+    getSiteSettings(),
+    getActiveAnnouncements(),
   ]);
 
   const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";

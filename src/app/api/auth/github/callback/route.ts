@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getDb, plain } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { generateToken, hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession } from "@/lib/auth/session";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
-  const baseUrl = process.env.APP_URL?.trim() || url.origin;
+  const baseUrl = process.env.SITE_URL?.trim() || process.env.APP_URL?.trim() || url.origin;
   const clientId = process.env.GITHUB_CLIENT_ID?.trim();
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
 
@@ -54,50 +54,47 @@ export async function GET(req: Request) {
       email = picked?.email?.toLowerCase() || `${profile.id}@users.noreply.github.com`;
     }
 
-    const db = getDb();
+    const db = await getDb();
     const providerUserId = String(profile.id);
-    const linked = plain<{ user_id: string }>(
-      db
-        .prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_user_id = ? LIMIT 1")
-        .get(providerUserId)
+    const linked = await db.first<{ user_id: string }>(
+      "SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_user_id = ? LIMIT 1",
+      [providerUserId]
     );
 
     let userId = linked?.user_id;
     if (!userId) {
-      const byEmail = plain<{ id: string }>(
-        db.prepare("SELECT id FROM users WHERE email = ? LIMIT 1").get(email)
-      );
+      const byEmail = await db.first<{ id: string }>("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
       if (byEmail) {
         userId = byEmail.id;
       } else {
         userId = newId();
         let candidate = profile.login.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 18) || "dev";
-        const exists = plain<{ id: string }>(
-          db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1").get(candidate)
-        );
+        const exists = await db.first<{ id: string }>("SELECT id FROM users WHERE username = ? LIMIT 1", [candidate]);
         if (exists) candidate = `${candidate.slice(0, 14)}_${Math.floor(Math.random() * 900 + 100)}`;
         const now = new Date().toISOString();
-        db.prepare(
+        await db.run(
           `INSERT INTO users (id, username, email, password_hash, role, bio, github_handle, preferences_json, created_at)
-           VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)`
-        ).run(
-          userId,
-          candidate,
-          email,
-          hashPassword(generateToken(24)),
-          (profile.bio || "").slice(0, 200),
-          profile.login,
-          JSON.stringify(DEFAULT_PREFERENCES),
-          now
+           VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)`,
+          [
+            userId,
+            candidate,
+            email,
+            await hashPassword(generateToken(24)),
+            (profile.bio || "").slice(0, 200),
+            profile.login,
+            JSON.stringify(DEFAULT_PREFERENCES),
+            now,
+          ]
         );
       }
-      db.prepare(
+      await db.run(
         `INSERT OR IGNORE INTO oauth_accounts (id, user_id, provider, provider_user_id, created_at)
-         VALUES (?, ?, 'github', ?, ?)`
-      ).run(newId(), userId, providerUserId, new Date().toISOString());
+         VALUES (?, ?, 'github', ?, ?)`,
+        [newId(), userId, providerUserId, new Date().toISOString()]
+      );
     }
 
-    const { token, expiresAt } = createSession(userId, true, req.headers.get("user-agent") ?? "");
+    const { token, expiresAt } = await createSession(userId, true, req.headers.get("user-agent") ?? "");
     const res = NextResponse.redirect(new URL("/", baseUrl));
     attachSessionCookie(res, token, expiresAt);
     res.cookies.set("tc_oauth_state", "", { path: "/", maxAge: 0 });

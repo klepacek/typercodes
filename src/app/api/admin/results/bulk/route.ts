@@ -3,12 +3,12 @@ import { getDb } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 
 export async function POST(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: { action?: "approve" | "delete"; ids?: string[] };
   try {
-    body = await req.json();
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
@@ -18,17 +18,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Provide valid action and non-empty ids array." }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const placeholders = ids.map(() => "?").join(",");
   if (body.action === "approve") {
-    const res = db
-      .prepare(`UPDATE test_results SET is_flagged = 0, flag_reason = NULL WHERE id IN (${placeholders})`)
-      .run(...ids);
-    logAdminAction(auth.user.id, "result.bulk_approve", "test_result", null, { count: res.changes });
+    const res = await db.run(
+      `UPDATE test_results SET is_flagged = 0, flag_reason = NULL WHERE id IN (${placeholders})`,
+      ids
+    );
+    await logAdminAction(auth.user.id, "result.bulk_approve", "test_result", null, { count: res.changes });
     return NextResponse.json({ ok: true, count: res.changes });
   }
 
-  const res = db.prepare(`DELETE FROM test_results WHERE id IN (${placeholders})`).run(...ids);
-  logAdminAction(auth.user.id, "result.bulk_delete", "test_result", null, { count: res.changes });
+  const res = await db.run(`DELETE FROM test_results WHERE id IN (${placeholders})`, ids);
+  await logAdminAction(auth.user.id, "result.bulk_delete", "test_result", null, { count: res.changes });
   return NextResponse.json({ ok: true, count: res.changes });
 }

@@ -122,8 +122,8 @@ function SettingsContent() {
   useEffect(() => {
     if (activeTab !== "security" || !user) return;
     fetch("/api/account?info=sessions", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { activeSessions?: number } | null) => {
+      .then((r) => (r.ok ? (r.json() as Promise<{ activeSessions?: number }>) : null))
+      .then((d) => {
         if (d?.activeSessions !== undefined) setActiveSessions(d.activeSessions);
       })
       .catch(() => undefined);

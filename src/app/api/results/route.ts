@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
-import { getDb, plainAll } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
-import { evaluateAntiCheat, mergeBigramDna, mergeSyntaxDna, round1 } from "@/lib/scoring";
-import type { BigramDnaEntry, CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
 const VALID_SOURCES = new Set<CodeSource>(["procedural", "github", "custom"]);
+
+function safeParseDna(raw: unknown): SyntaxDnaEntry[] {
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -16,13 +26,10 @@ export async function GET(req: Request) {
   }
   const url = new URL(req.url);
   const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 30)));
-  const db = getDb();
-  const rows = plainAll<Record<string, unknown>>(
-    db
-      .prepare(
-        `SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`
-      )
-      .all(user.id, limit)
+  const db = await getDb();
+  const rows = await db.all<Record<string, unknown>>(
+    "SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+    [user.id, limit]
   );
   return NextResponse.json({
     results: rows.map((r) => ({
@@ -49,16 +56,6 @@ export async function GET(req: Request) {
       createdAt: r.created_at,
     })),
   });
-}
-
-function safeParseDna(raw: unknown): SyntaxDnaEntry[] {
-  if (typeof raw !== "string") return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 }
 
 export async function POST(req: Request) {
@@ -94,7 +91,6 @@ export async function POST(req: Request) {
   const durationSec = round1(Math.max(0, Number(body.durationSec || 0)));
   const dailyDate = mode === "daily" ? new Date().toISOString().slice(0, 10) : null;
   const syntaxDna = Array.isArray(body.syntaxDna) ? mergeSyntaxDna(body.syntaxDna as SyntaxDnaEntry[]) : [];
-  const bigrams = Array.isArray(body.bigrams) ? mergeBigramDna(body.bigrams as BigramDnaEntry[]) : [];
 
   const user = await getCurrentUser();
   const check = evaluateAntiCheat({
@@ -113,48 +109,65 @@ export async function POST(req: Request) {
       saved: false,
       reason: "guest",
       isFlagged: check.isFlagged,
+      isNewPb: false,
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
+  let isNewPb = false;
+  if (!check.isFlagged) {
+    const prevBest = await db.first<{ best_wpm: number | null }>(
+      `SELECT MAX(wpm) as best_wpm
+       FROM test_results
+       WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND is_flagged = 0`,
+      [user.id, language, mode, subMode]
+    );
+    const prev = prevBest?.best_wpm !== null && prevBest?.best_wpm !== undefined ? Number(prevBest.best_wpm) : null;
+    isNewPb = prev === null || wpm > prev;
+  }
+
   const id = newId();
   const now = new Date().toISOString();
 
-  db.prepare(
+  await db.run(
     `INSERT INTO test_results
      (id, user_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm, accuracy, consistency,
       chars_correct, chars_incorrect, chars_extra, chars_missed, duration_sec, syntax_dna_json,
-      bigrams_json, is_flagged, flag_reason, daily_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    user.id,
-    language,
-    mode,
-    subMode,
-    source,
-    wpm,
-    rawWpm,
-    cpm,
-    accuracy,
-    consistency,
-    charsCorrect,
-    charsIncorrect,
-    charsExtra,
-    charsMissed,
-    durationSec,
-    JSON.stringify(syntaxDna),
-    JSON.stringify(bigrams),
-    check.isFlagged ? 1 : 0,
-    check.flagReason,
-    dailyDate,
-    now
+      is_flagged, flag_reason, daily_date, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      user.id,
+      language,
+      mode,
+      subMode,
+      source,
+      wpm,
+      rawWpm,
+      cpm,
+      accuracy,
+      consistency,
+      charsCorrect,
+      charsIncorrect,
+      charsExtra,
+      charsMissed,
+      durationSec,
+      JSON.stringify(syntaxDna),
+      check.isFlagged ? 1 : 0,
+      check.flagReason,
+      dailyDate,
+      now,
+    ]
   );
 
-  return NextResponse.json({
-    saved: true,
-    id,
-    isFlagged: check.isFlagged,
-    flagReason: check.flagReason,
-  }, { status: 201 });
+  return NextResponse.json(
+    {
+      saved: true,
+      id,
+      isFlagged: check.isFlagged,
+      flagReason: check.flagReason,
+      isNewPb,
+    },
+    { status: 201 }
+  );
 }

@@ -1,0 +1,55 @@
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<{ meta?: { changes?: number } }>;
+}
+
+export interface D1DatabaseLike {
+  prepare(query: string): D1PreparedStatementLike;
+}
+
+export interface RuntimeEnv {
+  DB?: D1DatabaseLike;
+  SESSION_SECRET?: string;
+  ADMIN_USERNAME?: string;
+  ADMIN_EMAIL?: string;
+  ADMIN_PASSWORD?: string;
+  GITHUB_TOKEN?: string;
+  DATABASE_PATH?: string;
+  SITE_URL?: string;
+}
+
+/**
+ * Resolves Cloudflare Workers runtime `env` (when running under workerd / vinext)
+ * and safely falls back to `process.env` under plain Node.js.
+ */
+export async function getRuntimeEnv(): Promise<RuntimeEnv> {
+  // Check if Cloudflare Workers binding module is available
+  try {
+    const modName = "cloudflare:workers";
+    const cf = (await import(/* @vite-ignore */ modName)) as { env?: RuntimeEnv };
+    if (cf && cf.env) {
+      return cf.env;
+    }
+  } catch {
+    // Plain Node.js runtime — fall back to process.env below
+  }
+
+  return {
+    DB: undefined,
+    SESSION_SECRET: process.env.SESSION_SECRET,
+    ADMIN_USERNAME: process.env.ADMIN_USERNAME,
+    ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN,
+    DATABASE_PATH: process.env.DATABASE_PATH,
+    SITE_URL: process.env.SITE_URL,
+  };
+}
+
+export async function getEnvVar(key: keyof Omit<RuntimeEnv, "DB">): Promise<string> {
+  const env = await getRuntimeEnv();
+  const val = env[key] ?? process.env[key];
+  return typeof val === "string" ? val.trim() : "";
+}

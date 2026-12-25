@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, plain, rowToPublicUser } from "@/lib/db";
+import { getDb, rowToPublicUser } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
@@ -33,11 +33,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email/username and password are required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const row = plain<Record<string, unknown>>(
-    db.prepare("SELECT * FROM users WHERE email = ? OR username = ? LIMIT 1").get(identifier, identifier)
+  const db = await getDb();
+  const row = await db.first<Record<string, unknown>>(
+    "SELECT * FROM users WHERE email = ? OR username = ? LIMIT 1",
+    [identifier, identifier]
   );
-  if (!row || !verifyPassword(password, String(row.password_hash ?? ""))) {
+  if (!row || !(await verifyPassword(password, String(row.password_hash ?? "")))) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
   if (row.is_banned) {
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
   }
 
   const user = rowToPublicUser(row);
-  const { token, expiresAt } = createSession(user.id, rememberMe, req.headers.get("user-agent") ?? "");
+  const { token, expiresAt } = await createSession(user.id, rememberMe, req.headers.get("user-agent") ?? "");
   const res = NextResponse.json({ user });
   attachSessionCookie(res, token, expiresAt);
   return res;

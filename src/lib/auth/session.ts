@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getDb, plain, rowToPublicUser } from "../db";
+import { getDb, rowToPublicUser } from "../db";
 import { generateToken, newId, sha256 } from "./crypto";
 import type { PublicUser } from "../types";
 
@@ -9,26 +9,25 @@ export const SESSION_COOKIE_NAME = "tc_session";
 const SHORT_TTL_MS = 1000 * 60 * 60 * 24 * 3; // 3 days
 const LONG_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
-export function createSession(
+export async function createSession(
   userId: string,
   rememberMe: boolean,
   userAgent: string
-): { token: string; expiresAt: Date } {
-  const db = getDb();
+): Promise<{ token: string; expiresAt: Date }> {
+  const db = await getDb();
   const token = generateToken(32);
-  const tokenHash = sha256(token);
+  const tokenHash = await sha256(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + (rememberMe ? LONG_TTL_MS : SHORT_TTL_MS));
 
-  db.prepare(
+  await db.run(
     `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(newId(), userId, tokenHash, expiresAt.toISOString(), now.toISOString(), userAgent.slice(0, 240));
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [newId(), userId, tokenHash, expiresAt.toISOString(), now.toISOString(), userAgent.slice(0, 240)]
+  );
 
-  db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").run(now.toISOString(), userId);
-
-  // Prune expired sessions opportunistically
-  db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now.toISOString());
+  await db.run("UPDATE users SET last_login_at = ? WHERE id = ?", [now.toISOString(), userId]);
+  await db.run("DELETE FROM sessions WHERE expires_at < ?", [now.toISOString()]);
 
   return { token, expiresAt };
 }
@@ -53,28 +52,27 @@ export function clearSessionCookie(res: NextResponse): void {
   });
 }
 
-export function destroySession(token: string | undefined): void {
+export async function destroySession(token: string | undefined): Promise<void> {
   if (!token) return;
-  const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+  const db = await getDb();
+  const tokenHash = await sha256(token);
+  await db.run("DELETE FROM sessions WHERE token_hash = ?", [tokenHash]);
 }
 
-export function getUserBySessionToken(token: string | undefined): PublicUser | null {
+export async function getUserBySessionToken(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  const row = plain<Record<string, unknown>>(
-    db
-      .prepare(
-        `SELECT u.*
-         FROM sessions s
-         JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = ?
-           AND s.expires_at > ?
-           AND u.is_banned = 0
-         LIMIT 1`
-      )
-      .get(sha256(token), now)
+  const tokenHash = await sha256(token);
+  const row = await db.first<Record<string, unknown>>(
+    `SELECT u.*
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ?
+       AND s.expires_at > ?
+       AND u.is_banned = 0
+     LIMIT 1`,
+    [tokenHash, now]
   );
   if (!row) return null;
   return rowToPublicUser(row);
@@ -105,7 +103,7 @@ export function verifyCsrfOrigin(req: Request): boolean {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   const origin = req.headers.get("origin");
-  if (!origin) return true; // Non-browser clients / same-origin curl without Origin
+  if (!origin) return true;
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (!host) return false;
   try {
@@ -116,24 +114,26 @@ export function verifyCsrfOrigin(req: Request): boolean {
   }
 }
 
-export function requireUser(req: Request):
+export async function requireUser(req: Request): Promise<
   | { user: PublicUser; error?: never }
-  | { user?: never; error: NextResponse } {
+  | { user?: never; error: NextResponse }
+> {
   if (!verifyCsrfOrigin(req)) {
     return { error: NextResponse.json({ error: "Invalid request origin" }, { status: 403 }) };
   }
   const token = extractTokenFromRequest(req);
-  const user = getUserBySessionToken(token);
+  const user = await getUserBySessionToken(token);
   if (!user) {
     return { error: NextResponse.json({ error: "Authentication required" }, { status: 401 }) };
   }
   return { user };
 }
 
-export function requireAdmin(req: Request):
+export async function requireAdmin(req: Request): Promise<
   | { user: PublicUser; error?: never }
-  | { user?: never; error: NextResponse } {
-  const result = requireUser(req);
+  | { user?: never; error: NextResponse }
+> {
+  const result = await requireUser(req);
   if (result.error) return result;
   if (result.user.role !== "admin") {
     return { error: NextResponse.json({ error: "Admin access required" }, { status: 403 }) };
@@ -141,16 +141,17 @@ export function requireAdmin(req: Request):
   return { user: result.user };
 }
 
-export function logAdminAction(
+export async function logAdminAction(
   adminId: string,
   action: string,
   targetType: string,
   targetId: string | null,
   details: Record<string, unknown> = {}
-): void {
-  const db = getDb();
-  db.prepare(
+): Promise<void> {
+  const db = await getDb();
+  await db.run(
     `INSERT INTO admin_audit_logs (id, admin_id, action, target_type, target_id, details_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(newId(), adminId, action, targetType, targetId, JSON.stringify(details), new Date().toISOString());
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [newId(), adminId, action, targetType, targetId, JSON.stringify(details), new Date().toISOString()]
+  );
 }

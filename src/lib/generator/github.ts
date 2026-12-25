@@ -1,5 +1,6 @@
-import { getDb, getSiteSettings, plain, plainAll, rowToGithubSource } from "../db";
+import { getDb, getSiteSettings, rowToGithubSource } from "../db";
 import { newId } from "../auth/crypto";
+import { getEnvVar } from "../env";
 import { LANGUAGE_MAP } from "../languages";
 import type { GithubSourceDTO, LanguageId, SnippetResponse } from "../types";
 import { generateProceduralSnippet } from "./index";
@@ -7,12 +8,12 @@ import { generateProceduralSnippet } from "./index";
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 const ALLOWED_HOSTS = new Set(["github.com", "raw.githubusercontent.com", "api.github.com"]);
 
-function githubHeaders(): Record<string, string> {
+async function githubHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     "User-Agent": "typer.codes/1.0",
     Accept: "application/vnd.github+json",
   };
-  const token = process.env.GITHUB_TOKEN?.trim();
+  const token = await getEnvVar("GITHUB_TOKEN");
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -154,7 +155,7 @@ export async function fetchFromSource(
   )}?recursive=1`;
 
   const treeRes = await fetch(treeUrl, {
-    headers: githubHeaders(),
+    headers: await githubHeaders(),
     signal: AbortSignal.timeout(8000),
   });
   if (!treeRes.ok) return null;
@@ -220,7 +221,7 @@ export async function fetchGithubSnippet(params: {
     try {
       if (parsed.kind === "repo") {
         const metaRes = await fetch(`https://api.github.com/repos/${parsed.repo}`, {
-          headers: githubHeaders(),
+          headers: await githubHeaders(),
           signal: AbortSignal.timeout(8000),
         });
         const metaData = metaRes.ok
@@ -306,7 +307,7 @@ export async function fetchGithubSnippet(params: {
     }
   }
 
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   if (!settings.githubFetcherEnabled) {
     return {
       ...generateProceduralSnippet({ language: params.language, targetLines }),
@@ -317,29 +318,24 @@ export async function fetchGithubSnippet(params: {
     };
   }
 
-  const db = getDb();
-  const sourceRows = plainAll<Record<string, unknown>>(
-    db
-      .prepare("SELECT * FROM github_sources WHERE language = ? AND is_active = 1")
-      .all(params.language)
+  const db = await getDb();
+  const sourceRows = await db.all<Record<string, unknown>>(
+    "SELECT * FROM github_sources WHERE language = ? AND is_active = 1",
+    [params.language]
   );
   const sources = sourceRows.map(rowToGithubSource);
 
-  // Check fresh cache occasionally to avoid hammering GitHub API while still staying varied
   const freshCutoff = new Date(Date.now() - CACHE_TTL_MS).toISOString();
-  const cachedRows = plainAll<{
+  const cachedRows = await db.all<{
     id: string;
     repo: string;
     file_path: string;
     content: string;
   }>(
-    db
-      .prepare(
-        `SELECT id, repo, file_path, content FROM snippet_cache
-         WHERE language = ? AND fetched_at >= ?
-         ORDER BY RANDOM() LIMIT 1`
-      )
-      .all(params.language, freshCutoff)
+    `SELECT id, repo, file_path, content FROM snippet_cache
+     WHERE language = ? AND fetched_at >= ?
+     ORDER BY RANDOM() LIMIT 1`,
+    [params.language, freshCutoff]
   );
 
   const shouldTryLive = sources.length > 0 && (cachedRows.length === 0 || Math.random() < 0.45);
@@ -351,11 +347,12 @@ export async function fetchGithubSnippet(params: {
         const fetched = await fetchFromSource(source, targetLines);
         if (fetched) {
           const now = new Date().toISOString();
-          db.prepare(
+          await db.run(
             `INSERT INTO snippet_cache (id, language, repo, file_path, sha, content, fetched_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
-          ).run(newId(), params.language, source.repo, fetched.filePath, fetched.sha, fetched.code, now);
-          db.prepare("UPDATE github_sources SET last_fetched_at = ? WHERE id = ?").run(now, source.id);
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [newId(), params.language, source.repo, fetched.filePath, fetched.sha, fetched.code, now]
+          );
+          await db.run("UPDATE github_sources SET last_fetched_at = ? WHERE id = ?", [now, source.id]);
 
           return {
             code: fetched.code,
@@ -390,14 +387,10 @@ export async function fetchGithubSnippet(params: {
     };
   }
 
-  // Fallback to any older cached snippet before procedural
-  const staleHit = plain<{ repo: string; file_path: string; content: string }>(
-    db
-      .prepare(
-        `SELECT repo, file_path, content FROM snippet_cache
-         WHERE language = ? ORDER BY RANDOM() LIMIT 1`
-      )
-      .get(params.language)
+  const staleHit = await db.first<{ repo: string; file_path: string; content: string }>(
+    `SELECT repo, file_path, content FROM snippet_cache
+     WHERE language = ? ORDER BY RANDOM() LIMIT 1`,
+    [params.language]
   );
   if (staleHit) {
     return {

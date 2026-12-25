@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, getSiteSettings, plain, rowToPublicUser } from "@/lib/db";
+import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
 import { hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   if (!settings.registrationOpen) {
     return NextResponse.json(
       { error: "New registrations are currently closed." },
@@ -54,9 +54,10 @@ export async function POST(req: Request) {
     );
   }
 
-  const db = getDb();
-  const existing = plain<{ id: string }>(
-    db.prepare("SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1").get(username, email)
+  const db = await getDb();
+  const existing = await db.first<{ id: string }>(
+    "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1",
+    [username, email]
   );
   if (existing) {
     return NextResponse.json(
@@ -67,15 +68,17 @@ export async function POST(req: Request) {
 
   const id = newId();
   const now = new Date().toISOString();
-  db.prepare(
+  const passwordHash = await hashPassword(password);
+  await db.run(
     `INSERT INTO users (id, username, email, password_hash, role, preferences_json, created_at)
-     VALUES (?, ?, ?, ?, 'user', ?, ?)`
-  ).run(id, username, email, hashPassword(password), JSON.stringify(DEFAULT_PREFERENCES), now);
+     VALUES (?, ?, ?, ?, 'user', ?, ?)`,
+    [id, username, email, passwordHash, JSON.stringify(DEFAULT_PREFERENCES), now]
+  );
 
-  const row = plain<Record<string, unknown>>(db.prepare("SELECT * FROM users WHERE id = ?").get(id));
+  const row = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [id]);
   const user = rowToPublicUser(row!);
 
-  const { token, expiresAt } = createSession(id, true, req.headers.get("user-agent") ?? "");
+  const { token, expiresAt } = await createSession(id, true, req.headers.get("user-agent") ?? "");
   const res = NextResponse.json({ user }, { status: 201 });
   attachSessionCookie(res, token, expiresAt);
   return res;

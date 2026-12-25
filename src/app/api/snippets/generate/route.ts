@@ -5,7 +5,7 @@ import { getSiteSettings } from "@/lib/db";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   const rawLang = url.searchParams.get("lang") || settings.defaultLanguage;
   const language = isValidLanguage(rawLang) ? rawLang : settings.defaultLanguage;
 

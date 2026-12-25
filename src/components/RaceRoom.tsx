@@ -109,8 +109,8 @@ export function RaceRoom({ code }: { code: string }) {
     };
     const poll = window.setInterval(() => {
       fetch(`/api/race/${encodeURIComponent(code)}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { room?: RaceRoomDTO } | null) => {
+        .then((r) => (r.ok ? (r.json() as Promise<{ room?: RaceRoomDTO }>) : null))
+        .then((d) => {
           if (d?.room && !closed) setRoom(d.room);
         })
         .catch(() => undefined);

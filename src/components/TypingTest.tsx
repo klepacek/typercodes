@@ -201,6 +201,10 @@ export function TypingTest() {
   const [customCodeDraft, setCustomCodeDraft] = useState("");
   const [customUrlDraft, setCustomUrlDraft] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
+  const [customAmountOpen, setCustomAmountOpen] = useState(false);
+  const [customAmountDraft, setCustomAmountDraft] = useState("45");
+  const [overrideTimeSec, setOverrideTimeSec] = useState<number | null>(null);
+  const [overrideLines, setOverrideLines] = useState<number | null>(null);
 
   // Refs for DOM-measured GPU caret & high-frequency stats
   const inputRef = useRef<HTMLInputElement>(null);
@@ -240,16 +244,18 @@ export function TypingTest() {
     else charRefs.current.delete(idx);
   }, []);
 
+  const activeTimeLimit = overrideTimeSec ?? prefs.timeSubMode;
+
   const targetLinesForMode = useMemo(() => {
-    if (prefs.mode === "lines") return prefs.linesSubMode;
+    if (prefs.mode === "lines") return overrideLines ?? prefs.linesSubMode;
     if (prefs.mode === "snippet") {
       return prefs.snippetSubMode === "short" ? 8 : prefs.snippetSubMode === "long" ? 26 : 15;
     }
-    if (prefs.mode === "time") return prefs.timeSubMode >= 60 ? 28 : 18;
+    if (prefs.mode === "time") return activeTimeLimit >= 60 ? 28 : 18;
     if (prefs.mode === "github") return 14;
     if (prefs.mode === "daily") return 16;
     return 14;
-  }, [prefs.mode, prefs.linesSubMode, prefs.snippetSubMode, prefs.timeSubMode]);
+  }, [prefs.mode, prefs.linesSubMode, prefs.snippetSubMode, activeTimeLimit, overrideLines]);
 
   const markKeying = useCallback(() => {
     setIsKeying(true);
@@ -511,9 +517,9 @@ export function TypingTest() {
 
       const subMode =
         prefs.mode === "time"
-          ? `${prefs.timeSubMode}`
+          ? `${activeTimeLimit}`
           : prefs.mode === "lines"
-          ? `${prefs.linesSubMode}`
+          ? `${overrideLines ?? prefs.linesSubMode}`
           : prefs.mode === "snippet"
           ? prefs.snippetSubMode
           : prefs.mode;
@@ -523,6 +529,24 @@ export function TypingTest() {
 
       const syntaxDna = Array.from(dnaMapRef.current.values());
       const bigrams = Array.from(bigramMapRef.current.values());
+
+      // Local guest PB tracking
+      let localNewPb = false;
+      if (prefs.mode !== "zen") {
+        try {
+          const key = "typercodes:pbs";
+          const map = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, number>;
+          const pbKey = `${prefs.language}:${prefs.mode}:${subMode}`;
+          const prev = map[pbKey];
+          if (prev === undefined || wpm > prev) {
+            localNewPb = true;
+            map[pbKey] = wpm;
+            localStorage.setItem(key, JSON.stringify(map));
+          }
+        } catch {
+          // ignore
+        }
+      }
 
       const payload: CompletedTestStats = {
         language: prefs.language,
@@ -543,6 +567,9 @@ export function TypingTest() {
         timeline,
         syntaxDna,
         bigrams,
+        targetCode: code,
+        typedCode: finalTyped,
+        isNewPb: !user ? localNewPb : false,
       };
 
       setCompletedStats(payload);
@@ -559,6 +586,7 @@ export function TypingTest() {
               saved?: boolean;
               isFlagged?: boolean;
               flagReason?: string | null;
+              isNewPb?: boolean;
             };
             setCompletedStats((prev) =>
               prev
@@ -567,6 +595,7 @@ export function TypingTest() {
                     saved: savedData.saved,
                     isFlagged: savedData.isFlagged,
                     flagReason: savedData.flagReason,
+                    isNewPb: savedData.saved ? Boolean(savedData.isNewPb) : prev.isNewPb,
                   }
                 : prev
             );
@@ -576,7 +605,7 @@ export function TypingTest() {
         }
       }
     },
-    [code, computeCharStats, finished, meta.repo, meta.source, prefs, setTypingActive, startedAt]
+    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.source, overrideLines, prefs, setTypingActive, startedAt, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
@@ -596,13 +625,13 @@ export function TypingTest() {
       });
       errorsInCurrentSecRef.current = 0;
 
-      if (prefs.mode === "time" && wholeSec >= prefs.timeSubMode) {
+      if (prefs.mode === "time" && wholeSec >= activeTimeLimit) {
         window.clearInterval(id);
-        void finishTest(typedRef.current, prefs.timeSubMode);
+        void finishTest(typedRef.current, activeTimeLimit);
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [code, computeCharStats, finishTest, finished, prefs.mode, prefs.timeSubMode, startedAt]);
+  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, prefs.mode, startedAt]);
 
   // In time mode, seamlessly append another snippet when nearing the end
   useEffect(() => {
@@ -622,8 +651,8 @@ export function TypingTest() {
         symbols: prefs.symbolBoost ? "1" : "0",
       });
       void fetch(`/api/snippets/generate?${params.toString()}`, { cache: "no-store" })
-        .then((r) => r.json())
-        .then((data: SnippetResponse) => {
+        .then((r) => r.json() as Promise<SnippetResponse>)
+        .then((data) => {
           if (data.code) {
             setCode((prev) => `${prev}\n\n${data.code}`);
           }
@@ -642,8 +671,8 @@ export function TypingTest() {
       return;
     }
     fetch(`/api/profile/${encodeURIComponent(user.username)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { personalBests?: Array<{ language: string; wpm: number }> } | null) => {
+      .then((r) => (r.ok ? (r.json() as Promise<{ personalBests?: Array<{ language: string; wpm: number }> }>) : null))
+      .then((data) => {
         const match = data?.personalBests?.find((pb) => pb.language === prefs.language);
         setPbWpm(match && match.wpm > 0 ? match.wpm : 75);
       })
@@ -936,7 +965,7 @@ export function TypingTest() {
     setScrollOffset(Math.min(maxScroll, desiredTop));
   }, [typed.length, code, finished, prefs.fontSize, prefs.lineNumbers]);
 
-  const timeLeft = Math.max(0, prefs.timeSubMode - elapsedWholeSec);
+  const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
   const totalLinesNum = Math.max(1, parsedLines.length);
 
@@ -1084,9 +1113,14 @@ export function TypingTest() {
                 <button
                   key={sec}
                   type="button"
-                  onClick={() => updatePrefs({ timeSubMode: sec })}
+                  onClick={() => {
+                    setOverrideTimeSec(null);
+                    updatePrefs({ timeSubMode: sec });
+                  }}
                   className={`cursor-pointer transition-colors duration-150 ${
-                    prefs.timeSubMode === sec ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                    !overrideTimeSec && prefs.timeSubMode === sec
+                      ? "text-[var(--main)]"
+                      : "text-[var(--sub)] hover:text-[var(--text)]"
                   }`}
                 >
                   {sec}
@@ -1097,9 +1131,14 @@ export function TypingTest() {
                 <button
                   key={n}
                   type="button"
-                  onClick={() => updatePrefs({ linesSubMode: n })}
+                  onClick={() => {
+                    setOverrideLines(null);
+                    updatePrefs({ linesSubMode: n });
+                  }}
                   className={`cursor-pointer transition-colors duration-150 ${
-                    prefs.linesSubMode === n ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                    !overrideLines && prefs.linesSubMode === n
+                      ? "text-[var(--main)]"
+                      : "text-[var(--sub)] hover:text-[var(--text)]"
                   }`}
                 >
                   {n}
@@ -1130,12 +1169,23 @@ export function TypingTest() {
               <button
                 type="button"
                 onClick={() => {
-                  updatePrefs({ mode: "custom" });
-                  setCustomModalOpen(true);
+                  if (prefs.mode === "time" || prefs.mode === "lines") {
+                    setCustomAmountDraft(
+                      String(prefs.mode === "time" ? activeTimeLimit : (overrideLines ?? prefs.linesSubMode))
+                    );
+                    setCustomAmountOpen(true);
+                  } else {
+                    updatePrefs({ mode: "custom" });
+                    setCustomModalOpen(true);
+                  }
                 }}
-                title="custom code / github url"
-                aria-label="custom code"
-                className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors duration-150"
+                title={prefs.mode === "time" ? "custom duration" : prefs.mode === "lines" ? "custom line count" : "custom code"}
+                aria-label="custom option"
+                className={`cursor-pointer transition-colors duration-150 ${
+                  (prefs.mode === "time" && overrideTimeSec) || (prefs.mode === "lines" && overrideLines)
+                    ? "text-[var(--main)]"
+                    : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
               >
                 <Wrench size={13} strokeWidth={2.2} />
               </button>
@@ -1405,6 +1455,60 @@ export function TypingTest() {
 
       {/* Balanced bottom spacer so the code block sits centered like the screenshot */}
       <div className="h-[24px] shrink-0" />
+
+      {/* Custom Duration / Lines Modal */}
+      {customAmountOpen && (
+        <div
+          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 backdrop-blur-[2px]"
+          onMouseDown={() => setCustomAmountOpen(false)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const val = Math.floor(Number(customAmountDraft));
+              if (prefs.mode === "time") {
+                const clamped = Math.max(5, Math.min(600, Number.isFinite(val) ? val : 30));
+                setOverrideTimeSec(clamped);
+              } else {
+                const clamped = Math.max(4, Math.min(60, Number.isFinite(val) ? val : 12));
+                setOverrideLines(clamped);
+                void fetchSnippet();
+              }
+              setCustomAmountOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={prefs.mode === "time" ? "Custom duration" : "Custom line count"}
+            className="tc-modal-panel w-full max-w-xs rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-4"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="text-sm font-medium text-[var(--text)]">
+              {prefs.mode === "time" ? "custom test duration (seconds)" : "custom line count"}
+            </div>
+            <input
+              type="number"
+              min={prefs.mode === "time" ? 5 : 4}
+              max={prefs.mode === "time" ? 600 : 60}
+              value={customAmountDraft}
+              onChange={(e) => setCustomAmountDraft(e.target.value)}
+              autoFocus
+              className="tc-input text-sm"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCustomAmountOpen(false)}
+                className="tc-btn-subtle text-xs py-2"
+              >
+                cancel
+              </button>
+              <button type="submit" className="tc-btn-primary text-xs py-2">
+                apply
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Custom Code / GitHub URL Modal */}
       {customModalOpen && (

@@ -2,10 +2,14 @@ node_modules/
 .next/
 out/
 build/
+dist/
 data/
+.wrangler/
 .env
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
 .DS_Store
 *.db
 *.db-shm
@@ -13,3 +17,4 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 npm-debug.log*
+.vinext/

@@ -5,13 +5,13 @@ import { isValidLanguage } from "@/lib/languages";
 import type { SiteSettingsDTO } from "@/lib/types";
 
 export async function GET(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
-  return NextResponse.json({ settings: getSiteSettings() });
+  return NextResponse.json({ settings: await getSiteSettings() });
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: Partial<SiteSettingsDTO>;
@@ -21,7 +21,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const current = getSiteSettings();
+  const current = await getSiteSettings();
   const enabledLanguages = Array.isArray(body.enabledLanguages)
     ? body.enabledLanguages.filter((l) => isValidLanguage(l))
     : current.enabledLanguages;
@@ -56,15 +56,16 @@ export async function PATCH(req: Request) {
     },
   };
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO site_settings (key, value_json, updated_at, updated_by)
      VALUES ('config', ?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
-  ).run(JSON.stringify(next), now, auth.user.id);
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    [JSON.stringify(next), now, auth.user.id]
+  );
 
-  logAdminAction(auth.user.id, "settings.update", "site_settings", "config", {
+  await logAdminAction(auth.user.id, "settings.update", "site_settings", "config", {
     maintenanceMode: next.maintenanceMode,
     registrationOpen: next.registrationOpen,
     bannerEnabled: next.bannerEnabled,

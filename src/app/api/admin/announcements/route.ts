@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, plain, plainAll, rowToAnnouncement } from "@/lib/db";
+import { getDb, rowToAnnouncement } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import type { AnnouncementPlacement, AnnouncementVariant } from "@/lib/types";
@@ -22,18 +22,18 @@ function cleanLinkUrl(raw: unknown): string | null {
 }
 
 export async function GET(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
-  const db = getDb();
-  const rows = plainAll<Record<string, unknown>>(
-    db.prepare("SELECT * FROM announcements ORDER BY priority DESC, created_at DESC").all()
+  const db = await getDb();
+  const rows = await db.all<Record<string, unknown>>(
+    "SELECT * FROM announcements ORDER BY priority DESC, created_at DESC"
   );
   return NextResponse.json({ announcements: rows.map(rowToAnnouncement) });
 }
 
 export async function POST(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: Record<string, unknown>;
@@ -65,22 +65,21 @@ export async function POST(req: Request) {
 
   const id = newId();
   const now = new Date().toISOString();
-  const db = getDb();
-  db.prepare(
+  const db = await getDb();
+  await db.run(
     `INSERT INTO announcements
      (id, title, message, link_text, link_url, placement, variant, is_active, dismissible, priority, starts_at, ends_at, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id, title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, auth.user.id, now, now
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, auth.user.id, now, now]
   );
 
-  logAdminAction(auth.user.id, "announcement.create", "announcement", id, { title, placement, variant });
-  const row = plain<Record<string, unknown>>(db.prepare("SELECT * FROM announcements WHERE id = ?").get(id));
+  await logAdminAction(auth.user.id, "announcement.create", "announcement", id, { title, placement, variant });
+  const row = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   return NextResponse.json({ announcement: rowToAnnouncement(row!) }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: Record<string, unknown>;
@@ -93,10 +92,8 @@ export async function PATCH(req: Request) {
   const id = typeof body.id === "string" ? body.id : "";
   if (!id) return NextResponse.json({ error: "Announcement id is required." }, { status: 400 });
 
-  const db = getDb();
-  const existing = plain<Record<string, unknown>>(
-    db.prepare("SELECT * FROM announcements WHERE id = ?").get(id)
-  );
+  const db = await getDb();
+  const existing = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   if (!existing) return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
 
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : String(existing.title);
@@ -124,30 +121,31 @@ export async function PATCH(req: Request) {
   const endsAt = body.endsAt === null ? null : typeof body.endsAt === "string" ? (body.endsAt.trim() || null) : (existing.ends_at as string | null);
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `UPDATE announcements
      SET title = ?, message = ?, link_text = ?, link_url = ?, placement = ?, variant = ?,
          is_active = ?, dismissible = ?, priority = ?, starts_at = ?, ends_at = ?, updated_at = ?
-     WHERE id = ?`
-  ).run(title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, now, id);
+     WHERE id = ?`,
+    [title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, now, id]
+  );
 
-  logAdminAction(auth.user.id, "announcement.update", "announcement", id, { title, isActive: Boolean(isActive) });
-  const row = plain<Record<string, unknown>>(db.prepare("SELECT * FROM announcements WHERE id = ?").get(id));
+  await logAdminAction(auth.user.id, "announcement.update", "announcement", id, { title, isActive: Boolean(isActive) });
+  const row = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   return NextResponse.json({ announcement: rowToAnnouncement(row!) });
 }
 
 export async function DELETE(req: Request) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   const url = new URL(req.url);
   const id = url.searchParams.get("id") || "";
   if (!id) return NextResponse.json({ error: "Announcement id is required." }, { status: 400 });
 
-  const db = getDb();
-  const res = db.prepare("DELETE FROM announcements WHERE id = ?").run(id);
+  const db = await getDb();
+  const res = await db.run("DELETE FROM announcements WHERE id = ?", [id]);
   if (res.changes === 0) return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
 
-  logAdminAction(auth.user.id, "announcement.delete", "announcement", id, {});
+  await logAdminAction(auth.user.id, "announcement.delete", "announcement", id, {});
   return NextResponse.json({ ok: true });
 }

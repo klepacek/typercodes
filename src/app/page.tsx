@@ -5,7 +5,7 @@ import { Wrench } from "lucide-react";
 
 export default async function HomePage() {
   const [settings, user] = await Promise.all([
-    Promise.resolve(getSiteSettings()),
+    getSiteSettings(),
     getCurrentUser(),
   ]);
 

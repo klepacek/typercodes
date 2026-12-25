@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, plainAll } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { isValidLanguage } from "@/lib/languages";
 
 export async function GET(req: Request) {
@@ -29,19 +29,16 @@ export async function GET(req: Request) {
     params.push(cutoff);
   }
 
-  const db = getDb();
-  const rows = plainAll<Record<string, unknown>>(
-    db
-      .prepare(
-        `SELECT r.id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm, r.accuracy,
-                r.consistency, r.duration_sec, r.created_at, u.username
-         FROM test_results r
-         JOIN users u ON u.id = r.user_id
-         WHERE ${where.join(" AND ")}
-         ORDER BY r.wpm DESC, r.accuracy DESC
-         LIMIT 50`
-      )
-      .all(...params)
+  const db = await getDb();
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT r.id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm, r.accuracy,
+            r.consistency, r.duration_sec, r.created_at, u.username
+     FROM test_results r
+     JOIN users u ON u.id = r.user_id
+     WHERE ${where.join(" AND ")}
+     ORDER BY r.wpm DESC, r.accuracy DESC
+     LIMIT 50`,
+    params
   );
 
   return NextResponse.json({

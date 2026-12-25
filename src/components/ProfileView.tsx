@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, Flame, Settings, Shield, Trophy } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Calendar, Flame, Shield, Trophy } from "lucide-react";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
-import type { LanguageId } from "@/lib/types";
+import type { LanguageId, PublicUser } from "@/lib/types";
 
 interface ProfilePayload {
   profile: {
@@ -21,8 +21,6 @@ interface ProfilePayload {
     avgWpm: number;
     avgAcc: number;
     bestWpm: number;
-    currentStreak?: number;
-    longestStreak?: number;
   };
   personalBests: Array<{
     language: LanguageId;
@@ -34,13 +32,6 @@ interface ProfilePayload {
   heatmap: Record<string, number>;
   weakSymbols: Array<{
     symbol: string;
-    accuracy: number;
-    attempts: number;
-    errors: number;
-    avgLatencyMs: number;
-  }>;
-  weakBigrams?: Array<{
-    bigram: string;
     accuracy: number;
     attempts: number;
     errors: number;
@@ -71,12 +62,22 @@ function formatDuration(totalSec: number): string {
 }
 
 export function ProfileView({ username }: { username: string }) {
-  const { user } = useApp();
+  const router = useRouter();
+  const { user, setUser } = useApp();
+  const isOwner = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
+
   const [data, setData] = useState<ProfilePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const isOwner = user?.username.toLowerCase() === username.toLowerCase();
+  // Account self-service state
+  const [manageOpen, setManageOpen] = useState(false);
+  const [bioDraft, setBioDraft] = useState("");
+  const [ghDraft, setGhDraft] = useState("");
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [delPw, setDelPw] = useState("");
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -89,7 +90,11 @@ export function ProfileView({ username }: { username: string }) {
         }
         return res.json() as Promise<ProfilePayload>;
       })
-      .then(setData)
+      .then((payload) => {
+        setData(payload);
+        setBioDraft(payload.profile.bio);
+        setGhDraft(payload.profile.githubHandle);
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, [username]);
@@ -104,6 +109,64 @@ export function ProfileView({ username }: { username: string }) {
     }
     return out;
   }, [data]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    const res = await fetch("/api/profile/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bio: bioDraft, githubHandle: ghDraft }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
+    if (!res.ok || !j.user) {
+      setMsg({ kind: "err", text: j.error || "Could not update profile." });
+      return;
+    }
+    setUser(j.user);
+    setData((prev) =>
+      prev
+        ? { ...prev, profile: { ...prev.profile, bio: j.user!.bio, githubHandle: j.user!.githubHandle } }
+        : prev
+    );
+    setMsg({ kind: "ok", text: "Profile updated." });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    const res = await fetch("/api/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: curPw, newPassword: newPw }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setMsg({ kind: "err", text: j.error || "Could not change password." });
+      return;
+    }
+    setCurPw("");
+    setNewPw("");
+    setMsg({ kind: "ok", text: "Password updated." });
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    const res = await fetch("/api/profile/me", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: delPw }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setMsg({ kind: "err", text: j.error || "Could not delete account." });
+      return;
+    }
+    setUser(null);
+    router.push("/");
+    router.refresh();
+  };
 
   if (loading) {
     return <div className="py-16 text-center text-sm text-[var(--sub)]">loading profile...</div>;
@@ -124,78 +187,153 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div className="w-full max-w-[980px] mx-auto py-8 flex flex-col gap-8">
-      {/* Header card — clean public view with a single link to Account Settings */}
-      <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-medium text-[var(--text)]">{data.profile.username}</h1>
-            {data.profile.role === "admin" && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] text-[0.7rem]">
-                <Shield size={11} />
-                admin
-              </span>
-            )}
-            {(data.stats.currentStreak ?? 0) > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] text-[0.7rem]">
-                <Flame size={11} />
-                {data.stats.currentStreak}d streak
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--sub)]">
-            <span className="flex items-center gap-1.5">
-              <Calendar size={12} />
-              joined {joined}
-            </span>
-            {data.profile.githubHandle && (
-              <a
-                href={`https://github.com/${data.profile.githubHandle}`}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[var(--main)] transition-colors"
-              >
-                @{data.profile.githubHandle}
-              </a>
-            )}
-          </div>
-          {data.profile.bio && (
-            <p className="text-xs text-[var(--text)]/85 mt-1 max-w-md">{data.profile.bio}</p>
-          )}
-          {isOwner && (
-            <div className="pt-2">
-              <Link
-                href="/settings?tab=profile"
-                className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors"
-              >
-                <Settings size={13} />
-                account settings
-              </Link>
+      {/* Header card */}
+      <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-medium text-[var(--text)]">{data.profile.username}</h1>
+              {data.profile.role === "admin" && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] text-[0.7rem]">
+                  <Shield size={11} />
+                  admin
+                </span>
+              )}
+              {data.profile.githubHandle && (
+                <a
+                  href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+                >
+                  github.com/{data.profile.githubHandle}
+                </a>
+              )}
             </div>
-          )}
+            {data.profile.bio && (
+              <p className="text-xs text-[var(--text)]/80 max-w-md">{data.profile.bio}</p>
+            )}
+            <div className="flex items-center gap-4 text-xs text-[var(--sub)]">
+              <span className="flex items-center gap-1.5">
+                <Calendar size={12} />
+                joined {joined}
+              </span>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManageOpen((v) => !v);
+                    setMsg(null);
+                  }}
+                  className="text-[var(--main)] hover:underline cursor-pointer"
+                >
+                  {manageOpen ? "close account settings" : "edit profile & security"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-sm">
+            <div>
+              <div className="text-[0.7rem] text-[var(--sub)]">tests</div>
+              <div className="text-xl text-[var(--text)]">{data.stats.totalTests}</div>
+            </div>
+            <div>
+              <div className="text-[0.7rem] text-[var(--sub)]">best wpm</div>
+              <div className="text-xl text-[var(--main)]">{Math.round(data.stats.bestWpm)}</div>
+            </div>
+            <div>
+              <div className="text-[0.7rem] text-[var(--sub)]">avg acc</div>
+              <div className="text-xl text-[var(--text)]">{data.stats.avgAcc.toFixed(1)}%</div>
+            </div>
+            <div>
+              <div className="text-[0.7rem] text-[var(--sub)]">time typing</div>
+              <div className="text-xl text-[var(--text)]">{formatDuration(data.stats.totalTimeSec)}</div>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 text-sm">
-          <div>
-            <div className="text-[0.7rem] text-[var(--sub)]">tests</div>
-            <div className="text-xl text-[var(--text)]">{data.stats.totalTests}</div>
+        {/* Account self-service panel */}
+        {isOwner && manageOpen && (
+          <div className="pt-5 border-t border-[var(--bg)] grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+            <form onSubmit={handleSaveProfile} className="flex flex-col gap-2.5">
+              <div className="text-[var(--main)] font-medium">profile details</div>
+              <input
+                type="text"
+                value={ghDraft}
+                onChange={(e) => setGhDraft(e.target.value)}
+                placeholder="github username"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <textarea
+                value={bioDraft}
+                onChange={(e) => setBioDraft(e.target.value)}
+                rows={2}
+                maxLength={200}
+                placeholder="short bio"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <button type="submit" className="tc-btn-primary text-xs py-2">
+                save profile
+              </button>
+            </form>
+
+            <form onSubmit={handleChangePassword} className="flex flex-col gap-2.5">
+              <div className="text-[var(--main)] font-medium">change password</div>
+              <input
+                type="password"
+                value={curPw}
+                onChange={(e) => setCurPw(e.target.value)}
+                placeholder="current password"
+                required
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <input
+                type="password"
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                placeholder="new password (min 8 chars)"
+                minLength={8}
+                required
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <button type="submit" className="tc-btn-subtle bg-[var(--bg)] text-xs py-2">
+                update password
+              </button>
+            </form>
+
+            <form onSubmit={handleDeleteAccount} className="flex flex-col gap-2.5">
+              <div className="text-[var(--error)] font-medium">delete account</div>
+              <p className="text-[var(--sub)] leading-relaxed">
+                Permanently removes your account and signs out all sessions.
+              </p>
+              <input
+                type="password"
+                value={delPw}
+                onChange={(e) => setDelPw(e.target.value)}
+                placeholder="confirm password"
+                required
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <button
+                type="submit"
+                className="py-2 px-3 rounded-lg bg-[var(--error)]/20 text-[var(--error)] hover:bg-[var(--error)]/30 transition-colors cursor-pointer"
+              >
+                delete my account
+              </button>
+            </form>
+
+            {msg && (
+              <div
+                className={`md:col-span-3 text-xs ${
+                  msg.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
+                }`}
+              >
+                {msg.text}
+              </div>
+            )}
           </div>
-          <div>
-            <div className="text-[0.7rem] text-[var(--sub)]">best wpm</div>
-            <div className="text-xl text-[var(--main)]">{Math.round(data.stats.bestWpm)}</div>
-          </div>
-          <div>
-            <div className="text-[0.7rem] text-[var(--sub)]">avg acc</div>
-            <div className="text-xl text-[var(--text)]">{data.stats.avgAcc.toFixed(1)}%</div>
-          </div>
-          <div>
-            <div className="text-[0.7rem] text-[var(--sub)]">best streak</div>
-            <div className="text-xl text-[var(--text)]">{data.stats.longestStreak ?? 0}d</div>
-          </div>
-          <div>
-            <div className="text-[0.7rem] text-[var(--sub)]">time typing</div>
-            <div className="text-xl text-[var(--text)]">{formatDuration(data.stats.totalTimeSec)}</div>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Heatmap & Personal Bests */}
@@ -253,49 +391,25 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </div>
 
-      {/* Lifetime Syntax DNA + Slow Bigrams */}
-      {(data.weakSymbols.length > 0 || (data.weakBigrams?.length ?? 0) > 0) && (
-        <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
-          {data.weakSymbols.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <div className="text-xs text-[var(--sub)]">lifetime syntax dna — symbols needing work</div>
-              <div className="flex flex-wrap gap-2">
-                {data.weakSymbols.map((s) => (
-                  <div
-                    key={s.symbol}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-xs flex items-center gap-2.5"
-                  >
-                    <span className="text-[var(--main)] font-semibold">{s.symbol}</span>
-                    <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--text)]"}>
-                      {Math.round(s.accuracy)}%
-                    </span>
-                    <span className="text-[var(--sub)]">{s.attempts} hits</span>
-                    <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
-                  </div>
-                ))}
+      {/* Lifetime Syntax DNA */}
+      {data.weakSymbols.length > 0 && (
+        <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+          <div className="text-xs text-[var(--sub)]">lifetime syntax dna — symbols needing work</div>
+          <div className="flex flex-wrap gap-2">
+            {data.weakSymbols.map((s) => (
+              <div
+                key={s.symbol}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-xs flex items-center gap-2.5"
+              >
+                <span className="text-[var(--main)] font-semibold">{s.symbol}</span>
+                <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--text)]"}>
+                  {Math.round(s.accuracy)}%
+                </span>
+                <span className="text-[var(--sub)]">{s.attempts} hits</span>
+                <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
               </div>
-            </div>
-          )}
-
-          {(data.weakBigrams?.length ?? 0) > 0 && (
-            <div className="flex flex-col gap-2">
-              <div className="text-xs text-[var(--sub)]">slowest 2-key transitions (bigrams)</div>
-              <div className="flex flex-wrap gap-2">
-                {data.weakBigrams!.map((b) => (
-                  <div
-                    key={b.bigram}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-xs flex items-center gap-2.5"
-                  >
-                    <span className="text-[var(--text)] font-semibold">{b.bigram}</span>
-                    <span className={b.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                      {Math.round(b.accuracy)}%
-                    </span>
-                    <span className="text-[var(--sub)]">{b.avgLatencyMs}ms</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+            ))}
+          </div>
         </div>
       )}
 

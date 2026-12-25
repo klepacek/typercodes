@@ -6,7 +6,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
   }
   const token = extractTokenFromRequest(req);
-  destroySession(token);
+  await destroySession(token);
   const res = NextResponse.json({ ok: true });
   clearSessionCookie(res);
   return res;

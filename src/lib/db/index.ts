@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { SCHEMA_SQL } from "./schema";
 import { hashPassword, newId } from "../auth/crypto";
+import { getRuntimeEnv, type D1DatabaseLike } from "../env";
 import type {
   AnnouncementDTO,
   GithubSourceDTO,
@@ -57,9 +55,12 @@ const INITIAL_GITHUB_SOURCES: Array<{
   { language: "bash", repo: "dylanaraps/pure-bash-bible", branch: "master", pathPrefix: "" },
 ];
 
-const globalForDb = globalThis as typeof globalThis & {
-  __typercodesDb?: DatabaseSync;
-};
+export interface DbClient {
+  driver: "d1" | "sqlite";
+  first<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | null>;
+  all<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
+  run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
+}
 
 export function plain<T>(row: unknown): T | null {
   if (!row || typeof row !== "object") return null;
@@ -70,114 +71,179 @@ export function plainAll<T>(rows: unknown[]): T[] {
   return rows.map((row) => ({ ...(row as Record<string, unknown>) }) as T);
 }
 
-function resolveDbPath(): string {
-  const configured = process.env.DATABASE_PATH?.trim() || "typercodes.db";
-  if (path.isAbsolute(configured)) return configured;
-  const base = path.basename(configured);
-  return path.join(process.cwd(), "data", base);
+function wrapD1(d1: D1DatabaseLike): DbClient {
+  return {
+    driver: "d1",
+    async first<T>(sql: string, params: unknown[] = []): Promise<T | null> {
+      const stmt = params.length > 0 ? d1.prepare(sql).bind(...params) : d1.prepare(sql);
+      const row = await stmt.first<T>();
+      return plain<T>(row);
+    },
+    async all<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const stmt = params.length > 0 ? d1.prepare(sql).bind(...params) : d1.prepare(sql);
+      const res = await stmt.all<T>();
+      return plainAll<T>(res.results ?? []);
+    },
+    async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
+      const stmt = params.length > 0 ? d1.prepare(sql).bind(...params) : d1.prepare(sql);
+      const res = await stmt.run();
+      return { changes: Number(res.meta?.changes ?? 0) };
+    },
+  };
 }
 
-function seedDatabase(db: DatabaseSync): void {
+interface NodeSqliteDb {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    get(...params: unknown[]): unknown;
+    all(...params: unknown[]): unknown[];
+    run(...params: unknown[]): { changes?: number };
+  };
+}
+
+const globalForDb = globalThis as typeof globalThis & {
+  __typercodesSqlite?: NodeSqliteDb;
+  __typercodesSeedPromise?: Promise<void>;
+  __typercodesD1Seeded?: boolean;
+};
+
+async function getLocalSqlite(): Promise<DbClient> {
+  if (!globalForDb.__typercodesSqlite) {
+    const fsMod = "node:fs";
+    const pathMod = "node:path";
+    const sqliteMod = "node:sqlite";
+    const fs = (await import(/* @vite-ignore */ fsMod)) as typeof import("node:fs");
+    const path = (await import(/* @vite-ignore */ pathMod)) as typeof import("node:path");
+    const { DatabaseSync } = (await import(/* @vite-ignore */ sqliteMod)) as {
+      DatabaseSync: new (filePath: string) => NodeSqliteDb;
+    };
+
+    const configured = process.env.DATABASE_PATH?.trim() || "typercodes.db";
+    const dbPath = path.isAbsolute(configured)
+      ? configured
+      : path.join(process.cwd(), "data", path.basename(configured));
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+    const db = new DatabaseSync(dbPath);
+    db.exec("PRAGMA journal_mode = WAL;");
+    db.exec("PRAGMA foreign_keys = ON;");
+    db.exec("PRAGMA busy_timeout = 5000;");
+    db.exec(SCHEMA_SQL);
+    globalForDb.__typercodesSqlite = db;
+  }
+
+  const db = globalForDb.__typercodesSqlite;
+  return {
+    driver: "sqlite",
+    async first<T>(sql: string, params: unknown[] = []): Promise<T | null> {
+      const row = db.prepare(sql).get(...params);
+      return plain<T>(row);
+    },
+    async all<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const rows = db.prepare(sql).all(...params);
+      return plainAll<T>(rows);
+    },
+    async run(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
+      const res = db.prepare(sql).run(...params);
+      return { changes: Number(res.changes ?? 0) };
+    },
+  };
+}
+
+async function seedDatabase(client: DbClient): Promise<void> {
   const now = new Date().toISOString();
+  const env = await getRuntimeEnv();
 
   // Seed default site settings
-  const countSettings = plain<{ c: number }>(
-    db.prepare("SELECT COUNT(*) as c FROM site_settings").get()
-  );
-  if (!countSettings || countSettings.c === 0) {
-    const insertSetting = db.prepare(
-      "INSERT OR IGNORE INTO site_settings (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)"
+  const countSettings = await client.first<{ c: number }>("SELECT COUNT(*) as c FROM site_settings");
+  if (!countSettings || Number(countSettings.c) === 0) {
+    await client.run(
+      "INSERT OR IGNORE INTO site_settings (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)",
+      ["config", JSON.stringify(DEFAULT_SITE_SETTINGS), now, "system"]
     );
-    insertSetting.run("config", JSON.stringify(DEFAULT_SITE_SETTINGS), now, "system");
   }
 
-  // Seed initial GitHub sources (managed dynamically from Admin Panel)
-  const countSources = plain<{ c: number }>(
-    db.prepare("SELECT COUNT(*) as c FROM github_sources").get()
-  );
-  if (!countSources || countSources.c === 0) {
-    const insertSource = db.prepare(
-      `INSERT INTO github_sources (id, language, repo, branch, path_prefix, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?)`
-    );
+  // Seed initial GitHub sources
+  const countSources = await client.first<{ c: number }>("SELECT COUNT(*) as c FROM github_sources");
+  if (!countSources || Number(countSources.c) === 0) {
     for (const s of INITIAL_GITHUB_SOURCES) {
-      insertSource.run(newId(), s.language, s.repo, s.branch, s.pathPrefix, now);
-    }
-  }
-
-  // Seed admin user if none exists
-  const adminCount = plain<{ c: number }>(
-    db.prepare("SELECT COUNT(*) as c FROM users WHERE role = 'admin'").get()
-  );
-  if (!adminCount || adminCount.c === 0) {
-    const adminUsername = (process.env.ADMIN_USERNAME || "admin").trim();
-    const adminEmail = (process.env.ADMIN_EMAIL || "admin@typer.codes").trim().toLowerCase();
-    const adminPassword = process.env.ADMIN_PASSWORD || "";
-    if (adminPassword.length >= 8) {
-      db.prepare(
-        `INSERT OR IGNORE INTO users (id, username, email, password_hash, role, preferences_json, created_at)
-         VALUES (?, ?, ?, ?, 'admin', ?, ?)`
-      ).run(
-        newId(),
-        adminUsername,
-        adminEmail,
-        hashPassword(adminPassword),
-        JSON.stringify(DEFAULT_PREFERENCES),
-        now
+      await client.run(
+        `INSERT INTO github_sources (id, language, repo, branch, path_prefix, is_active, created_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?)`,
+        [newId(), s.language, s.repo, s.branch, s.pathPrefix, now]
       );
     }
   }
 
-  // Seed welcome announcement on first run
-  const annCount = plain<{ c: number }>(
-    db.prepare("SELECT COUNT(*) as c FROM announcements").get()
-  );
-  if (!annCount || annCount.c === 0) {
-    const adminRow = plain<{ id: string }>(
-      db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get()
-    );
-    db.prepare(
+  // Seed initial admin user if none exists (reads Workers secrets or process.env)
+  const adminCount = await client.first<{ c: number }>("SELECT COUNT(*) as c FROM users WHERE role = 'admin'");
+  if (!adminCount || Number(adminCount.c) === 0) {
+    const adminUsername = (env.ADMIN_USERNAME || process.env.ADMIN_USERNAME || "admin").trim();
+    const adminEmail = (env.ADMIN_EMAIL || process.env.ADMIN_EMAIL || "admin@typer.codes").trim().toLowerCase();
+    const adminPassword = env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "";
+    if (adminPassword.length >= 8) {
+      const passwordHash = await hashPassword(adminPassword);
+      await client.run(
+        `INSERT OR IGNORE INTO users (id, username, email, password_hash, role, preferences_json, created_at)
+         VALUES (?, ?, ?, ?, 'admin', ?, ?)`,
+        [newId(), adminUsername, adminEmail, passwordHash, JSON.stringify(DEFAULT_PREFERENCES), now]
+      );
+    }
+  }
+
+  // Seed initial welcome announcement
+  const annCount = await client.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements");
+  if (!annCount || Number(annCount.c) === 0) {
+    const adminRow = await client.first<{ id: string }>("SELECT id FROM users WHERE role = 'admin' LIMIT 1");
+    await client.run(
       `INSERT INTO announcements
        (id, title, message, link_text, link_url, placement, variant, is_active, dismissible, priority, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'both', 'accent', 1, 1, 10, ?, ?, ?)`
-    ).run(
-      newId(),
-      "welcome to typer.codes",
-      "Procedural AST snippets across 14 languages, live GitHub code mode, and Syntax DNA tracking are live.",
-      "read how it works",
-      "/about",
-      adminRow?.id ?? null,
-      now,
-      now
+       VALUES (?, ?, ?, ?, ?, 'both', 'accent', 1, 1, 10, ?, ?, ?)`,
+      [
+        newId(),
+        "welcome to typer.codes",
+        "Procedural AST snippets across 14 languages, live GitHub code mode, and Syntax DNA tracking are live.",
+        "read how it works",
+        "/about",
+        adminRow?.id ?? null,
+        now,
+        now,
+      ]
     );
   }
 }
 
-export function getDb(): DatabaseSync {
-  if (globalForDb.__typercodesDb) {
-    return globalForDb.__typercodesDb;
+export async function getDb(): Promise<DbClient> {
+  const env = await getRuntimeEnv();
+  const client = env.DB ? wrapD1(env.DB) : await getLocalSqlite();
+
+  if (client.driver === "d1") {
+    if (!globalForDb.__typercodesD1Seeded) {
+      if (!globalForDb.__typercodesSeedPromise) {
+        globalForDb.__typercodesSeedPromise = seedDatabase(client)
+          .then(() => {
+            globalForDb.__typercodesD1Seeded = true;
+          })
+          .catch((err) => {
+            globalForDb.__typercodesSeedPromise = undefined;
+            throw err;
+          });
+      }
+      await globalForDb.__typercodesSeedPromise;
+    }
+  } else {
+    if (!globalForDb.__typercodesSeedPromise) {
+      globalForDb.__typercodesSeedPromise = seedDatabase(client);
+    }
+    await globalForDb.__typercodesSeedPromise;
   }
 
-  const dbPath = resolveDbPath();
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  return client;
+}
 
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec("PRAGMA foreign_keys = ON;");
-  db.exec("PRAGMA busy_timeout = 5000;");
-  db.exec(SCHEMA_SQL);
-
-  // Safe additive migration for existing SQLite databases
-  try {
-    db.exec("ALTER TABLE test_results ADD COLUMN bigrams_json TEXT NOT NULL DEFAULT '[]';");
-  } catch {
-    // Column already exists
-  }
-
-  seedDatabase(db);
-
-  globalForDb.__typercodesDb = db;
-  return db;
+export async function getDbDriver(): Promise<"d1" | "sqlite"> {
+  const env = await getRuntimeEnv();
+  return env.DB ? "d1" : "sqlite";
 }
 
 export function parsePreferences(raw: string | null | undefined): UserPreferences {
@@ -235,26 +301,17 @@ export function rowToGithubSource(row: Record<string, unknown>): GithubSourceDTO
   };
 }
 
-export function getSiteSettings(): SiteSettingsDTO {
-  const db = getDb();
-  const row = plain<{ value_json: string }>(
-    db.prepare("SELECT value_json FROM site_settings WHERE key = 'config'").get()
+export async function getSiteSettings(): Promise<SiteSettingsDTO> {
+  const db = await getDb();
+  const row = await db.first<{ value_json: string }>(
+    "SELECT value_json FROM site_settings WHERE key = 'config'"
   );
   if (!row) return { ...DEFAULT_SITE_SETTINGS };
   try {
     const parsed = JSON.parse(row.value_json) as Partial<SiteSettingsDTO>;
-    const rawEnabled = parsed.enabledLanguages ?? DEFAULT_SITE_SETTINGS.enabledLanguages;
-    const drillExtras: LanguageId[] = ["regex", "cli", "json"];
-    const mergedEnabled = [...rawEnabled];
-    for (const extra of drillExtras) {
-      if (!mergedEnabled.includes(extra) && parsed.enabledLanguages && parsed.enabledLanguages.length >= 14) {
-        mergedEnabled.push(extra);
-      }
-    }
     return {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
-      enabledLanguages: mergedEnabled,
       generatorDefaults: {
         ...DEFAULT_SITE_SETTINGS.generatorDefaults,
         ...(parsed.generatorDefaults ?? {}),
@@ -265,19 +322,16 @@ export function getSiteSettings(): SiteSettingsDTO {
   }
 }
 
-export function getActiveAnnouncements(): AnnouncementDTO[] {
-  const db = getDb();
+export async function getActiveAnnouncements(): Promise<AnnouncementDTO[]> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const rows = plainAll<Record<string, unknown>>(
-    db
-      .prepare(
-        `SELECT * FROM announcements
-         WHERE is_active = 1
-           AND (starts_at IS NULL OR starts_at = '' OR starts_at <= ?)
-           AND (ends_at IS NULL OR ends_at = '' OR ends_at >= ?)
-         ORDER BY priority DESC, created_at DESC`
-      )
-      .all(now, now)
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT * FROM announcements
+     WHERE is_active = 1
+       AND (starts_at IS NULL OR starts_at = '' OR starts_at <= ?)
+       AND (ends_at IS NULL OR ends_at = '' OR ends_at >= ?)
+     ORDER BY priority DESC, created_at DESC`,
+    [now, now]
   );
   return rows.map(rowToAnnouncement);
 }

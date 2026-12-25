@@ -35,8 +35,8 @@ export default function LeaderboardPage() {
     setLoading(true);
     const params = new URLSearchParams({ lang, mode, period });
     fetch(`/api/leaderboard?${params.toString()}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data: { entries?: LeaderboardEntry[] }) => {
+      .then((r) => r.json() as Promise<{ entries?: LeaderboardEntry[] }>)
+      .then((data) => {
         setEntries(data.entries ?? []);
       })
       .finally(() => setLoading(false));

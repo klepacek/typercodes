@@ -29,6 +29,7 @@ import type {
 type TabId = "overview" | "announcements" | "sources" | "settings" | "users" | "moderation";
 
 interface OverviewData {
+  driver?: "d1" | "sqlite";
   metrics: {
     totalUsers: number;
     totalTests: number;
@@ -384,6 +385,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         <div className="flex items-center gap-2.5">
           <Shield size={20} className="text-[var(--main)]" />
           <h1 className="text-xl font-medium text-[var(--text)]">admin panel</h1>
+          {overview?.driver && (
+            <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[0.68rem] text-[var(--sub)]">
+              {overview.driver === "d1" ? "Cloudflare D1" : "Local SQLite"}
+            </span>
+          )}
         </div>
         {toast && (
           <div
@@ -995,8 +1001,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       {/* USERS TAB */}
       {tab === "users" && (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2 max-w-sm">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--sub)]" />
               <input
                 type="text"
@@ -1009,6 +1015,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 className="tc-input pl-9 text-xs py-2"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                const header = "username,email,role,banned,tests,best_wpm,created_at";
+                const rows = users.map((u) =>
+                  [u.username, u.email, u.role, u.isBanned, u.testCount, Math.round(u.bestWpm), u.createdAt].join(",")
+                );
+                const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "typercodes-users.csv";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="tc-btn-subtle text-xs py-2"
+            >
+              export csv
+            </button>
           </div>
 
           <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
