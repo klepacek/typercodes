@@ -39,7 +39,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#e6dec8",
     synStr: "#a3b88c",
     synNum: "#d99b66",
-    synCmt: "#6d7074",
+    synCmt: "#b8b8b0",
     synOp: "#b5b4a8",
   },
   {
@@ -59,7 +59,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#eef0f4",
     synStr: "#98c379",
     synNum: "#e59960",
-    synCmt: "#5c6370",
+    synCmt: "#aeb4c0",
     synOp: "#a6aebc",
   },
   {
@@ -79,7 +79,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#7aa2f7",
     synStr: "#9ece6a",
     synNum: "#ff9e64",
-    synCmt: "#565f89",
+    synCmt: "#9aa5ce",
     synOp: "#89ddff",
   },
   {
@@ -99,7 +99,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#b8bb26",
     synStr: "#b8bb26",
     synNum: "#d3869b",
-    synCmt: "#7c6f64",
+    synCmt: "#c4b69c",
     synOp: "#fe8019",
   },
   {
@@ -119,7 +119,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#89b4fa",
     synStr: "#a6e3a1",
     synNum: "#fab387",
-    synCmt: "#6c7086",
+    synCmt: "#a6adc8",
     synOp: "#94e2d5",
   },
   {
@@ -139,7 +139,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#88c0d0",
     synStr: "#a3be8c",
     synNum: "#b48ead",
-    synCmt: "#616e88",
+    synCmt: "#a8b4c9",
     synOp: "#d08770",
   },
   {
@@ -159,7 +159,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#50fa7b",
     synStr: "#f1fa8c",
     synNum: "#bd93f9",
-    synCmt: "#6272a4",
+    synCmt: "#b4bcd8",
     synOp: "#ffb86c",
   },
   {
@@ -179,7 +179,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#a9dc76",
     synStr: "#ffd866",
     synNum: "#ab9df2",
-    synCmt: "#727072",
+    synCmt: "#b5b2b8",
     synOp: "#fc9867",
   },
   {
@@ -199,7 +199,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#d2a8ff",
     synStr: "#a5d6ff",
     synNum: "#79c0ff",
-    synCmt: "#6e7681",
+    synCmt: "#9ea7b3",
     synOp: "#c9d1d9",
   },
   {
@@ -219,7 +219,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#ebbcba",
     synStr: "#f6c177",
     synNum: "#c4a7e7",
-    synCmt: "#6e6a86",
+    synCmt: "#b3aec9",
     synOp: "#908caa",
   },
   {
@@ -239,7 +239,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#268bd2",
     synStr: "#2aa198",
     synNum: "#d33682",
-    synCmt: "#586e75",
+    synCmt: "#a5b8ba",
     synOp: "#93a1a1",
   },
   {
@@ -259,7 +259,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#eaeaea",
     synStr: "#99ffe4",
     synNum: "#ffc799",
-    synCmt: "#5c5c5c",
+    synCmt: "#a8a8a8",
     synOp: "#a0a0a0",
   },
   {
@@ -280,7 +280,7 @@ export const THEMES: ThemeDefinition[] = [
     synFn: "#2f5d8a",
     synStr: "#487539",
     synNum: "#874f82",
-    synCmt: "#8a857b",
+    synCmt: "#4a4843",
     synOp: "#595650",
   },
 ];
