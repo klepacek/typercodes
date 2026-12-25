@@ -1202,6 +1202,12 @@ export function TypingTest() {
     }, 20);
   };
 
+  const liveCorrectChars = useMemo(() => {
+    if (prefs.liveSpeedStyle === "off" && prefs.showLiveWpm === false) return 0;
+    return computeCharStats(typed, code).correct;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, code, prefs.liveSpeedStyle, prefs.showLiveWpm]);
+
   if (finished && completedStats) {
     return (
       <ResultsView
@@ -1252,11 +1258,6 @@ export function TypingTest() {
       : Math.min(100, Math.max(0, (typed.length / Math.max(1, code.length)) * 100));
 
   const liveElapsedSec = startedAt ? Math.max(0.5, (Date.now() - startedAt) / 1000) : 1;
-  const liveCorrectChars = useMemo(() => {
-    if (prefs.liveSpeedStyle === "off" && prefs.showLiveWpm === false) return 0;
-    return computeCharStats(typed, code).correct;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typed, code, prefs.liveSpeedStyle, prefs.showLiveWpm]);
   const liveWpmVal = startedAt ? calcWpm(liveCorrectChars, liveElapsedSec) : 0;
   const liveAccVal = startedAt
     ? calcAccuracy(
