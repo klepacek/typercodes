@@ -242,18 +242,6 @@ export default function SettingsPage() {
           value={prefs.strictMode}
           onChange={(strictMode) => updatePrefs({ strictMode })}
         />
-        <ToggleRow
-          label="focus fade"
-          description="dim the header, footer, and announcement bar while actively typing"
-          value={prefs.focusFade}
-          onChange={(focusFade) => updatePrefs({ focusFade })}
-        />
-        <ToggleRow
-          label="live wpm"
-          description="display running words per minute above the code canvas"
-          value={prefs.showLiveWpm}
-          onChange={(showLiveWpm) => updatePrefs({ showLiveWpm })}
-        />
       </section>
 
       {/* Sound */}

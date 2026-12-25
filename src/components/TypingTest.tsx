@@ -184,7 +184,6 @@ export function TypingTest() {
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
-  const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
   const typedRef = useRef<string>("");
   const totalKeystrokesRef = useRef<number>(0);
   const totalKeyErrorsRef = useRef<number>(0);
@@ -315,28 +314,14 @@ export function TypingTest() {
     prefs.symbolBoost,
   ]);
 
-  // Restore focus chrome only on deliberate mouse movement after typing pauses
+  // Restore chrome only when test ends, blurs, or command palette opens
   useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!startedAt || finished) {
-        setTypingActive(false);
-        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-        return;
-      }
-      const prev = lastMousePosRef.current;
-      if (!prev) {
-        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-        return;
-      }
-      const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
-      if (dist > 36 && performance.now() - lastKeyMsRef.current > 1500) {
-        setTypingActive(false);
-        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-      }
-    };
-    window.addEventListener("mousemove", onMouseMove, { passive: true });
-    return () => window.removeEventListener("mousemove", onMouseMove);
-  }, [startedAt, finished, setTypingActive]);
+    if (!startedAt || finished || !focused || paletteOpen || drawerOpen) {
+      setTypingActive(false);
+    } else {
+      setTypingActive(true);
+    }
+  }, [startedAt, finished, focused, paletteOpen, drawerOpen, setTypingActive]);
 
   // Type-anywhere-to-focus convenience
   useEffect(() => {
@@ -594,7 +579,7 @@ export function TypingTest() {
         if (nextTyped !== typed) {
           if (!startedAt) {
             setStartedAt(Date.now());
-            if (prefs.focusFade) setTypingActive(true);
+            setTypingActive(true);
           }
           setTyped(nextTyped);
           lastKeyMsRef.current = performance.now();
@@ -632,7 +617,7 @@ export function TypingTest() {
         }
         if (!startedAt) {
           setStartedAt(Date.now());
-          if (prefs.focusFade) setTypingActive(true);
+          setTypingActive(true);
         }
         setTyped((prev) => `${prev}\n`);
         lastKeyMsRef.current = performance.now();
@@ -643,7 +628,7 @@ export function TypingTest() {
         e.preventDefault();
         if (!startedAt) {
           setStartedAt(Date.now());
-          if (prefs.focusFade) setTypingActive(true);
+          setTypingActive(true);
         }
         totalKeystrokesRef.current += 1;
         setTyped((prev) => prev + e.key);
@@ -678,7 +663,7 @@ export function TypingTest() {
       const expected = code[typed.length];
       if (!startedAt) {
         setStartedAt(Date.now());
-        if (prefs.focusFade) setTypingActive(true);
+        setTypingActive(true);
       }
       const isOk = expected === "\n";
       totalKeystrokesRef.current += 1;
@@ -716,7 +701,7 @@ export function TypingTest() {
       if (typed.length >= code.length) return;
       if (!startedAt) {
         setStartedAt(Date.now());
-        if (prefs.focusFade) setTypingActive(true);
+        setTypingActive(true);
       }
 
       const expected = code[typed.length]!;
@@ -777,20 +762,6 @@ export function TypingTest() {
   const timeLeft = Math.max(0, prefs.timeSubMode - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
   const totalLinesNum = Math.max(1, parsedLines.length);
-
-  const liveWpm =
-    startedAt && elapsedWholeSec > 0
-      ? Math.round(calcWpm(computeCharStats(typed, code).correct, elapsedWholeSec))
-      : 0;
-  const liveAcc =
-    totalKeystrokesRef.current > 0
-      ? Math.round(
-          calcAccuracy(
-            Math.max(0, totalKeystrokesRef.current - totalKeyErrorsRef.current),
-            totalKeystrokesRef.current
-          )
-        )
-      : 100;
 
   const handleLoadCustom = async () => {
     setCustomError(null);
@@ -969,17 +940,13 @@ export function TypingTest() {
       {/* Typing arena — rock-still vertical layout, bare timer & code */}
       <div className="w-full max-w-[960px] flex flex-col gap-2">
         <div className="relative h-[34px] flex items-end justify-between">
-          {/* Bare timer directly left-aligned above the first character */}
+          {/* Bare timer only — nothing else while typing */}
           <div
-            className={`flex items-baseline gap-5 text-[1.45rem] leading-none text-[var(--main)] tabular-nums transition-opacity duration-150 ${
+            className={`text-[1.45rem] leading-none text-[var(--main)] tabular-nums transition-opacity duration-150 ${
               startedAt ? "opacity-100" : "opacity-0"
             }`}
           >
-            <span>{primaryTimerText}</span>
-            {prefs.showLiveWpm && <span className="text-[1.1rem] opacity-75">{liveWpm}</span>}
-            {prefs.showLiveAcc && (
-              <span className="text-[1rem] text-[var(--sub)]">{liveAcc}%</span>
-            )}
+            {primaryTimerText}
           </div>
 
           {/* Clean muted language label centered above code when idle */}
@@ -1015,8 +982,14 @@ export function TypingTest() {
           <div className="w-[40px]" />
         </div>
 
-        {loadNotice && !startedAt && (
-          <div className="text-center text-xs text-[var(--main)]/85">{loadNotice}</div>
+        {loadNotice && (
+          <div
+            className={`text-center text-xs text-[var(--main)]/85 transition-opacity duration-150 ${
+              startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
+            }`}
+          >
+            {loadNotice}
+          </div>
         )}
 
         {/* Code Typing Canvas */}
