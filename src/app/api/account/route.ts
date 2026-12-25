@@ -1,15 +1,26 @@
 import { NextResponse } from "next/server";
 import { getDb, plain, plainAll, rowToPublicUser } from "@/lib/db";
-import { hashPassword, verifyPassword } from "@/lib/auth/crypto";
-import { requireUser } from "@/lib/auth/session";
+import { hashPassword, sha256, verifyPassword } from "@/lib/auth/crypto";
+import { extractTokenFromRequest, requireUser } from "@/lib/auth/session";
 
 export async function GET(req: Request) {
   const auth = requireUser(req);
   if (auth.error) return auth.error;
 
   const url = new URL(req.url);
-  const format = url.searchParams.get("export") || "json";
   const db = getDb();
+
+  if (url.searchParams.get("info") === "sessions") {
+    const now = new Date().toISOString();
+    const row = plain<{ c: number }>(
+      db
+        .prepare("SELECT COUNT(*) as c FROM sessions WHERE user_id = ? AND expires_at > ?")
+        .get(auth.user.id, now)
+    );
+    return NextResponse.json({ activeSessions: Number(row?.c ?? 1) });
+  }
+
+  const format = url.searchParams.get("export") || "json";
   const rows = plainAll<Record<string, unknown>>(
     db
       .prepare("SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC")
@@ -65,26 +76,23 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 220) : String(existing.bio ?? "");
-  const githubHandle =
-    typeof body.githubHandle === "string"
-      ? body.githubHandle.trim().replace(/^@/, "").slice(0, 40)
-      : String(existing.github_handle ?? "");
-
-  if (body.newPassword) {
+  if (body.newPassword !== undefined) {
     if (!body.currentPassword || !verifyPassword(body.currentPassword, String(existing.password_hash ?? ""))) {
       return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
     }
     if (body.newPassword.length < 8 || body.newPassword.length > 128) {
       return NextResponse.json({ error: "New password must be at least 8 characters." }, { status: 400 });
     }
-    db.prepare("UPDATE users SET bio = ?, github_handle = ?, password_hash = ? WHERE id = ?").run(
-      bio,
-      githubHandle,
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
       hashPassword(body.newPassword),
       auth.user.id
     );
   } else {
+    const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 220) : String(existing.bio ?? "");
+    const githubHandle =
+      typeof body.githubHandle === "string"
+        ? body.githubHandle.trim().replace(/^@/, "").slice(0, 40)
+        : String(existing.github_handle ?? "");
     db.prepare("UPDATE users SET bio = ?, github_handle = ? WHERE id = ?").run(
       bio,
       githubHandle,
@@ -103,11 +111,22 @@ export async function DELETE(req: Request) {
   if (auth.error) return auth.error;
 
   const url = new URL(req.url);
-  if (url.searchParams.get("scope") !== "history") {
-    return NextResponse.json({ error: "Specify scope=history" }, { status: 400 });
+  const scope = url.searchParams.get("scope");
+  const db = getDb();
+
+  if (scope === "other-sessions") {
+    const token = extractTokenFromRequest(req);
+    const currentHash = token ? sha256(token) : "";
+    const res = db
+      .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+      .run(auth.user.id, currentHash);
+    return NextResponse.json({ ok: true, revoked: Number(res.changes ?? 0) });
   }
 
-  const db = getDb();
-  const res = db.prepare("DELETE FROM test_results WHERE user_id = ?").run(auth.user.id);
-  return NextResponse.json({ ok: true, deleted: res.changes });
+  if (scope === "history") {
+    const res = db.prepare("DELETE FROM test_results WHERE user_id = ?").run(auth.user.id);
+    return NextResponse.json({ ok: true, deleted: Number(res.changes ?? 0) });
+  }
+
+  return NextResponse.json({ error: "Specify scope=history or scope=other-sessions" }, { status: 400 });
 }

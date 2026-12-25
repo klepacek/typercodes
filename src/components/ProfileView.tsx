@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, Download, Flame, Shield, Trash2, Trophy } from "lucide-react";
+import { Calendar, Flame, Settings, Shield, Trophy } from "lucide-react";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
-import type { LanguageId, PublicUser } from "@/lib/types";
+import type { LanguageId } from "@/lib/types";
 
 interface ProfilePayload {
   profile: {
@@ -70,20 +71,14 @@ function formatDuration(totalSec: number): string {
 }
 
 export function ProfileView({ username }: { username: string }) {
-  const { user, setUser } = useApp();
+  const { user } = useApp();
   const [data, setData] = useState<ProfilePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const isOwner = user?.username.toLowerCase() === username.toLowerCase();
-  const [editOpen, setEditOpen] = useState(false);
-  const [bioDraft, setBioDraft] = useState("");
-  const [ghDraft, setGhDraft] = useState("");
-  const [curPass, setCurPass] = useState("");
-  const [newPass, setNewPass] = useState("");
-  const [accountMsg, setAccountMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
-  const loadProfile = () => {
+  useEffect(() => {
     setLoading(true);
     setError(null);
     fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" })
@@ -94,18 +89,9 @@ export function ProfileView({ username }: { username: string }) {
         }
         return res.json() as Promise<ProfilePayload>;
       })
-      .then((payload) => {
-        setData(payload);
-        setBioDraft(payload.profile.bio || "");
-        setGhDraft(payload.profile.githubHandle || "");
-      })
+      .then(setData)
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    loadProfile();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username]);
 
   const heatmapDays = useMemo(() => {
@@ -118,39 +104,6 @@ export function ProfileView({ username }: { username: string }) {
     }
     return out;
   }, [data]);
-
-  const handleSaveAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAccountMsg(null);
-    const res = await fetch("/api/account", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        bio: bioDraft,
-        githubHandle: ghDraft,
-        ...(newPass ? { currentPassword: curPass, newPassword: newPass } : {}),
-      }),
-    });
-    const j = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
-    if (!res.ok) {
-      setAccountMsg({ kind: "err", text: j.error || "Could not update account." });
-      return;
-    }
-    if (j.user) setUser(j.user);
-    setCurPass("");
-    setNewPass("");
-    setAccountMsg({ kind: "ok", text: "Profile updated." });
-    loadProfile();
-  };
-
-  const handleClearHistory = async () => {
-    if (!confirm("Delete all your saved test history? This cannot be undone.")) return;
-    const res = await fetch("/api/account?scope=history", { method: "DELETE" });
-    if (res.ok) {
-      setAccountMsg({ kind: "ok", text: "History cleared." });
-      loadProfile();
-    }
-  };
 
   if (loading) {
     return <div className="py-16 text-center text-sm text-[var(--sub)]">loading profile...</div>;
@@ -171,146 +124,79 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div className="w-full max-w-[980px] mx-auto py-8 flex flex-col gap-8">
-      {/* Header card */}
-      <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-medium text-[var(--text)]">{data.profile.username}</h1>
-              {data.profile.role === "admin" && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] text-[0.7rem]">
-                  <Shield size={11} />
-                  admin
-                </span>
-              )}
-              {(data.stats.currentStreak ?? 0) > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] text-[0.7rem]">
-                  <Flame size={11} />
-                  {data.stats.currentStreak}d streak
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--sub)]">
-              <span className="flex items-center gap-1.5">
-                <Calendar size={12} />
-                joined {joined}
+      {/* Header card — clean public view with a single link to Account Settings */}
+      <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-medium text-[var(--text)]">{data.profile.username}</h1>
+            {data.profile.role === "admin" && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] text-[0.7rem]">
+                <Shield size={11} />
+                admin
               </span>
-              {data.profile.githubHandle && (
-                <a
-                  href={`https://github.com/${data.profile.githubHandle}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-[var(--main)] transition-colors"
-                >
-                  @{data.profile.githubHandle}
-                </a>
-              )}
-            </div>
-            {data.profile.bio && (
-              <p className="text-xs text-[var(--text)]/85 mt-1 max-w-md">{data.profile.bio}</p>
+            )}
+            {(data.stats.currentStreak ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] text-[0.7rem]">
+                <Flame size={11} />
+                {data.stats.currentStreak}d streak
+              </span>
             )}
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 text-sm">
-            <div>
-              <div className="text-[0.7rem] text-[var(--sub)]">tests</div>
-              <div className="text-xl text-[var(--text)]">{data.stats.totalTests}</div>
-            </div>
-            <div>
-              <div className="text-[0.7rem] text-[var(--sub)]">best wpm</div>
-              <div className="text-xl text-[var(--main)]">{Math.round(data.stats.bestWpm)}</div>
-            </div>
-            <div>
-              <div className="text-[0.7rem] text-[var(--sub)]">avg acc</div>
-              <div className="text-xl text-[var(--text)]">{data.stats.avgAcc.toFixed(1)}%</div>
-            </div>
-            <div>
-              <div className="text-[0.7rem] text-[var(--sub)]">best streak</div>
-              <div className="text-xl text-[var(--text)]">{data.stats.longestStreak ?? 0}d</div>
-            </div>
-            <div>
-              <div className="text-[0.7rem] text-[var(--sub)]">time typing</div>
-              <div className="text-xl text-[var(--text)]">{formatDuration(data.stats.totalTimeSec)}</div>
-            </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--sub)]">
+            <span className="flex items-center gap-1.5">
+              <Calendar size={12} />
+              joined {joined}
+            </span>
+            {data.profile.githubHandle && (
+              <a
+                href={`https://github.com/${data.profile.githubHandle}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[var(--main)] transition-colors"
+              >
+                @{data.profile.githubHandle}
+              </a>
+            )}
           </div>
-        </div>
-
-        {isOwner && (
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setEditOpen((v) => !v)}
-              className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
-            >
-              {editOpen ? "close editor" : "edit profile"}
-            </button>
-            <a href="/api/account?export=json" className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3">
-              <Download size={13} />
-              export json
-            </a>
-            <a href="/api/account?export=csv" className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3">
-              <Download size={13} />
-              export csv
-            </a>
-            <button
-              type="button"
-              onClick={handleClearHistory}
-              className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3 hover:text-[var(--error)]"
-            >
-              <Trash2 size={13} />
-              clear history
-            </button>
-          </div>
-        )}
-      </div>
-
-      {isOwner && editOpen && (
-        <form onSubmit={handleSaveAccount} className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-[var(--main)]">account settings</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              placeholder="short bio"
-              value={bioDraft}
-              onChange={(e) => setBioDraft(e.target.value)}
-              className="tc-input bg-[var(--bg)] text-xs"
-            />
-            <input
-              type="text"
-              placeholder="github username"
-              value={ghDraft}
-              onChange={(e) => setGhDraft(e.target.value)}
-              className="tc-input bg-[var(--bg)] text-xs"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="password"
-              placeholder="current password (only to change password)"
-              value={curPass}
-              onChange={(e) => setCurPass(e.target.value)}
-              className="tc-input bg-[var(--bg)] text-xs"
-            />
-            <input
-              type="password"
-              placeholder="new password (min 8 chars)"
-              value={newPass}
-              onChange={(e) => setNewPass(e.target.value)}
-              className="tc-input bg-[var(--bg)] text-xs"
-            />
-          </div>
-          {accountMsg && (
-            <div className={`text-xs ${accountMsg.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"}`}>
-              {accountMsg.text}
+          {data.profile.bio && (
+            <p className="text-xs text-[var(--text)]/85 mt-1 max-w-md">{data.profile.bio}</p>
+          )}
+          {isOwner && (
+            <div className="pt-2">
+              <Link
+                href="/settings?tab=profile"
+                className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+              >
+                <Settings size={13} />
+                account settings
+              </Link>
             </div>
           )}
-          <div className="flex justify-end">
-            <button type="submit" className="tc-btn-primary text-xs py-2">
-              save changes
-            </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 text-sm">
+          <div>
+            <div className="text-[0.7rem] text-[var(--sub)]">tests</div>
+            <div className="text-xl text-[var(--text)]">{data.stats.totalTests}</div>
           </div>
-        </form>
-      )}
+          <div>
+            <div className="text-[0.7rem] text-[var(--sub)]">best wpm</div>
+            <div className="text-xl text-[var(--main)]">{Math.round(data.stats.bestWpm)}</div>
+          </div>
+          <div>
+            <div className="text-[0.7rem] text-[var(--sub)]">avg acc</div>
+            <div className="text-xl text-[var(--text)]">{data.stats.avgAcc.toFixed(1)}%</div>
+          </div>
+          <div>
+            <div className="text-[0.7rem] text-[var(--sub)]">best streak</div>
+            <div className="text-xl text-[var(--text)]">{data.stats.longestStreak ?? 0}d</div>
+          </div>
+          <div>
+            <div className="text-[0.7rem] text-[var(--sub)]">time typing</div>
+            <div className="text-xl text-[var(--text)]">{formatDuration(data.stats.totalTimeSec)}</div>
+          </div>
+        </div>
+      </div>
 
       {/* Heatmap & Personal Bests */}
       <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-6">
