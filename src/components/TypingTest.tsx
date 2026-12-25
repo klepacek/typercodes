@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
@@ -13,7 +13,13 @@ import {
   calcWpm,
 } from "@/lib/scoring";
 import { playKeySound } from "@/lib/sound";
-import type { CodeSource, SnippetResponse, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import type {
+  CodeSource,
+  HighlightMode,
+  SnippetResponse,
+  SyntaxDnaEntry,
+  TestMode,
+} from "@/lib/types";
 import { ResultsView, type CompletedTestStats } from "./ResultsView";
 
 function tokenColorVar(kind: TokenKind): string {
@@ -28,6 +34,107 @@ function tokenColorVar(kind: TokenKind): string {
     default: return "var(--text)";
   }
 }
+
+interface ParsedLine {
+  lineIdx: number;
+  start: number;
+  newlineIdx: number;
+  chars: string[];
+  tokenSlice: TokenKind[];
+}
+
+interface CodeLineProps {
+  line: ParsedLine;
+  typedSlice: string;
+  newlineTyped: string | undefined;
+  isZen: boolean;
+  isLastLine: boolean;
+  lineNumbers: boolean;
+  showWhitespaces: boolean;
+  highlightMode: HighlightMode;
+  registerCharRef: (idx: number, el: HTMLSpanElement | null) => void;
+}
+
+const CodeLine = React.memo(function CodeLine({
+  line,
+  typedSlice,
+  newlineTyped,
+  isZen,
+  isLastLine,
+  lineNumbers,
+  showWhitespaces,
+  highlightMode,
+  registerCharRef,
+}: CodeLineProps) {
+  return (
+    <div className="flex items-start min-h-[1.6em]">
+      {lineNumbers && (
+        <span
+          className="inline-block w-8 pr-4 text-right text-[var(--sub)]/45 select-none shrink-0 text-[0.72em]"
+          style={{ lineHeight: 2.2 }}
+        >
+          {line.lineIdx + 1}
+        </span>
+      )}
+      <div className="flex-1 min-w-0 whitespace-pre-wrap break-all">
+        {line.chars.map((ch, localIdx) => {
+          const absIdx = line.start + localIdx;
+          const isTyped = localIdx < typedSlice.length;
+          const typedChar = isTyped ? typedSlice[localIdx] : undefined;
+          const isCorrect = isTyped && (isZen || typedChar === ch);
+          const isError = isTyped && !isZen && typedChar !== ch;
+          const tok = line.tokenSlice[localIdx] ?? "plain";
+
+          let color = "var(--sub)";
+          if (isError) {
+            color = "var(--error)";
+          } else if (isCorrect) {
+            color = highlightMode === "mono" ? "var(--text)" : tokenColorVar(tok);
+          } else if (highlightMode === "full") {
+            color = tokenColorVar(tok);
+          }
+
+          const displayChar =
+            ch === " " && showWhitespaces
+              ? "·"
+              : isError && ch === " "
+              ? typedChar
+              : ch;
+
+          return (
+            <span
+              key={localIdx}
+              ref={(el) => registerCharRef(absIdx, el)}
+              style={{
+                color,
+                opacity: !isTyped && highlightMode === "full" ? 0.48 : 1,
+                backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
+                borderRadius: isError && ch === " " ? "2px" : undefined,
+              }}
+            >
+              {displayChar}
+            </span>
+          );
+        })}
+        {/* Invisible zero-width caret anchor at line end (shows dot/glyph only in whitespace mode) */}
+        <span
+          ref={(el) => registerCharRef(line.newlineIdx, el)}
+          className="inline-block select-none"
+          style={{
+            width: showWhitespaces ? "0.65em" : "2px",
+            color:
+              newlineTyped !== undefined && !isZen && newlineTyped !== "\n"
+                ? "var(--error)"
+                : "var(--sub)",
+            opacity: showWhitespaces && !isLastLine ? 0.45 : 0,
+          }}
+        >
+          {showWhitespaces && !isLastLine ? "↵" : "\u200b"}
+        </span>
+      </div>
+    </div>
+  );
+});
 
 export function TypingTest() {
   const {
@@ -49,7 +156,7 @@ export function TypingTest() {
   // Typing session state
   const [typed, setTyped] = useState<string>("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(0);
+  const [elapsedWholeSec, setElapsedWholeSec] = useState<number>(0);
   const [focused, setFocused] = useState(false);
   const [finished, setFinished] = useState(false);
   const [completedStats, setCompletedStats] = useState<CompletedTestStats | null>(null);
@@ -61,7 +168,7 @@ export function TypingTest() {
   const [customUrlDraft, setCustomUrlDraft] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
 
-  // Refs for DOM-measured caret & high-frequency stats
+  // Refs for DOM-measured GPU caret & high-frequency stats
   const inputRef = useRef<HTMLInputElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
@@ -69,21 +176,29 @@ export function TypingTest() {
   const [caretPos, setCaretPos] = useState<{ left: number; top: number; height: number; width: number }>({
     left: 0,
     top: 0,
-    height: 26,
-    width: 12,
+    height: 28,
+    width: 13,
   });
   const [scrollOffset, setScrollOffset] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
+  const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
+  const typedRef = useRef<string>("");
   const totalKeystrokesRef = useRef<number>(0);
   const totalKeyErrorsRef = useRef<number>(0);
   const dnaMapRef = useRef<Map<string, SyntaxDnaEntry>>(new Map());
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
-  const lastSecRecordedRef = useRef<number>(0);
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
+
+  typedRef.current = typed;
+
+  const registerCharRef = useCallback((idx: number, el: HTMLSpanElement | null) => {
+    if (el) charRefs.current.set(idx, el);
+    else charRefs.current.delete(idx);
+  }, []);
 
   const targetLinesForMode = useMemo(() => {
     if (prefs.mode === "lines") return prefs.linesSubMode;
@@ -98,8 +213,9 @@ export function TypingTest() {
 
   const resetSessionState = useCallback(() => {
     setTyped("");
+    typedRef.current = "";
     setStartedAt(null);
-    setNowMs(0);
+    setElapsedWholeSec(0);
     setFinished(false);
     setCompletedStats(null);
     setScrollOffset(0);
@@ -109,7 +225,6 @@ export function TypingTest() {
     lastKeyMsRef.current = 0;
     dnaMapRef.current = new Map();
     timelineRef.current = [];
-    lastSecRecordedRef.current = 0;
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
   }, [setTypingActive]);
@@ -156,6 +271,7 @@ export function TypingTest() {
 
         const res = await fetch(url, { cache: "no-store" });
         const data = (await res.json()) as SnippetResponse;
+        charRefs.current.clear();
         setCode(data.code || "");
         setMeta(data.meta || { source: "procedural" });
         if (data.meta?.fallbackReason) {
@@ -168,7 +284,7 @@ export function TypingTest() {
         setTimeout(() => {
           inputRef.current?.focus();
           setFocused(true);
-        }, 30);
+        }, 20);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,14 +315,26 @@ export function TypingTest() {
     prefs.symbolBoost,
   ]);
 
-  // Restore focus chrome on mouse movement when idle or after finishing
+  // Restore focus chrome only on deliberate mouse movement after typing pauses
   useEffect(() => {
-    const onMouseMove = () => {
+    const onMouseMove = (e: MouseEvent) => {
       if (!startedAt || finished) {
         setTypingActive(false);
+        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const prev = lastMousePosRef.current;
+      if (!prev) {
+        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
+      if (dist > 36 && performance.now() - lastKeyMsRef.current > 1500) {
+        setTypingActive(false);
+        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
       }
     };
-    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMouseMove);
   }, [startedAt, finished, setTypingActive]);
 
@@ -227,8 +355,25 @@ export function TypingTest() {
     return () => window.removeEventListener("keydown", onWindowKey);
   }, [paletteOpen, drawerOpen, customModalOpen, finished]);
 
-  // Tokenize code for subtle syntax highlighting
-  const tokens = useMemo(() => tokenizeCode(code, prefs.language), [code, prefs.language]);
+  // Pre-compute tokenized lines once per snippet change
+  const parsedLines = useMemo<ParsedLine[]>(() => {
+    const sourceText = prefs.mode === "zen" ? typed : code;
+    const toks = tokenizeCode(sourceText, prefs.language);
+    const rawLines = sourceText.split("\n");
+    let cursor = 0;
+    return rawLines.map((text, lineIdx) => {
+      const start = cursor;
+      const len = text.length;
+      cursor += len + 1;
+      return {
+        lineIdx,
+        start,
+        newlineIdx: start + len,
+        chars: text.split(""),
+        tokenSlice: toks.slice(start, start + len),
+      };
+    });
+  }, [code, typed, prefs.language, prefs.mode]);
 
   const computeCharStats = useCallback(
     (typedStr: string, targetStr: string) => {
@@ -353,34 +498,30 @@ export function TypingTest() {
     [code, computeCharStats, finished, meta.repo, meta.source, prefs, setTypingActive, startedAt]
   );
 
-  // Live timer & per-second chart sampling
+  // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
   useEffect(() => {
     if (!startedAt || finished) return;
     const id = window.setInterval(() => {
-      const now = Date.now();
-      setNowMs(now);
-      const elapsedSec = (now - startedAt) / 1000;
+      const elapsedSec = (Date.now() - startedAt) / 1000;
       const wholeSec = Math.floor(elapsedSec);
+      setElapsedWholeSec(wholeSec);
 
-      if (wholeSec > lastSecRecordedRef.current && wholeSec >= 1) {
-        lastSecRecordedRef.current = wholeSec;
-        const cStats = computeCharStats(typed, code);
-        timelineRef.current.push({
-          sec: wholeSec,
-          wpm: calcWpm(cStats.correct, elapsedSec),
-          raw: calcRawWpm(totalKeystrokesRef.current, elapsedSec),
-          errors: errorsInCurrentSecRef.current,
-        });
-        errorsInCurrentSecRef.current = 0;
-      }
+      const cStats = computeCharStats(typedRef.current, code);
+      timelineRef.current.push({
+        sec: Math.max(1, wholeSec),
+        wpm: calcWpm(cStats.correct, elapsedSec),
+        raw: calcRawWpm(totalKeystrokesRef.current, elapsedSec),
+        errors: errorsInCurrentSecRef.current,
+      });
+      errorsInCurrentSecRef.current = 0;
 
-      if (prefs.mode === "time" && elapsedSec >= prefs.timeSubMode) {
+      if (prefs.mode === "time" && wholeSec >= prefs.timeSubMode) {
         window.clearInterval(id);
-        void finishTest(typed, prefs.timeSubMode);
+        void finishTest(typedRef.current, prefs.timeSubMode);
       }
-    }, 100);
+    }, 1000);
     return () => window.clearInterval(id);
-  }, [code, computeCharStats, finishTest, finished, prefs.mode, prefs.timeSubMode, startedAt, typed]);
+  }, [code, computeCharStats, finishTest, finished, prefs.mode, prefs.timeSubMode, startedAt]);
 
   // In time mode, seamlessly append another snippet when nearing the end
   useEffect(() => {
@@ -412,7 +553,6 @@ export function TypingTest() {
     }
   }, [code.length, finished, prefs.includeComments, prefs.includeTypes, prefs.language, prefs.mode, prefs.symbolBoost, typed.length]);
 
-  // Record Syntax DNA for a keystroke
   const recordSymbolEvent = useCallback((expectedChar: string, isError: boolean) => {
     if (!TRACKED_SYMBOLS.has(expectedChar)) return;
     const now = performance.now();
@@ -432,12 +572,15 @@ export function TypingTest() {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (finished || loading) return;
 
-    // Quick Tab -> Enter restart (Monkeytype signature)
+    // Quick Tab -> Enter restart
     if (e.key === "Tab") {
       e.preventDefault();
       tabArmedRef.current = Date.now();
-      // If user isn't trying to restart, also allow Tab to insert spaces when expected
-      if (prefs.mode !== "zen" && code.slice(typed.length, typed.length + prefs.tabSize).trim() === "" && code[typed.length] === " ") {
+      if (
+        prefs.mode !== "zen" &&
+        code.slice(typed.length, typed.length + prefs.tabSize).trim() === "" &&
+        code[typed.length] === " "
+      ) {
         const spaces = " ".repeat(prefs.tabSize);
         let nextTyped = typed;
         let idx = typed.length;
@@ -451,10 +594,10 @@ export function TypingTest() {
         if (nextTyped !== typed) {
           if (!startedAt) {
             setStartedAt(Date.now());
-            setNowMs(Date.now());
             if (prefs.focusFade) setTypingActive(true);
           }
           setTyped(nextTyped);
+          lastKeyMsRef.current = performance.now();
           playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
         }
       }
@@ -475,7 +618,6 @@ export function TypingTest() {
 
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-    // Zen mode typing
     if (prefs.mode === "zen") {
       if (e.key === "Backspace") {
         e.preventDefault();
@@ -490,10 +632,10 @@ export function TypingTest() {
         }
         if (!startedAt) {
           setStartedAt(Date.now());
-          setNowMs(Date.now());
           if (prefs.focusFade) setTypingActive(true);
         }
         setTyped((prev) => `${prev}\n`);
+        lastKeyMsRef.current = performance.now();
         playKeySound(prefs.soundPack, "enter", prefs.soundVolume);
         return;
       }
@@ -501,11 +643,11 @@ export function TypingTest() {
         e.preventDefault();
         if (!startedAt) {
           setStartedAt(Date.now());
-          setNowMs(Date.now());
           if (prefs.focusFade) setTypingActive(true);
         }
         totalKeystrokesRef.current += 1;
         setTyped((prev) => prev + e.key);
+        lastKeyMsRef.current = performance.now();
         playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
       }
       return;
@@ -516,13 +658,18 @@ export function TypingTest() {
     if (e.key === "Backspace") {
       e.preventDefault();
       if (typed.length === 0) return;
-      // Smart backspace across auto-indented spaces back to newline
       const lastNewline = typed.lastIndexOf("\n");
-      if (prefs.autoIndent && lastNewline !== -1 && typed.slice(lastNewline + 1).trim() === "" && typed.length > lastNewline + 1) {
+      if (
+        prefs.autoIndent &&
+        lastNewline !== -1 &&
+        typed.slice(lastNewline + 1).trim() === "" &&
+        typed.length > lastNewline + 1
+      ) {
         setTyped(typed.slice(0, lastNewline));
       } else {
         setTyped(typed.slice(0, -1));
       }
+      lastKeyMsRef.current = performance.now();
       return;
     }
 
@@ -531,7 +678,6 @@ export function TypingTest() {
       const expected = code[typed.length];
       if (!startedAt) {
         setStartedAt(Date.now());
-        setNowMs(Date.now());
         if (prefs.focusFade) setTypingActive(true);
       }
       const isOk = expected === "\n";
@@ -549,7 +695,6 @@ export function TypingTest() {
       }
 
       let nextTyped = typed + "\n";
-      // Auto-indent leading spaces on next line when enabled and Enter was right
       if (isOk && prefs.autoIndent) {
         let cursor = nextTyped.length;
         while (cursor < code.length && code[cursor] === " ") {
@@ -571,7 +716,6 @@ export function TypingTest() {
       if (typed.length >= code.length) return;
       if (!startedAt) {
         setStartedAt(Date.now());
-        setNowMs(Date.now());
         if (prefs.focusFade) setTypingActive(true);
       }
 
@@ -607,8 +751,8 @@ export function TypingTest() {
     }
   };
 
-  // Update smooth caret coordinates & viewport scroll
-  useEffect(() => {
+  // Synchronous pre-paint GPU caret tracking — zero lag
+  useLayoutEffect(() => {
     const container = codeContainerRef.current;
     if (!container || finished) return;
     const targetSpan = charRefs.current.get(typed.length);
@@ -618,34 +762,26 @@ export function TypingTest() {
     const sRect = targetSpan.getBoundingClientRect();
     const left = sRect.left - cRect.left;
     const top = sRect.top - cRect.top;
-    const height = Math.max(18, sRect.height);
-    const width = Math.max(10, sRect.width || 11);
+    const height = Math.max(20, sRect.height);
+    const width = Math.max(10, sRect.width > 4 ? sRect.width : prefs.fontSize * 0.6);
 
     setCaretPos({ left, top, height, width });
 
-    // Scroll so active line stays around the 2nd-3rd visible row
     const lineHeight = height * 1.45;
     const wrapHeight = scrollWrapRef.current?.clientHeight || 280;
-    const desiredTop = Math.max(0, top - lineHeight * 2.2);
+    const desiredTop = Math.max(0, top - lineHeight * 1.6);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
   }, [typed.length, code, finished, prefs.fontSize, prefs.lineNumbers]);
 
-  // Pre-split lines with absolute char indices for fast rendering
-  const renderedLines = useMemo(() => {
-    const sourceText = prefs.mode === "zen" ? typed : code;
-    const rawLines = sourceText.split("\n");
-    let cursor = 0;
-    return rawLines.map((text, lineIdx) => {
-      const start = cursor;
-      cursor += text.length + 1;
-      return { text, start, lineIdx, newlineIdx: start + text.length };
-    });
-  }, [code, typed, prefs.mode]);
+  const timeLeft = Math.max(0, prefs.timeSubMode - elapsedWholeSec);
+  const currentLineNum = typed.split("\n").length;
+  const totalLinesNum = Math.max(1, parsedLines.length);
 
-  const elapsedSec = startedAt ? Math.max(0.1, (nowMs - startedAt) / 1000) : 0;
-  const charStats = useMemo(() => computeCharStats(typed, code), [code, computeCharStats, typed]);
-  const liveWpm = startedAt ? Math.round(calcWpm(charStats.correct, elapsedSec)) : 0;
+  const liveWpm =
+    startedAt && elapsedWholeSec > 0
+      ? Math.round(calcWpm(computeCharStats(typed, code).correct, elapsedWholeSec))
+      : 0;
   const liveAcc =
     totalKeystrokesRef.current > 0
       ? Math.round(
@@ -655,9 +791,6 @@ export function TypingTest() {
           )
         )
       : 100;
-  const timeLeft = Math.max(0, Math.ceil(prefs.timeSubMode - elapsedSec));
-  const currentLineNum = typed.split("\n").length;
-  const totalLinesNum = Math.max(1, code.split("\n").length);
 
   const handleLoadCustom = async () => {
     setCustomError(null);
@@ -671,6 +804,7 @@ export function TypingTest() {
       setCustomError("Paste at least a few characters of code or provide a GitHub file URL.");
       return;
     }
+    charRefs.current.clear();
     setCode(cleaned);
     setMeta({ source: "custom" });
     setCustomModalOpen(false);
@@ -678,7 +812,7 @@ export function TypingTest() {
     setTimeout(() => {
       inputRef.current?.focus();
       setFocused(true);
-    }, 30);
+    }, 20);
   };
 
   if (finished && completedStats) {
@@ -695,7 +829,7 @@ export function TypingTest() {
           setTimeout(() => {
             inputRef.current?.focus();
             setFocused(true);
-          }, 30);
+          }, 20);
         }}
         onDrillWeak={(symbols) => {
           setActiveWeakDrill(symbols);
@@ -707,33 +841,28 @@ export function TypingTest() {
   }
 
   const activeLang = LANGUAGE_MAP[prefs.language];
-
-  const progressPct = useMemo(() => {
-    if (!startedAt) return 0;
-    if (prefs.mode === "time") {
-      return Math.min(100, Math.max(0, (elapsedSec / Math.max(1, prefs.timeSubMode)) * 100));
-    }
-    if (prefs.mode === "zen") return 0;
-    return code.length > 0 ? Math.min(100, (typed.length / code.length) * 100) : 0;
-  }, [code.length, elapsedSec, prefs.mode, prefs.timeSubMode, startedAt, typed.length]);
+  const primaryTimerText =
+    prefs.mode === "time"
+      ? String(timeLeft)
+      : prefs.mode === "zen"
+      ? `${elapsedWholeSec}`
+      : `${currentLineNum}/${totalLinesNum}`;
 
   return (
-    <div className="w-full flex flex-col items-center justify-center gap-8 sm:gap-10 py-2">
-      {/* Mode Configuration Bar — clean text labels */}
+    <div className="w-full flex flex-col items-center justify-center gap-8 py-2">
+      {/* Mode bar — pure whitespace separation, no dividers, fades out when typing */}
       <div
-        className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2 text-[0.76rem] sm:text-[0.78rem] select-none transition-opacity duration-200 ${
+        className={`flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-lg bg-[var(--bg-alt)] px-5 py-2 text-[0.76rem] select-none transition-opacity duration-200 ${
           startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
-        {/* Code modifiers */}
-        <div className="flex items-center gap-3.5 px-2">
+        <div className="flex items-center gap-3.5">
           <button
             type="button"
             onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
             className={`cursor-pointer transition-colors duration-150 ${
               prefs.includeComments ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
-            title="Include comments in generated snippets"
           >
             comments
           </button>
@@ -743,7 +872,6 @@ export function TypingTest() {
             className={`cursor-pointer transition-colors duration-150 ${
               prefs.includeTypes ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
-            title="Include type annotations and structs"
           >
             types
           </button>
@@ -753,16 +881,12 @@ export function TypingTest() {
             className={`cursor-pointer transition-colors duration-150 ${
               prefs.symbolBoost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
-            title="Boost operator and bracket density"
           >
             symbols
           </button>
         </div>
 
-        <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1.5" />
-
-        {/* Modes */}
-        <div className="flex flex-wrap items-center justify-center gap-3.5 px-2">
+        <div className="flex flex-wrap items-center justify-center gap-3.5">
           {(["time", "lines", "snippet", "github", "daily", "zen", "custom"] as TestMode[]).map((modeId) => (
             <button
               key={modeId}
@@ -788,123 +912,107 @@ export function TypingTest() {
           ))}
         </div>
 
-        {/* Sub-mode options */}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <>
-            <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1.5" />
-            <div className="flex items-center gap-3 px-2">
-              {prefs.mode === "time" &&
-                ([15, 30, 60, 120] as const).map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => updatePrefs({ timeSubMode: sec })}
-                    className={`cursor-pointer transition-colors duration-150 ${
-                      prefs.timeSubMode === sec ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {sec}
-                  </button>
-                ))}
-              {prefs.mode === "lines" &&
-                ([6, 12, 24, 40] as const).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => updatePrefs({ linesSubMode: n })}
-                    className={`cursor-pointer transition-colors duration-150 ${
-                      prefs.linesSubMode === n ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              {prefs.mode === "snippet" &&
-                (["short", "medium", "long"] as const).map((len) => (
-                  <button
-                    key={len}
-                    type="button"
-                    onClick={() => updatePrefs({ snippetSubMode: len })}
-                    className={`cursor-pointer transition-colors duration-150 ${
-                      prefs.snippetSubMode === len ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {len}
-                  </button>
-                ))}
-              {prefs.mode === "custom" && (
+          <div className="flex items-center gap-3">
+            {prefs.mode === "time" &&
+              ([15, 30, 60, 120] as const).map((sec) => (
                 <button
+                  key={sec}
                   type="button"
-                  onClick={() => setCustomModalOpen(true)}
-                  className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer transition-colors duration-150"
+                  onClick={() => updatePrefs({ timeSubMode: sec })}
+                  className={`cursor-pointer transition-colors duration-150 ${
+                    prefs.timeSubMode === sec ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
                 >
-                  edit
+                  {sec}
                 </button>
-              )}
-            </div>
-          </>
+              ))}
+            {prefs.mode === "lines" &&
+              ([6, 12, 24, 40] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => updatePrefs({ linesSubMode: n })}
+                  className={`cursor-pointer transition-colors duration-150 ${
+                    prefs.linesSubMode === n ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            {prefs.mode === "snippet" &&
+              (["short", "medium", "long"] as const).map((len) => (
+                <button
+                  key={len}
+                  type="button"
+                  onClick={() => updatePrefs({ snippetSubMode: len })}
+                  className={`cursor-pointer transition-colors duration-150 ${
+                    prefs.snippetSubMode === len ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {len}
+                </button>
+              ))}
+            {prefs.mode === "custom" && (
+              <button
+                type="button"
+                onClick={() => setCustomModalOpen(true)}
+                className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer transition-colors duration-150"
+              >
+                edit
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Language selector + live telemetry */}
-      <div className="w-full max-w-[920px] flex flex-col gap-3">
-        <div className="flex items-center justify-between min-h-[28px] px-1">
-          {/* Live counters once typing starts */}
-          <div className={`flex items-center gap-5 text-[1.2rem] text-[var(--main)] transition-opacity duration-200 ${startedAt ? "opacity-100" : "opacity-0"}`}>
-            <span className="tabular-nums">
-              {prefs.mode === "time"
-                ? `${timeLeft}s`
-                : prefs.mode === "zen"
-                ? `${Math.floor(elapsedSec)}s`
-                : `${currentLineNum}/${totalLinesNum}`}
-            </span>
-            {prefs.showLiveWpm && <span className="tabular-nums text-[var(--main)]/85">{liveWpm} wpm</span>}
-            {prefs.showLiveAcc && <span className="tabular-nums text-[var(--sub)] text-sm">{liveAcc}%</span>}
+      {/* Typing arena — rock-still vertical layout, bare timer & code */}
+      <div className="w-full max-w-[960px] flex flex-col gap-2">
+        <div className="relative h-[34px] flex items-end justify-between">
+          {/* Bare timer directly left-aligned above the first character */}
+          <div
+            className={`flex items-baseline gap-5 text-[1.45rem] leading-none text-[var(--main)] tabular-nums transition-opacity duration-150 ${
+              startedAt ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <span>{primaryTimerText}</span>
+            {prefs.showLiveWpm && <span className="text-[1.1rem] opacity-75">{liveWpm}</span>}
+            {prefs.showLiveAcc && (
+              <span className="text-[1rem] text-[var(--sub)]">{liveAcc}%</span>
+            )}
           </div>
 
-          {/* Language & Source Pill */}
-          <div className={`flex items-center gap-3 text-[0.82rem] transition-opacity duration-200 ${startedAt ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+          {/* Clean muted language label centered above code when idle */}
+          <div
+            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.85rem] transition-opacity duration-150 ${
+              startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
+            }`}
+          >
             <button
               type="button"
               onClick={() => openPalette("language")}
-              className="px-2.5 py-1 rounded-md bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+              className="text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
             >
-              language: <span className="text-[var(--text)]">{activeLang?.name || prefs.language}</span>
+              {activeLang?.name || prefs.language}
             </button>
-
             {activeWeakDrill.length > 0 && (
-              <span className="text-[0.72rem] text-[var(--main)] bg-[var(--bg-alt)] px-2 py-1 rounded-md">
-                drilling: {activeWeakDrill.join(" ")}
+              <span className="text-[0.76rem] text-[var(--main)]">
+                {activeWeakDrill.join(" ")}
               </span>
             )}
-
             {meta.repo && (
               <a
                 href={meta.url || `https://github.com/${meta.repo}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[0.74rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors duration-150"
+                className="text-[0.76rem] text-[var(--sub)]/75 hover:text-[var(--main)] transition-colors duration-150"
               >
-                source: {meta.repo}
+                {meta.repo}
               </a>
-            )}
-            {!meta.repo && prefs.mode === "daily" && meta.dailyDate && (
-              <span className="text-[0.74rem] text-[var(--sub)]">{meta.dailyDate}</span>
             )}
           </div>
 
-          <div className="hidden sm:block w-[110px]" />
-        </div>
-
-        {/* Sleek minimal 2px live progress bar */}
-        <div className="w-full h-[2px] rounded-full bg-[var(--bg-alt)] overflow-hidden">
-          <div
-            className="h-full bg-[var(--main)] transition-all duration-150 ease-out"
-            style={{
-              width: `${progressPct}%`,
-              opacity: startedAt && prefs.mode !== "zen" ? 1 : 0,
-            }}
-          />
+          <div className="w-[40px]" />
         </div>
 
         {loadNotice && !startedAt && (
@@ -913,12 +1021,11 @@ export function TypingTest() {
 
         {/* Code Typing Canvas */}
         <div
-          key={errorPulse > 0 ? undefined : "canvas"}
           onClick={() => {
             inputRef.current?.focus();
             setFocused(true);
           }}
-          className={`relative w-full min-h-[220px] max-h-[340px] cursor-text select-none rounded-xl ${
+          className={`relative w-full min-h-[240px] max-h-[360px] cursor-text select-none ${
             errorPulse > 0 ? "tc-error-shake" : ""
           }`}
           onAnimationEnd={() => setErrorPulse(0)}
@@ -944,19 +1051,19 @@ export function TypingTest() {
           <div
             ref={scrollWrapRef}
             style={{
-              maskImage: "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
+              maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
             }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-200 max-h-[340px] ${
+            className={`relative overflow-hidden transition-[filter,opacity] duration-200 max-h-[360px] ${
               loading && code
-                ? "opacity-35 blur-[1px]"
+                ? "opacity-30 blur-[1px]"
                 : !focused && !loading
-                ? "blur-[4px] opacity-40"
+                ? "blur-[4px] opacity-35"
                 : "blur-0 opacity-100"
             }`}
           >
             {loading && !code ? (
-              <div className="h-[220px] flex items-center justify-center text-sm text-[var(--sub)]">
+              <div className="h-[240px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
@@ -964,12 +1071,12 @@ export function TypingTest() {
                 ref={codeContainerRef}
                 style={{
                   fontSize: `${prefs.fontSize}px`,
-                  lineHeight: 1.55,
+                  lineHeight: 1.6,
                   transform: `translate3d(0, -${scrollOffset}px, 0)`,
                 }}
-                className="relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-12"
+                className="relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-16"
               >
-                {/* GPU-composited animated caret */}
+                {/* GPU-composited caret */}
                 {focused && !loading && (
                   <span
                     aria-hidden="true"
@@ -982,131 +1089,58 @@ export function TypingTest() {
                       }px, ${
                         prefs.caretStyle === "underline"
                           ? caretPos.top + caretPos.height - 3
-                          : caretPos.top + 2
+                          : caretPos.top + 3
                       }px, 0)`,
                       transition: prefs.smoothCaret
-                        ? "transform 65ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease"
+                        ? "transform 55ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease"
                         : "opacity 120ms ease",
                       width:
-                        prefs.caretStyle === "line"
-                          ? "2.5px"
-                          : `${caretPos.width}px`,
+                        prefs.caretStyle === "line" ? "2.5px" : `${caretPos.width}px`,
                       height:
-                        prefs.caretStyle === "underline"
-                          ? "3px"
-                          : `${caretPos.height - 4}px`,
+                        prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 6}px`,
                       backgroundColor:
                         prefs.caretStyle === "outline" ? "transparent" : "var(--caret)",
                       border:
                         prefs.caretStyle === "outline" ? "2px solid var(--caret)" : "none",
                       borderRadius: "2px",
-                      opacity: prefs.caretStyle === "block" ? 0.45 : 1,
+                      opacity: prefs.caretStyle === "block" ? 0.4 : 1,
                     }}
                   />
                 )}
 
                 {prefs.mode === "zen" && typed.length === 0 && (
                   <span
-                    ref={(el) => {
-                      if (el) charRefs.current.set(0, el);
-                    }}
+                    ref={(el) => registerCharRef(0, el)}
                     className="inline-block text-[var(--sub)]"
                   >
-                    start typing anything (press shift+enter to finish)
+                    start typing anything (shift+enter to finish)
                   </span>
                 )}
 
-                {renderedLines.map((line) => (
-                  <div key={line.lineIdx} className="flex items-start min-h-[1.55em]">
-                    {prefs.lineNumbers && (
-                      <span
-                        className="inline-block w-8 pr-3 text-right text-[var(--sub)]/50 select-none shrink-0 text-[0.78em]"
-                        style={{ lineHeight: 2 }}
-                      >
-                        {line.lineIdx + 1}
-                      </span>
-                    )}
-                    <div className="flex-1 min-w-0 whitespace-pre-wrap break-all">
-                      {line.text.split("").map((ch, localIdx) => {
-                        const absIdx = line.start + localIdx;
-                        const isTyped = absIdx < typed.length;
-                        const typedChar = typed[absIdx];
-                        const isCorrect = isTyped && (prefs.mode === "zen" || typedChar === ch);
-                        const isError = isTyped && prefs.mode !== "zen" && typedChar !== ch;
-                        const tok = tokens[absIdx] ?? "plain";
-
-                        let color = "var(--sub)";
-                        if (isError) {
-                          color = "var(--error)";
-                        } else if (isCorrect) {
-                          color = prefs.highlightMode === "mono" ? "var(--text)" : tokenColorVar(tok);
-                        } else if (prefs.highlightMode === "full") {
-                          color = tokenColorVar(tok);
-                        }
-
-                        const displayChar =
-                          ch === " " && prefs.showWhitespaces
-                            ? "·"
-                            : isError && ch === " "
-                            ? typedChar
-                            : ch;
-
-                        return (
-                          <span
-                            key={absIdx}
-                            ref={(el) => {
-                              if (el) charRefs.current.set(absIdx, el);
-                              else charRefs.current.delete(absIdx);
-                            }}
-                            className="transition-colors duration-75"
-                            style={{
-                              color,
-                              opacity:
-                                !isTyped && prefs.highlightMode === "full" ? 0.5 : 1,
-                              textDecoration: isError && ch === " " ? "underline" : "none",
-                              backgroundColor:
-                                isError && ch === " " ? "var(--error-extra)" : "transparent",
-                              borderRadius: isError && ch === " " ? "2px" : "0",
-                            }}
-                          >
-                            {displayChar}
-                          </span>
-                        );
-                      })}
-                      {/* Newline anchor for caret — clean text hint only when caret is at line end or whitespace mode is on */}
-                      <span
-                        ref={(el) => {
-                          if (el) charRefs.current.set(line.newlineIdx, el);
-                          else charRefs.current.delete(line.newlineIdx);
-                        }}
-                        className="inline-block ml-1.5 text-[0.58em] align-middle select-none transition-opacity duration-100"
-                        style={{
-                          color:
-                            line.newlineIdx < typed.length &&
-                            prefs.mode !== "zen" &&
-                            typed[line.newlineIdx] !== "\n"
-                              ? "var(--error)"
-                              : "var(--sub)",
-                          opacity:
-                            line.lineIdx < renderedLines.length - 1
-                              ? typed.length === line.newlineIdx
-                                ? 0.75
-                                : prefs.showWhitespaces
-                                ? 0.45
-                                : 0
-                              : 0,
-                        }}
-                      >
-                        enter
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                {parsedLines.map((line) => {
+                  const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
+                  const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
+                  const newlineTyped =
+                    typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
+                  return (
+                    <CodeLine
+                      key={line.lineIdx}
+                      line={line}
+                      typedSlice={typedSlice}
+                      newlineTyped={newlineTyped}
+                      isZen={prefs.mode === "zen"}
+                      isLastLine={line.lineIdx === parsedLines.length - 1}
+                      lineNumbers={prefs.lineNumbers}
+                      showWhitespaces={prefs.showWhitespaces}
+                      highlightMode={prefs.highlightMode}
+                      registerCharRef={registerCharRef}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Unfocused blur prompt — clean text */}
           {!focused && !loading && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="text-sm sm:text-base text-[var(--text)] tracking-tight">
@@ -1116,8 +1150,12 @@ export function TypingTest() {
           )}
         </div>
 
-        {/* Restart action below canvas — clear text */}
-        <div className="flex items-center justify-center pt-2">
+        {/* Restart fades away while actively typing */}
+        <div
+          className={`flex items-center justify-center pt-2 transition-opacity duration-200 ${
+            startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -1128,7 +1166,7 @@ export function TypingTest() {
                 void fetchSnippet({ weak: activeWeakDrill });
               }
             }}
-            className="px-3.5 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors duration-150 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
             restart test
           </button>

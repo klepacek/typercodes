@@ -21,7 +21,7 @@ function variantStyle(variant: AnnouncementVariant): { bg: string; fg: string } 
 export function AnnouncementBanner() {
   const { announcements, bannerEnabled, dismissedIds, dismissAnnouncement, isTypingActive } = useApp();
 
-  if (!bannerEnabled || isTypingActive) return null;
+  if (!bannerEnabled) return null;
 
   const active = announcements.find(
     (a) =>
@@ -38,8 +38,11 @@ export function AnnouncementBanner() {
   return (
     <div
       role="status"
+      aria-hidden={isTypingActive}
       style={{ backgroundColor: style.bg, color: style.fg }}
-      className="w-full py-2 px-4 text-center text-[0.82rem] font-medium relative transition-opacity duration-200"
+      className={`w-full py-2 px-4 text-center text-[0.82rem] font-medium relative transition-opacity duration-200 ${
+        isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
+      }`}
     >
       <div className="max-w-[1280px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
         <span className="font-semibold">{active.title}:</span>

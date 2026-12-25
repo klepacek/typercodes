@@ -12,6 +12,7 @@ import { applyThemeToDom } from "@/lib/themes";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const THEME_MIGRATION_KEY = "typercodes:theme_v2";
+const MINIMAL_MIGRATION_KEY = "typercodes:minimal_v3";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -76,11 +77,23 @@ export function AppProvider({
   useEffect(() => {
     try {
       const migrated = localStorage.getItem(THEME_MIGRATION_KEY);
+      const minimalMigrated = localStorage.getItem(MINIMAL_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
+        let changed = false;
         if (!migrated && parsed.theme === "serika-dark") {
           parsed.theme = "carbon-dark";
+          changed = true;
+        }
+        if (!minimalMigrated) {
+          parsed.showLiveWpm = false;
+          parsed.showLiveAcc = false;
+          parsed.fontSize = 24;
+          localStorage.setItem(MINIMAL_MIGRATION_KEY, "1");
+          changed = true;
+        }
+        if (changed) {
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
         if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
@@ -99,6 +112,7 @@ export function AppProvider({
         applyThemeToDom(merged.theme);
       } else {
         if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
+        if (!minimalMigrated) localStorage.setItem(MINIMAL_MIGRATION_KEY, "1");
         const fallbackTheme =
           initialUser?.preferences?.theme && (migrated || initialUser.preferences.theme !== "serika-dark")
             ? initialUser.preferences.theme

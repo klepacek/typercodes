@@ -18,7 +18,7 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
       <div>
         <div className="text-sm text-[var(--text)]">{label}</div>
         <div className="text-xs text-[var(--sub)] mt-0.5">{description}</div>
@@ -98,7 +98,7 @@ export default function SettingsPage() {
       <section>
         <h2 className="text-sm text-[var(--main)] mb-2">code &amp; generator</h2>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
           <div>
             <div className="text-sm text-[var(--text)]">default language</div>
             <div className="text-xs text-[var(--sub)] mt-0.5">
@@ -119,7 +119,7 @@ export default function SettingsPage() {
           </select>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
           <div>
             <div className="text-sm text-[var(--text)]">syntax highlighting</div>
             <div className="text-xs text-[var(--sub)] mt-0.5">
@@ -181,7 +181,7 @@ export default function SettingsPage() {
           onChange={(symbolBoost) => updatePrefs({ symbolBoost })}
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
           <div>
             <div className="text-sm text-[var(--text)]">font size</div>
             <div className="text-xs text-[var(--sub)] mt-0.5">code canvas text size ({prefs.fontSize}px)</div>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
       <section>
         <h2 className="text-sm text-[var(--main)] mb-2">behavior &amp; caret</h2>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
           <div>
             <div className="text-sm text-[var(--text)]">caret style</div>
             <div className="text-xs text-[var(--sub)] mt-0.5">visual cursor shape on the typing canvas</div>
@@ -259,7 +259,7 @@ export default function SettingsPage() {
       {/* Sound */}
       <section>
         <h2 className="text-sm text-[var(--main)] mb-2">sound</h2>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-[var(--sub-alt)]/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
           <div>
             <div className="text-sm text-[var(--text)]">keystroke audio</div>
             <div className="text-xs text-[var(--sub)] mt-0.5">synthesized Web Audio clicks — zero audio file latency</div>
