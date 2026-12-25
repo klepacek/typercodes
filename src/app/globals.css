@@ -211,94 +211,96 @@
   outline: none;
 }
 
-/* Keycap badge */
-.tc-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--sub);
-  color: var(--bg);
-  border-radius: 3px;
-  padding: 1px 6px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
+@layer components {
+  /* Keycap badge */
+  .tc-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--sub);
+    color: var(--bg);
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
 
-/* Minimalist input style */
-.tc-input {
-  width: 100%;
-  background-color: var(--bg-alt);
-  color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
+  /* Minimalist input style */
+  .tc-input {
+    width: 100%;
+    background-color: var(--bg-alt);
+    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
 
-.tc-input::placeholder {
-  color: var(--sub);
-}
+  .tc-input::placeholder {
+    color: var(--sub);
+  }
 
-.tc-input:focus {
-  outline: none;
-  border-color: var(--main);
-}
+  .tc-input:focus {
+    outline: none;
+    border-color: var(--main);
+  }
 
-/* Button styles */
-.tc-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background-color: var(--main);
-  color: var(--bg-alt);
-  border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 140ms ease, transform 90ms ease;
-}
+  /* Button styles */
+  .tc-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: var(--main);
+    color: var(--bg-alt);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 140ms ease, transform 90ms ease;
+  }
 
-.tc-btn-primary:hover {
-  opacity: 0.9;
-}
+  .tc-btn-primary:hover {
+    opacity: 0.9;
+  }
 
-.tc-btn-primary:active {
-  transform: scale(0.98);
-}
+  .tc-btn-primary:active {
+    transform: scale(0.98);
+  }
 
-.tc-btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+  .tc-btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 
-.tc-btn-subtle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background-color: var(--bg-alt);
-  color: var(--text);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
+  .tc-btn-subtle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: var(--bg-alt);
+    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
 
-.tc-btn-subtle:hover {
-  background-color: var(--sub-alt);
-}
+  .tc-btn-subtle:hover {
+    background-color: var(--sub-alt);
+  }
 
-.tc-btn-subtle:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  .tc-btn-subtle:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }

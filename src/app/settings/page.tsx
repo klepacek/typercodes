@@ -574,14 +574,14 @@ function SettingsContent() {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">github handle</label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[var(--sub)]">@</span>
+              <div className="flex items-center rounded-lg bg-[var(--bg)] border border-transparent focus-within:border-[var(--main)] transition-colors">
+                <span className="pl-3.5 pr-1 text-xs text-[var(--sub)] select-none">@</span>
                 <input
                   type="text"
                   value={githubHandle}
                   onChange={(e) => setGithubHandle(e.target.value.replace(/^@/, ""))}
                   placeholder="username"
-                  className="tc-input bg-[var(--bg)] pl-7 text-xs"
+                  className="w-full bg-transparent py-2.5 pr-3.5 text-xs text-[var(--text)] placeholder:text-[var(--sub)] focus:outline-none"
                 />
               </div>
             </div>
