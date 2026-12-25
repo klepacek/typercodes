@@ -46,11 +46,17 @@ function tokenColorVar(kind: TokenKind): string {
   }
 }
 
+interface LineSegment {
+  isSpace: boolean;
+  localIndices: number[];
+}
+
 interface ParsedLine {
   lineIdx: number;
   start: number;
   newlineIdx: number;
   chars: string[];
+  segments: LineSegment[];
   tokenSlice: TokenKind[];
 }
 
@@ -87,43 +93,56 @@ const CodeLine = React.memo(function CodeLine({
           {line.lineIdx + 1}
         </span>
       )}
-      <div className="flex-1 min-w-0 whitespace-pre-wrap break-all">
-        {line.chars.map((ch, localIdx) => {
-          const absIdx = line.start + localIdx;
-          const isTyped = localIdx < typedSlice.length;
-          const typedChar = isTyped ? typedSlice[localIdx] : undefined;
-          const isCorrect = isTyped && (isZen || typedChar === ch);
-          const isError = isTyped && !isZen && typedChar !== ch;
-          const tok = line.tokenSlice[localIdx] ?? "plain";
+      <div className="flex-1 min-w-0 whitespace-pre-wrap" style={{ overflowWrap: "normal", wordBreak: "normal" }}>
+        {line.segments.map((seg, segIdx) => {
+          const renderChar = (localIdx: number) => {
+            const ch = line.chars[localIdx]!;
+            const absIdx = line.start + localIdx;
+            const isTyped = localIdx < typedSlice.length;
+            const typedChar = isTyped ? typedSlice[localIdx] : undefined;
+            const isCorrect = isTyped && (isZen || typedChar === ch);
+            const isError = isTyped && !isZen && typedChar !== ch;
+            const tok = line.tokenSlice[localIdx] ?? "plain";
 
-          let color = "var(--sub)";
-          if (isError) {
-            color = "var(--error)";
-          } else if (isCorrect) {
-            color = highlightMode === "mono" ? "var(--text)" : tokenColorVar(tok);
-          } else if (highlightMode === "full") {
-            color = tokenColorVar(tok);
+            let color = "var(--sub)";
+            if (isError) {
+              color = "var(--error)";
+            } else if (isCorrect) {
+              color = highlightMode === "mono" ? "var(--text)" : tokenColorVar(tok);
+            } else if (highlightMode === "full") {
+              color = tokenColorVar(tok);
+            }
+
+            const displayChar =
+              ch === " " && showWhitespaces
+                ? "·"
+                : isError && ch === " "
+                ? typedChar
+                : ch;
+
+            return (
+              <span
+                key={localIdx}
+                ref={(el) => registerCharRef(absIdx, el)}
+                style={{
+                  color,
+                  opacity: !isTyped && highlightMode === "full" ? 0.48 : 1,
+                  backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
+                  borderRadius: isError && ch === " " ? "2px" : undefined,
+                }}
+              >
+                {displayChar}
+              </span>
+            );
+          };
+
+          if (seg.isSpace) {
+            return <React.Fragment key={segIdx}>{seg.localIndices.map(renderChar)}</React.Fragment>;
           }
 
-          const displayChar =
-            ch === " " && showWhitespaces
-              ? "·"
-              : isError && ch === " "
-              ? typedChar
-              : ch;
-
           return (
-            <span
-              key={localIdx}
-              ref={(el) => registerCharRef(absIdx, el)}
-              style={{
-                color,
-                opacity: !isTyped && highlightMode === "full" ? 0.48 : 1,
-                backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
-                borderRadius: isError && ch === " " ? "2px" : undefined,
-              }}
-            >
-              {displayChar}
+            <span key={segIdx} className="inline-block whitespace-pre">
+              {seg.localIndices.map(renderChar)}
             </span>
           );
         })}
@@ -382,11 +401,23 @@ export function TypingTest() {
       const start = cursor;
       const len = text.length;
       cursor += len + 1;
+      const chars = text.split("");
+      const segments: LineSegment[] = [];
+      for (let i = 0; i < chars.length; i++) {
+        const isSpace = chars[i] === " ";
+        const last = segments[segments.length - 1];
+        if (last && last.isSpace === isSpace) {
+          last.localIndices.push(i);
+        } else {
+          segments.push({ isSpace, localIndices: [i] });
+        }
+      }
       return {
         lineIdx,
         start,
         newlineIdx: start + len,
-        chars: text.split(""),
+        chars,
+        segments,
         tokenSlice: toks.slice(start, start + len),
       };
     });

@@ -72,13 +72,23 @@ function emitTypeScript(mod: ProceduralModule): string {
     const retType = mod.includeTypes ? `: { items: ${entity}[]; total: number }` : "";
 
     if (mod.includeComments) lines.push(`// ${fn.comment}`);
-    lines.push(`export function ${fnName}(${col}${sigType}, limit = ${fn.threshold})${retType} {`);
+    const sig = `export function ${fnName}(${col}${sigType}, limit = ${fn.threshold})${retType} {`;
+    if (sig.length > 56) {
+      lines.push(`export function ${fnName}(`);
+      lines.push(`  ${col}${sigType},`);
+      lines.push(`  limit = ${fn.threshold}`);
+      lines.push(`)${retType} {`);
+    } else {
+      lines.push(sig);
+    }
     if (fn.includeGuard) {
       lines.push(`  if (${col}.length === 0 || limit <= 0) {`);
       lines.push(`    return { items: [], total: 0 };`);
       lines.push(`  }`);
     }
-    lines.push(`  const active = ${col}.filter((item) => !item.${boolF} && item.${numF} <= limit);`);
+    lines.push(`  const active = ${col}.filter(`);
+    lines.push(`    (item) => !item.${boolF} && item.${numF} <= limit`);
+    lines.push(`  );`);
     if (fn.includeMapLookup) {
       lines.push(`  const weights = new Map<string, number>();`);
       lines.push(`  for (const item of active) {`);
@@ -89,12 +99,18 @@ function emitTypeScript(mod: ProceduralModule): string {
     }
     if (fn.includeBitwise) {
       lines.push(`  const mask = (active.length << 2) | (limit & 0x0f);`);
-      lines.push(`  const total = active.reduce((acc, row) => acc + row.${numF}, mask);`);
+      lines.push(`  const total = active.reduce(`);
+      lines.push(`    (acc, row) => acc + row.${numF}, mask`);
+      lines.push(`  );`);
     } else if (fn.includeTernary) {
       lines.push(`  const bonus = active.length > ${fn.stepLimit} ? ${fn.multiplier} : 0;`);
-      lines.push(`  const total = active.reduce((sum, row) => sum + row.${numF}, bonus);`);
+      lines.push(`  const total = active.reduce(`);
+      lines.push(`    (sum, row) => sum + row.${numF}, bonus`);
+      lines.push(`  );`);
     } else {
-      lines.push(`  const total = active.reduce((sum, row) => sum + row.${numF}, 0);`);
+      lines.push(`  const total = active.reduce(`);
+      lines.push(`    (sum, row) => sum + row.${numF}, 0`);
+      lines.push(`  );`);
     }
     lines.push(`  return { items: active, total };`);
     lines.push(`}`);
@@ -145,50 +161,125 @@ function emitJavaScript(mod: ProceduralModule): string {
 }
 
 function emitPython(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x91e7);
+  const style = rng.int(0, 3);
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toSnake(mod.collectionWords);
+  const fn = mod.functions[0]!;
+  const fnName = toSnake([...fn.verbWords, ...fn.targetWords]);
+  const numF = toSnake(fn.numericField.words);
+  const boolF = toSnake(fn.boolField.words);
+  const strF = toSnake(fn.stringField.words);
+  const attrType = mapType("python", fn.numericField.type);
 
-  if (mod.includeTypes) {
-    lines.push(`from dataclasses import dataclass`);
-    lines.push("");
-    lines.push(`@dataclass(frozen=True)`);
-    lines.push(`class ${entity}:`);
-    for (const f of mod.fields) {
-      lines.push(`    ${toSnake(f.words)}: ${mapType("python", f.type)}`);
-    }
-    lines.push("");
-  }
-
-  for (const fn of mod.functions) {
-    const fnName = toSnake([...fn.verbWords, ...fn.targetWords]);
-    const numF = toSnake(fn.numericField.words);
-    const boolF = toSnake(fn.boolField.words);
-    const strF = toSnake(fn.stringField.words);
-    const paramSig = mod.includeTypes ? `${col}: list[${entity}], limit: int = ${fn.threshold}` : `${col}, limit=${fn.threshold}`;
-    const retSig = mod.includeTypes ? ` -> tuple[list[${entity}], float]` : "";
-
+  if (style === 0) {
+    // Idiomatic function using loops, enumerate, dict.get, f-strings, and sorted
     if (mod.includeComments) lines.push(`# ${fn.comment}`);
-    lines.push(`def ${fnName}(${paramSig})${retSig}:`);
-    if (fn.includeGuard) {
-      lines.push(`    if not ${col} or limit <= 0:`);
-      lines.push(`        return [], 0.0`);
-    }
-    lines.push(`    active = [item for item in ${col} if not item.${boolF} and item.${numF} <= limit]`);
-    if (fn.includeMapLookup) {
-      lines.push(`    totals = {}`);
-      lines.push(`    for item in active:`);
-      lines.push(`        key = item.${strF} or "${fn.statusFallback}"`);
-      lines.push(`        totals[key] = totals.get(key, 0.0) + item.${numF} * ${fn.multiplier}`);
-      lines.push(`    score = sum(totals.values())`);
-    } else if (fn.includeTernary) {
-      lines.push(`    bonus = ${fn.multiplier} if len(active) >= ${fn.stepLimit} else 0`);
-      lines.push(`    score = float(sum(item.${numF} for item in active) + bonus)`);
+    if (mod.includeTypes) {
+      lines.push(`def ${fnName}(`);
+      lines.push(`    ${col}: list[dict],`);
+      lines.push(`    limit: ${attrType} = ${fn.threshold},`);
+      lines.push(`) -> list[dict]:`);
     } else {
-      lines.push(`    score = float(sum(item.${numF} for item in active))`);
+      lines.push(`def ${fnName}(${col}, limit=${fn.threshold}):`);
     }
-    lines.push(`    return active, score`);
+    lines.push(`    if not ${col} or limit <= 0:`);
+    lines.push(`        return []`);
     lines.push("");
+    lines.push(`    results = []`);
+    lines.push(`    counts = {}`);
+    lines.push(`    for idx, item in enumerate(${col}):`);
+    lines.push(`        if item.get("${boolF}"):`);
+    lines.push(`            continue`);
+    lines.push(`        val = item.get("${numF}", 0)`);
+    lines.push(`        if val <= limit:`);
+    lines.push(`            key = item.get("${strF}") or "${fn.statusFallback}"`);
+    lines.push(`            counts[key] = counts.get(key, 0) + 1`);
+    lines.push(`            results.append(item)`);
+    lines.push(`            if idx >= ${fn.stepLimit * 4}:`);
+    lines.push(`                break`);
+    lines.push("");
+    lines.push(`    return sorted(`);
+    lines.push(`        results,`);
+    lines.push(`        key=lambda x: x.get("${numF}", 0),`);
+    lines.push(`        reverse=True,`);
+    lines.push(`    )`);
+  } else if (style === 1) {
+    // Stateful Python class with __init__, methods, __len__, try/except
+    if (mod.includeComments) lines.push(`# ${mod.pack.comments[0]}`);
+    lines.push(`class ${entity}Manager:`);
+    lines.push(`    def __init__(self, limit=${fn.threshold}):`);
+    lines.push(`        self.limit = limit`);
+    lines.push(`        self._items = []`);
+    lines.push("");
+    lines.push(`    def __len__(self):`);
+    lines.push(`        return len(self._items)`);
+    lines.push("");
+    lines.push(`    def ${toSnake(fn.verbWords)}(self, item):`);
+    lines.push(`        if len(self._items) >= self.limit:`);
+    lines.push(`            raise ValueError("${fn.errorMsg}")`);
+    lines.push(`        if item.get("${boolF}"):`);
+    lines.push(`            return False`);
+    lines.push(`        self._items.append(item)`);
+    lines.push(`        return True`);
+    lines.push("");
+    lines.push(`    def active_keys(self):`);
+    lines.push(`        keys = []`);
+    lines.push(`        for item in self._items:`);
+    lines.push(`            name = item.get("${strF}", "${fn.statusOk}")`);
+    lines.push(`            keys.append(f"{name}")`);
+    lines.push(`        return keys`);
+  } else if (style === 2) {
+    // Generator / streaming Python function with yield, any/sum, and clean guards
+    if (mod.includeComments) lines.push(`# ${fn.comment}`);
+    lines.push(`def iter_${fnName}(${col}, limit=${fn.threshold}):`);
+    lines.push(`    seen = set()`);
+    lines.push(`    for item in ${col}:`);
+    lines.push(`        key = item.${strF}`);
+    lines.push(`        if not key or key in seen:`);
+    lines.push(`            continue`);
+    lines.push(`        if item.${boolF}:`);
+    lines.push(`            continue`);
+    lines.push(`        if item.${numF} <= limit:`);
+    lines.push(`            seen.add(key)`);
+    lines.push(`            yield item`);
+    lines.push("");
+    lines.push(`def summarize_${col}(${col}, limit=${fn.threshold}):`);
+    lines.push(`    matched = list(iter_${fnName}(${col}, limit))`);
+    lines.push(`    total = sum(x.${numF} for x in matched)`);
+    lines.push(`    return {`);
+    lines.push(`        "status": "${fn.statusOk}" if matched else "${fn.statusFallback}",`);
+    lines.push(`        "count": len(matched),`);
+    lines.push(`        "total": total,`);
+    lines.push(`    }`);
+  } else {
+    // Concise dataclass + clean helper with PEP 8 line wrapping
+    if (mod.includeTypes) {
+      lines.push(`from dataclasses import dataclass`);
+      lines.push("");
+      lines.push(`@dataclass`);
+      lines.push(`class ${entity}:`);
+      for (const f of mod.fields) {
+        lines.push(`    ${toSnake(f.words)}: ${mapType("python", f.type)}`);
+      }
+      lines.push("");
+    }
+    if (mod.includeComments) lines.push(`# ${fn.comment}`);
+    lines.push(`def ${fnName}(${col}, limit=${fn.threshold}):`);
+    lines.push(`    if not ${col}:`);
+    lines.push(`        return [], 0`);
+    lines.push("");
+    lines.push(`    kept = []`);
+    lines.push(`    total = 0`);
+    lines.push(`    for item in ${col}:`);
+    lines.push(`        if item.${boolF}:`);
+    lines.push(`            continue`);
+    lines.push(`        if item.${numF} <= limit:`);
+    lines.push(`            kept.append(item)`);
+    lines.push(`            total += item.${numF}`);
+    lines.push("");
+    lines.push(`    return kept, total`);
   }
 
   return clampToTargetLines(lines, mod.targetLines);
@@ -218,7 +309,15 @@ function emitRust(mod: ProceduralModule): string {
     const numType = fn.numericField.type === "float" ? "f64" : "usize";
 
     if (mod.includeComments) lines.push(`// ${fn.comment}`);
-    lines.push(`pub fn ${fnName}(${col}: &[${entity}], limit: ${numType}) -> Result<${numType}, &'static str> {`);
+    const sig = `pub fn ${fnName}(${col}: &[${entity}], limit: ${numType}) -> Result<${numType}, &'static str> {`;
+    if (sig.length > 56) {
+      lines.push(`pub fn ${fnName}(`);
+      lines.push(`    ${col}: &[${entity}],`);
+      lines.push(`    limit: ${numType},`);
+      lines.push(`) -> Result<${numType}, &'static str> {`);
+    } else {
+      lines.push(sig);
+    }
     if (fn.includeGuard) {
       lines.push(`    if ${col}.is_empty() {`);
       lines.push(`        return Err("${fn.errorMsg}");`);
