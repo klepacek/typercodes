@@ -1,13 +1,105 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
+
+const PAGE_SIZE = 20;
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const langParam = url.searchParams.get("lang") || "all";
-  const modeParam = url.searchParams.get("mode") || "all";
-  const periodParam = url.searchParams.get("period") || "all";
+  const rawBoard = url.searchParams.get("board");
+  const legacyPeriod = url.searchParams.get("period");
+  const board: "all-time" | "weekly-xp" | "daily" =
+    rawBoard === "weekly-xp" || legacyPeriod === "weekly"
+      ? "weekly-xp"
+      : rawBoard === "daily" || legacyPeriod === "daily"
+      ? "daily"
+      : "all-time";
 
+  const langParam = url.searchParams.get("lang") || "all";
+  const subModeParam = url.searchParams.get("subMode") || "all";
+  const page = Math.max(1, Math.floor(Number(url.searchParams.get("page")) || 1));
+
+  // Next 15-minute refresh boundary for the Monkeytype-style countdown timer
+  const intervalMs = 15 * 60 * 1000;
+  const nextUpdateAt = new Date(Math.ceil(Date.now() / intervalMs) * intervalMs).toISOString();
+
+  const [db, currentUser] = await Promise.all([getDb(), getCurrentUser().catch(() => null)]);
+
+  if (board === "weekly-xp") {
+    const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const where: string[] = [
+      "r.is_flagged = 0",
+      "r.user_id IS NOT NULL",
+      "u.is_banned = 0",
+      "r.created_at >= ?",
+    ];
+    const params: Array<string | number> = [cutoff];
+
+    if (langParam !== "all" && isValidLanguage(langParam)) {
+      where.push("r.language = ?");
+      params.push(langParam);
+    }
+
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT u.id AS user_id,
+              u.username,
+              u.role,
+              u.github_handle,
+              SUM(r.chars_correct) AS xp,
+              COUNT(*) AS tests,
+              AVG(r.wpm) AS avg_wpm,
+              AVG(r.accuracy) AS avg_acc,
+              MAX(r.created_at) AS last_active
+       FROM test_results r
+       JOIN users u ON u.id = r.user_id
+       WHERE ${where.join(" AND ")}
+       GROUP BY u.id, u.username, u.role, u.github_handle
+       ORDER BY xp DESC, avg_wpm DESC
+       LIMIT 500`,
+      params
+    );
+
+    const ranked = rows.map((r, idx) => ({
+      rank: idx + 1,
+      id: String(r.user_id),
+      username: String(r.username),
+      role: r.role === "admin" ? "admin" : "user",
+      githubHandle: String(r.github_handle ?? ""),
+      xp: Math.round(Number(r.xp ?? 0)),
+      tests: Number(r.tests ?? 0),
+      wpm: Number(r.avg_wpm ?? 0),
+      rawWpm: Number(r.avg_wpm ?? 0),
+      accuracy: Number(r.avg_acc ?? 0),
+      consistency: 0,
+      language: langParam === "all" ? "all" : langParam,
+      mode: "weekly-xp",
+      subMode: "7d",
+      createdAt: String(r.last_active),
+    }));
+
+    const totalCount = ranked.length;
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * PAGE_SIZE;
+    const entries = ranked.slice(start, start + PAGE_SIZE);
+    const myEntry = currentUser
+      ? ranked.find((e) => e.username === currentUser.username) ?? null
+      : null;
+
+    return NextResponse.json({
+      board,
+      page: safePage,
+      pageSize: PAGE_SIZE,
+      totalCount,
+      totalPages,
+      nextUpdateAt,
+      entries,
+      myEntry,
+    });
+  }
+
+  // all-time & daily: deduplicate to each developer's best run
   const where: string[] = ["r.is_flagged = 0", "r.user_id IS NOT NULL", "u.is_banned = 0"];
   const params: Array<string | number> = [];
 
@@ -15,47 +107,74 @@ export async function GET(req: Request) {
     where.push("r.language = ?");
     params.push(langParam);
   }
-  if (modeParam !== "all" && ["time", "lines", "snippet", "github", "daily"].includes(modeParam)) {
-    where.push("r.mode = ?");
-    params.push(modeParam);
+  if (["15", "30", "60", "120"].includes(subModeParam)) {
+    where.push("r.mode = 'time'");
+    where.push("r.sub_mode = ?");
+    params.push(subModeParam);
   }
-  if (periodParam === "daily") {
+  if (board === "daily") {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     where.push("r.created_at >= ?");
     params.push(cutoff);
-  } else if (periodParam === "weekly") {
-    const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    where.push("r.created_at >= ?");
-    params.push(cutoff);
   }
 
-  const db = await getDb();
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT r.id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm, r.accuracy,
-            r.consistency, r.duration_sec, r.created_at, u.username
+    `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
+            r.accuracy, r.consistency, r.duration_sec, r.created_at,
+            u.username, u.role, u.github_handle
      FROM test_results r
      JOIN users u ON u.id = r.user_id
      WHERE ${where.join(" AND ")}
-     ORDER BY r.wpm DESC, r.accuracy DESC
-     LIMIT 50`,
+     ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
+     LIMIT 1000`,
     params
   );
 
+  // Keep best run per user while preserving descending order
+  const seenUsers = new Set<string>();
+  const bestRows: Array<Record<string, unknown>> = [];
+  for (const r of rows) {
+    const uid = String(r.user_id);
+    if (seenUsers.has(uid)) continue;
+    seenUsers.add(uid);
+    bestRows.push(r);
+  }
+
+  const ranked = bestRows.map((r, idx) => ({
+    rank: idx + 1,
+    id: String(r.id),
+    username: String(r.username),
+    role: r.role === "admin" ? "admin" : "user",
+    githubHandle: String(r.github_handle ?? ""),
+    language: String(r.language),
+    mode: String(r.mode),
+    subMode: String(r.sub_mode),
+    source: String(r.source),
+    wpm: Number(r.wpm),
+    rawWpm: Number(r.raw_wpm),
+    accuracy: Number(r.accuracy),
+    consistency: Number(r.consistency),
+    durationSec: Number(r.duration_sec),
+    createdAt: String(r.created_at),
+  }));
+
+  const totalCount = ranked.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * PAGE_SIZE;
+  const entries = ranked.slice(start, start + PAGE_SIZE);
+  const myEntry = currentUser
+    ? ranked.find((e) => e.username === currentUser.username) ?? null
+    : null;
+
   return NextResponse.json({
-    entries: rows.map((r, idx) => ({
-      rank: idx + 1,
-      id: String(r.id),
-      username: String(r.username),
-      language: String(r.language),
-      mode: String(r.mode),
-      subMode: String(r.sub_mode),
-      source: String(r.source),
-      wpm: Number(r.wpm),
-      rawWpm: Number(r.raw_wpm),
-      accuracy: Number(r.accuracy),
-      consistency: Number(r.consistency),
-      durationSec: Number(r.duration_sec),
-      createdAt: String(r.created_at),
-    })),
+    board,
+    page: safePage,
+    pageSize: PAGE_SIZE,
+    totalCount,
+    totalPages,
+    nextUpdateAt,
+    entries,
+    myEntry,
   });
 }

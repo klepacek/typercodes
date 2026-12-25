@@ -1,190 +1,505 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Crown } from "lucide-react";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Crown,
+  Globe,
+  Layers,
+  Sun,
+  User,
+} from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "@/components/AppContext";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import type { LanguageId } from "@/lib/types";
+
+type BoardType = "all-time" | "weekly-xp" | "daily";
+type SubModeFilter = "all" | "15" | "30" | "60" | "120";
 
 interface LeaderboardEntry {
   rank: number;
   id: string;
   username: string;
-  language: LanguageId;
+  role: "user" | "admin";
+  githubHandle: string;
+  language: string;
   mode: string;
   subMode: string;
-  source: string;
   wpm: number;
   rawWpm: number;
   accuracy: number;
   consistency: number;
-  durationSec: number;
+  xp?: number;
+  tests?: number;
   createdAt: string;
+}
+
+function formatDateTwoLines(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: "—", time: "" };
+  const date = d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const time = d.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return { date, time };
+}
+
+function formatCountdown(nextUpdateAt: string | null): string {
+  if (!nextUpdateAt) return "--:--";
+  const ms = Math.max(0, new Date(nextUpdateAt).getTime() - Date.now());
+  const totalSec = Math.floor(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function UserBadge({ entry }: { entry: LeaderboardEntry }) {
+  if (entry.role === "admin") {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[var(--main)]/18 text-[var(--main)] border border-[var(--main)]/35">
+        Admin
+      </span>
+    );
+  }
+  if (entry.mode !== "weekly-xp" && entry.wpm >= 140) {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[#7c3aed]/25 text-[#c4b5fd] border border-[#7c3aed]/40">
+        Mythical
+      </span>
+    );
+  }
+  if (entry.mode !== "weekly-xp" && entry.wpm >= 100) {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[#0284c7]/20 text-[#7dd3fc] border border-[#0284c7]/35">
+        Swift
+      </span>
+    );
+  }
+  return null;
+}
+
+function AvatarCell({ entry }: { entry: LeaderboardEntry }) {
+  const [imgErr, setImgErr] = useState(false);
+  const handle = entry.githubHandle.replace(/^@/, "").trim();
+  const showImg = Boolean(handle) && !imgErr;
+
+  return (
+    <span className="w-6 h-6 rounded-full bg-[var(--bg)]/80 overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
+      {showImg ? (
+        <img
+          src={`https://github.com/${encodeURIComponent(handle)}.png?size=48`}
+          alt=""
+          className="w-full h-full object-cover"
+          onError={() => setImgErr(true)}
+        />
+      ) : (
+        <User size={13} strokeWidth={2.1} />
+      )}
+    </span>
+  );
 }
 
 export default function LeaderboardPage() {
   const { user } = useApp();
+  const [board, setBoard] = useState<BoardType>("all-time");
   const [lang, setLang] = useState<string>("all");
-  const [mode, setMode] = useState<string>("all");
-  const [period, setPeriod] = useState<"all" | "weekly" | "daily">("all");
+  const [subMode, setSubMode] = useState<SubModeFilter>("all");
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [nextUpdateAt, setNextUpdateAt] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState<string>("--:--");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadLeaderboard = useCallback(async () => {
     setLoading(true);
-    const params = new URLSearchParams({ lang, mode, period });
-    fetch(`/api/leaderboard?${params.toString()}`, { cache: "no-store" })
-      .then((r) => r.json() as Promise<{ entries?: LeaderboardEntry[] }>)
-      .then((data) => {
-        setEntries(data.entries ?? []);
-      })
-      .finally(() => setLoading(false));
-  }, [lang, mode, period]);
+    try {
+      const params = new URLSearchParams({
+        board,
+        lang,
+        subMode: board === "weekly-xp" ? "all" : subMode,
+        page: String(page),
+      });
+      const res = await fetch(`/api/leaderboard?${params.toString()}`, { cache: "no-store" });
+      const data = (await res.json()) as {
+        entries?: LeaderboardEntry[];
+        myEntry?: LeaderboardEntry | null;
+        totalPages?: number;
+        page?: number;
+        nextUpdateAt?: string;
+      };
+      setEntries(data.entries ?? []);
+      setMyEntry(data.myEntry ?? null);
+      setTotalPages(Math.max(1, data.totalPages ?? 1));
+      if (data.nextUpdateAt) {
+        setNextUpdateAt(data.nextUpdateAt);
+        setCountdown(formatCountdown(data.nextUpdateAt));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [board, lang, page, subMode]);
+
+  useEffect(() => {
+    void loadLeaderboard();
+  }, [loadLeaderboard]);
+
+  // Live Monkeytype-style "Next update in: MM:SS" countdown
+  useEffect(() => {
+    if (!nextUpdateAt) return;
+    const id = window.setInterval(() => {
+      const formatted = formatCountdown(nextUpdateAt);
+      setCountdown(formatted);
+      if (formatted === "00:00") {
+        void loadLeaderboard();
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [loadLeaderboard, nextUpdateAt]);
+
+  const langLabel =
+    lang === "all"
+      ? "Code"
+      : (LANGUAGE_MAP[lang as LanguageId]?.name || lang).replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const titleText =
+    board === "weekly-xp"
+      ? lang === "all"
+        ? "Weekly XP Leaderboard"
+        : `Weekly XP ${langLabel} Leaderboard`
+      : board === "daily"
+      ? subMode === "all"
+        ? `Daily ${langLabel} Leaderboard`
+        : `Daily ${langLabel} Time ${subMode} Leaderboard`
+      : subMode === "all"
+      ? `All-time ${langLabel} Leaderboard`
+      : `All-time ${langLabel} Time ${subMode} Leaderboard`;
+
+  const isWeekly = board === "weekly-xp";
+  const myOnPage = myEntry ? entries.some((e) => e.username === myEntry.username) : false;
+
+  const renderRow = (entry: LeaderboardEntry, idx: number, forceHighlight = false) => {
+    const isSelf = forceHighlight || user?.username === entry.username;
+    const isZebra = idx % 2 === 0;
+    const dt = formatDateTwoLines(entry.createdAt);
+    const langTag =
+      entry.language && entry.language !== "all"
+        ? LANGUAGE_MAP[entry.language as LanguageId]?.short || entry.language
+        : null;
+
+    return (
+      <tr
+        key={forceHighlight ? `me-${entry.id}` : entry.id}
+        className={`transition-colors duration-100 ${
+          isSelf
+            ? "bg-[var(--main)]/12"
+            : isZebra
+            ? "bg-[var(--bg-alt)]/95 hover:bg-[var(--bg-alt)]"
+            : "bg-transparent hover:bg-[var(--bg-alt)]/55"
+        }`}
+      >
+        <td
+          className={`py-3 pl-4 pr-2 rounded-l-lg text-center w-12 tabular-nums ${
+            entry.rank === 1 ? "text-[var(--text)]" : "text-[var(--sub)]"
+          }`}
+        >
+          {entry.rank === 1 ? (
+            <Crown size={15} className="inline-block fill-current text-[var(--text)]" />
+          ) : (
+            entry.rank
+          )}
+        </td>
+
+        <td className="py-3 px-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AvatarCell entry={entry} />
+            <Link
+              href={`/u/${encodeURIComponent(entry.username)}`}
+              className="text-[var(--text)] hover:text-[var(--main)] transition-colors truncate"
+            >
+              {entry.username}
+            </Link>
+            <UserBadge entry={entry} />
+            {lang === "all" && langTag && !isWeekly && (
+              <span className="text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
+            )}
+          </div>
+        </td>
+
+        {isWeekly ? (
+          <>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {(entry.xp ?? 0).toLocaleString()}
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--sub)]">
+              {entry.tests ?? 0}
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.wpm.toFixed(2)}
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.accuracy.toFixed(2)}%
+            </td>
+          </>
+        ) : (
+          <>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.wpm.toFixed(2)}
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.accuracy.toFixed(2)}%
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.rawWpm.toFixed(2)}
+            </td>
+            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+              {entry.consistency.toFixed(2)}%
+            </td>
+          </>
+        )}
+
+        <td className="py-3 pl-3 pr-4 rounded-r-lg text-right tabular-nums leading-tight">
+          <div className="text-[0.76rem] text-[var(--text)]">{dt.date}</div>
+          <div className="text-[0.68rem] text-[var(--sub)]">{dt.time}</div>
+        </td>
+      </tr>
+    );
+  };
 
   return (
-    <div className="w-full max-w-[980px] mx-auto py-8 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <Crown size={20} className="text-[var(--main)]" />
-          <h1 className="text-xl font-medium text-[var(--text)]">leaderboards</h1>
+    <div className="w-full max-w-[1160px] mx-auto py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-8 items-start">
+      {/* Left Monkeytype-style sidebar */}
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-8">
+        {/* Board picker */}
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2.5 flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setBoard("all-time");
+              setPage(1);
+            }}
+            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+              board === "all-time"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+            }`}
+          >
+            <Globe size={14} strokeWidth={2.2} />
+            <span>all-time</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBoard("weekly-xp");
+              setPage(1);
+            }}
+            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+              board === "weekly-xp"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+            }`}
+          >
+            <Calendar size={14} strokeWidth={2.2} />
+            <span>weekly xp</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBoard("daily");
+              setPage(1);
+            }}
+            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+              board === "daily"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+            }`}
+          >
+            <Sun size={14} strokeWidth={2.2} />
+            <span>daily</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {(["all", "weekly", "daily"] as const).map((p) => (
+        {/* Sub-mode picker (hidden for weekly XP) */}
+        {!isWeekly && (
+          <div className="rounded-xl bg-[var(--bg-alt)] p-2.5 flex flex-col gap-1">
+            {(
+              [
+                { id: "all", label: "all modes", icon: <Layers size={14} strokeWidth={2.2} /> },
+                { id: "15", label: "time 15", icon: <Clock size={14} strokeWidth={2.2} /> },
+                { id: "30", label: "time 30", icon: <Clock size={14} strokeWidth={2.2} /> },
+                { id: "60", label: "time 60", icon: <Clock size={14} strokeWidth={2.2} /> },
+                { id: "120", label: "time 120", icon: <Clock size={14} strokeWidth={2.2} /> },
+              ] as Array<{ id: SubModeFilter; label: string; icon: React.ReactNode }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setSubMode(opt.id);
+                  setPage(1);
+                }}
+                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+                  subMode === opt.id
+                    ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                    : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+                }`}
+              >
+                {opt.icon}
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Language selector card */}
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2.5">
+          <select
+            aria-label="Filter by language"
+            value={lang}
+            onChange={(e) => {
+              setLang(e.target.value);
+              setPage(1);
+            }}
+            className="w-full rounded-lg bg-[var(--bg)] text-[var(--text)] text-[0.8rem] px-3 py-2.5 cursor-pointer border border-transparent focus:border-[var(--main)] focus:outline-none"
+          >
+            <option value="all">all languages ({LANGUAGES.length})</option>
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </aside>
+
+      {/* Right main leaderboard panel */}
+      <section className="flex flex-col gap-4 min-w-0">
+        <h1 className="text-[1.75rem] sm:text-[2.1rem] font-normal tracking-tight text-[var(--text)] pb-4 border-b border-[var(--bg-alt)]">
+          {titleText}
+        </h1>
+
+        {/* Countdown + pagination controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => void loadLeaderboard()}
+            title="Click to refresh now"
+            className="text-[0.8rem] text-[var(--sub)] hover:text-[var(--text)] transition-colors tabular-nums cursor-pointer"
+          >
+            Next update in: {countdown}
+          </button>
+
+          <div className="flex items-center gap-1.5">
             <button
-              key={p}
               type="button"
-              onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-                period === p
-                  ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                  : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
-              }`}
+              onClick={() => setPage(1)}
+              disabled={page <= 1}
+              aria-label="Jump to first place"
+              className="tc-mt-btn w-9 h-8 p-0 text-xs"
             >
-              {p === "all" ? "all time" : p}
+              <Crown size={14} className="fill-current" />
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              aria-label="Previous page"
+              className="tc-mt-btn w-9 h-8 p-0 text-xs"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span className="inline-flex items-center justify-center min-w-[54px] h-8 px-2.5 rounded-lg bg-[var(--bg-alt)] text-[var(--text)] text-[0.78rem] tabular-nums">
+              # {page}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              aria-label="Next page"
+              className="tc-mt-btn w-9 h-8 p-0 text-xs"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
         </div>
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <select
-          value={lang}
-          onChange={(e) => setLang(e.target.value)}
-          className="tc-input w-auto py-2 px-3 text-xs cursor-pointer"
-        >
-          <option value="all">all languages</option>
-          {LANGUAGES.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={mode}
-          onChange={(e) => setMode(e.target.value)}
-          className="tc-input w-auto py-2 px-3 text-xs cursor-pointer"
-        >
-          <option value="all">all modes</option>
-          <option value="time">time</option>
-          <option value="lines">lines</option>
-          <option value="snippet">snippet</option>
-          <option value="github">github</option>
-          <option value="daily">daily</option>
-        </select>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl bg-[var(--bg-alt)]">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-              <th className="py-3 px-4 font-normal w-12">#</th>
-              <th className="py-3 px-4 font-normal">developer</th>
-              <th className="py-3 px-4 font-normal">language</th>
-              <th className="py-3 px-4 font-normal">mode</th>
-              <th className="py-3 px-4 font-normal text-right">wpm</th>
-              <th className="py-3 px-4 font-normal text-right">raw</th>
-              <th className="py-3 px-4 font-normal text-right">acc</th>
-              <th className="py-3 px-4 font-normal text-right">cons</th>
-              <th className="py-3 px-4 font-normal text-right">date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={9} className="py-12 text-center text-[var(--sub)]">
-                  loading scores...
-                </td>
+        {/* Zebra-striped Monkeytype table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[0.84rem] border-separate border-spacing-y-0.5">
+            <thead>
+              <tr className="text-[0.74rem] text-[var(--sub)]">
+                <th className="py-2 pl-4 pr-2 font-normal text-center w-12">#</th>
+                <th className="py-2 px-3 font-normal">name</th>
+                {isWeekly ? (
+                  <>
+                    <th className="py-2 px-3 font-normal text-right">xp</th>
+                    <th className="py-2 px-3 font-normal text-right">tests</th>
+                    <th className="py-2 px-3 font-normal text-right">avg wpm</th>
+                    <th className="py-2 px-3 font-normal text-right">accuracy</th>
+                  </>
+                ) : (
+                  <>
+                    <th className="py-2 px-3 font-normal text-right">wpm</th>
+                    <th className="py-2 px-3 font-normal text-right">accuracy</th>
+                    <th className="py-2 px-3 font-normal text-right">raw</th>
+                    <th className="py-2 px-3 font-normal text-right">consistency</th>
+                  </>
+                )}
+                <th className="py-2 pl-3 pr-4 font-normal text-right">
+                  {isWeekly ? "last active" : "date"}
+                </th>
               </tr>
-            ) : entries.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="py-12 text-center text-[var(--sub)]">
-                  no ranked runs yet for this filter. Finish a test while signed in to claim #1.
-                </td>
-              </tr>
-            ) : (
-              entries.map((entry) => {
-                const isSelf = user?.username === entry.username;
-                const dateStr = new Date(entry.createdAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                });
-                return (
-                  <tr
-                    key={entry.id}
-                    className={`border-b border-[var(--bg)]/60 last:border-b-0 ${
-                      isSelf ? "bg-[var(--main)]/10" : "hover:bg-[var(--bg)]/40"
-                    }`}
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-14 text-center text-xs text-[var(--sub)]">
+                    loading leaderboard...
+                  </td>
+                </tr>
+              ) : entries.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="py-14 text-center text-xs text-[var(--sub)] bg-[var(--bg-alt)]/60 rounded-lg"
                   >
-                    <td
-                      className={`py-2.5 px-4 font-medium ${
-                        entry.rank === 1
-                          ? "text-[var(--main)]"
-                          : entry.rank <= 3
-                          ? "text-[var(--text)]"
-                          : "text-[var(--sub)]"
-                      }`}
-                    >
-                      {entry.rank}
+                    no ranked runs yet for this filter. finish a test while signed in to claim #1.
+                  </td>
+                </tr>
+              ) : (
+                entries.map((entry, idx) => renderRow(entry, idx))
+              )}
+
+              {!loading && myEntry && !myOnPage && (
+                <>
+                  <tr>
+                    <td colSpan={7} className="pt-4 pb-1 px-4 text-[0.7rem] text-[var(--sub)]">
+                      your rank
                     </td>
-                    <td className="py-2.5 px-4">
-                      <Link
-                        href={`/u/${encodeURIComponent(entry.username)}`}
-                        className="text-[var(--text)] hover:text-[var(--main)] transition-colors"
-                      >
-                        {entry.username}
-                      </Link>
-                    </td>
-                    <td className="py-2.5 px-4 text-[var(--sub)]">
-                      {LANGUAGE_MAP[entry.language]?.name || entry.language}
-                    </td>
-                    <td className="py-2.5 px-4 text-[var(--sub)]">
-                      {entry.mode} {entry.subMode}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-semibold text-[var(--main)]">
-                      {Math.round(entry.wpm)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--sub)]">
-                      {Math.round(entry.rawWpm)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--text)]">
-                      {entry.accuracy.toFixed(1)}%
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--sub)]">
-                      {Math.round(entry.consistency)}%
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--sub)]">{dateStr}</td>
                   </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                  {renderRow(myEntry, 0, true)}
+                </>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <ScrollToTop />
     </div>
   );
 }

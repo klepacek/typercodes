@@ -29,6 +29,15 @@ const KEYWORDS_COMMON = new Set([
   "FILTER", "INTERVAL", "NOW", "PRIMARY", "KEY", "DEFAULT", "TEXT", "INTEGER", "BOOLEAN",
   "NUMERIC", "TIMESTAMP", "BIGINT", "VARCHAR", "RETURNS", "UNIQUE", "CONFLICT", "DO",
   "NOTHING", "RETURNING", "TRUE", "FALSE",
+  // C / Zig / Dart / Elixir / Scala / Lua / Haskell / GraphQL
+  "typedef", "sizeof", "malloc", "free", "calloc", "realloc", "NULL", "unsigned", "signed",
+  "late", "required", "factory", "mixin", "covariant",
+  "defmodule", "defp", "alias", "cond", "receive", "after", "defstruct", "rescue",
+  "comptime", "orelse", "errdefer", "unreachable", "test", "expect", "extern",
+  "trait", "sealed", "lazy", "implicit", "given",
+  "elseif", "repeat", "pairs", "ipairs", "table",
+  "deriving", "newtype", "instance", "qualified", "hiding", "of",
+  "query", "mutation", "subscription", "fragment", "input", "scalar", "directive", "schema",
 ]);
 
 const TYPES = new Set([
@@ -40,24 +49,45 @@ const TYPES = new Set([
   "rune", "error", "size_t", "std", "vector", "optional", "unordered_map", "List",
   "Dictionary", "Task", "Int", "Double", "Float", "Boolean", "Long", "Short", "Any",
   "Unit", "ArrayList", "Optional", "Integer", "Stream", "Iterable", "Dict", "Tuple",
-  "Decimal", "UUID", "Void", "Object", "Integer", "Float64", "Time", "Duration",
+  "Decimal", "UUID", "Void", "Object", "Float64", "Time", "Duration",
+  "uint8_t", "uint16_t", "uint32_t", "uint64_t", "int32_t", "int64_t", "FILE",
+  "Future", "Widget", "BuildContext", "Enum", "Keyword", "anyerror", "Allocator",
+  "Either", "Seq", "Maybe", "IO", "Text", "ID",
 ]);
 
 export function tokenizeCode(code: string, lang: LanguageId): TokenKind[] {
   const n = code.length;
   const out: TokenKind[] = new Array(n).fill("plain");
 
-  const hashComment = lang === "python" || lang === "ruby" || lang === "bash" || lang === "php" || lang === "cli";
-  const dashComment = lang === "sql";
-  const slashComment = !dashComment && !hashComment;
+  const hashComment =
+    lang === "python" ||
+    lang === "ruby" ||
+    lang === "bash" ||
+    lang === "php" ||
+    lang === "cli" ||
+    lang === "elixir" ||
+    lang === "yaml" ||
+    lang === "graphql";
+  const dashComment = lang === "sql" || lang === "lua" || lang === "haskell";
+  const htmlComment = lang === "html";
+  const slashComment = !dashComment && !hashComment && !htmlComment;
 
   let i = 0;
   while (i < n) {
     const ch = code[i]!;
     const next = code[i + 1] ?? "";
 
+    // HTML Comments
+    if (htmlComment && code.startsWith("<!--", i)) {
+      const end = code.indexOf("-->", i + 4);
+      const stop = end === -1 ? n : end + 3;
+      for (let k = i; k < stop; k++) out[k] = "cmt";
+      i = stop;
+      continue;
+    }
+
     // Comments
-    if (slashComment && ch === "/" && next === "/") {
+    if (slashComment && lang !== "css" && ch === "/" && next === "/") {
       const end = code.indexOf("\n", i);
       const stop = end === -1 ? n : end;
       for (let k = i; k < stop; k++) out[k] = "cmt";

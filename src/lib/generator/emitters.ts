@@ -3,8 +3,26 @@ import type { AbstractType, DomainPack } from "./vocab";
 import { toCamel, toKebab, toPascal, toSnake } from "./vocab";
 import { createRng } from "./prng";
 import type { ProceduralModule } from "./ast";
+import {
+  emitC,
+  emitCss,
+  emitDart,
+  emitElixir,
+  emitExtraGo,
+  emitExtraJavaScript,
+  emitExtraPython,
+  emitExtraRust,
+  emitExtraTypeScript,
+  emitGraphql,
+  emitHaskell,
+  emitHtml,
+  emitLua,
+  emitScala,
+  emitYaml,
+  emitZig,
+} from "./emitters_extra";
 
-function mapType(lang: LanguageId, t: AbstractType): string {
+export function mapType(lang: LanguageId, t: AbstractType): string {
   switch (lang) {
     case "typescript":
       return t === "bool" ? "boolean" : t === "int" || t === "float" || t === "timestamp" ? "number" : "string";
@@ -26,6 +44,12 @@ function mapType(lang: LanguageId, t: AbstractType): string {
       return t === "bool" ? "Bool" : t === "int" || t === "timestamp" ? "Int" : t === "float" ? "Double" : "String";
     case "kotlin":
       return t === "bool" ? "Boolean" : t === "int" ? "Int" : t === "timestamp" ? "Long" : t === "float" ? "Double" : "String";
+    case "dart":
+      return t === "bool" ? "bool" : t === "int" || t === "timestamp" ? "int" : t === "float" ? "double" : "String";
+    case "scala":
+      return t === "bool" ? "Boolean" : t === "int" ? "Int" : t === "timestamp" ? "Long" : t === "float" ? "Double" : "String";
+    case "zig":
+      return t === "bool" ? "bool" : t === "int" ? "usize" : t === "timestamp" ? "i64" : t === "float" ? "f64" : "[]const u8";
     default:
       return "string";
   }
@@ -35,7 +59,7 @@ function unquote(s: string): string {
   return s.replace(/^["']|["']$/g, "");
 }
 
-function clampToTargetLines(lines: string[], _targetLines: number): string {
+export function clampToTargetLines(lines: string[], _targetLines: number): string {
   // Remove leading/trailing empty lines and collapse double blank lines,
   // keeping complete, syntactically balanced functions and queries intact.
   const cleaned: string[] = [];
@@ -50,7 +74,10 @@ function clampToTargetLines(lines: string[], _targetLines: number): string {
 
 function emitTypeScript(mod: ProceduralModule): string {
   const rng = createRng(mod.seed ^ 0x75c1);
-  const style = rng.int(0, 2);
+  const style = rng.int(0, 5);
+  if (style >= 3) {
+    return emitExtraTypeScript(mod, style);
+  }
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toCamel(mod.collectionWords);
@@ -172,6 +199,11 @@ function emitTypeScript(mod: ProceduralModule): string {
 }
 
 function emitJavaScript(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x3b12);
+  const style = rng.int(0, 3);
+  if (style >= 1) {
+    return emitExtraJavaScript(mod, style);
+  }
   const lines: string[] = [];
   const col = toCamel(mod.collectionWords);
 
@@ -213,7 +245,10 @@ function emitJavaScript(mod: ProceduralModule): string {
 
 function emitPython(mod: ProceduralModule): string {
   const rng = createRng(mod.seed ^ 0x91e7);
-  const style = rng.int(0, 3);
+  const style = rng.int(0, 6);
+  if (style >= 4) {
+    return emitExtraPython(mod, style);
+  }
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toSnake(mod.collectionWords);
@@ -338,7 +373,10 @@ function emitPython(mod: ProceduralModule): string {
 
 function emitRust(mod: ProceduralModule): string {
   const rng = createRng(mod.seed ^ 0x4157);
-  const style = rng.int(0, 1);
+  const style = rng.int(0, 3);
+  if (style >= 2) {
+    return emitExtraRust(mod, style);
+  }
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toSnake(mod.collectionWords);
@@ -414,6 +452,11 @@ function emitRust(mod: ProceduralModule): string {
 }
 
 function emitGo(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x6060);
+  const style = rng.int(0, 2);
+  if (style >= 1) {
+    return emitExtraGo(mod, style);
+  }
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toCamel(mod.collectionWords);
@@ -878,6 +921,7 @@ export function emitCode(language: LanguageId, mod: ProceduralModule): string {
     case "python": return emitPython(mod);
     case "rust": return emitRust(mod);
     case "go": return emitGo(mod);
+    case "c": return emitC(mod);
     case "cpp": return emitCpp(mod);
     case "java": return emitJava(mod);
     case "csharp": return emitCSharp(mod);
@@ -885,8 +929,18 @@ export function emitCode(language: LanguageId, mod: ProceduralModule): string {
     case "ruby": return emitRuby(mod);
     case "swift": return emitSwift(mod);
     case "kotlin": return emitKotlin(mod);
+    case "dart": return emitDart(mod);
+    case "elixir": return emitElixir(mod);
+    case "zig": return emitZig(mod);
+    case "scala": return emitScala(mod);
+    case "lua": return emitLua(mod);
+    case "haskell": return emitHaskell(mod);
     case "sql": return emitSql(mod);
     case "bash": return emitBash(mod);
+    case "html": return emitHtml(mod);
+    case "css": return emitCss(mod);
+    case "yaml": return emitYaml(mod);
+    case "graphql": return emitGraphql(mod);
     case "regex": return emitRegex(mod);
     case "cli": return emitCli(mod);
     case "json": return emitJson(mod);

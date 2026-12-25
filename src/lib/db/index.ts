@@ -53,6 +53,29 @@ const INITIAL_GITHUB_SOURCES: Array<{
   { language: "kotlin", repo: "Kotlin/kotlinx.coroutines", branch: "master", pathPrefix: "kotlinx-coroutines-core/common/src" },
   { language: "sql", repo: "supabase/postgres-meta", branch: "master", pathPrefix: "src" },
   { language: "bash", repo: "dylanaraps/pure-bash-bible", branch: "master", pathPrefix: "" },
+  { language: "c", repo: "redis/redis", branch: "unstable", pathPrefix: "src" },
+  { language: "dart", repo: "flutter/packages", branch: "main", pathPrefix: "packages" },
+  { language: "elixir", repo: "phoenixframework/phoenix", branch: "main", pathPrefix: "lib" },
+  { language: "zig", repo: "ziglang/zig", branch: "master", pathPrefix: "lib/std" },
+  { language: "scala", repo: "typelevel/cats", branch: "main", pathPrefix: "core/src/main/scala" },
+  { language: "lua", repo: "neovim/neovim", branch: "master", pathPrefix: "runtime/lua" },
+  { language: "haskell", repo: "jgm/pandoc", branch: "main", pathPrefix: "src" },
+  { language: "css", repo: "tailwindlabs/tailwindcss", branch: "main", pathPrefix: "packages" },
+  { language: "graphql", repo: "graphql/graphql-spec", branch: "main", pathPrefix: "spec" },
+];
+
+const NEW_LANGUAGES: LanguageId[] = [
+  "c",
+  "dart",
+  "elixir",
+  "zig",
+  "scala",
+  "lua",
+  "haskell",
+  "html",
+  "css",
+  "yaml",
+  "graphql",
 ];
 
 export interface DbClient {
@@ -309,9 +332,14 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
   if (!row) return { ...DEFAULT_SITE_SETTINGS };
   try {
     const parsed = JSON.parse(row.value_json) as Partial<SiteSettingsDTO>;
+    const storedLangs = Array.isArray(parsed.enabledLanguages)
+      ? parsed.enabledLanguages
+      : DEFAULT_SITE_SETTINGS.enabledLanguages;
+    const mergedLangs = Array.from(new Set([...storedLangs, ...NEW_LANGUAGES])) as LanguageId[];
     return {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
+      enabledLanguages: mergedLangs,
       generatorDefaults: {
         ...DEFAULT_SITE_SETTINGS.generatorDefaults,
         ...(parsed.generatorDefaults ?? {}),
