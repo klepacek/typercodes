@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Live Site
+    url: https://typer.codes
+    about: Try typer.codes in your browser
+  - name: Security Vulnerability
+    url: https://github.com/klepacek/typercodes/security/advisories/new
+    about: Report security issues privately instead of opening a public issue
