@@ -17,6 +17,7 @@ import {
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
+import { generateProceduralSnippet } from "@/lib/generator";
 import {
   TRACKED_BIGRAMS,
   TRACKED_SYMBOLS,
@@ -272,6 +273,8 @@ export function TypingTest() {
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
   const startTrackedRef = useRef<boolean>(false);
+  const githubPrefetchRef = useRef<{ key: string; data: SnippetResponse } | null>(null);
+  const githubPrefetchInFlightRef = useRef<string | null>(null);
   const recentArchetypesRef = useRef<string[]>([]);
   const recentDomainsRef = useRef<string[]>([]);
   const lastLangRef = useRef<string>(prefs.language);
@@ -343,6 +346,65 @@ export function TypingTest() {
     startTrackedRef.current = false;
   }, [setTypingActive]);
 
+  const applySnippetData = useCallback(
+    (data: SnippetResponse) => {
+      charRefs.current.clear();
+      if (data.meta?.archetype) {
+        recentArchetypesRef.current = [
+          ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
+          data.meta.archetype,
+        ].slice(-4);
+      }
+      if (data.meta?.domain) {
+        recentDomainsRef.current = [
+          ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
+          data.meta.domain,
+        ].slice(-4);
+      }
+      let nextCode = data.code || "";
+      if (prefs.funbox === "all_caps") {
+        nextCode = nextCode.toUpperCase();
+      } else if (prefs.funbox === "nospace") {
+        nextCode = nextCode
+          .replace(/ {2,}/g, " ")
+          .replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "")
+          .replace(/(?<=[=+\-*/:;,.()[\]{}]) /g, "");
+      }
+      resetSessionState();
+      setCode(nextCode);
+      setMeta(data.meta || { source: "procedural" });
+      if (data.meta?.fallbackReason) {
+        setLoadNotice(data.meta.fallbackReason);
+      }
+      setLoading(false);
+      setFocused(true);
+      setRestartFocused(false);
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+    },
+    [prefs.funbox, resetSessionState]
+  );
+
+  const prefetchGithub = useCallback((ghKey: string, url: string) => {
+    if (githubPrefetchInFlightRef.current === ghKey) return;
+    if (githubPrefetchRef.current?.key === ghKey) return;
+    githubPrefetchInFlightRef.current = ghKey;
+    void fetch(url, { cache: "no-store" })
+      .then((r) => (r.ok ? safeJson<SnippetResponse | null>(r, null) : null))
+      .then((data) => {
+        if (data && data.code) {
+          githubPrefetchRef.current = { key: ghKey, data };
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (githubPrefetchInFlightRef.current === ghKey) {
+          githubPrefetchInFlightRef.current = null;
+        }
+      });
+  }, []);
+
   const fetchSnippet = useCallback(
     async (opts?: { weak?: string[]; customUrl?: string; modeOverride?: TestMode }) => {
       const mode = opts?.modeOverride ?? prefs.mode;
@@ -360,41 +422,48 @@ export function TypingTest() {
         return;
       }
 
-      setLoading(true);
       setLoadNotice(null);
 
-      try {
-        let url: string;
-        if (opts?.customUrl) {
-          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}&url=${encodeURIComponent(opts.customUrl)}`;
-        } else if (mode === "github") {
-          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}`;
-        } else {
-          const params = new URLSearchParams({
-            lang: prefs.language,
-            lines: String(targetLinesForMode),
-            comments: prefs.includeComments ? "1" : "0",
-            types: prefs.includeTypes ? "1" : "0",
-            symbols: prefs.symbolBoost || prefs.funbox === "weakspot" ? "1" : "0",
-          });
-          if (mode === "daily") params.set("daily", "1");
-          if (opts?.weak && opts.weak.length > 0) {
-            params.set("weak", opts.weak.join(","));
-          } else if (prefs.funbox === "weakspot") {
-            params.set("weak", "{},(),[],=>,!=,==,::");
-          }
-          if (mode !== "daily") {
-            if (recentArchetypesRef.current.length > 0) {
-              params.set("excludeArch", recentArchetypesRef.current.join(","));
-            }
-            if (recentDomainsRef.current.length > 0) {
-              params.set("excludeDom", recentDomainsRef.current.join(","));
-            }
-          }
-          url = `/api/snippets/generate?${params.toString()}`;
-        }
+      // Instant 0ms synchronous procedural generation (no network roundtrip!)
+      if (!opts?.customUrl && mode !== "github") {
+        const weakSymbols =
+          opts?.weak && opts.weak.length > 0
+            ? opts.weak
+            : prefs.funbox === "weakspot"
+            ? ["{}", "()", "[]", "=>", "!=", "==", "::"]
+            : undefined;
+        const data = generateProceduralSnippet({
+          language: prefs.language,
+          targetLines: targetLinesForMode,
+          includeComments: prefs.includeComments,
+          includeTypes: prefs.includeTypes,
+          symbolBoost: prefs.symbolBoost || prefs.funbox === "weakspot",
+          weakSymbols,
+          excludeArchetypes: mode !== "daily" ? recentArchetypesRef.current : undefined,
+          excludeDomains: mode !== "daily" ? recentDomainsRef.current : undefined,
+          daily: mode === "daily",
+        });
+        applySnippetData(data);
+        return;
+      }
 
-        const res = await fetch(url, { cache: "no-store" });
+      const ghUrl = opts?.customUrl
+        ? `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}&url=${encodeURIComponent(opts.customUrl)}`
+        : `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}`;
+      const ghKey = `${prefs.language}:${targetLinesForMode}:${prefs.includeComments ? 1 : 0}`;
+
+      // Serve prefetched GitHub snippet instantly on restart
+      if (!opts?.customUrl && githubPrefetchRef.current?.key === ghKey) {
+        const cached = githubPrefetchRef.current.data;
+        githubPrefetchRef.current = null;
+        applySnippetData(cached);
+        prefetchGithub(ghKey, ghUrl);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(ghUrl, { cache: "no-store" });
         if (!res.ok) {
           setLoadNotice("could not load code snippet — try refreshing.");
           return;
@@ -404,30 +473,9 @@ export function TypingTest() {
           setLoadNotice("could not load code snippet — try refreshing.");
           return;
         }
-        charRefs.current.clear();
-        if (data.meta?.archetype) {
-          recentArchetypesRef.current = [
-            ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
-            data.meta.archetype,
-          ].slice(-4);
-        }
-        if (data.meta?.domain) {
-          recentDomainsRef.current = [
-            ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
-            data.meta.domain,
-          ].slice(-4);
-        }
-        let nextCode = data.code || "";
-        if (prefs.funbox === "all_caps") {
-          nextCode = nextCode.toUpperCase();
-        } else if (prefs.funbox === "nospace") {
-          nextCode = nextCode.replace(/ {2,}/g, " ").replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "").replace(/(?<=[=+\-*/:;,.()[\]{}]) /g, "");
-        }
-        resetSessionState();
-        setCode(nextCode);
-        setMeta(data.meta || { source: "procedural" });
-        if (data.meta?.fallbackReason) {
-          setLoadNotice(data.meta.fallbackReason);
+        applySnippetData(data);
+        if (!opts?.customUrl) {
+          prefetchGithub(ghKey, ghUrl);
         }
       } catch {
         setLoadNotice("could not load code snippet — try refreshing.");
@@ -442,6 +490,8 @@ export function TypingTest() {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      applySnippetData,
+      prefetchGithub,
       prefs.language,
       prefs.mode,
       prefs.includeComments,
@@ -837,43 +887,31 @@ export function TypingTest() {
       typed.length > code.length - 120
     ) {
       appendingMoreRef.current = true;
-      const params = new URLSearchParams({
-        lang: prefs.language,
-        lines: "14",
-        comments: prefs.includeComments ? "1" : "0",
-        types: prefs.includeTypes ? "1" : "0",
-        symbols: prefs.symbolBoost ? "1" : "0",
+      const data = generateProceduralSnippet({
+        language: prefs.language,
+        targetLines: 14,
+        includeComments: prefs.includeComments,
+        includeTypes: prefs.includeTypes,
+        symbolBoost: prefs.symbolBoost,
+        excludeArchetypes: recentArchetypesRef.current,
+        excludeDomains: recentDomainsRef.current,
       });
-      if (recentArchetypesRef.current.length > 0) {
-        params.set("excludeArch", recentArchetypesRef.current.join(","));
+      if (data.meta?.archetype) {
+        recentArchetypesRef.current = [
+          ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
+          data.meta.archetype,
+        ].slice(-4);
       }
-      if (recentDomainsRef.current.length > 0) {
-        params.set("excludeDom", recentDomainsRef.current.join(","));
+      if (data.meta?.domain) {
+        recentDomainsRef.current = [
+          ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
+          data.meta.domain,
+        ].slice(-4);
       }
-      void fetch(`/api/snippets/generate?${params.toString()}`, { cache: "no-store" })
-        .then((r) => (r.ok ? safeJson<SnippetResponse | null>(r, null) : null))
-        .then((data) => {
-          if (!data) return;
-          if (data.meta?.archetype) {
-            recentArchetypesRef.current = [
-              ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
-              data.meta.archetype,
-            ].slice(-4);
-          }
-          if (data.meta?.domain) {
-            recentDomainsRef.current = [
-              ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
-              data.meta.domain,
-            ].slice(-4);
-          }
-          if (data.code) {
-            setCode((prev) => `${prev}\n\n${data.code}`);
-          }
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          appendingMoreRef.current = false;
-        });
+      if (data.code) {
+        setCode((prev) => `${prev}\n\n${data.code}`);
+      }
+      appendingMoreRef.current = false;
     }
   }, [code.length, finished, prefs.includeComments, prefs.includeTypes, prefs.language, prefs.mode, prefs.symbolBoost, typed.length]);
 

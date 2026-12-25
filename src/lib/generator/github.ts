@@ -529,11 +529,14 @@ export async function fetchGithubSnippet(params: {
   }>(
     `SELECT id, repo, file_path, content FROM snippet_cache
      WHERE language = ? AND fetched_at >= ?
-     ORDER BY RANDOM() LIMIT 1`,
+     ORDER BY RANDOM() LIMIT 3`,
     [params.language, freshCutoff]
   );
 
-  const shouldTryLive = sources.length > 0 && (cachedRows.length === 0 || Math.random() < 0.45);
+  // Fast D1 cache path: only hit live GitHub API 15% of the time once we have >= 3 cached snippets
+  const shouldTryLive =
+    sources.length > 0 &&
+    (cachedRows.length === 0 || (cachedRows.length >= 3 ? Math.random() < 0.15 : Math.random() < 0.35));
 
   if (shouldTryLive) {
     const shuffled = [...sources].sort(() => Math.random() - 0.5);
