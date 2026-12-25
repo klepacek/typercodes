@@ -39,6 +39,8 @@ interface AppContextValue {
   openPalette: (view?: "root" | "language" | "theme") => void;
   drawerOpen: boolean;
   setDrawerOpen: (v: boolean) => void;
+  supportOpen: boolean;
+  setSupportOpen: (v: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -72,6 +74,7 @@ export function AppProvider({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme">("root");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
@@ -148,6 +151,10 @@ export function AppProvider({
       }
 
       if (e.key === "Escape") {
+        if (supportOpen) {
+          setSupportOpen(false);
+          return;
+        }
         if (drawerOpen) {
           setDrawerOpen(false);
           return;
@@ -173,7 +180,7 @@ export function AppProvider({
         return;
       }
 
-      if (e.key === "Tab" && prefs.quickRestart === "esc" && !paletteOpen && !drawerOpen) {
+      if (e.key === "Tab" && prefs.quickRestart === "esc" && !paletteOpen && !drawerOpen && !supportOpen) {
         const tag = (document.activeElement?.tagName || "").toLowerCase();
         const isFormField =
           tag === "input" || tag === "textarea" || tag === "select";
@@ -188,7 +195,7 @@ export function AppProvider({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, paletteOpen, prefs.quickRestart]);
+  }, [drawerOpen, paletteOpen, prefs.quickRestart, supportOpen]);
 
   const setUser = useCallback((u: PublicUser | null) => {
     setUserState(u);
@@ -331,6 +338,8 @@ export function AppProvider({
         openPalette,
         drawerOpen,
         setDrawerOpen,
+        supportOpen,
+        setSupportOpen,
       }}
     >
       {children}

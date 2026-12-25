@@ -19,7 +19,7 @@ import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
 
 export function Footer() {
-  const { prefs, openPalette, isTypingActive, user } = useApp();
+  const { prefs, openPalette, isTypingActive, user, setSupportOpen } = useApp();
   const activeTheme = THEME_MAP[prefs.theme];
 
   return (
@@ -51,13 +51,14 @@ export function Footer() {
             <Mail size={13} />
             <span>contact</span>
           </a>
-          <Link
-            href="/about#support"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          <button
+            type="button"
+            onClick={() => setSupportOpen(true)}
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
             <LifeBuoy size={13} />
             <span>support</span>
-          </Link>
+          </button>
           <a
             href="https://github.com/klepacek/typercodes"
             target="_blank"

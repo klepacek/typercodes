@@ -1,15 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, Copy, LifeBuoy, Mail, Star, X } from "lucide-react";
-
-function GithubIcon({ size = 15, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-    </svg>
-  );
-}
+import { useState } from "react";
+import { LifeBuoy } from "lucide-react";
+import { useApp } from "./AppContext";
 
 export interface WpmBucket {
   label: string;
@@ -139,39 +132,7 @@ export function AboutStatsChart({
 }
 
 export function SupportSection() {
-  const [open, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const closeModal = () => {
-    setClosing(true);
-    window.setTimeout(() => {
-      setOpen(false);
-      setClosing(false);
-    }, 140);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        closeModal();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText("https://typercodes.klepacek.workers.dev");
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore
-    }
-  };
+  const { setSupportOpen } = useApp();
 
   return (
     <section id="support" className="flex flex-col gap-4 scroll-mt-10">
@@ -187,88 +148,12 @@ export function SupportSection() {
 
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setSupportOpen(true)}
         className="tc-mt-btn w-full py-6 text-sm rounded-xl"
       >
         <LifeBuoy size={16} strokeWidth={2.2} />
         <span>support</span>
       </button>
-
-      {open && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 backdrop-blur-[2px] ${
-            closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
-          }`}
-          onMouseDown={closeModal}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Support typer.codes"
-            className={`w-full max-w-md rounded-2xl bg-[var(--bg)] shadow-2xl p-6 flex flex-col gap-4 ${
-              closing ? "tc-modal-panel-out" : "tc-modal-panel"
-            }`}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[var(--main)]">
-                <LifeBuoy size={18} />
-                <h3 className="text-base font-medium">support typer.codes</h3>
-              </div>
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Close support dialog"
-                className="p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <p className="text-xs text-[var(--sub)] leading-relaxed">
-              Every star, bug report, and share helps typer.codes reach more developers.
-            </p>
-
-            <div className="flex flex-col gap-2.5">
-              <a
-                href="https://github.com/klepacek/typercodes"
-                target="_blank"
-                rel="noreferrer"
-                className="tc-mt-btn w-full py-3.5 justify-between px-4"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Star size={15} />
-                  <span>star on github</span>
-                </span>
-                <GithubIcon size={14} className="opacity-65" />
-              </a>
-
-              <a
-                href="mailto:vojtechklep@gmail.com?subject=Supporting%20typer.codes"
-                className="tc-mt-btn w-full py-3.5 justify-between px-4"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Mail size={15} />
-                  <span>sponsor / get in touch</span>
-                </span>
-                <span className="text-[0.7rem] opacity-65">vojtechklep@gmail.com</span>
-              </a>
-
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="tc-mt-btn w-full py-3.5 justify-between px-4"
-              >
-                <span className="flex items-center gap-2.5">
-                  {copied ? <Check size={15} /> : <Copy size={15} />}
-                  <span>{copied ? "link copied!" : "copy share link"}</span>
-                </span>
-                <span className="text-[0.7rem] opacity-65">typercodes</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
