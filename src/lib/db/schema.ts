@@ -118,6 +118,21 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -126,4 +141,6 @@ CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active, 
 CREATE INDEX IF NOT EXISTS idx_github_sources_lang ON github_sources(language, is_active);
 CREATE INDEX IF NOT EXISTS idx_snippet_cache_lang ON snippet_cache(language, fetched_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON admin_audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reset_tokens_hash ON password_reset_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id);
 `;

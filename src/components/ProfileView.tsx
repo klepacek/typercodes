@@ -21,11 +21,12 @@ import {
 import { LANGUAGE_MAP } from "@/lib/languages";
 import {
   computeAchievements,
+  inferCustomTagIcon,
   isCreatorUsername,
   resolveTypingTier,
-  tierBadgeClass,
   type AchievementItem,
 } from "@/lib/gamification";
+import { UserTag } from "./UserTag";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { useApp } from "./AppContext";
 import { safeJson } from "@/lib/http";
@@ -126,6 +127,19 @@ export function ProfileView({ username }: { username: string }) {
   const [newPw, setNewPw] = useState("");
   const [delPw, setDelPw] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [shared, setShared] = useState(false);
+
+  const handleShareProfile = async () => {
+    if (!data) return;
+    const url = `${window.location.origin}/u/${encodeURIComponent(data.profile.username)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -317,29 +331,19 @@ export function ProfileView({ username }: { username: string }) {
                 </h1>
 
                 {isCreator ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-[var(--main)]">
-                    <Crown size={13} strokeWidth={1.75} />
-                    <span>creator</span>
-                  </span>
+                  <UserTag icon="crown" label="Creator" size="md" />
                 ) : data.profile.role === "admin" ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-[var(--main)]">
-                    <Shield size={13} strokeWidth={1.75} />
-                    <span>admin</span>
-                  </span>
+                  <UserTag icon="shield" label="Admin" size="md" />
                 ) : null}
 
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[0.7rem] border ${tierBadgeClass(
-                    tier.tone
-                  )}`}
-                >
-                  {tier.label}
-                </span>
+                <UserTag icon={tier.icon} label={tier.label} size="md" />
 
                 {data.profile.customTag && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[0.7rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
-                    {data.profile.customTag}
-                  </span>
+                  <UserTag
+                    icon={inferCustomTagIcon(data.profile.customTag)}
+                    label={data.profile.customTag}
+                    size="md"
+                  />
                 )}
               </div>
 
@@ -368,6 +372,13 @@ export function ProfileView({ username }: { username: string }) {
                     github.com/{data.profile.githubHandle}
                   </a>
                 )}
+                <button
+                  type="button"
+                  onClick={handleShareProfile}
+                  className="hover:text-[var(--text)] transition-colors cursor-pointer"
+                >
+                  {shared ? "link copied" : "share profile"}
+                </button>
                 {isOwner && (
                   <button
                     type="button"

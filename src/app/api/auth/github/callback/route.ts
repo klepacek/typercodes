@@ -56,7 +56,7 @@ export async function GET(req: Request) {
     if (!email) {
       const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
       const emails = (await emailsRes.json()) as Array<{ email: string; primary?: boolean; verified?: boolean }>;
-      const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified) || emails[0];
+      const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
       email = picked?.email?.toLowerCase() || `${profile.id}@users.noreply.github.com`;
     }
 
@@ -68,9 +68,27 @@ export async function GET(req: Request) {
     );
 
     let userId = linked?.user_id;
-    if (!userId) {
-      const byEmail = await db.first<{ id: string }>("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
+    if (userId) {
+      const existingLinked = await db.first<{ is_banned: number }>(
+        "SELECT is_banned FROM users WHERE id = ? LIMIT 1",
+        [userId]
+      );
+      if (existingLinked?.is_banned) {
+        return NextResponse.redirect(new URL("/login?error=account_banned", baseUrl));
+      }
+    } else {
+      const byEmail = await db.first<{ id: string; role: string; is_banned: number }>(
+        "SELECT id, role, is_banned FROM users WHERE email = ? LIMIT 1",
+        [email]
+      );
       if (byEmail) {
+        if (byEmail.is_banned) {
+          return NextResponse.redirect(new URL("/login?error=account_banned", baseUrl));
+        }
+        // Never auto-link an unlinked OAuth account onto an existing admin account by email
+        if (byEmail.role === "admin") {
+          return NextResponse.redirect(new URL("/login?error=admin_oauth_disabled", baseUrl));
+        }
         userId = byEmail.id;
       } else {
         userId = newId();

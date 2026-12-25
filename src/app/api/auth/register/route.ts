@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
 import { hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
-import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { validateUsername } from "@/lib/moderation/contentFilter";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`register:${ip}`, 8, 15 * 60 * 1000);
+  const rl = await checkPersistentRateLimit(`register:${ip}`, 6, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Too many registration attempts. Try again in ${rl.retryAfterSec}s.` },

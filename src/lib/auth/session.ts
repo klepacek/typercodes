@@ -1,13 +1,16 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "../db";
+import { getEnvVar } from "../env";
 import { generateToken, newId, sha256 } from "./crypto";
+import { checkPersistentRateLimit, getClientIp, isPersistentRateLimited } from "./rateLimit";
 import type { PublicUser } from "../types";
 
 export const SESSION_COOKIE_NAME = "tc_session";
 
 const SHORT_TTL_MS = 1000 * 60 * 60 * 24 * 3; // 3 days
 const LONG_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
+const ADMIN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days max for admin sessions
 
 export async function createSession(
   userId: string,
@@ -15,10 +18,18 @@ export async function createSession(
   userAgent: string
 ): Promise<{ token: string; expiresAt: Date }> {
   const db = await getDb();
+  const userRow = await db.first<{ role: string }>("SELECT role FROM users WHERE id = ?", [userId]);
+  const isAdmin = userRow?.role === "admin";
+  const ttlMs = isAdmin
+    ? Math.min(rememberMe ? LONG_TTL_MS : SHORT_TTL_MS, ADMIN_TTL_MS)
+    : rememberMe
+    ? LONG_TTL_MS
+    : SHORT_TTL_MS;
+
   const token = generateToken(32);
   const tokenHash = await sha256(token);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + (rememberMe ? LONG_TTL_MS : SHORT_TTL_MS));
+  const expiresAt = new Date(now.getTime() + ttlMs);
 
   await db.run(
     `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, user_agent)
@@ -102,16 +113,51 @@ export function extractTokenFromRequest(req: Request): string | undefined {
 export function verifyCsrfOrigin(req: Request): boolean {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
-  const origin = req.headers.get("origin");
-  if (!origin) return true;
+
+  const secFetchSite = req.headers.get("sec-fetch-site")?.toLowerCase();
+  if (secFetchSite === "cross-site") return false;
+
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (!host) return false;
-  try {
-    const parsed = new URL(origin);
-    return parsed.host === host;
-  } catch {
+
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      const parsed = new URL(origin);
+      return parsed.host === host;
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      const parsed = new URL(referer);
+      return parsed.host === host;
+    } catch {
+      return false;
+    }
+  }
+
+  const secFetchMode = req.headers.get("sec-fetch-mode")?.toLowerCase();
+  if ((secFetchMode === "cors" || secFetchMode === "navigate") && secFetchSite !== "same-origin") {
     return false;
   }
+
+  return true;
+}
+
+export async function isAuthorizedAdmin(user: PublicUser | null): Promise<boolean> {
+  if (!user || user.role !== "admin") return false;
+  const rawAllowed = await getEnvVar("ADMIN_ALLOWED_USERNAMES");
+  if (!rawAllowed) return true;
+  const allowed = rawAllowed
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowed.length === 0) return true;
+  return allowed.includes(user.username.toLowerCase());
 }
 
 export async function requireUser(req: Request): Promise<
@@ -133,25 +179,74 @@ export async function requireAdmin(req: Request): Promise<
   | { user: PublicUser; error?: never }
   | { user?: never; error: NextResponse }
 > {
-  const result = await requireUser(req);
-  if (result.error) return result;
-  if (result.user.role !== "admin") {
-    return { error: NextResponse.json({ error: "Admin access required" }, { status: 403 }) };
+  const ip = getClientIp(req);
+  const probeKey = `admin_probe:${ip}`;
+  const probeStatus = await isPersistentRateLimited(probeKey, 10);
+  if (probeStatus.limited) {
+    return {
+      error: NextResponse.json(
+        { error: `Too many requests. Retry in ${probeStatus.retryAfterSec}s.` },
+        { status: 429 }
+      ),
+    };
   }
-  return { user: result.user };
+
+  const pathname = (() => {
+    try {
+      return new URL(req.url).pathname;
+    } catch {
+      return "/api/admin";
+    }
+  })();
+
+  if (!verifyCsrfOrigin(req)) {
+    await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
+    await logAdminAction("system", "security.admin_denied", "endpoint", pathname, {
+      reason: "csrf_origin",
+      ip,
+      method: req.method,
+    }).catch(() => undefined);
+    return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  }
+
+  const token = extractTokenFromRequest(req);
+  const user = await getUserBySessionToken(token);
+  if (!user) {
+    await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
+    await logAdminAction("system", "security.admin_denied", "endpoint", pathname, {
+      reason: "unauthenticated",
+      ip,
+      method: req.method,
+    }).catch(() => undefined);
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  }
+
+  if (!(await isAuthorizedAdmin(user))) {
+    await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
+    await logAdminAction(user.id, "security.admin_denied", "endpoint", pathname, {
+      reason: "unauthorized_role",
+      username: user.username,
+      ip,
+      method: req.method,
+    }).catch(() => undefined);
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  }
+
+  return { user };
 }
 
 export async function logAdminAction(
-  adminId: string,
+  adminId: string | null,
   action: string,
   targetType: string,
   targetId: string | null,
   details: Record<string, unknown> = {}
 ): Promise<void> {
   const db = await getDb();
+  const safeAdminId = !adminId || adminId === "system" ? null : adminId;
   await db.run(
     `INSERT INTO admin_audit_logs (id, admin_id, action, target_type, target_id, details_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [newId(), adminId, action, targetType, targetId, JSON.stringify(details), new Date().toISOString()]
+    [newId(), safeAdminId, action, targetType, targetId, JSON.stringify(details), new Date().toISOString()]
   );
 }

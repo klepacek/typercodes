@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
-import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
-import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
+import {
+  attachSessionCookie,
+  createSession,
+  logAdminAction,
+  verifyCsrfOrigin,
+} from "@/lib/auth/session";
+import {
+  checkPersistentRateLimit,
+  clearPersistentRateLimit,
+  getClientIp,
+  isPersistentRateLimited,
+} from "@/lib/auth/rateLimit";
 
 export async function POST(req: Request) {
   if (!verifyCsrfOrigin(req)) {
@@ -10,10 +20,10 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`login:${ip}`, 12, 10 * 60 * 1000);
-  if (!rl.allowed) {
+  const ipRl = await checkPersistentRateLimit(`login_ip:${ip}`, 12, 15 * 60 * 1000);
+  if (!ipRl.allowed) {
     return NextResponse.json(
-      { error: `Too many login attempts. Wait ${rl.retryAfterSec}s before retrying.` },
+      { error: `Too many login attempts. Wait ${ipRl.retryAfterSec}s before retrying.` },
       { status: 429 }
     );
   }
@@ -33,14 +43,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email/username and password are required." }, { status: 400 });
   }
 
+  const acctKey = `login_acct:${identifier}`;
+  const acctCheck = await isPersistentRateLimited(acctKey, 6);
+  if (acctCheck.limited) {
+    return NextResponse.json(
+      { error: `Too many failed attempts for this account. Try again in ${acctCheck.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   const db = await getDb();
   const row = await db.first<Record<string, unknown>>(
     "SELECT * FROM users WHERE email = ? OR username = ? LIMIT 1",
     [identifier, identifier]
   );
-  if (!row || !(await verifyPassword(password, String(row.password_hash ?? "")))) {
+
+  const valid = row ? await verifyPassword(password, String(row.password_hash ?? "")) : false;
+  if (!row || !valid) {
+    await checkPersistentRateLimit(acctKey, 6, 15 * 60 * 1000);
+    if (row && row.role === "admin") {
+      await logAdminAction(null, "security.admin_login_failed", "user", String(row.id), {
+        username: String(row.username),
+        ip,
+      }).catch(() => undefined);
+    }
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
+
   if (row.is_banned) {
     const reason = typeof row.ban_reason === "string" ? row.ban_reason.trim() : "";
     return NextResponse.json(
@@ -53,6 +82,7 @@ export async function POST(req: Request) {
     );
   }
 
+  await clearPersistentRateLimit(acctKey);
   const user = rowToPublicUser(row);
   const { token, expiresAt } = await createSession(user.id, rememberMe, req.headers.get("user-agent") ?? "");
   const res = NextResponse.json({ user });

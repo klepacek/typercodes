@@ -14,7 +14,8 @@ import {
   User,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
-import { isCreatorUsername, resolveTypingTier, tierBadgeClass } from "@/lib/gamification";
+import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
+import { UserTag } from "@/components/UserTag";
 import { safeJson } from "@/lib/http";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
@@ -75,28 +76,19 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
   return (
     <span className="inline-flex items-center gap-1.5 shrink-0">
       {isCreator ? (
-        <span className="inline-flex items-center gap-1 text-[0.68rem] text-[var(--main)]">
-          <Crown size={11} strokeWidth={1.75} />
-          creator
-        </span>
+        <UserTag icon="crown" label="Creator" size="sm" />
       ) : entry.role === "admin" ? (
-        <span className="inline-flex items-center text-[0.68rem] text-[var(--main)]">
-          admin
-        </span>
+        <UserTag icon="shield" label="Admin" size="sm" />
       ) : null}
       {entry.mode !== "weekly-xp" && (
-        <span
-          className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[0.64rem] border ${tierBadgeClass(
-            tier.tone
-          )}`}
-        >
-          {tier.label}
-        </span>
+        <UserTag icon={tier.icon} label={tier.label} size="sm" />
       )}
       {entry.customTag && (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[0.64rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
-          {entry.customTag}
-        </span>
+        <UserTag
+          icon={inferCustomTagIcon(entry.customTag)}
+          label={entry.customTag}
+          size="sm"
+        />
       )}
     </span>
   );

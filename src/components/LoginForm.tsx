@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { GitBranch, LogIn, UserPlus } from "lucide-react";
+import { Eye, EyeOff, GitBranch, LogIn, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
@@ -14,18 +15,19 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const nextUrl = searchParams.get("next") || "/";
   const oauthError = searchParams.get("error");
 
-  // Register state
+  // Register state (single email field — no confirm repeat)
   const [regUsername, setRegUsername] = useState("");
   const [regEmail, setRegEmail] = useState("");
-  const [regEmailConfirm, setRegEmailConfirm] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
+  const [showRegPw, setShowRegPw] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [regLoading, setRegLoading] = useState(false);
 
   // Login state
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPw, setShowLoginPw] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -33,10 +35,6 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError(null);
-    if (regEmail.trim().toLowerCase() !== regEmailConfirm.trim().toLowerCase()) {
-      setRegError("Emails do not match.");
-      return;
-    }
     if (regPassword !== regPasswordConfirm) {
       setRegError("Passwords do not match.");
       return;
@@ -131,29 +129,29 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           autoComplete="email"
           className="tc-input"
         />
+        <div className="relative">
+          <input
+            type={showRegPw ? "text" : "password"}
+            placeholder="password (min 8 chars)"
+            value={regPassword}
+            onChange={(e) => setRegPassword(e.target.value)}
+            disabled={!siteSettings.registrationOpen}
+            required
+            minLength={8}
+            autoComplete="new-password"
+            className="tc-input pr-10"
+          />
+          <button
+            type="button"
+            onClick={() => setShowRegPw((v) => !v)}
+            aria-label={showRegPw ? "Hide password" : "Show password"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            {showRegPw ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+        </div>
         <input
-          type="email"
-          placeholder="verify email"
-          value={regEmailConfirm}
-          onChange={(e) => setRegEmailConfirm(e.target.value)}
-          disabled={!siteSettings.registrationOpen}
-          required
-          autoComplete="email"
-          className="tc-input"
-        />
-        <input
-          type="password"
-          placeholder="password (min 8 chars)"
-          value={regPassword}
-          onChange={(e) => setRegPassword(e.target.value)}
-          disabled={!siteSettings.registrationOpen}
-          required
-          minLength={8}
-          autoComplete="new-password"
-          className="tc-input"
-        />
-        <input
-          type="password"
+          type={showRegPw ? "text" : "password"}
           placeholder="verify password"
           value={regPasswordConfirm}
           onChange={(e) => setRegPasswordConfirm(e.target.value)}
@@ -205,6 +203,10 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           <p className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
             {oauthError === "github_unconfigured"
               ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
+              : oauthError === "account_banned"
+              ? "This account has been suspended."
+              : oauthError === "admin_oauth_disabled"
+              ? "Admin accounts must sign in with email and password."
               : "GitHub sign-in could not be completed. Try again."}
           </p>
         )}
@@ -218,25 +220,43 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           autoComplete="username"
           className="tc-input"
         />
-        <input
-          type="password"
-          placeholder="password"
-          value={loginPassword}
-          onChange={(e) => setLoginPassword(e.target.value)}
-          required
-          autoComplete="current-password"
-          className="tc-input"
-        />
-
-        <label className="flex items-center gap-2.5 text-xs text-[var(--text)] cursor-pointer select-none py-1">
+        <div className="relative">
           <input
-            type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            className="accent-[var(--main)] w-3.5 h-3.5 cursor-pointer"
+            type={showLoginPw ? "text" : "password"}
+            placeholder="password"
+            value={loginPassword}
+            onChange={(e) => setLoginPassword(e.target.value)}
+            required
+            autoComplete="current-password"
+            className="tc-input pr-10"
           />
-          <span>remember me</span>
-        </label>
+          <button
+            type="button"
+            onClick={() => setShowLoginPw((v) => !v)}
+            aria-label={showLoginPw ? "Hide password" : "Show password"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            {showLoginPw ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 py-1 text-xs">
+          <label className="flex items-center gap-2 text-[var(--text)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="accent-[var(--main)] w-3.5 h-3.5 cursor-pointer"
+            />
+            <span>remember me</span>
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+          >
+            forgot password?
+          </Link>
+        </div>
 
         {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
 

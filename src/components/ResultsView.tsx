@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
 import { getWeakSymbols } from "@/lib/scoring";
@@ -95,7 +95,7 @@ export function ResultsView({
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 
-  const handleCopy = async () => {
+  const handleCopy = useCallback(async () => {
     const text = `typer.codes | ${langLabel} (${stats.mode} ${stats.subMode}) — ${Math.round(stats.wpm)} wpm · ${Math.round(stats.accuracy)}% acc · ${Math.round(stats.consistency)}% cons`;
     try {
       await navigator.clipboard.writeText(text);
@@ -104,7 +104,32 @@ export function ResultsView({
     } catch {
       // ignore
     }
-  };
+  }, [langLabel, stats.accuracy, stats.consistency, stats.mode, stats.subMode, stats.wpm]);
+
+  // Quick keyboard shortcuts on results screen
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (e.key === "Enter" && e.shiftKey) {
+        e.preventDefault();
+        onRepeat();
+        return;
+      }
+      if (e.key === "Enter" && tag !== "button" && tag !== "a") {
+        e.preventDefault();
+        onNext();
+        return;
+      }
+      if (e.key.toLowerCase() === "c" && tag !== "button" && tag !== "a") {
+        e.preventDefault();
+        void handleCopy();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleCopy, onNext, onRepeat]);
 
   const handleDownloadPng = () => {
     const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
@@ -124,10 +149,50 @@ export function ResultsView({
     ctx.roundRect(64, 64, 1072, 502, 24);
     ctx.fill();
 
-    // Brand
+    // Brand mark (rounded t=c keyboard frame) + wordmark
+    ctx.save();
+    ctx.translate(116, 108);
+    ctx.scale(0.85, 0.85);
+    ctx.strokeStyle = theme.main;
     ctx.fillStyle = theme.main;
-    ctx.font = "600 32px monospace";
-    ctx.fillText(">_ typer.codes", 116, 138);
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.roundRect(3, 3, 58, 34, 10);
+    ctx.stroke();
+    // t
+    ctx.beginPath();
+    ctx.moveTo(16.5, 11.5);
+    ctx.lineTo(16.5, 25.2);
+    ctx.quadraticCurveTo(16.5, 28.5, 19.8, 28.5);
+    ctx.lineTo(21.2, 28.5);
+    ctx.moveTo(12.2, 16.8);
+    ctx.lineTo(21.0, 16.8);
+    ctx.stroke();
+    // = with dot
+    ctx.beginPath();
+    ctx.arc(35.8, 12.5, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(27.5, 19.6);
+    ctx.lineTo(36.2, 19.6);
+    ctx.moveTo(29.2, 26.8);
+    ctx.lineTo(36.2, 26.8);
+    ctx.stroke();
+    // c with macron
+    ctx.beginPath();
+    ctx.moveTo(44.5, 12.5);
+    ctx.lineTo(51.8, 12.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(48.3, 23, 5.4, -0.68, 0.68, true);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = theme.text;
+    ctx.font = "600 34px monospace";
+    ctx.fillText("typer.codes", 184, 137);
 
     ctx.fillStyle = theme.sub;
     ctx.font = "400 22px monospace";
@@ -511,6 +576,18 @@ export function ResultsView({
         >
           download png
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-3 text-[0.7rem] text-[var(--sub)] select-none">
+        <span>
+          <span className="tc-kbd">enter</span> next
+        </span>
+        <span>
+          <span className="tc-kbd">shift + enter</span> repeat
+        </span>
+        <span>
+          <span className="tc-kbd">c</span> copy summary
+        </span>
       </div>
     </div>
   );

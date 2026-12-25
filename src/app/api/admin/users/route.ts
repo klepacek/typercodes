@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { hashPassword } from "@/lib/auth/crypto";
+import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import {
   ALL_ACHIEVEMENT_DEFS,
@@ -114,7 +114,8 @@ export async function PATCH(req: Request) {
       | "wipe_scores"
       | "grant_achievement"
       | "revoke_achievement"
-      | "level_up";
+      | "level_up"
+      | "generate_reset_link";
   };
   try {
     body = (await req.json()) as typeof body;
@@ -207,6 +208,29 @@ export async function PATCH(req: Request) {
       to: nextId,
     });
     return NextResponse.json({ ok: true, levelOverride: nextId });
+  }
+
+  if (body.action === "generate_reset_link") {
+    if (Number(target.is_banned)) {
+      return NextResponse.json({ error: "Cannot generate a reset link for a banned user" }, { status: 400 });
+    }
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+    await db.run("DELETE FROM password_reset_tokens WHERE user_id = ? AND used_at IS NULL", [targetId]);
+    const token = generateToken(32);
+    const tokenHash = await sha256(token);
+    await db.run(
+      `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [newId(), targetId, tokenHash, expiresAt.toISOString(), now.toISOString()]
+    );
+    await logAdminAction(auth.user.id, "user.generate_reset_link", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({
+      ok: true,
+      resetPath: `/reset-password?token=${encodeURIComponent(token)}`,
+    });
   }
 
   // Guard self / creator against destructive state edits

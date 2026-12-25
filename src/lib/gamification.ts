@@ -10,33 +10,62 @@ export type TypingTierId =
 
 export type TierTone = "muted" | "text" | "accent";
 
+export type TypingTierIconKind =
+  | "sprout"
+  | "code"
+  | "wrench"
+  | "terminal"
+  | "zap"
+  | "cpu"
+  | "flame"
+  | "crown";
+
+export type UserTagIconKind =
+  | TypingTierIconKind
+  | "shield"
+  | "award"
+  | "star"
+  | "bug"
+  | "tag"
+  | "heart"
+  | "rocket";
+
 export interface TypingTier {
   id: TypingTierId;
   label: string;
   minWpm: number;
   nextWpm: number | null;
   tone: TierTone;
+  icon: TypingTierIconKind;
 }
 
 export const TYPING_TIERS: TypingTier[] = [
-  { id: "novice", label: "novice", minWpm: 0, nextWpm: 40, tone: "muted" },
-  { id: "coder", label: "coder", minWpm: 40, nextWpm: 60, tone: "muted" },
-  { id: "builder", label: "builder", minWpm: 60, nextWpm: 80, tone: "muted" },
-  { id: "hacker", label: "hacker", minWpm: 80, nextWpm: 100, tone: "text" },
-  { id: "swift", label: "swift", minWpm: 100, nextWpm: 120, tone: "text" },
-  { id: "architect", label: "architect", minWpm: 120, nextWpm: 140, tone: "text" },
-  { id: "mythical", label: "mythical", minWpm: 140, nextWpm: 170, tone: "accent" },
-  { id: "godlike", label: "godlike", minWpm: 170, nextWpm: null, tone: "accent" },
+  { id: "novice", label: "Novice", minWpm: 0, nextWpm: 40, tone: "muted", icon: "sprout" },
+  { id: "coder", label: "Coder", minWpm: 40, nextWpm: 60, tone: "muted", icon: "code" },
+  { id: "builder", label: "Builder", minWpm: 60, nextWpm: 80, tone: "muted", icon: "wrench" },
+  { id: "hacker", label: "Hacker", minWpm: 80, nextWpm: 100, tone: "text", icon: "terminal" },
+  { id: "swift", label: "Swift", minWpm: 100, nextWpm: 120, tone: "text", icon: "zap" },
+  { id: "architect", label: "Architect", minWpm: 120, nextWpm: 140, tone: "text", icon: "cpu" },
+  { id: "mythical", label: "Mythical", minWpm: 140, nextWpm: 170, tone: "accent", icon: "flame" },
+  { id: "godlike", label: "Godlike", minWpm: 170, nextWpm: null, tone: "accent", icon: "crown" },
 ];
 
-export function tierBadgeClass(tone: TierTone): string {
-  if (tone === "accent") {
-    return "bg-[var(--bg)] text-[var(--main)] border-[var(--main)]/40";
-  }
-  if (tone === "text") {
-    return "bg-[var(--bg)] text-[var(--text)] border-[var(--sub-alt)]";
-  }
-  return "bg-[var(--bg)] text-[var(--sub)] border-[var(--sub-alt)]";
+export function inferCustomTagIcon(tag: string): UserTagIconKind {
+  const s = tag.trim().toLowerCase();
+  if (/og|early|founder|alpha|beta|legacy/.test(s)) return "award";
+  if (/year|streak|fire|flame|daily|365/.test(s)) return "flame";
+  if (/admin|mod|staff|guard|sec/.test(s)) return "shield";
+  if (/bug|hunter|fix/.test(s)) return "bug";
+  if (/vip|pro|top|star|champ|mvp/.test(s)) return "star";
+  if (/fast|speed|turbo|swift|flash/.test(s)) return "zap";
+  if (/support|donor|sponsor|heart|patron/.test(s)) return "heart";
+  if (/rocket|launch|boost/.test(s)) return "rocket";
+  if (/dev|code|hacker|eng|rust|ts|py|go/.test(s)) return "code";
+  return "tag";
+}
+
+export function tierBadgeClass(_tone?: TierTone): string {
+  return "bg-[var(--main)] text-[var(--bg)] border-transparent font-medium";
 }
 
 export function getTypingTier(bestWpm: number): TypingTier {

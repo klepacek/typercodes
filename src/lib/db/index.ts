@@ -124,7 +124,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 3;
+const SCHEMA_MIGRATION_VERSION = 4;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -193,6 +193,31 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       // Column already exists — safe to ignore
     }
   }
+
+  const securityTables = [
+    `CREATE TABLE IF NOT EXISTS rate_limits (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      reset_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_reset_tokens_hash ON password_reset_tokens(token_hash)",
+    "CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id)",
+  ];
+  for (const sql of securityTables) {
+    try {
+      await client.run(sql);
+    } catch {
+      // Safe to ignore if already created
+    }
+  }
 }
 
 async function seedDatabase(client: DbClient): Promise<void> {
@@ -248,7 +273,7 @@ async function seedDatabase(client: DbClient): Promise<void> {
       [
         newId(),
         "welcome to typer.codes",
-        "Procedural AST snippets across 14 languages, live GitHub code mode, and Syntax DNA tracking are live.",
+        "Procedural AST snippets across 28 languages, live GitHub code mode, and Syntax DNA tracking are live.",
         "read how it works",
         "/about",
         adminRow?.id ?? null,

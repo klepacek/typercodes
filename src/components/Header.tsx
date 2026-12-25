@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { useApp } from "./AppContext";
+import { BrandLogo } from "./BrandLogo";
 
 export function Header() {
   const pathname = usePathname();
@@ -56,51 +57,16 @@ export function Header() {
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Left: Brand mark + wordmark + 4 Monkeytype-style icon links */}
+      {/* Left: Brand mark + wordmark + Monkeytype-style icon links */}
       <div className="flex items-center gap-6">
         <Link href="/" className="flex items-center gap-2.5 group no-focus-ring">
-          <svg
-            width="36"
-            height="26"
-            viewBox="0 0 36 26"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect
-              x="1.25"
-              y="1.25"
-              width="33.5"
-              height="23.5"
-              rx="5.5"
-              stroke="var(--main)"
-              strokeWidth="2.1"
-            />
-            <path
-              d="M9.5 9L14.5 13L9.5 17"
-              stroke="var(--main)"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M18 17H26"
-              stroke="var(--main)"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="flex flex-col leading-none">
-            <span className="text-[0.64rem] text-[var(--sub)] tracking-tight mb-0.5 pl-0.5">
-              {siteSettings.tagline || "code fast"}
-            </span>
-            <span className="font-brand text-[1.75rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] text-[var(--text)]">
-              {siteSettings.siteName || "typer.codes"}
-            </span>
-          </div>
+          <BrandLogo width={40} height={25} className="shrink-0" />
+          <span className="font-brand text-[1.75rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
+            {siteSettings.siteName || "typer.codes"}
+          </span>
         </Link>
 
-        <nav aria-label="Main navigation" className="flex items-center gap-4 sm:gap-5 pt-2.5">
+        <nav aria-label="Main navigation" className="flex items-center gap-4 sm:gap-5">
           <Link href="/" className={navIconCls(pathname === "/")} title="test" aria-label="test">
             <Keyboard size={18} strokeWidth={2.1} />
           </Link>
@@ -140,7 +106,7 @@ export function Header() {
       </div>
 
       {/* Right: Bell + optional Admin + User */}
-      <div className="flex items-center gap-4 sm:gap-5 pt-2.5">
+      <div className="flex items-center gap-4 sm:gap-5">
         <button
           type="button"
           onClick={() => {

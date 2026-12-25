@@ -32,10 +32,11 @@ import { THEMES } from "@/lib/themes";
 import {
   ALL_ACHIEVEMENT_DEFS,
   TYPING_TIERS,
+  inferCustomTagIcon,
   isCreatorUsername,
   resolveTypingTier,
-  tierBadgeClass,
 } from "@/lib/gamification";
+import { UserTag } from "./UserTag";
 import type {
   AnnouncementDTO,
   AnnouncementPlacement,
@@ -388,7 +389,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         | "wipe_scores"
         | "grant_achievement"
         | "revoke_achievement"
-        | "level_up";
+        | "level_up"
+        | "generate_reset_link";
     }
   ): Promise<{ ok: boolean; error?: string; data?: Record<string, unknown> }> => {
     const res = await fetch("/api/admin/users", {
@@ -1212,24 +1214,17 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       <td className="py-2.5 px-4">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isCreator ? (
-                            <span className="inline-flex items-center gap-1 text-[0.66rem] text-[var(--main)]">
-                              <Crown size={10} strokeWidth={1.75} />
-                              creator
-                            </span>
+                            <UserTag icon="crown" label="Creator" size="sm" />
                           ) : u.role === "admin" ? (
-                            <span className="text-[0.66rem] text-[var(--main)]">admin</span>
+                            <UserTag icon="shield" label="Admin" size="sm" />
                           ) : null}
-                          <span
-                            className={`px-1.5 py-0.5 rounded-md text-[0.64rem] border ${tierBadgeClass(
-                              tier.tone
-                            )}`}
-                          >
-                            {tier.label}
-                          </span>
+                          <UserTag icon={tier.icon} label={tier.label} size="sm" />
                           {u.customTag && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[0.64rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
-                              {u.customTag}
-                            </span>
+                            <UserTag
+                              icon={inferCustomTagIcon(u.customTag)}
+                              label={u.customTag}
+                              size="sm"
+                            />
                           )}
                         </div>
                       </td>
@@ -1415,7 +1410,28 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       />
                     </div>
 
-                    <div className="flex justify-end pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await handleUpdateUser(managedUser.id, {
+                            action: "generate_reset_link",
+                          });
+                          if (r.ok && typeof r.data?.resetPath === "string") {
+                            const fullUrl = `${window.location.origin}${r.data.resetPath}`;
+                            try {
+                              await navigator.clipboard.writeText(fullUrl);
+                              notify("ok", "One-time reset link copied to clipboard (30m expiry).");
+                            } catch {
+                              notify("ok", `Reset link: ${r.data.resetPath}`);
+                            }
+                          }
+                        }}
+                        className="tc-btn-subtle text-xs py-2 px-3"
+                      >
+                        copy reset link
+                      </button>
+
                       <button
                         type="button"
                         onClick={async () => {
@@ -1455,13 +1471,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs">
                               <span className="text-[var(--sub)]">current rank:</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md border ${tierBadgeClass(
-                                  effectiveTier.tone
-                                )}`}
-                              >
-                                {effectiveTier.label}
-                              </span>
+                              <UserTag icon={effectiveTier.icon} label={effectiveTier.label} size="sm" />
                               {managedUser.levelOverride && (
                                 <span className="text-[0.68rem] text-[var(--sub)]">override</span>
                               )}

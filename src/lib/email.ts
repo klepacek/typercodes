@@ -1,0 +1,62 @@
+import { getEnvVar } from "./env";
+
+export async function sendPasswordResetEmail({
+  to,
+  username,
+  resetUrl,
+}: {
+  to: string;
+  username: string;
+  resetUrl: string;
+}): Promise<{ delivered: boolean; provider: "resend" | "console" | "none" }> {
+  const apiKey = await getEnvVar("RESEND_API_KEY");
+  const from = (await getEnvVar("EMAIL_FROM")) || "typer.codes <noreply@typer.codes>";
+
+  if (apiKey) {
+    try {
+      const safeName = username.replace(/[<>&"]/g, "");
+      const html = `
+        <div style="background:#323437;color:#d1d0c5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:32px;border-radius:12px;max-width:520px;margin:0 auto;">
+          <h2 style="color:#e2b714;margin:0 0 16px;font-size:20px;font-weight:600;">typer.codes</h2>
+          <p style="margin:0 0 12px;font-size:14px;line-height:1.5;">hi ${safeName},</p>
+          <p style="margin:0 0 20px;font-size:14px;line-height:1.5;">
+            we received a request to reset your password. click the button below to choose a new one. this link expires in 30 minutes.
+          </p>
+          <a href="${resetUrl}" style="display:inline-block;background:#e2b714;color:#323437;text-decoration:none;font-weight:600;font-size:13px;padding:10px 20px;border-radius:6px;">
+            reset password
+          </a>
+          <p style="margin:24px 0 0;font-size:12px;color:#646669;line-height:1.5;">
+            if you didn't request this, you can safely ignore this email.
+          </p>
+        </div>
+      `;
+      const text = `hi ${username},\n\nreset your typer.codes password using the link below (expires in 30 minutes):\n${resetUrl}\n\nif you didn't request this, you can ignore this email.`;
+
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [to],
+          subject: "reset your typer.codes password",
+          html,
+          text,
+        }),
+      });
+      return { delivered: res.ok, provider: "resend" };
+    } catch (err) {
+      console.error("[email] Resend delivery failed:", err);
+      return { delivered: false, provider: "resend" };
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.info(`[typer.codes] Password reset link for ${username} (${to}): ${resetUrl}`);
+    return { delivered: false, provider: "console" };
+  }
+
+  return { delivered: false, provider: "none" };
+}

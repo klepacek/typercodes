@@ -132,7 +132,7 @@ export function Footer() {
           </button>
           <span className="flex items-center gap-1.5">
             <GitBranch size={12} />
-            <span>v1.2.0</span>
+            <span>v2.0.0</span>
           </span>
         </div>
       </div>

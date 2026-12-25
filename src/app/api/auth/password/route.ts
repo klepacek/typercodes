@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { hashPassword, verifyPassword } from "@/lib/auth/crypto";
-import { requireUser } from "@/lib/auth/session";
+import { hashPassword, sha256, verifyPassword } from "@/lib/auth/crypto";
+import { extractTokenFromRequest, requireUser } from "@/lib/auth/session";
+import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 
 export async function POST(req: Request) {
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
+
+  const rl = await checkPersistentRateLimit(`pw_change:${auth.user.id}`, 6, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many password change attempts. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
 
   let body: { currentPassword?: string; newPassword?: string };
   try {
@@ -32,5 +41,18 @@ export async function POST(req: Request) {
 
   const nextHash = await hashPassword(newPassword);
   await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [nextHash, auth.user.id]);
+
+  // Revoke all other active sessions for this user, keeping the current one
+  const currentToken = extractTokenFromRequest(req);
+  if (currentToken) {
+    const currentHash = await sha256(currentToken);
+    await db.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [
+      auth.user.id,
+      currentHash,
+    ]);
+  } else {
+    await db.run("DELETE FROM sessions WHERE user_id = ?", [auth.user.id]);
+  }
+
   return NextResponse.json({ ok: true });
 }

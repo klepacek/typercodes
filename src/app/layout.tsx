@@ -31,23 +31,48 @@ const lexendDeca = Lexend_Deca({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "https://typer.codes"),
   title: {
-    default: "typer.codes — a minimal typing test for developers",
+    default: "typer.codes — minimalist typing test for developers",
     template: "%s · typer.codes",
   },
   description:
-    "Practice typing real, procedurally generated and live GitHub code across 14 programming languages with Syntax DNA tracking.",
+    "Practice real procedural and live GitHub code across 28 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
+  keywords: [
+    "coding typing test",
+    "developer typing speed",
+    "programming typing practice",
+    "wpm code test",
+    "typer.codes",
+    "monkeytype for developers",
+  ],
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+    shortcut: "/favicon.ico",
+  },
   openGraph: {
-    title: "typer.codes — a minimal typing test for developers",
+    title: "typer.codes — minimalist typing test for developers",
     description:
-      "Minimal, zero-hardcoded typing practice across 14 programming languages with live GitHub snippets and Syntax DNA tracking.",
+      "Practice real procedural and live GitHub code across 28 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
     type: "website",
     siteName: "typer.codes",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "typer.codes — minimalist typing test for developers",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "typer.codes — typing test for developers",
+    title: "typer.codes — minimalist typing test for developers",
     description:
-      "Practice real procedural and open-source GitHub code across 14 programming languages.",
+      "Practice real procedural and open-source GitHub code across 28 programming languages.",
+    images: ["/og-image.png"],
   },
 };
 
@@ -113,6 +138,26 @@ export default async function RootLayout({
                 } catch(e) {}
               })();
             `,
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebApplication",
+              name: "typer.codes",
+              url: process.env.SITE_URL || "https://typer.codes",
+              description:
+                "Minimalist typing test for developers across 28 programming languages with procedural AST snippets, live GitHub code, Syntax DNA tracking, and live code races.",
+              applicationCategory: "DeveloperApplication",
+              operatingSystem: "Any",
+              offers: {
+                "@type": "Offer",
+                price: "0",
+                priceCurrency: "USD",
+              },
+            }),
           }}
         />
       </head>
