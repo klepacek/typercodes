@@ -67,7 +67,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: "carbon-dark",
+  theme: "serika-dark",
   language: "typescript",
   mode: "time",
   timeSubMode: 30,
@@ -76,7 +76,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   includeComments: true,
   includeTypes: true,
   symbolBoost: false,
-  fontSize: 24,
+  fontSize: 26,
   lineNumbers: false,
   showWhitespaces: false,
   autoIndent: true,

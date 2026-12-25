@@ -45,7 +45,7 @@ export default async function RootLayout({
     Promise.resolve(getActiveAnnouncements()),
   ]);
 
-  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "carbon-dark";
+  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
   const cssVars = getThemeCssVars(initialThemeId);
 
   return (

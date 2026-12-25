@@ -11,8 +11,7 @@ import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyThemeToDom } from "@/lib/themes";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
-const THEME_MIGRATION_KEY = "typercodes:theme_v2";
-const MINIMAL_MIGRATION_KEY = "typercodes:minimal_v3";
+const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -76,31 +75,22 @@ export function AppProvider({
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
     try {
-      const migrated = localStorage.getItem(THEME_MIGRATION_KEY);
-      const minimalMigrated = localStorage.getItem(MINIMAL_MIGRATION_KEY);
+      const serikaMigrated = localStorage.getItem(SERIKA_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
-        let changed = false;
-        if (!migrated && parsed.theme === "serika-dark") {
-          parsed.theme = "carbon-dark";
-          changed = true;
-        }
-        if (!minimalMigrated) {
+        if (!serikaMigrated) {
+          parsed.theme = "serika-dark";
+          parsed.fontSize = 26;
           parsed.showLiveWpm = false;
           parsed.showLiveAcc = false;
-          parsed.fontSize = 24;
-          localStorage.setItem(MINIMAL_MIGRATION_KEY, "1");
-          changed = true;
-        }
-        if (changed) {
+          localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
-        if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
         const resolvedTheme =
-          initialUser?.preferences?.theme && initialUser.preferences.theme !== "serika-dark"
-            ? initialUser.preferences.theme
-            : parsed.theme || initialSettings.defaultTheme || "carbon-dark";
+          !serikaMigrated
+            ? "serika-dark"
+            : initialUser?.preferences?.theme || parsed.theme || initialSettings.defaultTheme || "serika-dark";
         const merged = {
           ...DEFAULT_PREFERENCES,
           language: initialSettings.defaultLanguage || DEFAULT_PREFERENCES.language,
@@ -111,12 +101,11 @@ export function AppProvider({
         setPrefs(merged);
         applyThemeToDom(merged.theme);
       } else {
-        if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
-        if (!minimalMigrated) localStorage.setItem(MINIMAL_MIGRATION_KEY, "1");
+        if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
         const fallbackTheme =
-          initialUser?.preferences?.theme && (migrated || initialUser.preferences.theme !== "serika-dark")
-            ? initialUser.preferences.theme
-            : initialSettings.defaultTheme || "carbon-dark";
+          !serikaMigrated
+            ? "serika-dark"
+            : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
         applyThemeToDom(fallbackTheme);
       }
 
@@ -126,7 +115,7 @@ export function AppProvider({
       const savedRead = localStorage.getItem(READ_KEY);
       if (savedRead) setReadIds(JSON.parse(savedRead));
     } catch {
-      applyThemeToDom("carbon-dark");
+      applyThemeToDom("serika-dark");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

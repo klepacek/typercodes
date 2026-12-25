@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { useApp } from "./AppContext";
 import type { AnnouncementVariant } from "@/lib/types";
 
@@ -72,9 +73,9 @@ export function AnnouncementBanner() {
           type="button"
           onClick={() => dismissAnnouncement(active.id)}
           aria-label="Dismiss announcement"
-          className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded text-xs font-semibold opacity-80 hover:opacity-100 cursor-pointer transition-opacity"
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded opacity-80 hover:opacity-100 cursor-pointer transition-opacity"
         >
-          dismiss
+          <X size={15} strokeWidth={2.4} />
         </button>
       )}
     </div>

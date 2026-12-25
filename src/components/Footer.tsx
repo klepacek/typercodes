@@ -1,6 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import {
+  Code2,
+  Crown,
+  GitBranch,
+  Info,
+  Palette,
+  Settings,
+  Shield,
+} from "lucide-react";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
 
@@ -10,6 +19,7 @@ export function Footer() {
 
   return (
     <footer
+      aria-hidden={isTypingActive}
       className={`pt-6 pb-6 flex flex-col gap-5 transition-opacity duration-200 ${
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
@@ -17,42 +27,55 @@ export function Footer() {
       {/* Centered shortcut legend */}
       <div className="flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
         <div className="flex items-center gap-2">
-          <span className="tc-kbd">tab</span>
-          <span>+</span>
-          <span className="tc-kbd">enter</span>
+          <span className="tc-kbd">tab + enter</span>
           <span>- restart test</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="tc-kbd">esc</span>
-          <span>or</span>
-          <span className="tc-kbd">cmd+k</span>
-          <span>- command menu</span>
+          <span>- command line</span>
         </div>
       </div>
 
-      {/* Bottom text links */}
-      <div className="flex flex-wrap items-center justify-between gap-4 text-[0.75rem] text-[var(--sub)]">
+      {/* Bottom icon + label row */}
+      <div className="flex flex-wrap items-center justify-between gap-4 text-[0.74rem] text-[var(--sub)]">
         <div className="flex flex-wrap items-center gap-5">
           <a
             href="https://github.com/klepacek/typercodes"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[var(--text)] transition-colors duration-150"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            github
+            <Code2 size={13} />
+            <span>github</span>
           </a>
-          <Link href="/leaderboard" className="hover:text-[var(--text)] transition-colors duration-150">
-            leaderboard
+          <Link
+            href="/leaderboard"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <Crown size={13} />
+            <span>leaderboard</span>
           </Link>
-          <Link href="/about" className="hover:text-[var(--text)] transition-colors duration-150">
-            about
+          <Link
+            href="/about"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <Info size={13} />
+            <span>about</span>
           </Link>
-          <Link href="/settings" className="hover:text-[var(--text)] transition-colors duration-150">
-            settings
+          <Link
+            href="/settings"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <Settings size={13} />
+            <span>settings</span>
           </Link>
           {user?.role === "admin" && (
-            <Link href="/admin" className="hover:text-[var(--main)] transition-colors duration-150">
-              admin
+            <Link
+              href="/admin"
+              className="flex items-center gap-1.5 hover:text-[var(--main)] transition-colors duration-150"
+            >
+              <Shield size={13} />
+              <span>admin</span>
             </Link>
           )}
         </div>
@@ -61,11 +84,15 @@ export function Footer() {
           <button
             type="button"
             onClick={() => openPalette("theme")}
-            className="hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
-            theme: <span className="text-[var(--text)]">{activeTheme?.name || "carbon dark"}</span>
+            <Palette size={13} />
+            <span>{activeTheme?.name || "serika dark"}</span>
           </button>
-          <span>v1.1.0</span>
+          <span className="flex items-center gap-1.5">
+            <GitBranch size={12} />
+            <span>v1.1.0</span>
+          </span>
         </div>
       </div>
     </footer>

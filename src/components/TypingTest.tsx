@@ -1,6 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AlignLeft,
+  Clock,
+  GitBranch,
+  Globe,
+  Quote,
+  RotateCw,
+  Triangle,
+  Wrench,
+} from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
@@ -820,71 +830,87 @@ export function TypingTest() {
       : `${currentLineNum}/${totalLinesNum}`;
 
   return (
-    <div className="w-full flex flex-col items-center justify-center gap-8 py-2">
-      {/* Mode bar — pure whitespace separation, no dividers, fades out when typing */}
+    <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
+      {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
-        className={`flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-lg bg-[var(--bg-alt)] px-5 py-2 text-[0.76rem] select-none transition-opacity duration-200 ${
+        className={`mt-3 flex flex-wrap items-center justify-center gap-3.5 text-[0.76rem] select-none transition-opacity duration-200 ${
           startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
-        <div className="flex items-center gap-3.5">
+        {/* Pill 1: Code modifiers */}
+        <div className="flex items-center gap-5 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
           <button
             type="button"
             onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
-            className={`cursor-pointer transition-colors duration-150 ${
+            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
               prefs.includeComments ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
           >
-            comments
+            <span className="text-[0.82rem] font-semibold opacity-85">@</span>
+            <span>comments</span>
           </button>
           <button
             type="button"
             onClick={() => updatePrefs({ includeTypes: !prefs.includeTypes })}
-            className={`cursor-pointer transition-colors duration-150 ${
+            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
               prefs.includeTypes ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
           >
-            types
+            <span className="text-[0.82rem] font-semibold opacity-85">#</span>
+            <span>types</span>
           </button>
           <button
             type="button"
             onClick={() => updatePrefs({ symbolBoost: !prefs.symbolBoost })}
-            className={`cursor-pointer transition-colors duration-150 ${
+            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
               prefs.symbolBoost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
           >
-            symbols
+            <span className="text-[0.78rem] font-semibold opacity-85">{"{}"}</span>
+            <span>symbols</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3.5">
-          {(["time", "lines", "snippet", "github", "daily", "zen", "custom"] as TestMode[]).map((modeId) => (
+        {/* Pill 2: Modes */}
+        <div className="flex flex-wrap items-center justify-center gap-5 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
+          {(
+            [
+              { id: "time", label: "time", icon: <Clock size={13} strokeWidth={2.2} /> },
+              { id: "lines", label: "lines", icon: <AlignLeft size={13} strokeWidth={2.2} /> },
+              { id: "snippet", label: "snippet", icon: <Quote size={13} strokeWidth={2.2} /> },
+              { id: "github", label: "github", icon: <GitBranch size={13} strokeWidth={2.2} /> },
+              { id: "zen", label: "zen", icon: <Triangle size={12} strokeWidth={2.2} /> },
+              { id: "custom", label: "custom", icon: <Wrench size={13} strokeWidth={2.2} /> },
+            ] as Array<{ id: TestMode; label: string; icon: React.ReactNode }>
+          ).map((mode) => (
             <button
-              key={modeId}
+              key={mode.id}
               type="button"
               onClick={() => {
-                if (modeId === "github" && !siteSettings.githubFetcherEnabled) {
+                if (mode.id === "github" && !siteSettings.githubFetcherEnabled) {
                   setLoadNotice("live github fetcher is currently disabled by admin");
                   return;
                 }
-                if (modeId === "custom") {
+                if (mode.id === "custom") {
                   updatePrefs({ mode: "custom" });
                   setCustomModalOpen(true);
                   return;
                 }
-                updatePrefs({ mode: modeId });
+                updatePrefs({ mode: mode.id });
               }}
-              className={`cursor-pointer transition-colors duration-150 ${
-                prefs.mode === modeId ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                prefs.mode === mode.id ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
               }`}
             >
-              {modeId}
+              {mode.icon}
+              <span>{mode.label}</span>
             </button>
           ))}
         </div>
 
+        {/* Pill 3: Sub-mode options + quick wrench */}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
             {prefs.mode === "time" &&
               ([15, 30, 60, 120] as const).map((sec) => (
                 <button
@@ -924,7 +950,7 @@ export function TypingTest() {
                   {len}
                 </button>
               ))}
-            {prefs.mode === "custom" && (
+            {prefs.mode === "custom" ? (
               <button
                 type="button"
                 onClick={() => setCustomModalOpen(true)}
@@ -932,35 +958,49 @@ export function TypingTest() {
               >
                 edit
               </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  updatePrefs({ mode: "custom" });
+                  setCustomModalOpen(true);
+                }}
+                title="custom code / github url"
+                aria-label="custom code"
+                className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors duration-150"
+              >
+                <Wrench size={13} strokeWidth={2.2} />
+              </button>
             )}
           </div>
         )}
       </div>
 
-      {/* Typing arena — rock-still vertical layout, bare timer & code */}
-      <div className="w-full max-w-[960px] flex flex-col gap-2">
+      {/* Typing arena — centered with generous Monkeytype breathing room */}
+      <div className="my-auto w-full max-w-[1080px] flex flex-col gap-3">
         <div className="relative h-[34px] flex items-end justify-between">
           {/* Bare timer only — nothing else while typing */}
           <div
-            className={`text-[1.45rem] leading-none text-[var(--main)] tabular-nums transition-opacity duration-150 ${
+            className={`text-[1.5rem] leading-none text-[var(--main)] tabular-nums transition-opacity duration-150 ${
               startedAt ? "opacity-100" : "opacity-0"
             }`}
           >
             {primaryTimerText}
           </div>
 
-          {/* Clean muted language label centered above code when idle */}
+          {/* Centered globe + language selector when idle */}
           <div
-            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.85rem] transition-opacity duration-150 ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.9rem] transition-opacity duration-150 ${
               startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
             }`}
           >
             <button
               type="button"
               onClick={() => openPalette("language")}
-              className="text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+              className="flex items-center gap-2 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
             >
-              {activeLang?.name || prefs.language}
+              <Globe size={14} strokeWidth={2} />
+              <span>{activeLang?.name || prefs.language}</span>
             </button>
             {activeWeakDrill.length > 0 && (
               <span className="text-[0.76rem] text-[var(--main)]">
@@ -1123,9 +1163,9 @@ export function TypingTest() {
           )}
         </div>
 
-        {/* Restart fades away while actively typing */}
+        {/* Restart icon below canvas matching screenshot */}
         <div
-          className={`flex items-center justify-center pt-2 transition-opacity duration-200 ${
+          className={`flex items-center justify-center pt-5 transition-opacity duration-200 ${
             startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         >
@@ -1139,12 +1179,17 @@ export function TypingTest() {
                 void fetchSnippet({ weak: activeWeakDrill });
               }
             }}
-            className="px-3 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            title="Restart test (tab + enter)"
+            aria-label="Restart test"
+            className="p-2.5 rounded-lg text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
-            restart test
+            <RotateCw size={18} strokeWidth={2.2} />
           </button>
         </div>
       </div>
+
+      {/* Balanced bottom spacer so the code block sits centered like the screenshot */}
+      <div className="h-[24px] shrink-0" />
 
       {/* Custom Code / GitHub URL Modal */}
       {customModalOpen && (
