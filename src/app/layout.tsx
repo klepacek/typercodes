@@ -97,7 +97,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+      <body className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text)]">
         <AppProvider
           initialUser={user}
           initialSettings={settings}

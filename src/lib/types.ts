@@ -76,7 +76,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   includeComments: true,
   includeTypes: true,
   symbolBoost: false,
-  fontSize: 26,
+  fontSize: 30,
   lineNumbers: false,
   showWhitespaces: false,
   autoIndent: true,

@@ -12,6 +12,7 @@ import { applyThemeToDom } from "@/lib/themes";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
+const SIZE_MIGRATION_KEY = "typercodes:size_v5";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -76,15 +77,24 @@ export function AppProvider({
   useEffect(() => {
     try {
       const serikaMigrated = localStorage.getItem(SERIKA_MIGRATION_KEY);
+      const sizeMigrated = localStorage.getItem(SIZE_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
+        let changed = false;
         if (!serikaMigrated) {
           parsed.theme = "serika-dark";
-          parsed.fontSize = 26;
           parsed.showLiveWpm = false;
           parsed.showLiveAcc = false;
           localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
+          changed = true;
+        }
+        if (!sizeMigrated) {
+          parsed.fontSize = 30;
+          localStorage.setItem(SIZE_MIGRATION_KEY, "1");
+          changed = true;
+        }
+        if (changed) {
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
         const resolvedTheme =
@@ -97,11 +107,13 @@ export function AppProvider({
           ...parsed,
           ...(initialUser?.preferences ?? {}),
           theme: resolvedTheme,
+          fontSize: !sizeMigrated ? 30 : (parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 30),
         };
         setPrefs(merged);
         applyThemeToDom(merged.theme);
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
+        if (!sizeMigrated) localStorage.setItem(SIZE_MIGRATION_KEY, "1");
         const fallbackTheme =
           !serikaMigrated
             ? "serika-dark"

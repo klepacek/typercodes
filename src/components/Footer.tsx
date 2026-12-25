@@ -20,7 +20,7 @@ export function Footer() {
   return (
     <footer
       aria-hidden={isTypingActive}
-      className={`pt-6 pb-6 flex flex-col gap-5 transition-opacity duration-200 ${
+      className={`mt-auto shrink-0 pt-6 pb-6 flex flex-col gap-5 transition-opacity duration-200 ${
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

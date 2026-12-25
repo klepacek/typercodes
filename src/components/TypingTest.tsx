@@ -6,6 +6,7 @@ import {
   Clock,
   GitBranch,
   Globe,
+  MousePointer2,
   Quote,
   RotateCw,
   Triangle,
@@ -180,9 +181,11 @@ export function TypingTest() {
 
   // Refs for DOM-measured GPU caret & high-frequency stats
   const inputRef = useRef<HTMLInputElement>(null);
+  const restartBtnRef = useRef<HTMLButtonElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const charRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
+  const [restartFocused, setRestartFocused] = useState(false);
   const [caretPos, setCaretPos] = useState<{ left: number; top: number; height: number; width: number }>({
     left: 0,
     top: 0,
@@ -324,24 +327,43 @@ export function TypingTest() {
     prefs.symbolBoost,
   ]);
 
-  // Restore chrome only when test ends, blurs, or command palette opens
+  // Restore chrome only when test ends, blurs (not when tabbing to restart), or command palette opens
   useEffect(() => {
-    if (!startedAt || finished || !focused || paletteOpen || drawerOpen) {
+    if (!startedAt || finished || (!focused && !restartFocused) || paletteOpen || drawerOpen) {
       setTypingActive(false);
     } else {
       setTypingActive(true);
     }
-  }, [startedAt, finished, focused, paletteOpen, drawerOpen, setTypingActive]);
+  }, [startedAt, finished, focused, restartFocused, paletteOpen, drawerOpen, setTypingActive]);
 
-  // Type-anywhere-to-focus convenience
+  // Global Tab -> highlight restart icon (both idle and while writing); type-anywhere-to-focus
   useEffect(() => {
     const onWindowKey = (e: KeyboardEvent) => {
       if (paletteOpen || drawerOpen || customModalOpen || finished) return;
-      const tag = (document.activeElement?.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const activeEl = document.activeElement;
+      const tag = (activeEl?.tagName || "").toLowerCase();
+      const isFormField = tag === "input" || tag === "textarea" || tag === "select";
+      const isTypingInput = activeEl === inputRef.current;
+
+      if (e.key === "Tab" && (!isFormField || isTypingInput)) {
+        e.preventDefault();
+        tabArmedRef.current = Date.now();
+        setRestartFocused(true);
+        restartBtnRef.current?.focus();
+        return;
+      }
+
+      if (isFormField && !isTypingInput) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "Tab" || e.key === "Escape") return;
+      if (e.key === "Escape") return;
+
+      if (activeEl === restartBtnRef.current && (e.key === "Enter" || e.key === " ")) {
+        // Let the restart button's own onClick handle restarting
+        return;
+      }
+
       if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace") {
+        setRestartFocused(false);
         inputRef.current?.focus();
         setFocused(true);
       }
@@ -567,35 +589,13 @@ export function TypingTest() {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (finished || loading) return;
 
-    // Quick Tab -> Enter restart
+    // Tab highlights the restart icon cleanly (idle and while writing)
     if (e.key === "Tab") {
       e.preventDefault();
+      e.stopPropagation();
       tabArmedRef.current = Date.now();
-      if (
-        prefs.mode !== "zen" &&
-        code.slice(typed.length, typed.length + prefs.tabSize).trim() === "" &&
-        code[typed.length] === " "
-      ) {
-        const spaces = " ".repeat(prefs.tabSize);
-        let nextTyped = typed;
-        let idx = typed.length;
-        for (const ch of spaces) {
-          if (code[idx] === ch) {
-            nextTyped += ch;
-            idx++;
-            totalKeystrokesRef.current += 1;
-          }
-        }
-        if (nextTyped !== typed) {
-          if (!startedAt) {
-            setStartedAt(Date.now());
-            setTypingActive(true);
-          }
-          setTyped(nextTyped);
-          lastKeyMsRef.current = performance.now();
-          playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
-        }
-      }
+      setRestartFocused(true);
+      restartBtnRef.current?.focus();
       return;
     }
 
@@ -977,7 +977,7 @@ export function TypingTest() {
       </div>
 
       {/* Typing arena — centered with generous Monkeytype breathing room */}
-      <div className="my-auto w-full max-w-[1080px] flex flex-col gap-3">
+      <div className="my-auto w-full max-w-[1140px] flex flex-col gap-3">
         <div className="relative h-[34px] flex items-end justify-between">
           {/* Bare timer only — nothing else while typing */}
           <div
@@ -1032,13 +1032,14 @@ export function TypingTest() {
           </div>
         )}
 
-        {/* Code Typing Canvas */}
+        {/* Code Typing Canvas — fixed height so restart icon & footer never move */}
         <div
           onClick={() => {
+            setRestartFocused(false);
             inputRef.current?.focus();
             setFocused(true);
           }}
-          className={`relative w-full min-h-[240px] max-h-[360px] cursor-text select-none ${
+          className={`relative w-full h-[360px] cursor-text select-none ${
             errorPulse > 0 ? "tc-error-shake" : ""
           }`}
           onAnimationEnd={() => setErrorPulse(0)}
@@ -1054,7 +1055,10 @@ export function TypingTest() {
             value=""
             onChange={() => undefined}
             onKeyDown={handleKeyDown}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              setRestartFocused(false);
+            }}
             onBlur={() => setFocused(false)}
             onPaste={(e) => e.preventDefault()}
             aria-label="Code typing input"
@@ -1067,7 +1071,7 @@ export function TypingTest() {
               maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
               WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
             }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-200 max-h-[360px] ${
+            className={`relative overflow-hidden transition-[filter,opacity] duration-200 h-[360px] ${
               loading && code
                 ? "opacity-30 blur-[1px]"
                 : !focused && !loading
@@ -1076,7 +1080,7 @@ export function TypingTest() {
             }`}
           >
             {loading && !code ? (
-              <div className="h-[240px] flex items-center justify-center text-sm text-[var(--sub)]">
+              <div className="h-[360px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
@@ -1156,35 +1160,56 @@ export function TypingTest() {
 
           {!focused && !loading && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="text-sm sm:text-base text-[var(--text)] tracking-tight">
-                Click here or press any key to focus
+              <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight">
+                <MousePointer2 size={18} className="fill-current opacity-85" />
+                <span>Click here or press any key to focus</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Restart icon below canvas matching screenshot */}
+        {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (idle and while writing) */}
         <div
-          className={`flex items-center justify-center pt-5 transition-opacity duration-200 ${
-            startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
+          className={`flex items-center justify-center pt-3 min-h-[68px] transition-opacity duration-200 ${
+            !startedAt || restartFocused ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
           }`}
         >
-          <button
-            type="button"
-            onClick={() => {
-              if (prefs.mode === "custom") {
-                resetSessionState();
-                inputRef.current?.focus();
-              } else {
-                void fetchSnippet({ weak: activeWeakDrill });
-              }
-            }}
-            title="Restart test (tab + enter)"
-            aria-label="Restart test"
-            className="p-2.5 rounded-lg text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
-          >
-            <RotateCw size={18} strokeWidth={2.2} />
-          </button>
+          <div className="relative inline-flex flex-col items-center">
+            <button
+              ref={restartBtnRef}
+              type="button"
+              onFocus={() => setRestartFocused(true)}
+              onBlur={() => setRestartFocused(false)}
+              onClick={() => {
+                setRestartFocused(false);
+                if (prefs.mode === "custom") {
+                  resetSessionState();
+                  inputRef.current?.focus();
+                  setFocused(true);
+                } else {
+                  void fetchSnippet({ weak: activeWeakDrill });
+                }
+              }}
+              aria-label="Restart test"
+              className={`no-focus-ring flex items-center justify-center rounded-lg cursor-pointer transition-all duration-150 ${
+                restartFocused
+                  ? "px-7 py-2.5 border-2 border-[var(--text)] bg-[var(--bg-alt)]/80 text-[var(--text)]"
+                  : "px-4 py-2 border-2 border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <RotateCw size={18} strokeWidth={2.2} />
+            </button>
+
+            {restartFocused && (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded bg-[#151618] text-[var(--text)] text-[0.76rem] font-medium shadow-lg z-20"
+              >
+                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#151618]" />
+                Restart Test
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -188,8 +188,8 @@ export default function SettingsPage() {
           </div>
           <input
             type="range"
-            min={15}
-            max={28}
+            min={16}
+            max={38}
             value={prefs.fontSize}
             onChange={(e) => updatePrefs({ fontSize: Number(e.target.value) })}
             className="w-44 accent-[var(--main)]"
