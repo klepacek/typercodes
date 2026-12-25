@@ -27,16 +27,16 @@ export function AboutStatsChart({
 
   return (
     <div className="w-full flex flex-col gap-2 select-none">
-      <div className="relative flex items-stretch gap-3 pt-4">
+      <div className="relative flex items-start gap-3 pt-4">
         {/* Rotated Y-axis label */}
-        <div className="flex items-center justify-center w-4 shrink-0">
+        <div className="flex items-center justify-center w-4 h-[174px] shrink-0">
           <span className="-rotate-90 text-[0.7rem] text-[var(--sub)] tracking-wide whitespace-nowrap">
             Tests
           </span>
         </div>
 
-        {/* Y-axis numeric ticks */}
-        <div className="flex flex-col justify-between text-right text-[0.68rem] text-[var(--sub)] tabular-nums pr-1 pb-9 h-[210px] shrink-0">
+        {/* Y-axis numeric ticks — flush with 174px bar grid */}
+        <div className="flex flex-col justify-between text-right text-[0.68rem] text-[var(--sub)] tabular-nums pr-1 h-[174px] shrink-0">
           {yTicks.map((t, i) => (
             <span key={i} className="leading-none">
               {t}
@@ -64,8 +64,11 @@ export function AboutStatsChart({
             </div>
           )}
 
-          {/* Grid + Bars */}
-          <div className="relative h-[174px] w-full flex items-end gap-[3px] sm:gap-[5px]">
+          {/* Grid + Bars — exact equal-width CSS Grid columns */}
+          <div
+            className="relative h-[174px] w-full grid items-end gap-1 sm:gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${buckets.length}, minmax(0, 1fr))` }}
+          >
             {/* Horizontal grid lines */}
             <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
               {yTicks.map((_, i) => (
@@ -86,7 +89,7 @@ export function AboutStatsChart({
                   key={b.label}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
-                  className="relative z-10 flex-1 h-full flex items-end cursor-default group"
+                  className="relative z-10 min-w-0 h-full flex items-end cursor-default"
                 >
                   <div
                     className="w-full rounded-t-[2px] tc-bar-grow transition-[opacity,filter] duration-150"
@@ -103,14 +106,17 @@ export function AboutStatsChart({
             })}
           </div>
 
-          {/* Angled X-axis labels */}
-          <div className="flex items-start gap-[3px] sm:gap-[5px] h-9 pt-2">
+          {/* Angled X-axis labels — anchored directly under each column center */}
+          <div
+            className="w-full grid gap-1 sm:gap-1.5 h-14"
+            style={{ gridTemplateColumns: `repeat(${buckets.length}, minmax(0, 1fr))` }}
+          >
             {buckets.map((b, idx) => (
-              <div key={b.label} className="flex-1 flex justify-center overflow-visible">
+              <div key={b.label} className="relative min-w-0 h-full">
                 <span
-                  className={`text-[0.6rem] sm:text-[0.64rem] tabular-nums whitespace-nowrap origin-top-right -rotate-[28deg] translate-y-0.5 transition-colors duration-100 ${
+                  className={`absolute top-2 right-1/2 origin-top-right -rotate-[35deg] text-[0.6rem] sm:text-[0.64rem] tabular-nums whitespace-nowrap transition-colors duration-100 ${
                     hoveredIdx === idx ? "text-[var(--text)]" : "text-[var(--sub)]"
-                  } ${idx % 2 === 1 ? "hidden sm:inline-block" : "inline-block"}`}
+                  } ${idx % 2 === 1 ? "hidden sm:block" : "block"}`}
                 >
                   {b.label}
                 </span>
@@ -120,8 +126,8 @@ export function AboutStatsChart({
         </div>
       </div>
 
-      {/* Bottom-right Monkeytype-style caption */}
-      <div className="text-right text-[0.72rem] text-[var(--sub)] leading-snug">
+      {/* Bottom-right Monkeytype-style caption with clean clearance */}
+      <div className="mt-2 text-right text-[0.72rem] text-[var(--sub)] leading-snug">
         <div>distribution of typing results (wpm)</div>
         <div className="tabular-nums">
           {totalResults.toLocaleString()} total result{totalResults === 1 ? "" : "s"}
