@@ -11,6 +11,7 @@ import { Footer } from "@/components/Footer";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NotificationDrawer } from "@/components/NotificationDrawer";
 import { CookieNotice } from "@/components/CookieNotice";
+import { PageTransition } from "@/components/PageTransition";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -123,7 +124,9 @@ export default async function RootLayout({
           <AnnouncementBanner />
           <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-6 sm:px-10">
             <Header />
-            <main className="flex-1 flex flex-col justify-center">{children}</main>
+            <main className="flex-1 flex flex-col justify-center">
+              <PageTransition>{children}</PageTransition>
+            </main>
             <Footer />
           </div>
           <CommandPalette />

@@ -137,14 +137,17 @@ export function AppProvider({
     applyThemeToDom(prefs.theme);
   }, [prefs.theme]);
 
-  // Global Esc / Cmd+K shortcut for Command Palette
+  // Global Esc / Tab / Cmd+K shortcut for Command Palette
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteInitialView("root");
         setPaletteOpen((prev) => !prev);
-      } else if (e.key === "Escape") {
+        return;
+      }
+
+      if (e.key === "Escape") {
         if (drawerOpen) {
           setDrawerOpen(false);
           return;
@@ -153,7 +156,24 @@ export function AppProvider({
           setPaletteOpen(false);
           return;
         }
-        // Only open palette on bare Esc when not typing inside a form input
+        // When quickRestart is "esc", TypingTest handles Esc to restart; Tab opens palette instead.
+        if (prefs.quickRestart === "esc") {
+          return;
+        }
+        const tag = (document.activeElement?.tagName || "").toLowerCase();
+        const isFormField =
+          tag === "input" || tag === "textarea" || tag === "select";
+        const isTypingHiddenInput =
+          document.activeElement?.getAttribute("data-tc-typing-input") === "true";
+        if (!isFormField || isTypingHiddenInput) {
+          e.preventDefault();
+          setPaletteInitialView("root");
+          setPaletteOpen(true);
+        }
+        return;
+      }
+
+      if (e.key === "Tab" && prefs.quickRestart === "esc" && !paletteOpen && !drawerOpen) {
         const tag = (document.activeElement?.tagName || "").toLowerCase();
         const isFormField =
           tag === "input" || tag === "textarea" || tag === "select";
@@ -168,7 +188,7 @@ export function AppProvider({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, paletteOpen]);
+  }, [drawerOpen, paletteOpen, prefs.quickRestart]);
 
   const setUser = useCallback((u: PublicUser | null) => {
     setUserState(u);

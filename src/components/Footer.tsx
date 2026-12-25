@@ -7,7 +7,9 @@ import {
   FileText,
   GitBranch,
   Info,
+  LifeBuoy,
   Lock,
+  Mail,
   Palette,
   Settings,
   Shield,
@@ -42,6 +44,20 @@ export function Footer() {
       {/* Bottom icon + label row */}
       <div className="flex flex-wrap items-center justify-between gap-4 text-[0.74rem] text-[var(--sub)]">
         <div className="flex flex-wrap items-center gap-5">
+          <a
+            href="mailto:vojtechklep@gmail.com"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <Mail size={13} />
+            <span>contact</span>
+          </a>
+          <Link
+            href="/about#support"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <LifeBuoy size={13} />
+            <span>support</span>
+          </Link>
           <a
             href="https://github.com/klepacek/typercodes"
             target="_blank"

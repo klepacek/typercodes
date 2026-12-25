@@ -21,11 +21,47 @@ export type TestMode = "time" | "lines" | "snippet" | "github" | "daily" | "zen"
 
 export type CodeSource = "procedural" | "github" | "custom";
 
-export type CaretStyle = "line" | "block" | "underline" | "outline";
+export type CaretStyle = "off" | "line" | "block" | "underline" | "outline";
 
 export type HighlightMode = "typed" | "full" | "mono";
 
-export type SoundPack = "off" | "mechanical" | "soft" | "typewriter";
+export type SoundPack =
+  | "off"
+  | "click"
+  | "beep"
+  | "pop"
+  | "nk_creams"
+  | "typewriter"
+  | "osu"
+  | "hitmarker"
+  | "sine"
+  | "sawtooth"
+  | "square"
+  | "triangle"
+  | "mechanical"
+  | "soft"
+  | "cherry_brown"
+  | "cherry_blue";
+
+export type DifficultyMode = "normal" | "expert" | "master";
+export type QuickRestartMode = "off" | "tab" | "esc";
+export type StopOnErrorMode = "off" | "letter" | "word";
+export type ConfidenceMode = "off" | "on" | "max";
+export type IndicateTyposMode = "off" | "replace";
+export type SmoothCaretSpeed = "off" | "slow" | "medium" | "fast";
+export type LiveMetricStyle = "off" | "mini" | "text";
+export type LiveProgressStyle = "off" | "bar" | "text" | "mini";
+export type LiveProgressColor = "main" | "sub" | "text" | "black";
+export type SoundOnErrorMode = "off" | "damage" | "beep" | "square";
+export type FunboxMode =
+  | "none"
+  | "all_caps"
+  | "nospace"
+  | "weakspot"
+  | "crt"
+  | "earthquake"
+  | "nausea"
+  | "mirror";
 
 export type AnnouncementPlacement = "banner" | "inbox" | "both";
 export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
@@ -70,6 +106,30 @@ export interface UserPreferences {
   showLiveAcc: boolean;
   focusFade: boolean;
   cookieConsent: "all" | "essential" | null;
+  // Extended Monkeytype-inspired settings
+  difficulty: DifficultyMode;
+  quickRestart: QuickRestartMode;
+  blindMode: boolean;
+  singleListCommandLine: "manual" | "on";
+  minSpeedMode: "off" | "custom";
+  minSpeedWpm: number;
+  minAccMode: "off" | "custom";
+  minAccPercent: number;
+  funbox: FunboxMode;
+  stopOnErrorMode: StopOnErrorMode;
+  confidenceMode: ConfidenceMode;
+  indicateTypos: IndicateTyposMode;
+  smoothCaretSpeed: SmoothCaretSpeed;
+  paceCaretStyle: CaretStyle;
+  smoothLineScroll: boolean;
+  soundOnError: SoundOnErrorMode;
+  liveProgressStyle: LiveProgressStyle;
+  liveSpeedStyle: LiveMetricStyle;
+  liveAccStyle: LiveMetricStyle;
+  liveProgressColor: LiveProgressColor;
+  liveProgressOpacity: 0.25 | 0.5 | 0.75 | 1;
+  flipTestColors: boolean;
+  colorfulMode: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -101,6 +161,29 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showLiveAcc: false,
   focusFade: true,
   cookieConsent: null,
+  difficulty: "normal",
+  quickRestart: "off",
+  blindMode: false,
+  singleListCommandLine: "manual",
+  minSpeedMode: "off",
+  minSpeedWpm: 60,
+  minAccMode: "off",
+  minAccPercent: 90,
+  funbox: "none",
+  stopOnErrorMode: "off",
+  confidenceMode: "off",
+  indicateTypos: "off",
+  smoothCaretSpeed: "medium",
+  paceCaretStyle: "line",
+  smoothLineScroll: true,
+  soundOnError: "damage",
+  liveProgressStyle: "mini",
+  liveSpeedStyle: "off",
+  liveAccStyle: "off",
+  liveProgressColor: "main",
+  liveProgressOpacity: 1,
+  flipTestColors: false,
+  colorfulMode: false,
 };
 
 export interface AnnouncementDTO {
