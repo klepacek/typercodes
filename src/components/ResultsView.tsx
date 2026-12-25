@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
 import { getWeakSymbols } from "@/lib/scoring";
@@ -52,6 +52,7 @@ export function ResultsView({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const mountedAtRef = useRef<number>(Date.now());
 
   const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 6), [stats.syntaxDna]);
   const weakKeysWithErrors = useMemo(
@@ -106,9 +107,11 @@ export function ResultsView({
     }
   }, [langLabel, stats.accuracy, stats.consistency, stats.mode, stats.subMode, stats.wpm]);
 
-  // Quick keyboard shortcuts on results screen
+  // Quick keyboard shortcuts on results screen (ignore held repeat & finish keystroke)
   useEffect(() => {
+    mountedAtRef.current = Date.now();
     const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || Date.now() - mountedAtRef.current < 350) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;

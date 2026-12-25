@@ -17,9 +17,10 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
+import { APP_VERSION } from "@/lib/changelog";
 
 export function Footer() {
-  const { prefs, openPalette, isTypingActive, user, setSupportOpen } = useApp();
+  const { prefs, openPalette, isTypingActive, user, setSupportOpen, setChangelogOpen } = useApp();
   const activeTheme = THEME_MAP[prefs.theme];
 
   return (
@@ -130,10 +131,15 @@ export function Footer() {
             <Palette size={13} />
             <span>{activeTheme?.name || "serika dark"}</span>
           </button>
-          <span className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setChangelogOpen(true)}
+            title="changelog"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+          >
             <GitBranch size={12} />
-            <span>v2.0.0</span>
-          </span>
+            <span>{APP_VERSION}</span>
+          </button>
         </div>
       </div>
     </footer>

@@ -42,6 +42,8 @@ interface AppContextValue {
   setDrawerOpen: (v: boolean) => void;
   supportOpen: boolean;
   setSupportOpen: (v: boolean) => void;
+  changelogOpen: boolean;
+  setChangelogOpen: (v: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -76,6 +78,7 @@ export function AppProvider({
   const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme">("root");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
 
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
@@ -152,6 +155,10 @@ export function AppProvider({
       }
 
       if (e.key === "Escape") {
+        if (changelogOpen) {
+          setChangelogOpen(false);
+          return;
+        }
         if (supportOpen) {
           setSupportOpen(false);
           return;
@@ -181,7 +188,7 @@ export function AppProvider({
         return;
       }
 
-      if (e.key === "Tab" && prefs.quickRestart === "esc" && !paletteOpen && !drawerOpen && !supportOpen) {
+      if (e.key === "Tab" && prefs.quickRestart === "esc" && !paletteOpen && !drawerOpen && !supportOpen && !changelogOpen) {
         const tag = (document.activeElement?.tagName || "").toLowerCase();
         const isFormField =
           tag === "input" || tag === "textarea" || tag === "select";
@@ -196,7 +203,7 @@ export function AppProvider({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, paletteOpen, prefs.quickRestart, supportOpen]);
+  }, [changelogOpen, drawerOpen, paletteOpen, prefs.quickRestart, supportOpen]);
 
   const setUser = useCallback((u: PublicUser | null) => {
     setUserState(u);
@@ -343,6 +350,8 @@ export function AppProvider({
         setDrawerOpen,
         supportOpen,
         setSupportOpen,
+        changelogOpen,
+        setChangelogOpen,
       }}
     >
       {children}

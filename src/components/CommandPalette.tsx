@@ -8,6 +8,7 @@ import {
   Crown,
   Flame,
   Gamepad2,
+  GitBranch,
   Info,
   Palette,
   Search,
@@ -302,6 +303,15 @@ export function CommandPalette() {
         action: () => {
           closePalette();
           router.push("/about");
+        },
+      },
+      {
+        id: "nav-changelog",
+        label: "open changelog",
+        icon: <GitBranch size={15} />,
+        action: () => {
+          closePalette();
+          router.push("/changelog");
         },
       },
       {

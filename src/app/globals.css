@@ -90,12 +90,12 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 .tc-page-enter {
-  animation: tc-page-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tc-page-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes tc-words-enter {

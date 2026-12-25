@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { RotateCcw, RotateCw, Trash2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useApp } from "./AppContext";
 import type { PublicUser } from "@/lib/types";
@@ -201,7 +202,7 @@ export function AvatarCropperModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
       className="tc-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center px-4 bg-black/70"
       onMouseDown={onClose}
@@ -387,4 +388,6 @@ export function AvatarCropperModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalContent, document.body) : null;
 }

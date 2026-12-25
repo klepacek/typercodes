@@ -11,6 +11,7 @@ import { Footer } from "@/components/Footer";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NotificationDrawer } from "@/components/NotificationDrawer";
 import { SupportModal } from "@/components/SupportModal";
+import { ChangelogModal } from "@/components/ChangelogModal";
 import { CookieNotice } from "@/components/CookieNotice";
 import { PageTransition } from "@/components/PageTransition";
 
@@ -178,6 +179,7 @@ export default async function RootLayout({
           <CommandPalette />
           <NotificationDrawer />
           <SupportModal />
+          <ChangelogModal />
           <CookieNotice />
         </AppProvider>
       </body>

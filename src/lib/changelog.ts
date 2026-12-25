@@ -1,0 +1,108 @@
+export const APP_VERSION = "v2.0.2";
+
+export interface ChangelogChange {
+  kind: "feat" | "fix" | "security";
+  text: string;
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  title: string;
+  changes: ChangelogChange[];
+}
+
+export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: "v2.0.2",
+    date: "Dec 25, 2026",
+    title: "snippet cleaner, zen mode & modal fixes",
+    changes: [
+      {
+        kind: "feat",
+        text: "GitHub mode now strips license headers, block comments, triple-quoted docstrings, and multi-line comment runs, collapses extra blank lines, and respects the @ comments toggle.",
+      },
+      {
+        kind: "feat",
+        text: "Added Changelog modal (click the version number in the footer) and standalone /changelog page.",
+      },
+      {
+        kind: "fix",
+        text: "Fixed GitHub snippets starting with stray leading spaces on line 1 by enforcing a flush-left line invariant.",
+      },
+      {
+        kind: "fix",
+        text: "Fixed Shift + Enter in zen mode clearing typed text instead of opening the results screen.",
+      },
+      {
+        kind: "fix",
+        text: "Fixed modal dark backdrops getting clipped to the page container instead of covering the full viewport.",
+      },
+    ],
+  },
+  {
+    version: "v2.0.0",
+    date: "Dec 25, 2026",
+    title: "public launch on typer.codes",
+    changes: [
+      {
+        kind: "feat",
+        text: "New theme-adaptive t=c logo, favicons, PWA icon, and OpenGraph social card.",
+      },
+      {
+        kind: "feat",
+        text: "Unified solid Monkeytype-style user tags for ranks, roles, and custom labels across leaderboards, profiles, and admin.",
+      },
+      {
+        kind: "feat",
+        text: "Added forgot-password flow with Resend email delivery, single-email registration, password visibility toggles, results shortcuts, and shareable profile links.",
+      },
+      {
+        kind: "security",
+        text: "Hardened admin routes to return 404 to unauthorized users, added optional ADMIN_ALLOWED_USERNAMES allowlisting, persistent D1 rate limiting, stricter CSRF checks, CSP/HSTS headers, and hashed single-use reset tokens.",
+      },
+      {
+        kind: "fix",
+        text: "Fixed stale DB schema migration guard during dev reloads and added safe JSON response parsing across client fetches.",
+      },
+    ],
+  },
+  {
+    version: "v1.2.0",
+    date: "Dec 25, 2026",
+    title: "28 languages, profiles & monkeytype-style polish",
+    changes: [
+      {
+        kind: "feat",
+        text: "Expanded to 28 programming languages with 185+ procedural snippet archetypes across 20 domains and anti-repeat tracking.",
+      },
+      {
+        kind: "feat",
+        text: "Added interactive profile picture cropper/uploader, typing speed ranks, 15 achievements, and username/bio moderation filter.",
+      },
+      {
+        kind: "feat",
+        text: "Redesigned leaderboard, settings, about stats histogram, Esc command palette, and centered support modal.",
+      },
+      {
+        kind: "fix",
+        text: "Fixed Tab + Enter quick restart tooltip animation and Rules of Hooks render issue.",
+      },
+    ],
+  },
+  {
+    version: "v1.0.0",
+    date: "Dec 25, 2026",
+    title: "initial release",
+    changes: [
+      {
+        kind: "feat",
+        text: "Core coding typing engine with smooth caret, live GitHub mode, Syntax DNA symbol tracking, and weak-symbol drills.",
+      },
+      {
+        kind: "feat",
+        text: "Live SSE multiplayer code races, 13 themes, 16 Web Audio sound packs, and Cloudflare Workers + D1 backend.",
+      },
+    ],
+  },
+];

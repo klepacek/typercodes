@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlignLeft,
   Clock,
@@ -199,6 +200,8 @@ export function TypingTest() {
     openPalette,
     paletteOpen,
     drawerOpen,
+    supportOpen,
+    changelogOpen,
     siteSettings,
   } = useApp();
 
@@ -478,7 +481,17 @@ export function TypingTest() {
   // Global Tab -> highlight restart icon (both idle and while writing); type-anywhere-to-focus
   useEffect(() => {
     const onWindowKey = (e: KeyboardEvent) => {
-      if (paletteOpen || drawerOpen || customModalOpen || finished) return;
+      if (
+        paletteOpen ||
+        drawerOpen ||
+        supportOpen ||
+        changelogOpen ||
+        customModalOpen ||
+        customAmountOpen ||
+        finished
+      ) {
+        return;
+      }
       const activeEl = document.activeElement;
       const tag = (activeEl?.tagName || "").toLowerCase();
       const isFormField = tag === "input" || tag === "textarea" || tag === "select";
@@ -533,7 +546,7 @@ export function TypingTest() {
     };
     window.addEventListener("keydown", onWindowKey);
     return () => window.removeEventListener("keydown", onWindowKey);
-  }, [paletteOpen, drawerOpen, customModalOpen, finished, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState]);
+  }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState]);
 
   // Pre-compute tokenized lines once per snippet change
   const parsedLines = useMemo<ParsedLine[]>(() => {
@@ -960,7 +973,10 @@ export function TypingTest() {
       if (e.key === "Enter") {
         e.preventDefault();
         if (e.shiftKey) {
-          void finishTest(typed);
+          e.stopPropagation();
+          if (typed.trim().length > 0) {
+            void finishTest(typed);
+          }
           return;
         }
         if (!startedAt) {
@@ -1744,6 +1760,13 @@ export function TypingTest() {
           )}
         </div>
 
+        {/* Subtle zen finish hint */}
+        {prefs.mode === "zen" && typed.length > 0 && (
+          <div className="text-center text-[0.72rem] text-[var(--sub)] select-none pt-1">
+            <span className="tc-kbd">shift + enter</span> to finish
+          </div>
+        )}
+
         {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (fixed size, no bounce) */}
         <div
           className={`flex items-center justify-center pt-3 min-h-[68px] transition-opacity duration-200 ${
@@ -1793,127 +1816,133 @@ export function TypingTest() {
       <div className="h-[24px] shrink-0" />
 
       {/* Custom Duration / Lines Modal */}
-      {customAmountOpen && (
-        <div
-          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65"
-          onMouseDown={() => setCustomAmountOpen(false)}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const val = Math.floor(Number(customAmountDraft));
-              if (prefs.mode === "time") {
-                const clamped = Math.max(5, Math.min(600, Number.isFinite(val) ? val : 30));
-                setOverrideTimeSec(clamped);
-              } else {
-                const clamped = Math.max(4, Math.min(60, Number.isFinite(val) ? val : 12));
-                setOverrideLines(clamped);
-                void fetchSnippet();
-              }
-              setCustomAmountOpen(false);
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={prefs.mode === "time" ? "Custom duration" : "Custom line count"}
-            className="tc-modal-panel w-full max-w-xs rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-4"
-            onMouseDown={(e) => e.stopPropagation()}
+      {customAmountOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/55"
+            onMouseDown={() => setCustomAmountOpen(false)}
           >
-            <div className="text-sm font-medium text-[var(--text)]">
-              {prefs.mode === "time" ? "custom test duration (seconds)" : "custom line count"}
-            </div>
-            <input
-              type="number"
-              min={prefs.mode === "time" ? 5 : 4}
-              max={prefs.mode === "time" ? 600 : 60}
-              value={customAmountDraft}
-              onChange={(e) => setCustomAmountDraft(e.target.value)}
-              autoFocus
-              className="tc-input text-sm"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCustomAmountOpen(false)}
-                className="tc-btn-subtle text-xs py-2"
-              >
-                cancel
-              </button>
-              <button type="submit" className="tc-btn-primary text-xs py-2">
-                apply
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const val = Math.floor(Number(customAmountDraft));
+                if (prefs.mode === "time") {
+                  const clamped = Math.max(5, Math.min(600, Number.isFinite(val) ? val : 30));
+                  setOverrideTimeSec(clamped);
+                } else {
+                  const clamped = Math.max(4, Math.min(60, Number.isFinite(val) ? val : 12));
+                  setOverrideLines(clamped);
+                  void fetchSnippet();
+                }
+                setCustomAmountOpen(false);
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={prefs.mode === "time" ? "Custom duration" : "Custom line count"}
+              className="tc-modal-panel w-full max-w-xs rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-4"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="text-sm font-medium text-[var(--text)]">
+                {prefs.mode === "time" ? "custom test duration (seconds)" : "custom line count"}
+              </div>
+              <input
+                type="number"
+                min={prefs.mode === "time" ? 5 : 4}
+                max={prefs.mode === "time" ? 600 : 60}
+                value={customAmountDraft}
+                onChange={(e) => setCustomAmountDraft(e.target.value)}
+                autoFocus
+                className="tc-input text-sm"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCustomAmountOpen(false)}
+                  className="tc-btn-subtle text-xs py-2"
+                >
+                  cancel
+                </button>
+                <button type="submit" className="tc-btn-primary text-xs py-2">
+                  apply
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
       {/* Custom Code / GitHub URL Modal */}
-      {customModalOpen && (
-        <div
-          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65"
-          onMouseDown={() => setCustomModalOpen(false)}
-        >
+      {customModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Custom code snippet"
-            className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4"
-            onMouseDown={(e) => e.stopPropagation()}
+            className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/55"
+            onMouseDown={() => setCustomModalOpen(false)}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-medium text-[var(--text)]">custom code</h2>
-              <button
-                type="button"
-                onClick={() => setCustomModalOpen(false)}
-                className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
-              >
-                close
-              </button>
-            </div>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Custom code snippet"
+              className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-medium text-[var(--text)]">custom code</h2>
+                <button
+                  type="button"
+                  onClick={() => setCustomModalOpen(false)}
+                  className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                >
+                  close
+                </button>
+              </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[var(--sub)]">
-                import from a GitHub repo (`owner/repo`) or file URL (optional)
-              </label>
-              <input
-                type="text"
-                value={customUrlDraft}
-                onChange={(e) => setCustomUrlDraft(e.target.value)}
-                placeholder="encode/httpx  or  https://github.com/owner/repo/blob/main/src/index.ts"
-                className="tc-input text-xs"
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-[var(--sub)]">
+                  import from a GitHub repo (`owner/repo`) or file URL (optional)
+                </label>
+                <input
+                  type="text"
+                  value={customUrlDraft}
+                  onChange={(e) => setCustomUrlDraft(e.target.value)}
+                  placeholder="encode/httpx  or  https://github.com/owner/repo/blob/main/src/index.ts"
+                  className="tc-input text-xs"
+                />
+              </div>
+
+              <div className="text-center text-[0.7rem] text-[var(--sub)]">or paste code directly</div>
+
+              <textarea
+                value={customCodeDraft}
+                onChange={(e) => setCustomCodeDraft(e.target.value)}
+                rows={8}
+                placeholder="Paste any code snippet you want to practice..."
+                className="tc-input text-xs font-mono-code resize-y"
               />
+
+              {customError && <div className="text-xs text-[var(--error)]">{customError}</div>}
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCustomModalOpen(false)}
+                  className="tc-btn-subtle text-xs"
+                >
+                  cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadCustom}
+                  className="tc-btn-primary text-xs"
+                >
+                  use snippet
+                </button>
+              </div>
             </div>
-
-            <div className="text-center text-[0.7rem] text-[var(--sub)]">or paste code directly</div>
-
-            <textarea
-              value={customCodeDraft}
-              onChange={(e) => setCustomCodeDraft(e.target.value)}
-              rows={8}
-              placeholder="Paste any code snippet you want to practice..."
-              className="tc-input text-xs font-mono-code resize-y"
-            />
-
-            {customError && <div className="text-xs text-[var(--error)]">{customError}</div>}
-
-            <div className="flex items-center justify-end gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setCustomModalOpen(false)}
-                className="tc-btn-subtle text-xs"
-              >
-                cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleLoadCustom}
-                className="tc-btn-primary text-xs"
-              >
-                use snippet
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
