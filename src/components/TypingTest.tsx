@@ -350,9 +350,9 @@ export function TypingTest() {
       try {
         let url: string;
         if (opts?.customUrl) {
-          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&url=${encodeURIComponent(opts.customUrl)}`;
+          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}&url=${encodeURIComponent(opts.customUrl)}`;
         } else if (mode === "github") {
-          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}`;
+          url = `/api/snippets/github?lang=${encodeURIComponent(prefs.language)}&lines=${targetLinesForMode}&comments=${prefs.includeComments ? "1" : "0"}`;
         } else {
           const params = new URLSearchParams({
             lang: prefs.language,

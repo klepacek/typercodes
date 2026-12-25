@@ -87,66 +87,258 @@ export function parseCustomGithubUrl(rawUrl: string): {
   return null;
 }
 
-export function extractCleanWindow(raw: string, targetLines: number): string | null {
-  const normalized = raw.replace(/\r\n/g, "\n").replace(/\t/g, "  ");
-  const allLines = normalized.split("\n");
+const LICENSE_COMMENT_RE =
+  /copyright|license|spdx|permission is hereby granted|all rights reserved|redistribution and use|apache\s+2|mit\s+license|https?:\/\//i;
 
-  // Drop common license header comments and empty leading lines
-  let startIdx = 0;
-  while (
-    startIdx < allLines.length &&
-    (allLines[startIdx]!.trim() === "" ||
-      allLines[startIdx]!.trim().startsWith("/*") ||
-      allLines[startIdx]!.trim().startsWith("*") ||
-      allLines[startIdx]!.trim().startsWith("*/") ||
-      allLines[startIdx]!.trim().startsWith("// Copyright") ||
-      allLines[startIdx]!.trim().startsWith("# Copyright") ||
-      allLines[startIdx]!.trim().startsWith("// SPDX"))
-  ) {
-    startIdx++;
+const SINGLE_LINE_COMMENT_RE = /^\s*(\/\/[\/!]*|#(?!!)|--(?!-))/;
+
+const CONSTRUCT_START_RE =
+  /^(export\s+|function\s+|async\s+|const\s+|let\s+|var\s+|class\s+|def\s+|fn\s+|pub\s+|func\s+|struct\s+|impl\s+|interface\s+|type\s+|enum\s+|if\s*\(|if\s+|for\s*\(|for\s+|while\s*\(|while\s+|match\s+|switch\s+|try\b|return\s+)/;
+
+const NOISE_START_RE =
+  /^(import\s+|from\s+\S+\s+import\s+|package\s+|use\s+|using\s+|export\s+type\s+|#include\b|[}\]);,]+$)/;
+
+const CODE_TOKEN_RE = /[{}()[\];:=<>+\-*/&|!]/;
+
+function lineIndent(line: string): number {
+  return line.match(/^\s*/)?.[0].length ?? 0;
+}
+
+function collapseBlankLines(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line.trim() === "") {
+      if (out.length === 0 || out[out.length - 1] === "") continue;
+      out.push("");
+    } else {
+      out.push(line.replace(/\s+$/, ""));
+    }
+  }
+  while (out.length > 0 && out[0] === "") out.shift();
+  while (out.length > 0 && out[out.length - 1] === "") out.pop();
+  return out;
+}
+
+function stripBoilerplateAndComments(
+  rawLines: string[],
+  includeComments: boolean
+): string[] {
+  const stripped: string[] = [];
+  let inBlockComment = false;
+  let inHtmlComment = false;
+  let tripleQuote: '"""' | "'''" | null = null;
+  let pastHeader = false;
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const rawLine = rawLines[i]!.replace(/\s+$/, "");
+    const trimmed = rawLine.trim();
+
+    // Handle active /* ... */ block comments
+    if (inBlockComment) {
+      const endIdx = rawLine.indexOf("*/");
+      if (endIdx !== -1) {
+        inBlockComment = false;
+        const rest = rawLine.slice(endIdx + 2).trim();
+        if (rest) {
+          pastHeader = true;
+          stripped.push(rest);
+        }
+      }
+      continue;
+    }
+
+    // Handle active <!-- ... --> HTML comments
+    if (inHtmlComment) {
+      const endIdx = rawLine.indexOf("-->");
+      if (endIdx !== -1) {
+        inHtmlComment = false;
+        const rest = rawLine.slice(endIdx + 3).trim();
+        if (rest) {
+          pastHeader = true;
+          stripped.push(rest);
+        }
+      }
+      continue;
+    }
+
+    // Handle active Python/Elixir """...""" or '''...''' docstrings
+    if (tripleQuote) {
+      if (trimmed.includes(tripleQuote)) {
+        tripleQuote = null;
+      }
+      continue;
+    }
+
+    // Drop leading blanks, shebangs, encoding pragmas, and full comment headers
+    if (!pastHeader) {
+      if (
+        trimmed === "" ||
+        trimmed.startsWith("#!") ||
+        /^#.*coding[:=]/i.test(trimmed)
+      ) {
+        continue;
+      }
+    }
+
+    // Block comment start on standalone line (/* ... */ or /** ... */)
+    if (trimmed.startsWith("/*")) {
+      const endIdx = trimmed.indexOf("*/", 2);
+      if (endIdx === -1) {
+        inBlockComment = true;
+      }
+      continue;
+    }
+
+    // HTML comment start on standalone line (<!-- ... -->)
+    if (trimmed.startsWith("<!--")) {
+      const endIdx = trimmed.indexOf("-->", 4);
+      if (endIdx === -1) {
+        inHtmlComment = true;
+      }
+      continue;
+    }
+
+    // Standalone triple-quoted docstrings (single-line or multi-line)
+    if (trimmed.startsWith('"""') || trimmed.startsWith("'''")) {
+      const quote = trimmed.startsWith('"""') ? '"""' : "'''";
+      const rest = trimmed.slice(3);
+      if (!rest.includes(quote)) {
+        tripleQuote = quote;
+      }
+      continue;
+    }
+
+    // Single-line comments
+    if (SINGLE_LINE_COMMENT_RE.test(rawLine)) {
+      if (!pastHeader || !includeComments || LICENSE_COMMENT_RE.test(trimmed)) {
+        continue;
+      }
+      // Keep single comments only if part of a 1-line comment (collapse 2+ runs below)
+      stripped.push(rawLine);
+      continue;
+    }
+
+    pastHeader = true;
+    stripped.push(rawLine);
   }
 
-  const candidate = allLines.slice(startIdx);
-  const maxAllowed = Math.max(8, Math.min(48, targetLines));
-
-  // Find a dense, readable block without giant minified lines
-  const validStarts: number[] = [];
-  for (let i = 0; i < Math.max(1, candidate.length - maxAllowed); i++) {
-    const first = candidate[i]?.trim() ?? "";
-    if (!first || first.startsWith("import ") || first.startsWith("export type")) continue;
-    const chunk = candidate.slice(i, i + maxAllowed);
-    const nonEmpty = chunk.filter((l) => l.trim().length > 0);
-    const tooLong = chunk.some((l) => l.length > 96);
-    if (nonEmpty.length >= Math.min(6, maxAllowed - 2) && !tooLong) {
-      validStarts.push(i);
+  // Drop any remaining consecutive run of 2+ full-line comments
+  const result: string[] = [];
+  let idx = 0;
+  while (idx < stripped.length) {
+    if (SINGLE_LINE_COMMENT_RE.test(stripped[idx]!)) {
+      let end = idx + 1;
+      while (end < stripped.length && SINGLE_LINE_COMMENT_RE.test(stripped[end]!)) {
+        end++;
+      }
+      if (includeComments && end - idx === 1) {
+        result.push(stripped[idx]!);
+      }
+      idx = end;
+    } else {
+      result.push(stripped[idx]!);
+      idx++;
     }
   }
 
-  const pickStart =
-    validStarts.length > 0
-      ? validStarts[Math.floor(Math.random() * validStarts.length)]!
-      : 0;
+  return collapseBlankLines(result);
+}
 
-  let window = candidate.slice(pickStart, pickStart + maxAllowed);
-  // Strip common leading indentation so typing starts flush left
+export function extractCleanWindow(
+  raw: string,
+  targetLines: number,
+  opts?: { includeComments?: boolean }
+): string | null {
+  const includeComments = opts?.includeComments ?? true;
+  const normalized = raw.replace(/\r\n/g, "\n").replace(/\t/g, "  ");
+  const candidate = stripBoilerplateAndComments(normalized.split("\n"), includeComments);
+  const maxAllowed = Math.max(6, Math.min(48, targetLines));
+
+  if (candidate.length < 4) return null;
+
+  const preferredStarts: number[] = [];
+  const validStarts: number[] = [];
+
+  for (let i = 0; i <= Math.max(0, candidate.length - 4); i++) {
+    const firstRaw = candidate[i]!;
+    const first = firstRaw.trim();
+    if (!first || NOISE_START_RE.test(first)) continue;
+    // Don't start on a stray lone comment if we can avoid it
+    if (SINGLE_LINE_COMMENT_RE.test(firstRaw)) continue;
+
+    const firstIndent = lineIndent(firstRaw);
+    const end = Math.min(candidate.length, i + maxAllowed);
+    const chunk = candidate.slice(i, end);
+    const nonEmpty = chunk.filter((l) => l.trim().length > 0);
+    if (nonEmpty.length < Math.min(4, maxAllowed)) continue;
+
+    // Enforce flush-left Line 1 invariant: no line in the window may be indented less than Line 1
+    if (nonEmpty.some((l) => lineIndent(l) < firstIndent)) continue;
+
+    // Measure lines relative to firstIndent (what the user actually types)
+    const dedented = nonEmpty.map((l) => l.slice(firstIndent));
+    if (dedented.some((l) => l.length > 82)) continue;
+
+    const codeLines = dedented.filter((l) => CODE_TOKEN_RE.test(l));
+    if (codeLines.length / dedented.length < 0.5) continue;
+
+    // Require enough lines for a satisfying test when the file is long enough
+    if (candidate.length >= maxAllowed && nonEmpty.length < Math.min(6, maxAllowed - 2)) {
+      continue;
+    }
+
+    validStarts.push(i);
+    if (CONSTRUCT_START_RE.test(first)) {
+      preferredStarts.push(i);
+    }
+  }
+
+  let pickPool = preferredStarts.length > 0 ? preferredStarts : validStarts;
+
+  // Fallback: relax the max line length slightly (96) while keeping flush-left Line 1 invariant
+  if (pickPool.length === 0) {
+    const relaxed: number[] = [];
+    for (let i = 0; i <= Math.max(0, candidate.length - 4); i++) {
+      const firstRaw = candidate[i]!;
+      const first = firstRaw.trim();
+      if (!first || NOISE_START_RE.test(first)) continue;
+      const firstIndent = lineIndent(firstRaw);
+      const chunk = candidate.slice(i, Math.min(candidate.length, i + maxAllowed));
+      const nonEmpty = chunk.filter((l) => l.trim().length > 0);
+      if (nonEmpty.length < 4) continue;
+      if (nonEmpty.some((l) => lineIndent(l) < firstIndent)) continue;
+      if (nonEmpty.some((l) => l.slice(firstIndent).length > 96)) continue;
+      relaxed.push(i);
+    }
+    pickPool = relaxed;
+  }
+
+  if (pickPool.length === 0) return null;
+
+  const pickStart = pickPool[Math.floor(Math.random() * pickPool.length)]!;
+  let window = candidate.slice(pickStart, Math.min(candidate.length, pickStart + maxAllowed));
+
+  // Guarantee Line 1 is flush left (minIndent === indent of line 1 by invariant)
   const nonEmptyIndents = window
     .filter((l) => l.trim().length > 0)
-    .map((l) => l.match(/^\s*/)?.[0].length ?? 0);
+    .map((l) => lineIndent(l));
   const minIndent = nonEmptyIndents.length > 0 ? Math.min(...nonEmptyIndents) : 0;
 
-  window = window.map((l) => (l.length >= minIndent ? l.slice(minIndent).replace(/\s+$/, "") : ""));
-  while (window.length > 0 && window[0] === "") window.shift();
-  while (window.length > 0 && window[window.length - 1] === "") window.pop();
+  window = window.map((l) =>
+    l.length >= minIndent ? l.slice(minIndent).replace(/\s+$/, "") : ""
+  );
+  window = collapseBlankLines(window);
 
   if (window.length < 4) return null;
   const result = window.join("\n");
-  if (result.length < 60) return null;
+  if (result.length < 50) return null;
   return result;
 }
 
 export async function fetchFromSource(
   source: GithubSourceDTO,
-  targetLines: number
+  targetLines: number,
+  includeComments = true
 ): Promise<{ code: string; filePath: string; url: string; sha: string } | null> {
   const langMeta = LANGUAGE_MAP[source.language];
   const exts = langMeta?.extensions ?? [];
@@ -185,7 +377,7 @@ export async function fetchFromSource(
     });
     if (!rawRes.ok) continue;
     const text = await rawRes.text();
-    const cleaned = extractCleanWindow(text, targetLines);
+    const cleaned = extractCleanWindow(text, targetLines, { includeComments });
     if (cleaned) {
       return {
         code: cleaned,
@@ -203,8 +395,10 @@ export async function fetchGithubSnippet(params: {
   language: LanguageId;
   targetLines?: number;
   customUrl?: string;
+  includeComments?: boolean;
 }): Promise<SnippetResponse> {
   const targetLines = Math.max(6, Math.min(40, params.targetLines ?? 14));
+  const includeComments = params.includeComments ?? true;
 
   // Custom user-supplied GitHub URL or owner/repo path
   if (params.customUrl) {
@@ -239,7 +433,8 @@ export async function fetchGithubSnippet(params: {
             lastFetchedAt: null,
             createdAt: new Date().toISOString(),
           },
-          targetLines
+          targetLines,
+          includeComments
         );
         if (!fetched) {
           return {
@@ -276,7 +471,7 @@ export async function fetchGithubSnippet(params: {
         };
       }
       const text = await res.text();
-      const cleaned = extractCleanWindow(text, targetLines);
+      const cleaned = extractCleanWindow(text, targetLines, { includeComments });
       if (!cleaned) {
         return {
           ...generateProceduralSnippet({ language: params.language, targetLines }),
@@ -344,7 +539,7 @@ export async function fetchGithubSnippet(params: {
     const shuffled = [...sources].sort(() => Math.random() - 0.5);
     for (const source of shuffled.slice(0, 2)) {
       try {
-        const fetched = await fetchFromSource(source, targetLines);
+        const fetched = await fetchFromSource(source, targetLines, includeComments);
         if (fetched) {
           const now = new Date().toISOString();
           await db.run(
@@ -374,8 +569,11 @@ export async function fetchGithubSnippet(params: {
 
   if (cachedRows.length > 0) {
     const hit = cachedRows[0]!;
+    const code = includeComments
+      ? hit.content
+      : stripBoilerplateAndComments(hit.content.split("\n"), false).join("\n") || hit.content;
     return {
-      code: hit.content,
+      code,
       language: params.language,
       meta: {
         source: "github",
@@ -393,8 +591,11 @@ export async function fetchGithubSnippet(params: {
     [params.language]
   );
   if (staleHit) {
+    const code = includeComments
+      ? staleHit.content
+      : stripBoilerplateAndComments(staleHit.content.split("\n"), false).join("\n") || staleHit.content;
     return {
-      code: staleHit.content,
+      code,
       language: params.language,
       meta: {
         source: "github",

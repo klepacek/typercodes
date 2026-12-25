@@ -21,11 +21,13 @@ export async function GET(req: Request) {
   const linesParam = Number(url.searchParams.get("lines") || 14);
   const targetLines = Number.isFinite(linesParam) ? Math.max(6, Math.min(40, Math.floor(linesParam))) : 14;
   const customUrl = url.searchParams.get("url")?.trim() || undefined;
+  const includeComments = url.searchParams.get("comments") !== "0";
 
   const snippet = await fetchGithubSnippet({
     language,
     targetLines,
     customUrl,
+    includeComments,
   });
 
   return NextResponse.json(snippet, {
