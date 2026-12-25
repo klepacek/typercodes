@@ -6,8 +6,11 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   is_banned INTEGER NOT NULL DEFAULT 0,
+  ban_reason TEXT NOT NULL DEFAULT '',
+  custom_tag TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
   github_handle TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '',
   preferences_json TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   last_login_at TEXT

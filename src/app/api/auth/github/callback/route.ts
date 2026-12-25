@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { generateToken, hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession } from "@/lib/auth/session";
 import { getEnvVar } from "@/lib/env";
+import { validateUsername } from "@/lib/moderation/contentFilter";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 export async function GET(req: Request) {
@@ -74,6 +75,9 @@ export async function GET(req: Request) {
       } else {
         userId = newId();
         let candidate = profile.login.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 18) || "dev";
+        if (!validateUsername(candidate).ok) {
+          candidate = `dev_${Math.floor(Math.random() * 9000 + 1000)}`;
+        }
         const exists = await db.first<{ id: string }>("SELECT id FROM users WHERE username = ? LIMIT 1", [candidate]);
         if (exists) candidate = `${candidate.slice(0, 14)}_${Math.floor(Math.random() * 900 + 100)}`;
         const now = new Date().toISOString();

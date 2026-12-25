@@ -5,18 +5,26 @@ import {
   Activity,
   Ban,
   CheckCircle2,
+  Crown,
+  Eraser,
   GitBranch,
+  LogOut,
   Megaphone,
   Plus,
   RefreshCw,
   Search,
   Settings,
   Shield,
+  Tag,
+  Trash2,
+  User,
   Users,
+  X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGES } from "@/lib/languages";
 import { THEMES } from "@/lib/themes";
+import { getTypingTier, isCreatorUsername } from "@/lib/gamification";
 import type {
   AnnouncementDTO,
   AnnouncementPlacement,
@@ -70,6 +78,12 @@ interface AdminUserRow {
   email: string;
   role: "user" | "admin";
   isBanned: boolean;
+  banReason?: string;
+  customTag?: string;
+  bio?: string;
+  avatarUrl?: string;
+  githubHandle?: string;
+  activeSessions?: number;
   testCount: number;
   bestWpm: number;
   createdAt: string;
@@ -97,6 +111,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
+  const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins">("all");
+  const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
+  const [banReasonDraft, setBanReasonDraft] = useState("");
+  const [tagDraft, setTagDraft] = useState("");
+  const [renameDraft, setRenameDraft] = useState("");
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState(false);
 
   // Announcement form state
   const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
@@ -155,8 +175,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "") => {
-    const res = await fetch(`/api/admin/users?q=${encodeURIComponent(q)}`, { cache: "no-store" });
+  const loadUsers = useCallback(async (q = "", filter: "all" | "active" | "banned" | "admins" = "all") => {
+    const res = await fetch(
+      `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
+      { cache: "no-store" }
+    );
     if (res.ok) {
       const data = (await res.json()) as { users: AdminUserRow[] };
       setUsers(data.users);
@@ -311,7 +334,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
   };
 
-  const handleUpdateUser = async (targetId: string, patch: { role?: "user" | "admin"; isBanned?: boolean }) => {
+  const openManageUser = (u: AdminUserRow) => {
+    setManagedUser(u);
+    setBanReasonDraft(u.banReason ?? "");
+    setTagDraft(u.customTag ?? "");
+    setRenameDraft(u.username);
+    setConfirmDeleteUser(false);
+  };
+
+  const handleUpdateUser = async (
+    targetId: string,
+    patch: {
+      role?: "user" | "admin";
+      isBanned?: boolean;
+      banReason?: string;
+      customTag?: string;
+      newUsername?: string;
+      action?: "kick_sessions" | "clear_profile" | "wipe_scores";
+    }
+  ) => {
     const res = await fetch("/api/admin/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -320,10 +361,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: string };
       notify("err", err.error || "Could not update user.");
+      return false;
+    }
+    notify("ok", patch.action ? `Action applied (${patch.action.replace("_", " ")}).` : "User updated.");
+    await Promise.all([loadUsers(userSearch, userFilter), loadOverview()]);
+    return true;
+  };
+
+  const handleDeleteUser = async (targetId: string) => {
+    const res = await fetch(`/api/admin/users?id=${encodeURIComponent(targetId)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify("err", err.error || "Could not delete user.");
       return;
     }
-    notify("ok", "User updated.");
-    await Promise.all([loadUsers(userSearch), loadOverview()]);
+    notify("ok", "User deleted permanently.");
+    setManagedUser(null);
+    await Promise.all([loadUsers(userSearch, userFilter), loadOverview()]);
   };
 
   const handleModerateResult = async (id: string, action: "approve" | "delete") => {
@@ -1002,25 +1058,56 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       {tab === "users" && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--sub)]" />
-              <input
-                type="text"
-                placeholder="search username or email..."
-                value={userSearch}
-                onChange={(e) => {
-                  setUserSearch(e.target.value);
-                  void loadUsers(e.target.value);
-                }}
-                className="tc-input pl-9 text-xs py-2"
-              />
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--sub)]" />
+                <input
+                  type="text"
+                  placeholder="search username or email..."
+                  value={userSearch}
+                  onChange={(e) => {
+                    setUserSearch(e.target.value);
+                    void loadUsers(e.target.value, userFilter);
+                  }}
+                  className="tc-input pl-9 text-xs py-2"
+                />
+              </div>
+              <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
+                {(["all", "active", "banned", "admins"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => {
+                      setUserFilter(f);
+                      void loadUsers(userSearch, f);
+                    }}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                      userFilter === f
+                        ? "bg-[var(--main)] text-[var(--bg)] font-semibold"
+                        : "text-[var(--sub)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               type="button"
               onClick={() => {
-                const header = "username,email,role,banned,tests,best_wpm,created_at";
+                const header = "username,email,role,banned,ban_reason,custom_tag,tests,best_wpm,created_at";
                 const rows = users.map((u) =>
-                  [u.username, u.email, u.role, u.isBanned, u.testCount, Math.round(u.bestWpm), u.createdAt].join(",")
+                  [
+                    u.username,
+                    u.email,
+                    u.role,
+                    u.isBanned,
+                    `"${(u.banReason ?? "").replace(/"/g, '""')}"`,
+                    `"${(u.customTag ?? "").replace(/"/g, '""')}"`,
+                    u.testCount,
+                    Math.round(u.bestWpm),
+                    u.createdAt,
+                  ].join(",")
                 );
                 const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
                 const url = URL.createObjectURL(blob);
@@ -1041,7 +1128,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
                   <th className="py-3 px-4 font-normal">user</th>
-                  <th className="py-3 px-4 font-normal">role</th>
+                  <th className="py-3 px-4 font-normal">badges</th>
                   <th className="py-3 px-4 font-normal text-right">tests</th>
                   <th className="py-3 px-4 font-normal text-right">best wpm</th>
                   <th className="py-3 px-4 font-normal text-right">status</th>
@@ -1050,57 +1137,89 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </thead>
               <tbody>
                 {users.map((u) => {
-                  const isSelf = u.id === currentAdminId;
+                  const isCreator = isCreatorUsername(u.username);
+                  const tier = getTypingTier(u.bestWpm);
+                  const avatarSrc =
+                    u.avatarUrl ||
+                    (u.githubHandle
+                      ? `https://github.com/${encodeURIComponent(u.githubHandle)}.png?size=48`
+                      : "");
                   return (
-                    <tr key={u.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                    <tr key={u.id} className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35">
                       <td className="py-2.5 px-4">
-                        <div className="text-[var(--text)]">{u.username}</div>
-                        <div className="text-[0.68rem] text-[var(--sub)]">{u.email}</div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-full bg-[var(--bg)] overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
+                            {avatarSrc ? (
+                              <img src={avatarSrc} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <User size={13} />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <a
+                              href={`/u/${encodeURIComponent(u.username)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[var(--text)] hover:text-[var(--main)] transition-colors font-medium"
+                            >
+                              {u.username}
+                            </a>
+                            <div className="text-[0.68rem] text-[var(--sub)] truncate">{u.email}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-2.5 px-4">
-                        <span
-                          className={
-                            u.role === "admin" ? "text-[var(--main)]" : "text-[var(--sub)]"
-                          }
-                        >
-                          {u.role}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {isCreator && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.62rem] font-bold bg-[var(--main)] text-[var(--bg)]">
+                              <Crown size={9} className="fill-current" />
+                              creator
+                            </span>
+                          )}
+                          {u.role === "admin" && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[0.62rem] bg-[var(--main)]/15 text-[var(--main)]">
+                              admin
+                            </span>
+                          )}
+                          <span
+                            className="px-1.5 py-0.5 rounded-full text-[0.62rem] border"
+                            style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
+                          >
+                            {tier.label}
+                          </span>
+                          {u.customTag && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[0.62rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
+                              {u.customTag}
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-4 text-right text-[var(--text)]">{u.testCount}</td>
-                      <td className="py-2.5 px-4 text-right text-[var(--main)]">
+                      <td className="py-2.5 px-4 text-right text-[var(--text)] tabular-nums">{u.testCount}</td>
+                      <td className="py-2.5 px-4 text-right text-[var(--main)] tabular-nums">
                         {Math.round(u.bestWpm)}
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         {u.isBanned ? (
-                          <span className="text-[var(--error)]">banned</span>
+                          <div className="flex flex-col items-end">
+                            <span className="text-[var(--error)]">banned</span>
+                            {u.banReason && (
+                              <span className="text-[0.62rem] text-[var(--sub)] max-w-[140px] truncate" title={u.banReason}>
+                                {u.banReason}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-[var(--sub)]">active</span>
                         )}
                       </td>
                       <td className="py-2.5 px-4 text-right">
-                        {!isSelf && (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdateUser(u.id, {
-                                  role: u.role === "admin" ? "user" : "admin",
-                                })
-                              }
-                              className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
-                            >
-                              {u.role === "admin" ? "demote" : "make admin"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateUser(u.id, { isBanned: !u.isBanned })}
-                              className="inline-flex items-center gap-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
-                            >
-                              <Ban size={12} />
-                              {u.isBanned ? "unban" : "ban"}
-                            </button>
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => openManageUser(u)}
+                          className="tc-mt-btn py-1 px-3 text-[0.72rem] bg-[var(--bg)]"
+                        >
+                          manage
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1108,6 +1227,206 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </tbody>
             </table>
           </div>
+
+          {/* User Moderation Drawer / Modal */}
+          {managedUser && (
+            <div
+              className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/70 backdrop-blur-[2px]"
+              onMouseDown={() => setManagedUser(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Manage ${managedUser.username}`}
+                className="tc-modal-panel w-full max-w-lg rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-2xl p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto"
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-medium text-[var(--text)] flex items-center gap-2">
+                      <span>{managedUser.username}</span>
+                      {managedUser.isBanned && (
+                        <span className="text-[0.68rem] px-2 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)]">
+                          banned
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-[0.72rem] text-[var(--sub)] mt-0.5">
+                      {managedUser.email} · {managedUser.activeSessions ?? 0} active session{(managedUser.activeSessions ?? 0) === 1 ? "" : "s"} · {managedUser.testCount} tests
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManagedUser(null)}
+                    className="p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Custom Tag */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs text-[var(--sub)] flex items-center gap-1.5">
+                    <Tag size={12} /> custom profile tag / badge
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={24}
+                      placeholder="e.g. OG, Supporter, Bug Hunter"
+                      value={tagDraft}
+                      onChange={(e) => setTagDraft(e.target.value)}
+                      className="tc-input text-xs py-2 flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await handleUpdateUser(managedUser.id, { customTag: tagDraft });
+                        if (ok) setManagedUser({ ...managedUser, customTag: tagDraft.trim() });
+                      }}
+                      className="tc-btn-primary text-xs py-2 px-3"
+                    >
+                      save
+                    </button>
+                  </div>
+                </div>
+
+                {/* Force Rename */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs text-[var(--sub)]">force rename username</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      className="tc-input text-xs py-2 flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await handleUpdateUser(managedUser.id, { newUsername: renameDraft });
+                        if (ok) setManagedUser({ ...managedUser, username: renameDraft.trim() });
+                      }}
+                      className="tc-mt-btn text-xs py-2 px-3"
+                    >
+                      rename
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick Moderation Actions */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateUser(managedUser.id, { action: "kick_sessions" })}
+                    className="tc-mt-btn py-2 text-xs"
+                  >
+                    <LogOut size={13} />
+                    <span>kick sessions</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await handleUpdateUser(managedUser.id, { action: "clear_profile" });
+                      if (ok) setManagedUser({ ...managedUser, bio: "", avatarUrl: "" });
+                    }}
+                    className="tc-mt-btn py-2 text-xs"
+                  >
+                    <Eraser size={13} />
+                    <span>clear bio/avatar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateUser(managedUser.id, { action: "wipe_scores" })}
+                    className="tc-mt-btn py-2 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
+                  >
+                    <Trash2 size={13} />
+                    <span>wipe scores</span>
+                  </button>
+                </div>
+
+                {/* Role & Ban Controls (protected for self / creator) */}
+                {managedUser.id !== currentAdminId && !isCreatorUsername(managedUser.username) && (
+                  <div className="flex flex-col gap-3 pt-3 border-t border-[var(--bg-alt)]">
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs text-[var(--sub)]">ban reason (shown when user tries to log in)</label>
+                      <input
+                        type="text"
+                        maxLength={180}
+                        placeholder="e.g. Inappropriate username or score manipulation"
+                        value={banReasonDraft}
+                        onChange={(e) => setBanReasonDraft(e.target.value)}
+                        className="tc-input text-xs py-2"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextBan = !managedUser.isBanned;
+                          const ok = await handleUpdateUser(managedUser.id, {
+                            isBanned: nextBan,
+                            banReason: nextBan ? banReasonDraft : "",
+                          });
+                          if (ok) {
+                            setManagedUser({
+                              ...managedUser,
+                              isBanned: nextBan,
+                              banReason: nextBan ? banReasonDraft : "",
+                            });
+                          }
+                        }}
+                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90 ${
+                          managedUser.isBanned
+                            ? "bg-[var(--main)] text-[var(--bg)]"
+                            : "bg-[var(--error)] text-white"
+                        }`}
+                      >
+                        <Ban size={13} />
+                        <span>{managedUser.isBanned ? "unban user" : "ban user"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextRole = managedUser.role === "admin" ? "user" : "admin";
+                          const ok = await handleUpdateUser(managedUser.id, { role: nextRole });
+                          if (ok) setManagedUser({ ...managedUser, role: nextRole });
+                        }}
+                        className="tc-mt-btn py-2 px-3 text-xs"
+                      >
+                        <Shield size={13} />
+                        <span>{managedUser.role === "admin" ? "demote" : "make admin"}</span>
+                      </button>
+
+                      {managedUser.role !== "admin" && (
+                        !confirmDeleteUser ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUser(true)}
+                            className="tc-mt-btn py-2 px-3 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
+                          >
+                            <Trash2 size={13} />
+                            <span>delete</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(managedUser.id)}
+                            className="py-2 px-3 rounded-lg text-xs font-semibold bg-[var(--error)] text-white cursor-pointer"
+                          >
+                            confirm delete
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

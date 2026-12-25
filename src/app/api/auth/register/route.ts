@@ -3,6 +3,7 @@ import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
 import { hashPassword, newId } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
+import { validateUsername } from "@/lib/moderation/contentFilter";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 export async function POST(req: Request) {
@@ -38,11 +39,9 @@ export async function POST(req: Request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!/^[a-zA-Z0-9_-]{3,20}$/.test(username)) {
-    return NextResponse.json(
-      { error: "Username must be 3-20 characters using letters, numbers, _ or -." },
-      { status: 400 }
-    );
+  const usernameCheck = validateUsername(username);
+  if (!usernameCheck.ok) {
+    return NextResponse.json({ error: usernameCheck.error }, { status: 400 });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });

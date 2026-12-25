@@ -10,7 +10,7 @@ export async function GET(
   const { username } = await context.params;
   const db = await getDb();
   const userRow = await db.first<Record<string, unknown>>(
-    "SELECT id, username, role, bio, github_handle, created_at FROM users WHERE username = ? AND is_banned = 0 LIMIT 1",
+    "SELECT id, username, role, bio, github_handle, avatar_url, custom_tag, created_at FROM users WHERE username = ? AND is_banned = 0 LIMIT 1",
     [username]
   );
   if (!userRow) {
@@ -29,6 +29,8 @@ export async function GET(
   const avgWpm = totalTests > 0 ? round1(validResults.reduce((a, r) => a + Number(r.wpm), 0) / totalTests) : 0;
   const avgAcc = totalTests > 0 ? round1(validResults.reduce((a, r) => a + Number(r.accuracy), 0) / totalTests) : 0;
   const bestWpm = totalTests > 0 ? Math.max(...validResults.map((r) => Number(r.wpm))) : 0;
+  const maxAccuracy = totalTests > 0 ? Math.max(...validResults.map((r) => Number(r.accuracy))) : 0;
+  const githubTests = validResults.filter((r) => String(r.source) === "github").length;
 
   const pbMap = new Map<string, { language: string; wpm: number; accuracy: number; mode: string; createdAt: string }>();
   for (const r of validResults) {
@@ -70,6 +72,8 @@ export async function GET(
       role: String(userRow.role),
       bio: String(userRow.bio ?? ""),
       githubHandle: String(userRow.github_handle ?? ""),
+      avatarUrl: String(userRow.avatar_url ?? ""),
+      customTag: String(userRow.custom_tag ?? ""),
       createdAt: String(userRow.created_at),
     },
     stats: {
@@ -78,6 +82,9 @@ export async function GET(
       avgWpm,
       avgAcc,
       bestWpm,
+      maxAccuracy,
+      distinctLanguages: pbMap.size,
+      githubTests,
     },
     personalBests: Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm),
     heatmap,

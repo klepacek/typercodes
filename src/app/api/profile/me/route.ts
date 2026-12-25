@@ -2,26 +2,48 @@ import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
 import { clearSessionCookie, requireUser } from "@/lib/auth/session";
+import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
 
 export async function PATCH(req: Request) {
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
 
-  let body: { bio?: string; githubHandle?: string };
+  let body: { bio?: string; githubHandle?: string; avatarUrl?: string };
   try {
-    body = (await req.json()) as { bio?: string; githubHandle?: string };
+    body = (await req.json()) as { bio?: string; githubHandle?: string; avatarUrl?: string };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 200) : auth.user.bio;
+  const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 220) : auth.user.bio;
+  const bioCheck = validateBio(bio);
+  if (!bioCheck.ok) {
+    return NextResponse.json({ error: bioCheck.error }, { status: 400 });
+  }
+
   const rawGh = typeof body.githubHandle === "string" ? body.githubHandle.trim().replace(/^@/, "") : auth.user.githubHandle;
   if (rawGh && !/^[a-zA-Z0-9-]{1,39}$/.test(rawGh)) {
     return NextResponse.json({ error: "Invalid GitHub username format." }, { status: 400 });
   }
 
+  let nextAvatar = auth.user.avatarUrl;
+  if (typeof body.avatarUrl === "string") {
+    if (!validateAvatarDataUrl(body.avatarUrl)) {
+      return NextResponse.json(
+        { error: "Invalid avatar image. Upload a smaller PNG, JPEG, or WebP." },
+        { status: 400 }
+      );
+    }
+    nextAvatar = body.avatarUrl;
+  }
+
   const db = await getDb();
-  await db.run("UPDATE users SET bio = ?, github_handle = ? WHERE id = ?", [bio, rawGh, auth.user.id]);
+  await db.run("UPDATE users SET bio = ?, github_handle = ?, avatar_url = ? WHERE id = ?", [
+    bio,
+    rawGh,
+    nextAvatar,
+    auth.user.id,
+  ]);
   const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [auth.user.id]);
   return NextResponse.json({ user: rowToPublicUser(updated!) });
 }

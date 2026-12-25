@@ -84,6 +84,8 @@ export interface PublicUser {
   role: "user" | "admin";
   bio: string;
   githubHandle: string;
+  avatarUrl: string;
+  customTag: string;
   preferences: UserPreferences;
   createdAt: string;
 }

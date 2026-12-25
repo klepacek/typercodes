@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "@/lib/db";
 import { hashPassword, sha256, verifyPassword } from "@/lib/auth/crypto";
 import { extractTokenFromRequest, requireUser } from "@/lib/auth/session";
+import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
 
 export async function GET(req: Request) {
   const auth = await requireUser(req);
@@ -57,6 +58,7 @@ export async function PATCH(req: Request) {
   let body: {
     bio?: string;
     githubHandle?: string;
+    avatarUrl?: string;
     currentPassword?: string;
     newPassword?: string;
   };
@@ -85,13 +87,25 @@ export async function PATCH(req: Request) {
     ]);
   } else {
     const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 220) : String(existing.bio ?? "");
+    const bioCheck = validateBio(bio);
+    if (!bioCheck.ok) {
+      return NextResponse.json({ error: bioCheck.error }, { status: 400 });
+    }
     const githubHandle =
       typeof body.githubHandle === "string"
         ? body.githubHandle.trim().replace(/^@/, "").slice(0, 40)
         : String(existing.github_handle ?? "");
-    await db.run("UPDATE users SET bio = ?, github_handle = ? WHERE id = ?", [
+    let avatarUrl = String(existing.avatar_url ?? "");
+    if (typeof body.avatarUrl === "string") {
+      if (!validateAvatarDataUrl(body.avatarUrl)) {
+        return NextResponse.json({ error: "Invalid avatar image." }, { status: 400 });
+      }
+      avatarUrl = body.avatarUrl;
+    }
+    await db.run("UPDATE users SET bio = ?, github_handle = ?, avatar_url = ? WHERE id = ?", [
       bio,
       githubHandle,
+      avatarUrl,
       auth.user.id,
     ]);
   }

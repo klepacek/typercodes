@@ -173,7 +173,23 @@ async function getLocalSqlite(): Promise<DbClient> {
   };
 }
 
+async function ensureUserColumns(client: DbClient): Promise<void> {
+  const statements = [
+    "ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN custom_tag TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''",
+  ];
+  for (const sql of statements) {
+    try {
+      await client.run(sql);
+    } catch {
+      // Column already exists — safe to ignore
+    }
+  }
+}
+
 async function seedDatabase(client: DbClient): Promise<void> {
+  await ensureUserColumns(client);
   const now = new Date().toISOString();
   const env = await getRuntimeEnv();
 
@@ -287,6 +303,8 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     role: row.role === "admin" ? "admin" : "user",
     bio: String(row.bio ?? ""),
     githubHandle: String(row.github_handle ?? ""),
+    avatarUrl: String(row.avatar_url ?? ""),
+    customTag: String(row.custom_tag ?? ""),
     preferences: parsePreferences(typeof row.preferences_json === "string" ? row.preferences_json : null),
     createdAt: String(row.created_at),
   };

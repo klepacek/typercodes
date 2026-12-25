@@ -179,7 +179,15 @@ export function Header() {
               }`}
               title={user.username}
             >
-              <User size={18} strokeWidth={2.1} />
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt=""
+                  className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--sub-alt)]"
+                />
+              ) : (
+                <User size={18} strokeWidth={2.1} />
+              )}
               <span className="hidden sm:inline">{user.username}</span>
             </Link>
             <button

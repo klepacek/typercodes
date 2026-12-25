@@ -42,7 +42,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
   if (row.is_banned) {
-    return NextResponse.json({ error: "This account has been suspended." }, { status: 403 });
+    const reason = typeof row.ban_reason === "string" ? row.ban_reason.trim() : "";
+    return NextResponse.json(
+      {
+        error: reason
+          ? `This account has been suspended: ${reason}`
+          : "This account has been suspended.",
+      },
+      { status: 403 }
+    );
   }
 
   const user = rowToPublicUser(row);

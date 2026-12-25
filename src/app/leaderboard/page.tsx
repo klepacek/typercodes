@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
+import { getTypingTier, isCreatorUsername } from "@/lib/gamification";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import type { LanguageId } from "@/lib/types";
@@ -27,6 +28,8 @@ interface LeaderboardEntry {
   username: string;
   role: "user" | "admin";
   githubHandle: string;
+  avatarUrl?: string;
+  customTag?: string;
   language: string;
   mode: string;
   subMode: string;
@@ -65,40 +68,51 @@ function formatCountdown(nextUpdateAt: string | null): string {
 }
 
 function UserBadge({ entry }: { entry: LeaderboardEntry }) {
-  if (entry.role === "admin") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[var(--main)]/18 text-[var(--main)] border border-[var(--main)]/35">
-        Admin
-      </span>
-    );
-  }
-  if (entry.mode !== "weekly-xp" && entry.wpm >= 140) {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[#7c3aed]/25 text-[#c4b5fd] border border-[#7c3aed]/40">
-        Mythical
-      </span>
-    );
-  }
-  if (entry.mode !== "weekly-xp" && entry.wpm >= 100) {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65rem] font-semibold bg-[#0284c7]/20 text-[#7dd3fc] border border-[#0284c7]/35">
-        Swift
-      </span>
-    );
-  }
-  return null;
+  const isCreator = isCreatorUsername(entry.username);
+  const tier = getTypingTier(entry.wpm);
+  return (
+    <span className="inline-flex items-center gap-1 shrink-0">
+      {isCreator && (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.62rem] font-bold bg-[var(--main)] text-[var(--bg)]">
+          <Crown size={9} className="fill-current" />
+          Creator
+        </span>
+      )}
+      {!isCreator && entry.role === "admin" && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.62rem] font-semibold bg-[var(--main)]/18 text-[var(--main)] border border-[var(--main)]/35">
+          Admin
+        </span>
+      )}
+      {entry.mode !== "weekly-xp" && (
+        <span
+          className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.62rem] font-medium border"
+          style={{ backgroundColor: tier.bg, color: tier.text, borderColor: tier.border }}
+        >
+          {tier.label}
+        </span>
+      )}
+      {entry.customTag && (
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.62rem] bg-[var(--bg)] text-[var(--text)] border border-[var(--sub-alt)]">
+          {entry.customTag}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function AvatarCell({ entry }: { entry: LeaderboardEntry }) {
   const [imgErr, setImgErr] = useState(false);
   const handle = entry.githubHandle.replace(/^@/, "").trim();
-  const showImg = Boolean(handle) && !imgErr;
+  const src =
+    entry.avatarUrl ||
+    (handle ? `https://github.com/${encodeURIComponent(handle)}.png?size=48` : "");
+  const showImg = Boolean(src) && !imgErr;
 
   return (
     <span className="w-6 h-6 rounded-full bg-[var(--bg)]/80 overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
       {showImg ? (
         <img
-          src={`https://github.com/${encodeURIComponent(handle)}.png?size=48`}
+          src={src}
           alt=""
           className="w-full h-full object-cover"
           onError={() => setImgErr(true)}

@@ -46,6 +46,8 @@ export async function GET(req: Request) {
               u.username,
               u.role,
               u.github_handle,
+              u.avatar_url,
+              u.custom_tag,
               SUM(r.chars_correct) AS xp,
               COUNT(*) AS tests,
               AVG(r.wpm) AS avg_wpm,
@@ -54,7 +56,7 @@ export async function GET(req: Request) {
        FROM test_results r
        JOIN users u ON u.id = r.user_id
        WHERE ${where.join(" AND ")}
-       GROUP BY u.id, u.username, u.role, u.github_handle
+       GROUP BY u.id, u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag
        ORDER BY xp DESC, avg_wpm DESC
        LIMIT 500`,
       params
@@ -66,6 +68,8 @@ export async function GET(req: Request) {
       username: String(r.username),
       role: r.role === "admin" ? "admin" : "user",
       githubHandle: String(r.github_handle ?? ""),
+      avatarUrl: String(r.avatar_url ?? ""),
+      customTag: String(r.custom_tag ?? ""),
       xp: Math.round(Number(r.xp ?? 0)),
       tests: Number(r.tests ?? 0),
       wpm: Number(r.avg_wpm ?? 0),
@@ -121,7 +125,7 @@ export async function GET(req: Request) {
   const rows = await db.all<Record<string, unknown>>(
     `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
             r.accuracy, r.consistency, r.duration_sec, r.created_at,
-            u.username, u.role, u.github_handle
+            u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag
      FROM test_results r
      JOIN users u ON u.id = r.user_id
      WHERE ${where.join(" AND ")}
@@ -146,6 +150,8 @@ export async function GET(req: Request) {
     username: String(r.username),
     role: r.role === "admin" ? "admin" : "user",
     githubHandle: String(r.github_handle ?? ""),
+    avatarUrl: String(r.avatar_url ?? ""),
+    customTag: String(r.custom_tag ?? ""),
     language: String(r.language),
     mode: String(r.mode),
     subMode: String(r.sub_mode),
