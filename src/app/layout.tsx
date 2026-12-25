@@ -31,7 +31,7 @@ const lexendDeca = Lexend_Deca({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "https://typer.codes"),
   title: {
-    default: "typer.codes — minimalist typing test for developers",
+    default: "typer.codes | minimalist typing test for developers",
     template: "%s · typer.codes",
   },
   description:
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
   openGraph: {
-    title: "typer.codes — minimalist typing test for developers",
+    title: "typer.codes | minimalist typing test for developers",
     description:
       "Practice real procedural and live GitHub code across 28 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
     type: "website",
@@ -63,13 +63,13 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "typer.codes — minimalist typing test for developers",
+        alt: "typer.codes | minimalist typing test for developers",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "typer.codes — minimalist typing test for developers",
+    title: "typer.codes | minimalist typing test for developers",
     description:
       "Practice real procedural and open-source GitHub code across 28 programming languages.",
     images: ["/og-image.png"],

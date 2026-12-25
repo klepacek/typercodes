@@ -30,7 +30,7 @@ export function SupportModal() {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText("https://typercodes.klepacek.workers.dev");
+      await navigator.clipboard.writeText("https://typer.codes");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
