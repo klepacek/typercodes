@@ -1,0 +1,108 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { getDb, plain } from "@/lib/db";
+import { generateToken, hashPassword, newId } from "@/lib/auth/crypto";
+import { attachSessionCookie, createSession } from "@/lib/auth/session";
+import { DEFAULT_PREFERENCES } from "@/lib/types";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const baseUrl = process.env.APP_URL?.trim() || url.origin;
+  const clientId = process.env.GITHUB_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
+
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(new URL("/login?error=github_unconfigured", baseUrl));
+  }
+
+  const cookieStore = await cookies();
+  const expectedState = cookieStore.get("tc_oauth_state")?.value;
+  if (!code || !state || !expectedState || state !== expectedState) {
+    return NextResponse.redirect(new URL("/login?error=oauth_state", baseUrl));
+  }
+
+  try {
+    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code }),
+    });
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenData.access_token) {
+      return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));
+    }
+
+    const ghHeaders = {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      "User-Agent": "typer.codes/1.0",
+      Accept: "application/vnd.github+json",
+    };
+
+    const profileRes = await fetch("https://api.github.com/user", { headers: ghHeaders });
+    const profile = (await profileRes.json()) as { id?: number; login?: string; bio?: string; email?: string | null };
+    if (!profile.id || !profile.login) {
+      return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));
+    }
+
+    let email = profile.email?.toLowerCase() || "";
+    if (!email) {
+      const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
+      const emails = (await emailsRes.json()) as Array<{ email: string; primary?: boolean; verified?: boolean }>;
+      const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified) || emails[0];
+      email = picked?.email?.toLowerCase() || `${profile.id}@users.noreply.github.com`;
+    }
+
+    const db = getDb();
+    const providerUserId = String(profile.id);
+    const linked = plain<{ user_id: string }>(
+      db
+        .prepare("SELECT user_id FROM oauth_accounts WHERE provider = 'github' AND provider_user_id = ? LIMIT 1")
+        .get(providerUserId)
+    );
+
+    let userId = linked?.user_id;
+    if (!userId) {
+      const byEmail = plain<{ id: string }>(
+        db.prepare("SELECT id FROM users WHERE email = ? LIMIT 1").get(email)
+      );
+      if (byEmail) {
+        userId = byEmail.id;
+      } else {
+        userId = newId();
+        let candidate = profile.login.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 18) || "dev";
+        const exists = plain<{ id: string }>(
+          db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1").get(candidate)
+        );
+        if (exists) candidate = `${candidate.slice(0, 14)}_${Math.floor(Math.random() * 900 + 100)}`;
+        const now = new Date().toISOString();
+        db.prepare(
+          `INSERT INTO users (id, username, email, password_hash, role, bio, github_handle, preferences_json, created_at)
+           VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)`
+        ).run(
+          userId,
+          candidate,
+          email,
+          hashPassword(generateToken(24)),
+          (profile.bio || "").slice(0, 200),
+          profile.login,
+          JSON.stringify(DEFAULT_PREFERENCES),
+          now
+        );
+      }
+      db.prepare(
+        `INSERT OR IGNORE INTO oauth_accounts (id, user_id, provider, provider_user_id, created_at)
+         VALUES (?, ?, 'github', ?, ?)`
+      ).run(newId(), userId, providerUserId, new Date().toISOString());
+    }
+
+    const { token, expiresAt } = createSession(userId, true, req.headers.get("user-agent") ?? "");
+    const res = NextResponse.redirect(new URL("/", baseUrl));
+    attachSessionCookie(res, token, expiresAt);
+    res.cookies.set("tc_oauth_state", "", { path: "/", maxAge: 0 });
+    return res;
+  } catch {
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));
+  }
+}

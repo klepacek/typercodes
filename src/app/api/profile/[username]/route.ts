@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, plain, plainAll } from "@/lib/db";
-import { getWeakSymbols, mergeSyntaxDna, round1 } from "@/lib/scoring";
-import type { SyntaxDnaEntry } from "@/lib/types";
+import { getWeakBigrams, getWeakSymbols, mergeBigramDna, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import type { BigramDnaEntry, SyntaxDnaEntry } from "@/lib/types";
 
 export async function GET(
   _req: Request,
@@ -60,16 +60,48 @@ export async function GET(
     heatmap[day] = (heatmap[day] ?? 0) + 1;
   }
 
-  // Aggregate lifetime Syntax DNA
+  // Aggregate lifetime Syntax DNA & bigrams
   let mergedDna: SyntaxDnaEntry[] = [];
+  let mergedBigrams: BigramDnaEntry[] = [];
   for (const r of validResults) {
     try {
       const parsed = JSON.parse(String(r.syntax_dna_json || "[]"));
       if (Array.isArray(parsed)) {
         mergedDna = mergeSyntaxDna(mergedDna, parsed as SyntaxDnaEntry[]);
       }
+      const parsedBg = JSON.parse(String(r.bigrams_json || "[]"));
+      if (Array.isArray(parsedBg)) {
+        mergedBigrams = mergeBigramDna(mergedBigrams, parsedBg as BigramDnaEntry[]);
+      }
     } catch {
       // ignore malformed
+    }
+  }
+
+  // Compute daily streaks (UTC days)
+  const activeDays = Array.from(new Set(validResults.map((r) => String(r.created_at).slice(0, 10)))).sort();
+  let longestStreak = 0;
+  let run = 0;
+  let prevDayMs: number | null = null;
+  for (const iso of activeDays) {
+    const ms = Date.parse(`${iso}T00:00:00Z`);
+    if (prevDayMs !== null && Math.round((ms - prevDayMs) / 86400000) === 1) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    if (run > longestStreak) longestStreak = run;
+    prevDayMs = ms;
+  }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const yesterdayIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  let currentStreak = 0;
+  if (activeDays.includes(todayIso) || activeDays.includes(yesterdayIso)) {
+    let cursorMs = Date.parse(`${activeDays.includes(todayIso) ? todayIso : yesterdayIso}T00:00:00Z`);
+    const daySet = new Set(activeDays);
+    while (daySet.has(new Date(cursorMs).toISOString().slice(0, 10))) {
+      currentStreak += 1;
+      cursorMs -= 86400000;
     }
   }
 
@@ -87,10 +119,13 @@ export async function GET(
       avgWpm,
       avgAcc,
       bestWpm,
+      currentStreak,
+      longestStreak,
     },
     personalBests: Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm),
     heatmap,
     weakSymbols: getWeakSymbols(mergedDna, 10),
+    weakBigrams: getWeakBigrams(mergedBigrams, 10),
     recentTests: results.slice(0, 20).map((r) => ({
       id: String(r.id),
       language: String(r.language),

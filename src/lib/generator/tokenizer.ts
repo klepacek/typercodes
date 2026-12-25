@@ -47,9 +47,9 @@ export function tokenizeCode(code: string, lang: LanguageId): TokenKind[] {
   const n = code.length;
   const out: TokenKind[] = new Array(n).fill("plain");
 
-  const hashComment = lang === "python" || lang === "ruby" || lang === "bash" || lang === "php";
+  const hashComment = lang === "python" || lang === "ruby" || lang === "bash" || lang === "php" || lang === "cli";
   const dashComment = lang === "sql";
-  const slashComment = !dashComment && lang !== "python" && lang !== "ruby" && lang !== "bash";
+  const slashComment = !dashComment && !hashComment;
 
   let i = 0;
   while (i < n) {

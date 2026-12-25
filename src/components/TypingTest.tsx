@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import {
   AlignLeft,
   Clock,
+  Flame,
   GitBranch,
   Globe,
   MousePointer2,
@@ -16,6 +17,7 @@ import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import {
+  TRACKED_BIGRAMS,
   TRACKED_SYMBOLS,
   calcAccuracy,
   calcConsistency,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/scoring";
 import { playKeySound } from "@/lib/sound";
 import type {
+  BigramDnaEntry,
   CodeSource,
   HighlightMode,
   SnippetResponse,
@@ -215,6 +218,8 @@ export function TypingTest() {
   const [scrollOffset, setScrollOffset] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
   const [isKeying, setIsKeying] = useState(false);
+  const [pacePos, setPacePos] = useState<{ left: number; top: number; height: number } | null>(null);
+  const [pbWpm, setPbWpm] = useState<number>(75);
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
@@ -223,6 +228,7 @@ export function TypingTest() {
   const totalKeystrokesRef = useRef<number>(0);
   const totalKeyErrorsRef = useRef<number>(0);
   const dnaMapRef = useRef<Map<string, SyntaxDnaEntry>>(new Map());
+  const bigramMapRef = useRef<Map<string, BigramDnaEntry>>(new Map());
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
@@ -271,6 +277,7 @@ export function TypingTest() {
     setFinished(false);
     setCompletedStats(null);
     setScrollOffset(0);
+    setPacePos(null);
     setIsKeying(false);
     if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
     setTypingActive(false);
@@ -278,6 +285,7 @@ export function TypingTest() {
     totalKeyErrorsRef.current = 0;
     lastKeyMsRef.current = 0;
     dnaMapRef.current = new Map();
+    bigramMapRef.current = new Map();
     timelineRef.current = [];
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
@@ -514,6 +522,7 @@ export function TypingTest() {
         prefs.mode === "custom" ? "custom" : meta.source || "procedural";
 
       const syntaxDna = Array.from(dnaMapRef.current.values());
+      const bigrams = Array.from(bigramMapRef.current.values());
 
       const payload: CompletedTestStats = {
         language: prefs.language,
@@ -533,6 +542,7 @@ export function TypingTest() {
         durationSec,
         timeline,
         syntaxDna,
+        bigrams,
       };
 
       setCompletedStats(payload);
@@ -624,20 +634,84 @@ export function TypingTest() {
     }
   }, [code.length, finished, prefs.includeComments, prefs.includeTypes, prefs.language, prefs.mode, prefs.symbolBoost, typed.length]);
 
-  const recordSymbolEvent = useCallback((expectedChar: string, isError: boolean) => {
-    if (!TRACKED_SYMBOLS.has(expectedChar)) return;
+  // Fetch user's PB WPM for the current language when paceCaret === "pb"
+  useEffect(() => {
+    if (prefs.paceCaret !== "pb") return;
+    if (!user) {
+      setPbWpm(75);
+      return;
+    }
+    fetch(`/api/profile/${encodeURIComponent(user.username)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { personalBests?: Array<{ language: string; wpm: number }> } | null) => {
+        const match = data?.personalBests?.find((pb) => pb.language === prefs.language);
+        setPbWpm(match && match.wpm > 0 ? match.wpm : 75);
+      })
+      .catch(() => setPbWpm(75));
+  }, [prefs.paceCaret, prefs.language, user]);
+
+  // Pace caret (ghost cursor) gliding smoothly via requestAnimationFrame
+  useEffect(() => {
+    if (prefs.paceCaret === "off" || !startedAt || finished || !code || prefs.mode === "zen") {
+      setPacePos(null);
+      return;
+    }
+    const targetWpm = prefs.paceCaret === "pb" ? pbWpm : Math.max(20, prefs.paceCaretWpm);
+    const charsPerSec = (targetWpm * 5) / 60;
+    let rafId = 0;
+
+    const tick = () => {
+      const container = codeContainerRef.current;
+      if (container) {
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const idx = Math.min(code.length - 1, Math.max(0, Math.floor(elapsed * charsPerSec)));
+        const span = charRefs.current.get(idx);
+        if (span) {
+          const cRect = container.getBoundingClientRect();
+          const sRect = span.getBoundingClientRect();
+          setPacePos({
+            left: sRect.left - cRect.left,
+            top: sRect.top - cRect.top,
+            height: Math.max(20, sRect.height),
+          });
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [code, finished, pbWpm, prefs.mode, prefs.paceCaret, prefs.paceCaretWpm, startedAt]);
+
+  const recordSymbolEvent = useCallback((expectedChar: string, isError: boolean, prevExpectedChar?: string) => {
     const now = performance.now();
     const latency = lastKeyMsRef.current > 0 ? Math.min(2000, Math.round(now - lastKeyMsRef.current)) : 120;
-    const existing = dnaMapRef.current.get(expectedChar) ?? {
-      symbol: expectedChar,
-      attempts: 0,
-      errors: 0,
-      totalLatencyMs: 0,
-    };
-    existing.attempts += 1;
-    if (isError) existing.errors += 1;
-    existing.totalLatencyMs += latency;
-    dnaMapRef.current.set(expectedChar, existing);
+    if (TRACKED_SYMBOLS.has(expectedChar)) {
+      const existing = dnaMapRef.current.get(expectedChar) ?? {
+        symbol: expectedChar,
+        attempts: 0,
+        errors: 0,
+        totalLatencyMs: 0,
+      };
+      existing.attempts += 1;
+      if (isError) existing.errors += 1;
+      existing.totalLatencyMs += latency;
+      dnaMapRef.current.set(expectedChar, existing);
+    }
+    if (prevExpectedChar) {
+      const bg = prevExpectedChar + expectedChar;
+      if (TRACKED_BIGRAMS.has(bg)) {
+        const existingBg = bigramMapRef.current.get(bg) ?? {
+          bigram: bg,
+          attempts: 0,
+          errors: 0,
+          totalLatencyMs: 0,
+        };
+        existingBg.attempts += 1;
+        if (isError) existingBg.errors += 1;
+        existingBg.totalLatencyMs += latency;
+        bigramMapRef.current.set(bg, existingBg);
+      }
+    }
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -653,7 +727,7 @@ export function TypingTest() {
       return;
     }
 
-    if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
+      if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
       e.preventDefault();
       tabArmedRef.current = 0;
       if (prefs.mode === "custom") {
@@ -662,6 +736,20 @@ export function TypingTest() {
       } else {
         void fetchSnippet({ weak: activeWeakDrill });
       }
+      return;
+    }
+
+    // Alt/Ctrl + Backspace deletes the previous token cleanly
+    if ((e.altKey || e.ctrlKey) && e.key === "Backspace") {
+      e.preventDefault();
+      if (typed.length === 0) return;
+      markKeying();
+      let end = typed.length;
+      while (end > 0 && typed[end - 1] === " ") end--;
+      while (end > 0 && /[A-Za-z0-9_]/.test(typed[end - 1]!)) end--;
+      if (end === typed.length && end > 0) end--;
+      setTyped(typed.slice(0, end));
+      lastKeyMsRef.current = performance.now();
       return;
     }
 
@@ -775,9 +863,10 @@ export function TypingTest() {
       markKeying();
 
       const expected = code[typed.length]!;
+      const prevExpected = typed.length > 0 ? code[typed.length - 1] : undefined;
       const isOk = e.key === expected;
       totalKeystrokesRef.current += 1;
-      recordSymbolEvent(expected, !isOk);
+      recordSymbolEvent(expected, !isOk, prevExpected);
 
       if (!isOk) {
         totalKeyErrorsRef.current += 1;
@@ -796,7 +885,22 @@ export function TypingTest() {
         playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
       }
 
-      const nextTyped = typed + e.key;
+      let nextTyped = typed + e.key;
+      // Optional IDE auto-close pairs for (), {}, [], "", '', ``
+      if (isOk && prefs.autoClosePairs) {
+        const pairMap: Record<string, string> = {
+          "(": ")",
+          "{": "}",
+          "[": "]",
+          '"': '"',
+          "'": "'",
+          "`": "`",
+        };
+        const closing = pairMap[e.key];
+        if (closing && code[nextTyped.length] === closing) {
+          nextTyped += closing;
+        }
+      }
       setTyped(nextTyped);
       lastKeyMsRef.current = performance.now();
 
@@ -935,13 +1039,14 @@ export function TypingTest() {
         </div>
 
         {/* Pill 2: Modes */}
-        <div className="flex flex-wrap items-center justify-center gap-5 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
           {(
             [
               { id: "time", label: "time", icon: <Clock size={13} strokeWidth={2.2} /> },
               { id: "lines", label: "lines", icon: <AlignLeft size={13} strokeWidth={2.2} /> },
               { id: "snippet", label: "snippet", icon: <Quote size={13} strokeWidth={2.2} /> },
               { id: "github", label: "github", icon: <GitBranch size={13} strokeWidth={2.2} /> },
+              { id: "daily", label: "daily", icon: <Flame size={13} strokeWidth={2.2} /> },
               { id: "zen", label: "zen", icon: <Triangle size={12} strokeWidth={2.2} /> },
               { id: "custom", label: "custom", icon: <Wrench size={13} strokeWidth={2.2} /> },
             ] as Array<{ id: TestMode; label: string; icon: React.ReactNode }>
@@ -1157,6 +1262,23 @@ export function TypingTest() {
                 }}
                 className="relative transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-16"
               >
+                {/* Pace caret (ghost cursor) */}
+                {pacePos && !loading && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-0 z-[5] will-change-transform"
+                    style={{
+                      transform: `translate3d(${pacePos.left - 1}px, ${pacePos.top + 2}px, 0)`,
+                      transition: "transform 80ms linear",
+                      width: "2px",
+                      height: `${pacePos.height - 4}px`,
+                      backgroundColor: "var(--sub)",
+                      borderRadius: "9999px",
+                      opacity: 0.48,
+                    }}
+                  />
+                )}
+
                 {/* Liquid GPU-composited caret */}
                 {focused && !loading && (
                   <span
@@ -1310,13 +1432,13 @@ export function TypingTest() {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">
-                import from a public GitHub file URL (optional)
+                import from a GitHub repo (`owner/repo`) or file URL (optional)
               </label>
               <input
-                type="url"
+                type="text"
                 value={customUrlDraft}
                 onChange={(e) => setCustomUrlDraft(e.target.value)}
-                placeholder="https://github.com/owner/repo/blob/main/src/index.ts"
+                placeholder="encode/httpx  or  https://github.com/owner/repo/blob/main/src/index.ts"
                 className="tc-input text-xs"
               />
             </div>

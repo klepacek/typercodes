@@ -49,9 +49,60 @@ function clampToTargetLines(lines: string[], _targetLines: number): string {
 }
 
 function emitTypeScript(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x75c1);
+  const style = rng.int(0, 2);
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toCamel(mod.collectionWords);
+  const fn = mod.functions[0]!;
+  const fnName = toCamel([...fn.verbWords, ...fn.targetWords]);
+  const numF = toCamel(fn.numericField.words);
+  const boolF = toCamel(fn.boolField.words);
+  const strF = toCamel(fn.stringField.words);
+
+  if (style === 1) {
+    // Async service class with Result union
+    if (mod.includeComments) lines.push(`// ${fn.comment}`);
+    lines.push(`type ${entity}Result<T> =`);
+    lines.push(`  | { ok: true; data: T }`);
+    lines.push(`  | { ok: false; error: string };`);
+    lines.push("");
+    lines.push(`export async function ${fnName}(`);
+    lines.push(`  ${col}: readonly { ${strF}: string; ${numF}: number }[],`);
+    lines.push(`  limit = ${fn.threshold}`);
+    lines.push(`): Promise<${entity}Result<number>> {`);
+    lines.push(`  if (${col}.length === 0 || limit <= 0) {`);
+    lines.push(`    return { ok: false, error: "${fn.errorMsg}" };`);
+    lines.push(`  }`);
+    lines.push(`  const valid = ${col}.filter((x) => x.${numF} <= limit);`);
+    lines.push(`  const total = valid.reduce(`);
+    lines.push(`    (acc, row) => acc + row.${numF}, 0`);
+    lines.push(`  );`);
+    lines.push(`  return { ok: true, data: total };`);
+    lines.push(`}`);
+    return clampToTargetLines(lines, mod.targetLines);
+  }
+
+  if (style === 2) {
+    // Stateful class helper with generics
+    if (mod.includeComments) lines.push(`// ${mod.pack.comments[0]}`);
+    lines.push(`export class ${entity}Store<T extends { ${strF}: string }> {`);
+    lines.push(`  private readonly map = new Map<string, T>();`);
+    lines.push("");
+    lines.push(`  set(item: T): void {`);
+    lines.push(`    this.map.set(item.${strF}, item);`);
+    lines.push(`  }`);
+    lines.push("");
+    lines.push(`  get(key: string): T | undefined {`);
+    lines.push(`    return this.map.get(key);`);
+    lines.push(`  }`);
+    lines.push("");
+    lines.push(`  size(): number {`);
+    lines.push(`    return this.map.size;`);
+    lines.push(`  }`);
+    lines.push(`}`);
+    return clampToTargetLines(lines, mod.targetLines);
+  }
 
   if (mod.includeTypes) {
     if (mod.includeComments) lines.push(`// ${mod.pack.comments[0]}`);
@@ -63,53 +114,53 @@ function emitTypeScript(mod: ProceduralModule): string {
     lines.push("");
   }
 
-  for (const fn of mod.functions) {
-    const fnName = `${toCamel([...fn.verbWords, ...fn.targetWords])}`;
-    const numF = toCamel(fn.numericField.words);
-    const boolF = toCamel(fn.boolField.words);
-    const strF = toCamel(fn.stringField.words);
+  for (const fnItem of mod.functions) {
+    const fName = `${toCamel([...fnItem.verbWords, ...fnItem.targetWords])}`;
+    const nf = toCamel(fnItem.numericField.words);
+    const bf = toCamel(fnItem.boolField.words);
+    const sf = toCamel(fnItem.stringField.words);
     const sigType = mod.includeTypes ? `: ${entity}[]` : "";
     const retType = mod.includeTypes ? `: { items: ${entity}[]; total: number }` : "";
 
-    if (mod.includeComments) lines.push(`// ${fn.comment}`);
-    const sig = `export function ${fnName}(${col}${sigType}, limit = ${fn.threshold})${retType} {`;
+    if (mod.includeComments) lines.push(`// ${fnItem.comment}`);
+    const sig = `export function ${fName}(${col}${sigType}, limit = ${fnItem.threshold})${retType} {`;
     if (sig.length > 56) {
-      lines.push(`export function ${fnName}(`);
+      lines.push(`export function ${fName}(`);
       lines.push(`  ${col}${sigType},`);
-      lines.push(`  limit = ${fn.threshold}`);
+      lines.push(`  limit = ${fnItem.threshold}`);
       lines.push(`)${retType} {`);
     } else {
       lines.push(sig);
     }
-    if (fn.includeGuard) {
+    if (fnItem.includeGuard) {
       lines.push(`  if (${col}.length === 0 || limit <= 0) {`);
       lines.push(`    return { items: [], total: 0 };`);
       lines.push(`  }`);
     }
     lines.push(`  const active = ${col}.filter(`);
-    lines.push(`    (item) => !item.${boolF} && item.${numF} <= limit`);
+    lines.push(`    (item) => !item.${bf} && item.${nf} <= limit`);
     lines.push(`  );`);
-    if (fn.includeMapLookup) {
+    if (fnItem.includeMapLookup) {
       lines.push(`  const weights = new Map<string, number>();`);
       lines.push(`  for (const item of active) {`);
-      lines.push(`    const key = item.${strF} ?? "${fn.statusFallback}";`);
+      lines.push(`    const key = item.${sf} ?? "${fnItem.statusFallback}";`);
       lines.push(`    const prev = weights.get(key) ?? 0;`);
-      lines.push(`    weights.set(key, prev + item.${numF} * ${fn.multiplier});`);
+      lines.push(`    weights.set(key, prev + item.${nf} * ${fnItem.multiplier});`);
       lines.push(`  }`);
     }
-    if (fn.includeBitwise) {
+    if (fnItem.includeBitwise) {
       lines.push(`  const mask = (active.length << 2) | (limit & 0x0f);`);
       lines.push(`  const total = active.reduce(`);
-      lines.push(`    (acc, row) => acc + row.${numF}, mask`);
+      lines.push(`    (acc, row) => acc + row.${nf}, mask`);
       lines.push(`  );`);
-    } else if (fn.includeTernary) {
-      lines.push(`  const bonus = active.length > ${fn.stepLimit} ? ${fn.multiplier} : 0;`);
+    } else if (fnItem.includeTernary) {
+      lines.push(`  const bonus = active.length > ${fnItem.stepLimit} ? ${fnItem.multiplier} : 0;`);
       lines.push(`  const total = active.reduce(`);
-      lines.push(`    (sum, row) => sum + row.${numF}, bonus`);
+      lines.push(`    (sum, row) => sum + row.${nf}, bonus`);
       lines.push(`  );`);
     } else {
       lines.push(`  const total = active.reduce(`);
-      lines.push(`    (sum, row) => sum + row.${numF}, 0`);
+      lines.push(`    (sum, row) => sum + row.${nf}, 0`);
       lines.push(`  );`);
     }
     lines.push(`  return { items: active, total };`);
@@ -286,9 +337,35 @@ function emitPython(mod: ProceduralModule): string {
 }
 
 function emitRust(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x4157);
+  const style = rng.int(0, 1);
   const lines: string[] = [];
   const entity = toPascal(mod.entityWords);
   const col = toSnake(mod.collectionWords);
+
+  if (style === 1) {
+    const fn = mod.functions[0]!;
+    const numF = toSnake(fn.numericField.words);
+    const boolF = toSnake(fn.boolField.words);
+    if (mod.includeComments) lines.push(`// ${fn.comment}`);
+    lines.push(`pub enum ${entity}State {`);
+    lines.push(`    Ready(${mapType("rust", fn.numericField.type)}),`);
+    lines.push(`    Skipped,`);
+    lines.push(`}`);
+    lines.push("");
+    lines.push(`impl ${entity}State {`);
+    lines.push(`    pub fn from_value(v: usize, off: bool) -> Self {`);
+    lines.push(`        match (off, v <= ${fn.threshold}) {`);
+    lines.push(`            (true, _) => Self::Skipped,`);
+    lines.push(`            (false, true) => Self::Ready(v),`);
+    lines.push(`            _ => Self::Skipped,`);
+    lines.push(`        }`);
+    lines.push(`    }`);
+    lines.push(`}`);
+    lines.push("");
+    lines.push(`// guard against ${boolF} and ${numF} drift`);
+    return clampToTargetLines(lines, mod.targetLines);
+  }
 
   if (mod.includeTypes) {
     lines.push(`#[derive(Debug, Clone)]`);
@@ -309,15 +386,10 @@ function emitRust(mod: ProceduralModule): string {
     const numType = fn.numericField.type === "float" ? "f64" : "usize";
 
     if (mod.includeComments) lines.push(`// ${fn.comment}`);
-    const sig = `pub fn ${fnName}(${col}: &[${entity}], limit: ${numType}) -> Result<${numType}, &'static str> {`;
-    if (sig.length > 56) {
-      lines.push(`pub fn ${fnName}(`);
-      lines.push(`    ${col}: &[${entity}],`);
-      lines.push(`    limit: ${numType},`);
-      lines.push(`) -> Result<${numType}, &'static str> {`);
-    } else {
-      lines.push(sig);
-    }
+    lines.push(`pub fn ${fnName}(`);
+    lines.push(`    ${col}: &[${entity}],`);
+    lines.push(`    limit: ${numType},`);
+    lines.push(`) -> Result<${numType}, &'static str> {`);
     if (fn.includeGuard) {
       lines.push(`    if ${col}.is_empty() {`);
       lines.push(`        return Err("${fn.errorMsg}");`);
@@ -726,6 +798,79 @@ function emitBash(mod: ProceduralModule): string {
   return clampToTargetLines(lines, mod.targetLines);
 }
 
+function emitRegex(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x2e63);
+  const pack = mod.pack;
+  const prefix = rng.pick(pack.prefixes);
+  const statusA = pack.statuses[0] || "ok";
+  const statusB = pack.statuses[1] || "err";
+  const pool: Array<{ comment: string; pattern: string }> = [
+    { comment: `match iso-8601 date and optional time`, pattern: `^\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}:\\d{2}Z)?$` },
+    { comment: `validate semantic version strings`, pattern: `^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$` },
+    { comment: `capture ${prefix} id token`, pattern: `\\b${prefix}_[a-f0-9]{${rng.pick([6, 8, 12])}}\\b` },
+    { comment: `match ${statusA} or ${statusB} log level`, pattern: `\\[(${statusA.toUpperCase()}|${statusB.toUpperCase()})\\]\\s+(.+)$` },
+    { comment: `extract env key=value pairs`, pattern: `^([A-Z_][A-Z0-9_]*)=(?:"([^"]*)"|([^\\s#]+))$` },
+    { comment: `validate url slug path segments`, pattern: `^\\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\\/[a-z0-9_-]+)*$` },
+    { comment: `match ipv4 address octets`, pattern: `\\b(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{2,5})?\\b` },
+    { comment: `match uuid v4 identifier`, pattern: `[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}` },
+  ];
+  const chosen = rng.pickN(pool, 4);
+  const lines: string[] = [];
+  for (const item of chosen) {
+    if (mod.includeComments) lines.push(`// ${item.comment}`);
+    lines.push(`/${item.pattern}/${rng.pick(["gm", "i", "g", ""])}`);
+    lines.push("");
+  }
+  return clampToTargetLines(lines, mod.targetLines);
+}
+
+function emitCli(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x4110);
+  const pack = mod.pack;
+  const slug = toKebab(mod.entityWords);
+  const prefix = rng.pick(pack.prefixes);
+  const dir = rng.pick(pack.paths);
+  const port = rng.pick([3000, 4000, 5432, 6379, 8080, 9090]);
+  const pool: Array<{ comment: string; cmd: string }> = [
+    { comment: `search ${prefix} files excluding dist`, cmd: `rg -n "${slug}" src/ --glob '!dist/**'` },
+    { comment: `inspect recent commits on branch`, cmd: `git log --oneline -n ${rng.int(5, 20)} --graph` },
+    { comment: `build and tag container image`, cmd: `docker build -t ${prefix}/${slug}:v1 .` },
+    { comment: `tail running container logs`, cmd: `docker logs -f --tail 100 ${slug}-api` },
+    { comment: `check rollout status in cluster`, cmd: `kubectl rollout status deploy/${slug} -n prod` },
+    { comment: `filter json output with jq`, cmd: `curl -s http://localhost:${port}/health | jq '.status'` },
+    { comment: `archive target folder cleanly`, cmd: `tar -czf ${slug}.tar.gz ${dir}` },
+    { comment: `squash or rebase onto main`, cmd: `git fetch origin && git rebase origin/main` },
+  ];
+  const chosen = rng.pickN(pool, 5);
+  const lines: string[] = [];
+  for (const item of chosen) {
+    if (mod.includeComments) lines.push(`# ${item.comment}`);
+    lines.push(item.cmd);
+    lines.push("");
+  }
+  return clampToTargetLines(lines, mod.targetLines);
+}
+
+function emitJson(mod: ProceduralModule): string {
+  const rng = createRng(mod.seed ^ 0x1501);
+  const pack = mod.pack;
+  const slug = toKebab(mod.entityWords);
+  const fn = mod.functions[0]!;
+  const obj: Record<string, unknown> = {
+    name: `${rng.pick(pack.prefixes)}-${slug}`,
+    version: `${rng.int(1, 3)}.${rng.int(0, 9)}.${rng.int(0, 14)}`,
+    status: fn.statusOk,
+    enabled: rng.chance(0.8),
+    limits: {
+      maxItems: fn.threshold,
+      retries: rng.int(2, 5),
+      timeoutMs: rng.pick([800, 1500, 3000, 5000]),
+    },
+    tags: [pack.name, fn.statusOk, fn.statusFallback],
+  };
+  return JSON.stringify(obj, null, 2);
+}
+
 export function emitCode(language: LanguageId, mod: ProceduralModule): string {
   switch (language) {
     case "typescript": return emitTypeScript(mod);
@@ -742,6 +887,9 @@ export function emitCode(language: LanguageId, mod: ProceduralModule): string {
     case "kotlin": return emitKotlin(mod);
     case "sql": return emitSql(mod);
     case "bash": return emitBash(mod);
+    case "regex": return emitRegex(mod);
+    case "cli": return emitCli(mod);
+    case "json": return emitJson(mod);
   }
 }
 

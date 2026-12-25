@@ -20,14 +20,25 @@ function githubHeaders(): Record<string, string> {
 }
 
 export function parseCustomGithubUrl(rawUrl: string): {
-  rawFetchUrl: string;
+  kind: "file" | "repo";
+  rawFetchUrl?: string;
   repo: string;
-  filePath: string;
+  filePath?: string;
   htmlUrl: string;
 } | null {
+  const trimmed = rawUrl.trim();
+  // Support shorthand owner/repo (e.g. "encode/httpx")
+  if (/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
+    return {
+      kind: "repo",
+      repo: trimmed,
+      htmlUrl: `https://github.com/${trimmed}`,
+    };
+  }
+
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(trimmed);
   } catch {
     return null;
   }
@@ -41,6 +52,7 @@ export function parseCustomGithubUrl(rawUrl: string): {
     const [owner, repo, branch, ...rest] = segs;
     const filePath = rest.join("/");
     return {
+      kind: "file",
       rawFetchUrl: parsed.toString(),
       repo: `${owner}/${repo}`,
       filePath,
@@ -54,10 +66,19 @@ export function parseCustomGithubUrl(rawUrl: string): {
       const [owner, repo, , branch, ...rest] = segs;
       const filePath = rest.join("/");
       return {
+        kind: "file",
         rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filePath}`,
         repo: `${owner}/${repo}`,
         filePath,
         htmlUrl: parsed.toString(),
+      };
+    }
+    if (segs.length === 2) {
+      const [owner, repo] = segs;
+      return {
+        kind: "repo",
+        repo: `${owner}/${repo}`,
+        htmlUrl: `https://github.com/${owner}/${repo}`,
       };
     }
   }
@@ -184,7 +205,7 @@ export async function fetchGithubSnippet(params: {
 }): Promise<SnippetResponse> {
   const targetLines = Math.max(6, Math.min(40, params.targetLines ?? 14));
 
-  // Custom user-supplied GitHub URL path
+  // Custom user-supplied GitHub URL or owner/repo path
   if (params.customUrl) {
     const parsed = parseCustomGithubUrl(params.customUrl);
     if (!parsed) {
@@ -192,12 +213,55 @@ export async function fetchGithubSnippet(params: {
         ...generateProceduralSnippet({ language: params.language, targetLines }),
         meta: {
           source: "procedural",
-          fallbackReason: "only https://github.com/.../blob/... or raw.githubusercontent.com URLs are allowed",
+          fallbackReason: "only https://github.com/owner/repo, blob URLs, raw URLs, or owner/repo are allowed",
         },
       };
     }
     try {
-      const res = await fetch(parsed.rawFetchUrl, {
+      if (parsed.kind === "repo") {
+        const metaRes = await fetch(`https://api.github.com/repos/${parsed.repo}`, {
+          headers: githubHeaders(),
+          signal: AbortSignal.timeout(8000),
+        });
+        const metaData = metaRes.ok
+          ? ((await metaRes.json()) as { default_branch?: string })
+          : { default_branch: "main" };
+        const branch = metaData.default_branch || "main";
+        const fetched = await fetchFromSource(
+          {
+            id: "custom",
+            language: params.language,
+            repo: parsed.repo,
+            branch,
+            pathPrefix: "",
+            isActive: true,
+            lastFetchedAt: null,
+            createdAt: new Date().toISOString(),
+          },
+          targetLines
+        );
+        if (!fetched) {
+          return {
+            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            meta: {
+              source: "procedural",
+              fallbackReason: `no matching ${params.language} files found in ${parsed.repo}`,
+            },
+          };
+        }
+        return {
+          code: fetched.code,
+          language: params.language,
+          meta: {
+            source: "github",
+            repo: parsed.repo,
+            filePath: fetched.filePath,
+            url: fetched.url,
+          },
+        };
+      }
+
+      const res = await fetch(parsed.rawFetchUrl!, {
         headers: { "User-Agent": "typer.codes/1.0" },
         signal: AbortSignal.timeout(8000),
       });

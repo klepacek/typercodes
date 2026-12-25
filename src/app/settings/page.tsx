@@ -230,6 +230,55 @@ export default function SettingsPage() {
           value={prefs.smoothCaret}
           onChange={(smoothCaret) => updatePrefs({ smoothCaret })}
         />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
+          <div>
+            <div className="text-sm text-[var(--text)]">pace caret (ghost cursor)</div>
+            <div className="text-xs text-[var(--sub)] mt-0.5">
+              race a secondary muted caret at your personal best or a target WPM
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(["off", "pb", "custom"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => updatePrefs({ paceCaret: mode })}
+                className={`px-3 py-1.5 rounded-md text-xs cursor-pointer ${
+                  prefs.paceCaret === mode
+                    ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                    : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+              >
+                {mode === "pb" ? "personal best" : mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {prefs.paceCaret === "custom" && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-3 -mx-3 rounded-lg hover:bg-[var(--bg-alt)]/55 transition-colors">
+            <div>
+              <div className="text-sm text-[var(--text)]">pace caret speed</div>
+              <div className="text-xs text-[var(--sub)] mt-0.5">{prefs.paceCaretWpm} wpm</div>
+            </div>
+            <input
+              type="range"
+              min={30}
+              max={180}
+              value={prefs.paceCaretWpm}
+              onChange={(e) => updatePrefs({ paceCaretWpm: Number(e.target.value) })}
+              className="w-44 accent-[var(--main)]"
+            />
+          </div>
+        )}
+
+        <ToggleRow
+          label="ide auto-close pairs"
+          description="automatically complete matching (), {}, [], and quotes while typing"
+          value={prefs.autoClosePairs}
+          onChange={(autoClosePairs) => updatePrefs({ autoClosePairs })}
+        />
         <ToggleRow
           label="stop on error"
           description="block cursor advancement until the expected character is typed correctly"

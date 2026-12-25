@@ -12,7 +12,10 @@ export type LanguageId =
   | "swift"
   | "kotlin"
   | "sql"
-  | "bash";
+  | "bash"
+  | "regex"
+  | "cli"
+  | "json";
 
 export type TestMode = "time" | "lines" | "snippet" | "github" | "daily" | "zen" | "custom";
 
@@ -58,6 +61,9 @@ export interface UserPreferences {
   highlightMode: HighlightMode;
   caretStyle: CaretStyle;
   smoothCaret: boolean;
+  paceCaret: "off" | "pb" | "custom";
+  paceCaretWpm: number;
+  autoClosePairs: boolean;
   soundPack: SoundPack;
   soundVolume: number;
   showLiveWpm: boolean;
@@ -86,6 +92,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   highlightMode: "typed",
   caretStyle: "line",
   smoothCaret: true,
+  paceCaret: "off",
+  paceCaretWpm: 80,
+  autoClosePairs: false,
   soundPack: "off",
   soundVolume: 0.4,
   showLiveWpm: false,
@@ -124,6 +133,13 @@ export interface GithubSourceDTO {
 
 export interface SyntaxDnaEntry {
   symbol: string;
+  attempts: number;
+  errors: number;
+  totalLatencyMs: number;
+}
+
+export interface BigramDnaEntry {
+  bigram: string;
   attempts: number;
   errors: number;
   totalLatencyMs: number;

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Target } from "lucide-react";
-import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
-import { getWeakSymbols } from "@/lib/scoring";
+import { Download, Image as ImageIcon } from "lucide-react";
+import type { BigramDnaEntry, CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import { getWeakBigrams, getWeakSymbols } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 
 export interface CompletedTestStats {
@@ -24,6 +24,7 @@ export interface CompletedTestStats {
   durationSec: number;
   timeline: Array<{ sec: number; wpm: number; raw: number; errors: number }>;
   syntaxDna: SyntaxDnaEntry[];
+  bigrams?: BigramDnaEntry[];
   saved?: boolean;
   isFlagged?: boolean;
   flagReason?: string | null;
@@ -44,8 +45,10 @@ export function ResultsView({
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [cardCopied, setCardCopied] = useState(false);
 
   const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 6), [stats.syntaxDna]);
+  const weakBigrams = useMemo(() => getWeakBigrams(stats.bigrams ?? [], 6), [stats.bigrams]);
   const weakKeysWithErrors = useMemo(
     () => weakSymbols.filter((w) => w.errors > 0 || w.accuracy < 96),
     [weakSymbols]
@@ -96,6 +99,141 @@ export function ResultsView({
     } catch {
       // ignore
     }
+  };
+
+  const renderResultCanvas = (): HTMLCanvasElement => {
+    const W = 1200;
+    const H = 630;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d")!;
+    const cs = getComputedStyle(document.documentElement);
+    const bg = cs.getPropertyValue("--bg").trim() || "#323437";
+    const bgAlt = cs.getPropertyValue("--bg-alt").trim() || "#2c2e31";
+    const main = cs.getPropertyValue("--main").trim() || "#e2b714";
+    const text = cs.getPropertyValue("--text").trim() || "#d1d0c5";
+    const sub = cs.getPropertyValue("--sub").trim() || "#646669";
+    const err = cs.getPropertyValue("--error").trim() || "#ca4754";
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = bgAlt;
+    ctx.beginPath();
+    ctx.roundRect(48, 48, W - 96, H - 96, 24);
+    ctx.fill();
+
+    // Brand
+    ctx.fillStyle = text;
+    ctx.font = '600 32px "JetBrains Mono", monospace';
+    ctx.fillText("typer.codes", 96, 118);
+    ctx.fillStyle = sub;
+    ctx.font = '400 22px "JetBrains Mono", monospace';
+    ctx.fillText(`${langLabel} · ${stats.mode} ${stats.subMode}`, 96, 156);
+
+    // Big WPM & ACC
+    ctx.fillStyle = sub;
+    ctx.font = '400 24px "JetBrains Mono", monospace';
+    ctx.fillText("wpm", 96, 250);
+    ctx.fillStyle = main;
+    ctx.font = '600 96px "JetBrains Mono", monospace';
+    ctx.fillText(String(Math.round(stats.wpm)), 96, 336);
+
+    ctx.fillStyle = sub;
+    ctx.font = '400 24px "JetBrains Mono", monospace';
+    ctx.fillText("acc", 96, 410);
+    ctx.fillStyle = main;
+    ctx.font = '600 72px "JetBrains Mono", monospace';
+    ctx.fillText(`${Math.round(stats.accuracy)}%`, 96, 476);
+
+    // Mini WPM chart on right
+    const gx = 390;
+    const gy = 210;
+    const gw = 710;
+    const gh = 220;
+    const pts = chart.pts;
+    const maxV = Math.max(40, ...pts.map((p) => Math.max(p.wpm, p.raw)));
+    const px = (i: number) => gx + (i / Math.max(1, pts.length - 1)) * gw;
+    const py = (v: number) => gy + gh - (v / maxV) * gh;
+
+    ctx.strokeStyle = sub;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + gh);
+    ctx.lineTo(gx + gw, gy + gh);
+    ctx.moveTo(gx, gy + gh / 2);
+    ctx.lineTo(gx + gw, gy + gh / 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.85;
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(px(i), py(p.raw)) : ctx.lineTo(px(i), py(p.raw))));
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = main;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(px(i), py(p.wpm)) : ctx.lineTo(px(i), py(p.wpm))));
+    ctx.stroke();
+
+    // Error dots
+    ctx.fillStyle = err;
+    pts.forEach((p, i) => {
+      if (p.errors > 0) {
+        ctx.beginPath();
+        ctx.arc(px(i), py(p.wpm), 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Bottom metrics strip
+    const items = [
+      ["raw", String(Math.round(stats.rawWpm))],
+      ["cpm", String(stats.cpm)],
+      ["consistency", `${Math.round(stats.consistency)}%`],
+      ["time", `${stats.durationSec.toFixed(1)}s`],
+      ["chars", `${stats.charsCorrect}/${stats.charsIncorrect}/${stats.charsExtra}/${stats.charsMissed}`],
+    ];
+    items.forEach(([k, v], idx) => {
+      const ix = 390 + idx * 145;
+      ctx.fillStyle = sub;
+      ctx.font = '400 18px "JetBrains Mono", monospace';
+      ctx.fillText(k!, ix, 476);
+      ctx.fillStyle = text;
+      ctx.font = '500 26px "JetBrains Mono", monospace';
+      ctx.fillText(v!, ix, 512);
+    });
+
+    return canvas;
+  };
+
+  const handleDownloadPng = () => {
+    const canvas = renderResultCanvas();
+    const link = document.createElement("a");
+    link.download = `typercodes-${stats.language}-${Math.round(stats.wpm)}wpm.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+
+  const handleCopyCard = async () => {
+    try {
+      const canvas = renderResultCanvas();
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (blob && "ClipboardItem" in window) {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        setCardCopied(true);
+        setTimeout(() => setCardCopied(false), 1800);
+        return;
+      }
+    } catch {
+      // fall back to download
+    }
+    handleDownloadPng();
   };
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
@@ -306,43 +444,74 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Syntax DNA bar */}
-      {weakSymbols.length > 0 && (
-        <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
-            <div className="flex flex-wrap items-center gap-2">
-              {weakSymbols.map((entry) => {
-                const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                return (
-                  <div
-                    key={entry.symbol}
-                    className={`px-2.5 py-1 rounded text-xs flex items-center gap-2 ${
-                      isWeak
-                        ? "bg-[var(--error-extra)]/40 text-[var(--text)] border border-[var(--error)]/40"
-                        : "bg-[var(--bg)] text-[var(--text)]"
-                    }`}
-                  >
-                    <span className="font-semibold text-[var(--main)]">{entry.symbol}</span>
-                    <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                      {Math.round(entry.accuracy)}%
-                    </span>
-                    <span className="text-[var(--sub)] text-[0.68rem]">{entry.avgLatencyMs}ms</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+      {/* Syntax DNA + Bigrams bar */}
+      {(weakSymbols.length > 0 || weakBigrams.length > 0) && (
+        <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-3">
+          {weakSymbols.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col gap-2">
+                <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {weakSymbols.map((entry) => {
+                    const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                    return (
+                      <div
+                        key={entry.symbol}
+                        className={`px-2.5 py-1 rounded text-xs flex items-center gap-2 ${
+                          isWeak
+                            ? "bg-[var(--error-extra)]/40 text-[var(--text)] border border-[var(--error)]/40"
+                            : "bg-[var(--bg)] text-[var(--text)]"
+                        }`}
+                      >
+                        <span className="font-semibold text-[var(--main)]">{entry.symbol}</span>
+                        <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                          {Math.round(entry.accuracy)}%
+                        </span>
+                        <span className="text-[var(--sub)] text-[0.68rem]">{entry.avgLatencyMs}ms</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-          {weakKeysWithErrors.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onDrillWeak(weakKeysWithErrors.map((w) => w.symbol))}
-              className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
-            >
-              <Target size={14} />
-              drill weak symbols
-            </button>
+              {(weakKeysWithErrors.length > 0 || weakBigrams.some((b) => b.errors > 0)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const syms = Array.from(
+                      new Set([
+                        ...weakKeysWithErrors.map((w) => w.symbol),
+                        ...weakBigrams.filter((b) => b.errors > 0).flatMap((b) => b.bigram.split("")),
+                      ])
+                    ).slice(0, 6);
+                    onDrillWeak(syms);
+                  }}
+                  className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+                >
+                  drill weak symbols
+                </button>
+              )}
+            </div>
+          )}
+
+          {weakBigrams.length > 0 && (
+            <div className="flex flex-col gap-2 pt-1">
+              <div className="text-xs text-[var(--sub)]">slow transitions (bigrams)</div>
+              <div className="flex flex-wrap items-center gap-2">
+                {weakBigrams.map((bg) => (
+                  <div
+                    key={bg.bigram}
+                    className="px-2.5 py-1 rounded bg-[var(--bg)] text-xs flex items-center gap-2"
+                  >
+                    <span className="font-semibold text-[var(--text)]">{bg.bigram}</span>
+                    <span className={bg.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                      {Math.round(bg.accuracy)}%
+                    </span>
+                    <span className="text-[var(--sub)] text-[0.68rem]">{bg.avgLatencyMs}ms</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -390,6 +559,22 @@ export function ResultsView({
           className="tc-btn-subtle text-xs px-4 py-2.5"
         >
           {copied ? "copied" : "copy result"}
+        </button>
+        <button
+          type="button"
+          onClick={handleCopyCard}
+          className="tc-btn-subtle text-xs px-4 py-2.5"
+        >
+          <ImageIcon size={14} />
+          {cardCopied ? "card copied" : "copy card"}
+        </button>
+        <button
+          type="button"
+          onClick={handleDownloadPng}
+          className="tc-btn-subtle text-xs px-4 py-2.5"
+        >
+          <Download size={14} />
+          save png
         </button>
       </div>
     </div>

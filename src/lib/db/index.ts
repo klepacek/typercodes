@@ -167,6 +167,13 @@ export function getDb(): DatabaseSync {
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA_SQL);
 
+  // Safe additive migration for existing SQLite databases
+  try {
+    db.exec("ALTER TABLE test_results ADD COLUMN bigrams_json TEXT NOT NULL DEFAULT '[]';");
+  } catch {
+    // Column already exists
+  }
+
   seedDatabase(db);
 
   globalForDb.__typercodesDb = db;
@@ -236,9 +243,18 @@ export function getSiteSettings(): SiteSettingsDTO {
   if (!row) return { ...DEFAULT_SITE_SETTINGS };
   try {
     const parsed = JSON.parse(row.value_json) as Partial<SiteSettingsDTO>;
+    const rawEnabled = parsed.enabledLanguages ?? DEFAULT_SITE_SETTINGS.enabledLanguages;
+    const drillExtras: LanguageId[] = ["regex", "cli", "json"];
+    const mergedEnabled = [...rawEnabled];
+    for (const extra of drillExtras) {
+      if (!mergedEnabled.includes(extra) && parsed.enabledLanguages && parsed.enabledLanguages.length >= 14) {
+        mergedEnabled.push(extra);
+      }
+    }
     return {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
+      enabledLanguages: mergedEnabled,
       generatorDefaults: {
         ...DEFAULT_SITE_SETTINGS.generatorDefaults,
         ...(parsed.generatorDefaults ?? {}),

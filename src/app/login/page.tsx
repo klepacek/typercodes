@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LogIn, UserPlus } from "lucide-react";
+import { GitBranch, LogIn, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import type { PublicUser } from "@/lib/types";
 import { Suspense } from "react";
@@ -12,6 +12,7 @@ function LoginFormInner() {
   const searchParams = useSearchParams();
   const { setUser, siteSettings } = useApp();
   const nextUrl = searchParams.get("next") || "/";
+  const oauthError = searchParams.get("error");
 
   // Register state
   const [regUsername, setRegUsername] = useState("");
@@ -181,6 +182,28 @@ function LoginFormInner() {
           <LogIn size={15} className="text-[var(--sub)]" />
           <span>login</span>
         </div>
+
+        <a
+          href="/api/auth/github"
+          className="tc-btn-subtle w-full text-xs flex items-center justify-center gap-2"
+        >
+          <GitBranch size={14} />
+          <span>continue with github</span>
+        </a>
+
+        <div className="flex items-center gap-3 text-[0.7rem] text-[var(--sub)] my-0.5">
+          <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+          <span>or</span>
+          <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+        </div>
+
+        {oauthError && (
+          <p className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
+            {oauthError === "github_unconfigured"
+              ? "GitHub OAuth is not configured yet. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .env.local."
+              : "GitHub sign-in could not be completed. Try again."}
+          </p>
+        )}
 
         <input
           type="text"

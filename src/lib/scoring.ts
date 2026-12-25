@@ -1,4 +1,10 @@
-import type { SyntaxDnaEntry } from "./types";
+import type { BigramDnaEntry, SyntaxDnaEntry } from "./types";
+
+export const TRACKED_BIGRAMS = new Set([
+  "=>", "->", "<=", ">=", "!=", "==", "::", "&&", "||", "??",
+  "()", "{}", "[]", '":', "',", ");", "};", "//", "**", "+=",
+  "-=", "<<", ">>", ".*", "?.", ": ", ", ", "= ",
+]);
 
 export const TRACKED_SYMBOLS = new Set([
   "{", "}", "(", ")", "[", "]", "<", ">",
@@ -84,6 +90,57 @@ export function getWeakSymbols(dna: SyntaxDnaEntry[], limit = 6): Array<{
       const avgLatencyMs = d.attempts > 0 ? Math.round(d.totalLatencyMs / d.attempts) : 0;
       return {
         symbol: d.symbol,
+        accuracy: Math.max(0, Math.min(100, acc)),
+        attempts: d.attempts,
+        errors: d.errors,
+        avgLatencyMs,
+      };
+    })
+    .sort((a, b) => {
+      if (a.errors > 0 !== b.errors > 0) return a.errors > 0 ? -1 : 1;
+      if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
+      return b.avgLatencyMs - a.avgLatencyMs;
+    })
+    .slice(0, limit);
+}
+
+export function mergeBigramDna(
+  entries: BigramDnaEntry[],
+  extra?: BigramDnaEntry[]
+): BigramDnaEntry[] {
+  const map = new Map<string, BigramDnaEntry>();
+  for (const list of [entries, extra ?? []]) {
+    for (const item of list) {
+      if (!item || typeof item.bigram !== "string" || item.bigram.length !== 2) continue;
+      const existing = map.get(item.bigram) ?? {
+        bigram: item.bigram,
+        attempts: 0,
+        errors: 0,
+        totalLatencyMs: 0,
+      };
+      existing.attempts += Math.max(0, Math.floor(item.attempts || 0));
+      existing.errors += Math.max(0, Math.floor(item.errors || 0));
+      existing.totalLatencyMs += Math.max(0, Math.floor(item.totalLatencyMs || 0));
+      map.set(item.bigram, existing);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function getWeakBigrams(dna: BigramDnaEntry[], limit = 6): Array<{
+  bigram: string;
+  accuracy: number;
+  attempts: number;
+  errors: number;
+  avgLatencyMs: number;
+}> {
+  return dna
+    .filter((d) => d.attempts >= 1)
+    .map((d) => {
+      const acc = d.attempts > 0 ? round1(((d.attempts - d.errors) / d.attempts) * 100) : 100;
+      const avgLatencyMs = d.attempts > 0 ? Math.round(d.totalLatencyMs / d.attempts) : 0;
+      return {
+        bigram: d.bigram,
         accuracy: Math.max(0, Math.min(100, acc)),
         attempts: d.attempts,
         errors: d.errors,

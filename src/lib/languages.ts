@@ -25,6 +25,9 @@ export const LANGUAGES: LanguageMeta[] = [
   { id: "kotlin", name: "kotlin", short: "kt", extensions: [".kt"], commentPrefix: "//", indent: 4, casing: "camel" },
   { id: "sql", name: "sql", short: "sql", extensions: [".sql"], commentPrefix: "--", indent: 2, casing: "snake" },
   { id: "bash", name: "bash", short: "sh", extensions: [".sh"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "regex", name: "regex", short: "re", extensions: [".re"], commentPrefix: "//", indent: 0, casing: "snake" },
+  { id: "cli", name: "cli", short: "cli", extensions: [".sh"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "json", name: "json", short: "json", extensions: [".json"], commentPrefix: "//", indent: 2, casing: "camel" },
 ];
 
 export const LANGUAGE_MAP: Record<LanguageId, LanguageMeta> = Object.fromEntries(

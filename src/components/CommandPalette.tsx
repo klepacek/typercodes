@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGES } from "@/lib/languages";
-import { THEMES } from "@/lib/themes";
+import { THEMES, applyThemeToDom } from "@/lib/themes";
 import type { CaretStyle, HighlightMode, SoundPack } from "@/lib/types";
 
 interface PaletteItem {
@@ -42,7 +42,7 @@ export function CommandPalette() {
     user,
   } = useApp();
 
-  const [view, setView] = useState<"root" | "language" | "theme" | "caret" | "sound" | "highlight">("root");
+  const [view, setView] = useState<"root" | "language" | "theme" | "caret" | "pace" | "sound" | "highlight">("root");
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -110,6 +110,24 @@ export function CommandPalette() {
         active: prefs.highlightMode === m.id,
         action: () => {
           updatePrefs({ highlightMode: m.id });
+          setPaletteOpen(false);
+        },
+      }));
+    }
+
+    if (view === "pace") {
+      const modes: Array<{ id: "off" | "pb" | "custom"; label: string; hint: string }> = [
+        { id: "off", label: "off", hint: "hide ghost pace caret" },
+        { id: "pb", label: "personal best", hint: "race your PB for this language" },
+        { id: "custom", label: `custom (${prefs.paceCaretWpm} wpm)`, hint: "adjust target WPM in settings" },
+      ];
+      return modes.map((m) => ({
+        id: `pace-${m.id}`,
+        label: m.label,
+        hint: m.hint,
+        active: prefs.paceCaret === m.id,
+        action: () => {
+          updatePrefs({ paceCaret: m.id });
           setPaletteOpen(false);
         },
       }));
@@ -209,6 +227,33 @@ export function CommandPalette() {
         },
       },
       {
+        id: "open-pace",
+        label: "pace caret...",
+        hint: prefs.paceCaret,
+        action: () => {
+          setView("pace");
+          setQuery("");
+          setSelectedIndex(0);
+        },
+      },
+      {
+        id: "toggle-autoclose",
+        label: `auto-close pairs: ${prefs.autoClosePairs ? "on" : "off"}`,
+        action: () => {
+          updatePrefs({ autoClosePairs: !prefs.autoClosePairs });
+          setPaletteOpen(false);
+        },
+      },
+      {
+        id: "nav-race",
+        label: "live race room...",
+        hint: "multiplayer",
+        action: () => {
+          setPaletteOpen(false);
+          router.push("/race");
+        },
+      },
+      {
         id: "nav-leaderboard",
         label: "go to leaderboard",
         icon: <Crown size={15} />,
@@ -274,6 +319,22 @@ export function CommandPalette() {
   useEffect(() => {
     setSelectedIndex(0);
   }, [query, view]);
+
+  // Live theme preview while hovering or arrowing through theme list
+  useEffect(() => {
+    if (!paletteOpen) {
+      applyThemeToDom(prefs.theme);
+      return;
+    }
+    if (view === "theme") {
+      const hovered = filtered[selectedIndex];
+      if (hovered?.id.startsWith("theme-")) {
+        applyThemeToDom(hovered.id.replace("theme-", ""));
+      }
+    } else {
+      applyThemeToDom(prefs.theme);
+    }
+  }, [filtered, paletteOpen, prefs.theme, selectedIndex, view]);
 
   if (!paletteOpen) return null;
 

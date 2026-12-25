@@ -38,6 +38,7 @@ interface OverviewData {
     cachedSnippets: number;
   };
   byLanguage: Array<{ language: string; count: number; avgWpm: number }>;
+  dailyTrend?: Array<{ date: string; tests: number; users: number }>;
   flaggedResults: Array<{
     id: string;
     username: string;
@@ -107,6 +108,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [annPriority, setAnnPriority] = useState(0);
   const [annDismissible, setAnnDismissible] = useState(true);
   const [annActive, setAnnActive] = useState(true);
+  const [annStartsAt, setAnnStartsAt] = useState("");
+  const [annEndsAt, setAnnEndsAt] = useState("");
+  const [selectedFlagged, setSelectedFlagged] = useState<string[]>([]);
 
   // GitHub source form state
   const [srcLang, setSrcLang] = useState<LanguageId>("typescript");
@@ -177,6 +181,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     setAnnPriority(0);
     setAnnDismissible(true);
     setAnnActive(true);
+    setAnnStartsAt("");
+    setAnnEndsAt("");
   };
 
   const handleSaveAnnouncement = async (e: React.FormEvent) => {
@@ -192,6 +198,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       priority: annPriority,
       dismissible: annDismissible,
       isActive: annActive,
+      startsAt: annStartsAt ? new Date(annStartsAt).toISOString() : null,
+      endsAt: annEndsAt ? new Date(annEndsAt).toISOString() : null,
     };
     const res = await fetch("/api/admin/announcements", {
       method: editingAnnId ? "PATCH" : "POST",
@@ -328,8 +336,35 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         : await fetch(`/api/admin/results/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) {
       notify("ok", action === "approve" ? "Result approved." : "Result deleted.");
+      setSelectedFlagged((prev) => prev.filter((x) => x !== id));
       await loadOverview();
     }
+  };
+
+  const handleBulkModerate = async (action: "approve" | "delete") => {
+    if (selectedFlagged.length === 0) return;
+    const res = await fetch("/api/admin/results/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ids: selectedFlagged }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { count: number };
+      notify("ok", `${action === "approve" ? "Approved" : "Deleted"} ${data.count} results.`);
+      setSelectedFlagged([]);
+      await loadOverview();
+    }
+  };
+
+  const exportAuditJson = () => {
+    if (!overview) return;
+    const blob = new Blob([JSON.stringify(overview.auditLogs, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "typercodes-audit-logs.json";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
@@ -411,6 +446,44 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
             ))}
           </div>
+
+          {/* 14-day activity trend chart */}
+          {overview.dailyTrend && overview.dailyTrend.length > 0 && (
+            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[var(--sub)]">14-day tests &amp; signups</span>
+                <span className="text-[var(--main)]">
+                  {overview.dailyTrend.reduce((a, b) => a + b.tests, 0)} tests ·{" "}
+                  {overview.dailyTrend.reduce((a, b) => a + b.users, 0)} signups
+                </span>
+              </div>
+              <div className="flex items-end gap-1.5 h-24 pt-2">
+                {overview.dailyTrend.map((d) => {
+                  const maxT = Math.max(1, ...overview.dailyTrend!.map((x) => x.tests));
+                  const pct = d.tests > 0 ? Math.max(10, Math.round((d.tests / maxT) * 100)) : 4;
+                  return (
+                    <div
+                      key={d.date}
+                      title={`${d.date}: ${d.tests} tests, ${d.users} signups`}
+                      className="flex-1 flex flex-col items-center justify-end gap-1 h-full"
+                    >
+                      <div
+                        className="w-full rounded-sm transition-all"
+                        style={{
+                          height: `${pct}%`,
+                          backgroundColor: d.tests > 0 ? "var(--main)" : "var(--bg)",
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-between text-[0.65rem] text-[var(--sub)]">
+                <span>{overview.dailyTrend[0]?.date.slice(5)}</span>
+                <span>{overview.dailyTrend[overview.dailyTrend.length - 1]?.date.slice(5)}</span>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
@@ -563,6 +636,27 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               />
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">starts at (optional schedule)</label>
+                <input
+                  type="datetime-local"
+                  value={annStartsAt}
+                  onChange={(e) => setAnnStartsAt(e.target.value)}
+                  className="tc-input bg-[var(--bg)] text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">ends at (optional expiration)</label>
+                <input
+                  type="datetime-local"
+                  value={annEndsAt}
+                  onChange={(e) => setAnnEndsAt(e.target.value)}
+                  className="tc-input bg-[var(--bg)] text-xs"
+                />
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
               <div className="flex items-center gap-5 text-xs text-[var(--text)]">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -633,6 +727,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       setAnnPriority(a.priority);
                       setAnnDismissible(a.dismissible);
                       setAnnActive(a.isActive);
+                      setAnnStartsAt(a.startsAt ? a.startsAt.slice(0, 16) : "");
+                      setAnnEndsAt(a.endsAt ? a.endsAt.slice(0, 16) : "");
                     }}
                     className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
                   >
@@ -994,10 +1090,42 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       {tab === "moderation" && overview && (
         <div className="flex flex-col gap-6">
           <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <div className="px-4 pt-4 pb-2 text-xs text-[var(--sub)]">flagged test results</div>
+            <div className="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--sub)]">flagged test results</span>
+              {selectedFlagged.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleBulkModerate("approve")}
+                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--main)]"
+                  >
+                    approve ({selectedFlagged.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBulkModerate("delete")}
+                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--error)]"
+                  >
+                    delete ({selectedFlagged.length})
+                  </button>
+                </div>
+              )}
+            </div>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-2.5 px-4 font-normal w-8">
+                    <input
+                      type="checkbox"
+                      checked={overview.flaggedResults.length > 0 && selectedFlagged.length === overview.flaggedResults.length}
+                      onChange={(e) =>
+                        setSelectedFlagged(
+                          e.target.checked ? overview.flaggedResults.map((r) => r.id) : []
+                        )
+                      }
+                      className="accent-[var(--main)]"
+                    />
+                  </th>
                   <th className="py-2.5 px-4 font-normal">user</th>
                   <th className="py-2.5 px-4 font-normal">lang</th>
                   <th className="py-2.5 px-4 font-normal text-right">wpm</th>
@@ -1008,13 +1136,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <tbody>
                 {overview.flaggedResults.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[var(--sub)]">
+                    <td colSpan={6} className="py-8 text-center text-[var(--sub)]">
                       no flagged results right now.
                     </td>
                   </tr>
                 ) : (
                   overview.flaggedResults.map((r) => (
                     <tr key={r.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                      <td className="py-2.5 px-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedFlagged.includes(r.id)}
+                          onChange={(e) =>
+                            setSelectedFlagged((prev) =>
+                              e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                            )
+                          }
+                          className="accent-[var(--main)]"
+                        />
+                      </td>
                       <td className="py-2.5 px-4 text-[var(--text)]">{r.username}</td>
                       <td className="py-2.5 px-4 text-[var(--sub)]">{r.language}</td>
                       <td className="py-2.5 px-4 text-right text-[var(--error)]">{Math.round(r.wpm)}</td>
@@ -1046,7 +1186,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
 
           <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <div className="px-4 pt-4 pb-2 text-xs text-[var(--sub)]">admin audit log</div>
+            <div className="px-4 pt-4 pb-2 flex items-center justify-between text-xs">
+              <span className="text-[var(--sub)]">admin audit log</span>
+              <button
+                type="button"
+                onClick={exportAuditJson}
+                className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+              >
+                export json
+              </button>
+            </div>
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">

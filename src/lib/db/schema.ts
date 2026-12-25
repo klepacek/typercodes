@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS test_results (
   chars_missed INTEGER NOT NULL,
   duration_sec REAL NOT NULL,
   syntax_dna_json TEXT NOT NULL DEFAULT '[]',
+  bigrams_json TEXT NOT NULL DEFAULT '[]',
   is_flagged INTEGER NOT NULL DEFAULT 0,
   flag_reason TEXT,
   daily_date TEXT,
@@ -90,6 +91,15 @@ CREATE TABLE IF NOT EXISTS snippet_cache (
   sha TEXT NOT NULL DEFAULT '',
   content TEXT NOT NULL,
   fetched_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  provider_user_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(provider, provider_user_id)
 );
 
 CREATE TABLE IF NOT EXISTS admin_audit_logs (

@@ -10,6 +10,7 @@ import {
   LogOut,
   Settings,
   Shield,
+  Swords,
   User,
 } from "lucide-react";
 import { useApp } from "./AppContext";
@@ -110,6 +111,14 @@ export function Header() {
             aria-label="leaderboard"
           >
             <Crown size={18} strokeWidth={2.1} />
+          </Link>
+          <Link
+            href="/race"
+            className={navIconCls(pathname.startsWith("/race"))}
+            title="live race"
+            aria-label="live race"
+          >
+            <Swords size={17} strokeWidth={2.1} />
           </Link>
           <Link
             href="/about"

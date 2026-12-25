@@ -3,8 +3,8 @@ import { getDb, plainAll } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
-import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
-import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import { evaluateAntiCheat, mergeBigramDna, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import type { BigramDnaEntry, CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
 const VALID_SOURCES = new Set<CodeSource>(["procedural", "github", "custom"]);
@@ -94,6 +94,7 @@ export async function POST(req: Request) {
   const durationSec = round1(Math.max(0, Number(body.durationSec || 0)));
   const dailyDate = mode === "daily" ? new Date().toISOString().slice(0, 10) : null;
   const syntaxDna = Array.isArray(body.syntaxDna) ? mergeSyntaxDna(body.syntaxDna as SyntaxDnaEntry[]) : [];
+  const bigrams = Array.isArray(body.bigrams) ? mergeBigramDna(body.bigrams as BigramDnaEntry[]) : [];
 
   const user = await getCurrentUser();
   const check = evaluateAntiCheat({
@@ -123,8 +124,8 @@ export async function POST(req: Request) {
     `INSERT INTO test_results
      (id, user_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm, accuracy, consistency,
       chars_correct, chars_incorrect, chars_extra, chars_missed, duration_sec, syntax_dna_json,
-      is_flagged, flag_reason, daily_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      bigrams_json, is_flagged, flag_reason, daily_date, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     user.id,
@@ -143,6 +144,7 @@ export async function POST(req: Request) {
     charsMissed,
     durationSec,
     JSON.stringify(syntaxDna),
+    JSON.stringify(bigrams),
     check.isFlagged ? 1 : 0,
     check.flagReason,
     dailyDate,
