@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
+  try {
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") || "").trim();
   const filter = url.searchParams.get("filter") || "all";
@@ -84,6 +85,10 @@ export async function GET(req: Request) {
       lastLoginAt: u.last_login_at ? String(u.last_login_at) : null,
     })),
   });
+  } catch (err) {
+    console.error("[api/admin/users] GET failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function PATCH(req: Request) {

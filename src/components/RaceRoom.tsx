@@ -5,6 +5,7 @@ import { Copy, Check, Play, RotateCcw, Swords } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcWpm } from "@/lib/scoring";
+import { safeJson } from "@/lib/http";
 import type { LanguageId } from "@/lib/types";
 
 interface RaceParticipantDTO {
@@ -74,11 +75,15 @@ export function RaceRoom({ code }: { code: string }) {
       body: JSON.stringify({ action: "join", playerId: pid, username: pname }),
     });
     if (!res.ok) {
-      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      const j = await safeJson<{ error?: string }>(res, {});
       setError(j.error || "Race room not found or expired.");
       return;
     }
-    const data = (await res.json()) as { room: RaceRoomDTO };
+    const data = await safeJson<{ room?: RaceRoomDTO }>(res, {});
+    if (!data.room) {
+      setError("Could not load race room.");
+      return;
+    }
     setRoom(data.room);
   }, [code]);
 
@@ -109,7 +114,7 @@ export function RaceRoom({ code }: { code: string }) {
     };
     const poll = window.setInterval(() => {
       fetch(`/api/race/${encodeURIComponent(code)}`, { cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<{ room?: RaceRoomDTO }>) : null))
+        .then((r) => (r.ok ? safeJson<{ room?: RaceRoomDTO } | null>(r, null) : null))
         .then((d) => {
           if (d?.room && !closed) setRoom(d.room);
         })

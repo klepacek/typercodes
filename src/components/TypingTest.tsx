@@ -26,6 +26,7 @@ import {
   calcWpm,
 } from "@/lib/scoring";
 import { playKeySound } from "@/lib/sound";
+import { safeJson } from "@/lib/http";
 import type {
   BigramDnaEntry,
   CodeSource,
@@ -378,7 +379,15 @@ export function TypingTest() {
         }
 
         const res = await fetch(url, { cache: "no-store" });
-        const data = (await res.json()) as SnippetResponse;
+        if (!res.ok) {
+          setLoadNotice("could not load code snippet — try refreshing.");
+          return;
+        }
+        const data = await safeJson<SnippetResponse | null>(res, null);
+        if (!data) {
+          setLoadNotice("could not load code snippet — try refreshing.");
+          return;
+        }
         charRefs.current.clear();
         if (data.meta?.archetype) {
           recentArchetypesRef.current = [
@@ -680,23 +689,25 @@ export function TypingTest() {
             body: JSON.stringify(payload),
           });
           if (res.ok) {
-            const savedData = (await res.json()) as {
+            const savedData = await safeJson<{
               saved?: boolean;
               isFlagged?: boolean;
               flagReason?: string | null;
               isNewPb?: boolean;
-            };
-            setCompletedStats((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    saved: savedData.saved,
-                    isFlagged: savedData.isFlagged,
-                    flagReason: savedData.flagReason,
-                    isNewPb: savedData.saved ? Boolean(savedData.isNewPb) : prev.isNewPb,
-                  }
-                : prev
-            );
+            } | null>(res, null);
+            if (savedData) {
+              setCompletedStats((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      saved: savedData.saved,
+                      isFlagged: savedData.isFlagged,
+                      flagReason: savedData.flagReason,
+                      isNewPb: savedData.saved ? Boolean(savedData.isNewPb) : prev.isNewPb,
+                    }
+                  : prev
+              );
+            }
           }
         } catch {
           // ignore network errors silently
@@ -778,8 +789,9 @@ export function TypingTest() {
         params.set("excludeDom", recentDomainsRef.current.join(","));
       }
       void fetch(`/api/snippets/generate?${params.toString()}`, { cache: "no-store" })
-        .then((r) => r.json() as Promise<SnippetResponse>)
+        .then((r) => (r.ok ? safeJson<SnippetResponse | null>(r, null) : null))
         .then((data) => {
+          if (!data) return;
           if (data.meta?.archetype) {
             recentArchetypesRef.current = [
               ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
@@ -796,6 +808,7 @@ export function TypingTest() {
             setCode((prev) => `${prev}\n\n${data.code}`);
           }
         })
+        .catch(() => undefined)
         .finally(() => {
           appendingMoreRef.current = false;
         });
@@ -810,7 +823,11 @@ export function TypingTest() {
       return;
     }
     fetch(`/api/profile/${encodeURIComponent(user.username)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ personalBests?: Array<{ language: string; wpm: number }> }>) : null))
+      .then((r) =>
+        r.ok
+          ? safeJson<{ personalBests?: Array<{ language: string; wpm: number }> } | null>(r, null)
+          : null
+      )
       .then((data) => {
         const match = data?.personalBests?.find((pb) => pb.language === prefs.language);
         setPbWpm(match && match.wpm > 0 ? match.wpm : 75);

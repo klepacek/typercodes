@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyThemeToDom } from "@/lib/themes";
+import { safeJson } from "@/lib/http";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
@@ -216,7 +217,8 @@ export function AppProvider({
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as { user: PublicUser | null; settings: SiteSettingsDTO };
+      const data = await safeJson<{ user: PublicUser | null; settings: SiteSettingsDTO } | null>(res, null);
+      if (!data) return;
       setUserState(data.user);
       if (data.settings) {
         setSiteSettings(data.settings);
@@ -231,10 +233,11 @@ export function AppProvider({
     try {
       const res = await fetch("/api/announcements", { cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as {
+      const data = await safeJson<{
         bannerEnabled: boolean;
         announcements: AnnouncementDTO[];
-      };
+      } | null>(res, null);
+      if (!data) return;
       setBannerEnabled(data.bannerEnabled);
       setAnnouncements(data.announcements);
     } catch {

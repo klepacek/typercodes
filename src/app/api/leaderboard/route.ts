@@ -6,6 +6,7 @@ import { isValidLanguage } from "@/lib/languages";
 const PAGE_SIZE = 20;
 
 export async function GET(req: Request) {
+  try {
   const url = new URL(req.url);
   const rawBoard = url.searchParams.get("board");
   const legacyPeriod = url.searchParams.get("period");
@@ -186,4 +187,8 @@ export async function GET(req: Request) {
     entries,
     myEntry,
   });
+  } catch (err) {
+    console.error("[api/leaderboard] GET failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

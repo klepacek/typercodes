@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Swords } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { useApp } from "@/components/AppContext";
+import { safeJson } from "@/lib/http";
 import type { LanguageId } from "@/lib/types";
 
 export default function RaceLobbyPage() {
@@ -27,12 +28,12 @@ export default function RaceLobbyPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ language, lines, username: username || user?.username }),
       });
-      const data = (await res.json()) as {
+      const data = await safeJson<{
         room?: { code: string };
         playerId?: string;
         username?: string;
         error?: string;
-      };
+      }>(res, {});
       if (!res.ok || !data.room) {
         setError(data.error || "Could not create room.");
         return;

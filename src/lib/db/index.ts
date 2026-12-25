@@ -124,10 +124,14 @@ interface NodeSqliteDb {
   };
 }
 
+const SCHEMA_MIGRATION_VERSION = 3;
+
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
   __typercodesSeedPromise?: Promise<void>;
   __typercodesD1Seeded?: boolean;
+  __typercodesSchemaVersion?: number;
+  __typercodesMigrationPromise?: Promise<void>;
 };
 
 async function getLocalSqlite(): Promise<DbClient> {
@@ -275,9 +279,27 @@ export async function getDb(): Promise<DbClient> {
     }
   } else {
     if (!globalForDb.__typercodesSeedPromise) {
-      globalForDb.__typercodesSeedPromise = seedDatabase(client);
+      globalForDb.__typercodesSeedPromise = seedDatabase(client).catch((err) => {
+        globalForDb.__typercodesSeedPromise = undefined;
+        throw err;
+      });
     }
     await globalForDb.__typercodesSeedPromise;
+  }
+
+  if (globalForDb.__typercodesSchemaVersion !== SCHEMA_MIGRATION_VERSION) {
+    if (!globalForDb.__typercodesMigrationPromise) {
+      globalForDb.__typercodesMigrationPromise = ensureUserColumns(client)
+        .then(() => {
+          globalForDb.__typercodesSchemaVersion = SCHEMA_MIGRATION_VERSION;
+          globalForDb.__typercodesMigrationPromise = undefined;
+        })
+        .catch((err) => {
+          globalForDb.__typercodesMigrationPromise = undefined;
+          throw err;
+        });
+    }
+    await globalForDb.__typercodesMigrationPromise;
   }
 
   return client;

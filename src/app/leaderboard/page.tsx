@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { isCreatorUsername, resolveTypingTier, tierBadgeClass } from "@/lib/gamification";
+import { safeJson } from "@/lib/http";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import type { LanguageId } from "@/lib/types";
@@ -148,13 +149,19 @@ export default function LeaderboardPage() {
         page: String(page),
       });
       const res = await fetch(`/api/leaderboard?${params.toString()}`, { cache: "no-store" });
-      const data = (await res.json()) as {
+      if (!res.ok) {
+        setEntries([]);
+        setMyEntry(null);
+        setTotalPages(1);
+        return;
+      }
+      const data = await safeJson<{
         entries?: LeaderboardEntry[];
         myEntry?: LeaderboardEntry | null;
         totalPages?: number;
         page?: number;
         nextUpdateAt?: string;
-      };
+      }>(res, {});
       setEntries(data.entries ?? []);
       setMyEntry(data.myEntry ?? null);
       setTotalPages(Math.max(1, data.totalPages ?? 1));
@@ -162,6 +169,10 @@ export default function LeaderboardPage() {
         setNextUpdateAt(data.nextUpdateAt);
         setCountdown(formatCountdown(data.nextUpdateAt));
       }
+    } catch {
+      setEntries([]);
+      setMyEntry(null);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }

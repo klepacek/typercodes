@@ -8,6 +8,7 @@ export async function GET(
   _req: Request,
   context: { params: Promise<{ username: string }> }
 ) {
+  try {
   const { username } = await context.params;
   const db = await getDb();
   const userRow = await db.first<Record<string, unknown>>(
@@ -110,4 +111,8 @@ export async function GET(
       createdAt: String(r.created_at),
     })),
   });
+  } catch (err) {
+    console.error("[api/profile/[username]] GET failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

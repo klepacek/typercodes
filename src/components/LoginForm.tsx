@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GitBranch, LogIn, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
 
 export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean }) {
@@ -51,7 +52,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           password: regPassword,
         }),
       });
-      const data = (await res.json()) as { user?: PublicUser; error?: string };
+      const data = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
       if (!res.ok || !data.user) {
         setRegError(data.error || "Could not create account.");
         return;
@@ -80,7 +81,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           rememberMe,
         }),
       });
-      const data = (await res.json()) as { user?: PublicUser; error?: string };
+      const data = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
       if (!res.ok || !data.user) {
         setLoginError(data.error || "Invalid credentials.");
         return;

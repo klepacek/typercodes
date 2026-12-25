@@ -28,6 +28,7 @@ import {
 } from "@/lib/gamification";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { useApp } from "./AppContext";
+import { safeJson } from "@/lib/http";
 import type { LanguageId, PublicUser } from "@/lib/types";
 
 interface ProfilePayload {
@@ -132,10 +133,12 @@ export function ProfileView({ username }: { username: string }) {
     fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) {
-          const j = (await res.json().catch(() => ({}))) as { error?: string };
+          const j = await safeJson<{ error?: string }>(res, {});
           throw new Error(j.error || "Profile not found");
         }
-        return res.json() as Promise<ProfilePayload>;
+        const payload = await safeJson<ProfilePayload | null>(res, null);
+        if (!payload) throw new Error("Could not load profile");
+        return payload;
       })
       .then((payload) => {
         setData(payload);
@@ -180,7 +183,7 @@ export function ProfileView({ username }: { username: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ bio: bioDraft, githubHandle: ghDraft }),
     });
-    const j = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
+    const j = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
     if (!res.ok || !j.user) {
       setMsg({ kind: "err", text: j.error || "Could not update profile" });
       return;
@@ -202,7 +205,7 @@ export function ProfileView({ username }: { username: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword: curPw, newPassword: newPw }),
     });
-    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    const j = await safeJson<{ error?: string }>(res, {});
     if (!res.ok) {
       setMsg({ kind: "err", text: j.error || "Could not change password" });
       return;
@@ -220,7 +223,7 @@ export function ProfileView({ username }: { username: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: delPw }),
     });
-    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    const j = await safeJson<{ error?: string }>(res, {});
     if (!res.ok) {
       setMsg({ kind: "err", text: j.error || "Could not delete account" });
       return;

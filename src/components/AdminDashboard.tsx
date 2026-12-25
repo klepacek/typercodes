@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { AvatarCropperModal } from "./AvatarCropperModal";
+import { safeJson } from "@/lib/http";
 import { LANGUAGES } from "@/lib/languages";
 import { THEMES } from "@/lib/themes";
 import {
@@ -165,31 +166,34 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
   const loadOverview = useCallback(async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
-    if (res.ok) setOverview(await res.json());
+    if (res.ok) {
+      const data = await safeJson<OverviewData | null>(res, null);
+      if (data) setOverview(data);
+    }
   }, []);
 
   const loadAnnouncements = useCallback(async () => {
     const res = await fetch("/api/admin/announcements", { cache: "no-store" });
     if (res.ok) {
-      const data = (await res.json()) as { announcements: AnnouncementDTO[] };
-      setAnnouncements(data.announcements);
+      const data = await safeJson<{ announcements?: AnnouncementDTO[] }>(res, {});
+      setAnnouncements(data.announcements ?? []);
     }
   }, []);
 
   const loadSources = useCallback(async () => {
     const res = await fetch("/api/admin/sources", { cache: "no-store" });
     if (res.ok) {
-      const data = (await res.json()) as { sources: GithubSourceDTO[]; cacheCount: number };
-      setSources(data.sources);
-      setCacheCount(data.cacheCount);
+      const data = await safeJson<{ sources?: GithubSourceDTO[]; cacheCount?: number }>(res, {});
+      setSources(data.sources ?? []);
+      setCacheCount(data.cacheCount ?? 0);
     }
   }, []);
 
   const loadSettings = useCallback(async () => {
     const res = await fetch("/api/admin/settings", { cache: "no-store" });
     if (res.ok) {
-      const data = (await res.json()) as { settings: SiteSettingsDTO };
-      setSettings(data.settings);
+      const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
+      if (data.settings) setSettings(data.settings);
     }
   }, []);
 
@@ -199,8 +203,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       { cache: "no-store" }
     );
     if (res.ok) {
-      const data = (await res.json()) as { users: AdminUserRow[] };
-      setUsers(data.users);
+      const data = await safeJson<{ users?: AdminUserRow[] }>(res, {});
+      setUsers(data.users ?? []);
     }
   }, []);
 
@@ -249,7 +253,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      const err = await safeJson<{ error?: string }>(res, {});
       notify("err", err.error || "Failed to save announcement.");
       return;
     }
@@ -293,7 +297,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       }),
     });
     if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      const err = await safeJson<{ error?: string }>(res, {});
       notify("err", err.error || "Could not add GitHub source.");
       return;
     }
@@ -310,12 +314,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: source.id }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await safeJson<{
       ok?: boolean;
       code?: string;
       filePath?: string;
       error?: string;
-    };
+    }>(res, {});
     if (!res.ok || !data.ok) {
       notify("err", data.error || "Test fetch failed.");
       return;
@@ -327,8 +331,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const handleClearCache = async () => {
     const res = await fetch("/api/admin/sources?action=clear-cache", { method: "POST" });
     if (res.ok) {
-      const data = (await res.json()) as { deleted: number };
-      notify("ok", `Cleared ${data.deleted} cached snippets.`);
+      const data = await safeJson<{ deleted?: number }>(res, {});
+      notify("ok", `Cleared ${data.deleted ?? 0} cached snippets.`);
       await Promise.all([loadSources(), loadOverview()]);
     }
   };
@@ -346,8 +350,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       notify("err", "Failed to save site settings.");
       return;
     }
-    const data = (await res.json()) as { settings: SiteSettingsDTO };
-    setSettings(data.settings);
+    const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
+    if (data.settings) setSettings(data.settings);
     notify("ok", "Site settings saved.");
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
   };
@@ -392,7 +396,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: targetId, ...patch }),
     });
-    const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: string };
+    const data = await safeJson<Record<string, unknown> & { error?: string }>(res, {});
     if (!res.ok) {
       notify("err", data.error || "Could not update user");
       return { ok: false, error: data.error };
@@ -410,7 +414,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       method: "DELETE",
     });
     if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      const err = await safeJson<{ error?: string }>(res, {});
       notify("err", err.error || "Could not delete user.");
       return;
     }
@@ -443,8 +447,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       body: JSON.stringify({ action, ids: selectedFlagged }),
     });
     if (res.ok) {
-      const data = (await res.json()) as { count: number };
-      notify("ok", `${action === "approve" ? "Approved" : "Deleted"} ${data.count} results.`);
+      const data = await safeJson<{ count?: number }>(res, {});
+      notify("ok", `${action === "approve" ? "Approved" : "Deleted"} ${data.count ?? 0} results.`);
       setSelectedFlagged([]);
       await loadOverview();
     }
