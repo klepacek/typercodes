@@ -95,8 +95,10 @@ export function isValidTierId(val: string): val is TypingTierId {
   return TYPING_TIERS.some((t) => t.id === val);
 }
 
+const CREATOR_USERNAMES = new Set(["klepacek", "vojtikk"]);
+
 export function isCreatorUsername(username: string): boolean {
-  return username.trim().toLowerCase() === "vojtikk";
+  return CREATOR_USERNAMES.has(username.trim().toLowerCase());
 }
 
 export type AchievementRarity = "common" | "rare" | "epic" | "legendary";

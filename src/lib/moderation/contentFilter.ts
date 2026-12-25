@@ -12,6 +12,8 @@ const RESERVED_HANDLES = new Set([
   "owner",
   "creator",
   "founder",
+  "klepacek",
+  "vojtikk",
   "system",
   "support",
   "security",
