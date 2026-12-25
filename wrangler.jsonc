@@ -21,8 +21,12 @@
       "enabled": true
     }
   },
+  "routes": [
+    { "pattern": "typer.codes", "custom_domain": true },
+    { "pattern": "www.typer.codes", "custom_domain": true }
+  ],
   "vars": {
-    "SITE_URL": "https://typercodes.klepacek.workers.dev"
+    "SITE_URL": "https://typer.codes"
   },
   "d1_databases": [
     {
