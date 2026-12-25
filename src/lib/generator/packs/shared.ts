@@ -1,0 +1,161 @@
+import type { LanguageId } from "../../types";
+import type { AbstractType } from "../vocab";
+import type { Rng } from "../prng";
+import type { ProceduralModule } from "../ast";
+
+export interface ArchetypeResult {
+  code: string;
+  archetype: string;
+}
+
+export interface Archetype {
+  id: string;
+  emit: (mod: ProceduralModule, rng: Rng) => string;
+}
+
+export function pickArchetype(
+  rng: Rng,
+  list: Archetype[],
+  exclude: string[] = []
+): Archetype {
+  const excludeSet = new Set(exclude);
+  const filtered = list.filter((a) => !excludeSet.has(a.id));
+  const pool = filtered.length > 0 ? filtered : list;
+  return rng.pick(pool);
+}
+
+export function mapType(lang: LanguageId, t: AbstractType): string {
+  switch (lang) {
+    case "typescript":
+      return t === "bool"
+        ? "boolean"
+        : t === "int" || t === "float" || t === "timestamp"
+        ? "number"
+        : "string";
+    case "python":
+      return t === "bool"
+        ? "bool"
+        : t === "int" || t === "timestamp"
+        ? "int"
+        : t === "float"
+        ? "float"
+        : "str";
+    case "rust":
+      return t === "bool"
+        ? "bool"
+        : t === "int"
+        ? "usize"
+        : t === "timestamp"
+        ? "u64"
+        : t === "float"
+        ? "f64"
+        : "&str";
+    case "go":
+      return t === "bool"
+        ? "bool"
+        : t === "int"
+        ? "int"
+        : t === "timestamp"
+        ? "int64"
+        : t === "float"
+        ? "float64"
+        : "string";
+    case "cpp":
+      return t === "bool"
+        ? "bool"
+        : t === "int"
+        ? "std::size_t"
+        : t === "timestamp"
+        ? "int64_t"
+        : t === "float"
+        ? "double"
+        : "std::string";
+    case "java":
+      return t === "bool"
+        ? "boolean"
+        : t === "int"
+        ? "int"
+        : t === "timestamp"
+        ? "long"
+        : t === "float"
+        ? "double"
+        : "String";
+    case "csharp":
+      return t === "bool"
+        ? "bool"
+        : t === "int"
+        ? "int"
+        : t === "timestamp"
+        ? "long"
+        : t === "float"
+        ? "double"
+        : "string";
+    case "php":
+      return t === "bool"
+        ? "bool"
+        : t === "int" || t === "timestamp"
+        ? "int"
+        : t === "float"
+        ? "float"
+        : "string";
+    case "swift":
+      return t === "bool"
+        ? "Bool"
+        : t === "int" || t === "timestamp"
+        ? "Int"
+        : t === "float"
+        ? "Double"
+        : "String";
+    case "kotlin":
+      return t === "bool"
+        ? "Boolean"
+        : t === "int"
+        ? "Int"
+        : t === "timestamp"
+        ? "Long"
+        : t === "float"
+        ? "Double"
+        : "String";
+    case "dart":
+      return t === "bool"
+        ? "bool"
+        : t === "int" || t === "timestamp"
+        ? "int"
+        : t === "float"
+        ? "double"
+        : "String";
+    case "scala":
+      return t === "bool"
+        ? "Boolean"
+        : t === "int"
+        ? "Int"
+        : t === "timestamp"
+        ? "Long"
+        : t === "float"
+        ? "Double"
+        : "String";
+    case "zig":
+      return t === "bool"
+        ? "bool"
+        : t === "int"
+        ? "usize"
+        : t === "timestamp"
+        ? "i64"
+        : t === "float"
+        ? "f64"
+        : "[]const u8";
+    default:
+      return "string";
+  }
+}
+
+export function clampToTargetLines(lines: string[], _targetLines?: number): string {
+  const cleaned: string[] = [];
+  for (const raw of lines) {
+    const line = raw.replace(/\t/g, "  ").replace(/\s+$/g, "");
+    if (line === "" && (cleaned.length === 0 || cleaned[cleaned.length - 1] === "")) continue;
+    cleaned.push(line);
+  }
+  while (cleaned.length > 0 && cleaned[cleaned.length - 1] === "") cleaned.pop();
+  return cleaned.join("\n");
+}

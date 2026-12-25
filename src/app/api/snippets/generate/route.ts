@@ -27,6 +27,20 @@ export async function GET(req: Request) {
     .filter((s) => s.length > 0 && s.length <= 4)
     .slice(0, 8);
 
+  const excludeArchRaw = url.searchParams.get("excludeArch") || "";
+  const excludeArchetypes = excludeArchRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 40)
+    .slice(0, 8);
+
+  const excludeDomRaw = url.searchParams.get("excludeDom") || "";
+  const excludeDomains = excludeDomRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 40)
+    .slice(0, 8);
+
   const snippet = generateProceduralSnippet({
     language,
     targetLines,
@@ -34,6 +48,8 @@ export async function GET(req: Request) {
     includeTypes: typesParam === null ? settings.generatorDefaults.includeTypes : typesParam === "1" || typesParam === "true",
     symbolBoost: symbolsParam === null ? settings.generatorDefaults.symbolBoost : symbolsParam === "1" || symbolsParam === "true",
     weakSymbols,
+    excludeArchetypes,
+    excludeDomains,
     seed,
     daily,
   });

@@ -256,6 +256,15 @@ export function TypingTest() {
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
+  const recentArchetypesRef = useRef<string[]>([]);
+  const recentDomainsRef = useRef<string[]>([]);
+  const lastLangRef = useRef<string>(prefs.language);
+
+  if (lastLangRef.current !== prefs.language) {
+    lastLangRef.current = prefs.language;
+    recentArchetypesRef.current = [];
+    recentDomainsRef.current = [];
+  }
 
   typedRef.current = typed;
 
@@ -357,12 +366,32 @@ export function TypingTest() {
           } else if (prefs.funbox === "weakspot") {
             params.set("weak", "{},(),[],=>,!=,==,::");
           }
+          if (mode !== "daily") {
+            if (recentArchetypesRef.current.length > 0) {
+              params.set("excludeArch", recentArchetypesRef.current.join(","));
+            }
+            if (recentDomainsRef.current.length > 0) {
+              params.set("excludeDom", recentDomainsRef.current.join(","));
+            }
+          }
           url = `/api/snippets/generate?${params.toString()}`;
         }
 
         const res = await fetch(url, { cache: "no-store" });
         const data = (await res.json()) as SnippetResponse;
         charRefs.current.clear();
+        if (data.meta?.archetype) {
+          recentArchetypesRef.current = [
+            ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
+            data.meta.archetype,
+          ].slice(-4);
+        }
+        if (data.meta?.domain) {
+          recentDomainsRef.current = [
+            ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
+            data.meta.domain,
+          ].slice(-4);
+        }
         let nextCode = data.code || "";
         if (prefs.funbox === "all_caps") {
           nextCode = nextCode.toUpperCase();
@@ -742,9 +771,27 @@ export function TypingTest() {
         types: prefs.includeTypes ? "1" : "0",
         symbols: prefs.symbolBoost ? "1" : "0",
       });
+      if (recentArchetypesRef.current.length > 0) {
+        params.set("excludeArch", recentArchetypesRef.current.join(","));
+      }
+      if (recentDomainsRef.current.length > 0) {
+        params.set("excludeDom", recentDomainsRef.current.join(","));
+      }
       void fetch(`/api/snippets/generate?${params.toString()}`, { cache: "no-store" })
         .then((r) => r.json() as Promise<SnippetResponse>)
         .then((data) => {
+          if (data.meta?.archetype) {
+            recentArchetypesRef.current = [
+              ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
+              data.meta.archetype,
+            ].slice(-4);
+          }
+          if (data.meta?.domain) {
+            recentDomainsRef.current = [
+              ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
+              data.meta.domain,
+            ].slice(-4);
+          }
           if (data.code) {
             setCode((prev) => `${prev}\n\n${data.code}`);
           }

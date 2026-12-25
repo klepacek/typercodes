@@ -14,6 +14,8 @@ export interface GenerateOptions {
   includeTypes?: boolean;
   symbolBoost?: boolean;
   weakSymbols?: string[];
+  excludeArchetypes?: string[];
+  excludeDomains?: string[];
   seed?: number;
   daily?: boolean;
 }
@@ -63,6 +65,7 @@ export interface ProceduralModule {
   includeTypes: boolean;
   symbolBoost: boolean;
   weakSymbols: string[];
+  excludeArchetypes: string[];
   targetLines: number;
 }
 
@@ -129,7 +132,9 @@ export function buildProceduralModule(options: GenerateOptions): ProceduralModul
       : Math.floor(Math.random() * 0xffffffff));
 
   const rng = createRng(seed);
-  const pack = rng.pick(DOMAIN_PACKS);
+  const excludeDomains = options.daily ? [] : (options.excludeDomains ?? []);
+  const availablePacks = DOMAIN_PACKS.filter((p) => !excludeDomains.includes(p.name));
+  const pack = rng.pick(availablePacks.length > 0 ? availablePacks : DOMAIN_PACKS);
   const [entityWords, altEntityWords] = rng.pickN(pack.entities, 2) as [string[], string[]];
   const collectionWords = rng.pick(pack.collections);
   const targetLines = Math.max(4, Math.min(60, Math.floor(options.targetLines ?? 14)));
@@ -183,6 +188,7 @@ export function buildProceduralModule(options: GenerateOptions): ProceduralModul
     includeTypes: options.includeTypes ?? true,
     symbolBoost,
     weakSymbols,
+    excludeArchetypes: options.daily ? [] : (options.excludeArchetypes ?? []),
     targetLines,
   };
 }

@@ -272,6 +272,7 @@ export interface SnippetResponse {
     seed?: number;
     dailyDate?: string;
     domain?: string;
+    archetype?: string;
     repo?: string;
     filePath?: string;
     url?: string;
