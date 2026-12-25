@@ -22,7 +22,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   bannerEnabled: true,
   githubFetcherEnabled: true,
   defaultLanguage: "typescript",
-  defaultTheme: "serika-dark",
+  defaultTheme: "carbon-dark",
   enabledLanguages: LANGUAGES.map((l) => l.id),
   generatorDefaults: {
     includeComments: true,

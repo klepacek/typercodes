@@ -294,14 +294,14 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/55 backdrop-blur-[2px]"
+      className="tc-modal-backdrop fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/65 backdrop-blur-[2px]"
       onMouseDown={() => setPaletteOpen(false)}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Command line"
-        className="w-full max-w-lg rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-2xl overflow-hidden"
+        aria-label="Command menu"
+        className="tc-modal-panel w-full max-w-lg rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-2xl overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--sub-alt)]">

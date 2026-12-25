@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Check, ExternalLink, X } from "lucide-react";
 import { useApp } from "./AppContext";
 
 export function NotificationDrawer() {
@@ -16,36 +15,31 @@ export function NotificationDrawer() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+        className="tc-modal-backdrop absolute inset-0 bg-black/60 backdrop-blur-[2px]"
         onClick={() => setDrawerOpen(false)}
       />
       <aside
-        aria-label="Announcements"
-        className="relative w-full max-w-sm h-full bg-[var(--bg)] border-l border-[var(--sub-alt)] flex flex-col"
+        aria-label="Updates"
+        className="tc-drawer-panel relative w-full max-w-sm h-full bg-[var(--bg)] border-l border-[var(--sub-alt)] flex flex-col"
       >
         <div className="px-5 py-4 border-b border-[var(--sub-alt)] flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[var(--text)] font-medium text-sm">
-            <Bell size={16} className="text-[var(--main)]" />
-            <span>announcements</span>
-          </div>
-          <div className="flex items-center gap-2">
+          <span className="text-[var(--text)] font-medium text-sm">updates</span>
+          <div className="flex items-center gap-4 text-xs">
             {inboxItems.length > 0 && (
               <button
                 type="button"
                 onClick={markAllRead}
-                className="text-xs text-[var(--sub)] hover:text-[var(--text)] flex items-center gap-1 cursor-pointer"
+                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
-                <Check size={13} />
                 mark read
               </button>
             )}
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              aria-label="Close notifications"
-              className="p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+              className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
             >
-              <X size={18} />
+              close
             </button>
           </div>
         </div>
@@ -53,7 +47,7 @@ export function NotificationDrawer() {
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {inboxItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-[var(--sub)]">
-              no announcements right now.
+              no updates right now.
             </div>
           ) : (
             inboxItems.map((item) => {
@@ -85,16 +79,15 @@ export function NotificationDrawer() {
                         href={item.linkUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--main)] hover:underline"
+                        className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
                       >
                         {item.linkText}
-                        <ExternalLink size={11} />
                       </a>
                     ) : (
                       <Link
                         href={item.linkUrl}
                         onClick={() => setDrawerOpen(false)}
-                        className="mt-2 inline-flex items-center gap-1 text-xs text-[var(--main)] hover:underline"
+                        className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
                       >
                         {item.linkText}
                       </Link>

@@ -108,7 +108,8 @@ export default function SettingsPage() {
           <select
             value={prefs.language}
             onChange={(e) => updatePrefs({ language: e.target.value as typeof prefs.language })}
-            className="tc-input w-auto text-xs py-2 px-3"
+            style={{ width: "auto" }}
+            className="tc-input min-w-[160px] text-xs py-2 px-3"
           >
             {LANGUAGES.map((l) => (
               <option key={l.id} value={l.id}>

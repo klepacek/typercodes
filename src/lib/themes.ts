@@ -23,6 +23,26 @@ export interface ThemeDefinition {
 
 export const THEMES: ThemeDefinition[] = [
   {
+    id: "carbon-dark",
+    name: "carbon dark",
+    bg: "#111215",
+    bgAlt: "#191b20",
+    main: "#e5b920",
+    caret: "#e5b920",
+    sub: "#5e6573",
+    subAlt: "#262a33",
+    text: "#e6e8ed",
+    error: "#e05260",
+    errorExtra: "#5c1f27",
+    synKw: "#e5b920",
+    synType: "#7ec8e3",
+    synFn: "#eef0f4",
+    synStr: "#98c379",
+    synNum: "#e59960",
+    synCmt: "#5c6370",
+    synOp: "#a6aebc",
+  },
+  {
     id: "serika-dark",
     name: "serika dark",
     bg: "#323437",

@@ -67,7 +67,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: "serika-dark",
+  theme: "carbon-dark",
   language: "typescript",
   mode: "time",
   timeSubMode: 30,

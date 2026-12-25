@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Copy, RotateCcw, Target } from "lucide-react";
+import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
 import { getWeakSymbols } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
@@ -102,7 +102,7 @@ export function ResultsView({
   const activePoint = hoverIdx !== null ? chart.pts[hoverIdx] : null;
 
   return (
-    <div className="w-full max-w-[980px] mx-auto py-4 flex flex-col gap-8">
+    <div className="tc-page-enter w-full max-w-[980px] mx-auto py-4 flex flex-col gap-8">
       {/* Top row: Hero WPM/ACC + Chart */}
       <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-8 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
@@ -165,14 +165,16 @@ export function ResultsView({
               strokeLinecap="round"
             />
 
-            {/* Main WPM line */}
+            {/* Main WPM line (smooth draw-in animation) */}
             <path
               d={chart.wpmLine}
+              pathLength={1}
               fill="none"
               stroke="var(--main)"
               strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
+              className="tc-chart-draw"
             />
 
             {/* Error crosses */}
@@ -308,7 +310,7 @@ export function ResultsView({
       {weakSymbols.length > 0 && (
         <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-2">
-            <div className="text-xs text-[var(--sub)]">syntax dna — symbol precision</div>
+            <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
             <div className="flex flex-wrap items-center gap-2">
               {weakSymbols.map((entry) => {
                 const isWeak = entry.errors > 0 || entry.accuracy < 92;
@@ -357,45 +359,37 @@ export function ResultsView({
         </div>
       )}
 
-      {/* Action icon strip */}
-      <div className="flex items-center justify-center gap-5 pt-2">
+      {/* Action strip with clear text buttons */}
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <button
           type="button"
           onClick={onNext}
-          title="Next test"
-          aria-label="Next test"
-          className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
+          className="tc-btn-primary text-xs px-5 py-2.5"
         >
-          <ChevronRight size={22} />
+          next test
         </button>
         <button
           type="button"
           onClick={onRepeat}
-          title="Repeat same code"
-          aria-label="Repeat same code"
-          className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
+          className="tc-btn-subtle text-xs px-4 py-2.5"
         >
-          <RotateCcw size={20} />
+          repeat
         </button>
         {weakSymbols.length > 0 && (
           <button
             type="button"
             onClick={() => onDrillWeak(weakSymbols.slice(0, 4).map((w) => w.symbol))}
-            title="Drill weak symbols"
-            aria-label="Drill weak symbols"
-            className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--main)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
+            className="tc-btn-subtle text-xs px-4 py-2.5 hover:text-[var(--main)]"
           >
-            <Target size={20} />
+            drill weak symbols
           </button>
         )}
         <button
           type="button"
           onClick={handleCopy}
-          title="Copy result summary"
-          aria-label="Copy result summary"
-          className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
+          className="tc-btn-subtle text-xs px-4 py-2.5"
         >
-          {copied ? <Check size={20} className="text-[var(--main)]" /> : <Copy size={19} />}
+          {copied ? "copied" : "copy result"}
         </button>
       </div>
     </div>

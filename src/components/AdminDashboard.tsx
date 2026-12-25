@@ -12,9 +12,7 @@ import {
   Search,
   Settings,
   Shield,
-  Trash2,
   Users,
-  X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGES } from "@/lib/languages";
@@ -650,10 +648,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   <button
                     type="button"
                     onClick={() => handleDeleteAnnouncement(a.id)}
-                    aria-label="Delete announcement"
-                    className="p-2 rounded-lg text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer transition-colors"
                   >
-                    <Trash2 size={14} />
+                    delete
                   </button>
                 </div>
               </div>
@@ -720,8 +717,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 <span className="text-[var(--main)]">
                   preview: {testPreview.repo} / {testPreview.filePath}
                 </span>
-                <button type="button" onClick={() => setTestPreview(null)} className="text-[var(--sub)] cursor-pointer">
-                  <X size={15} />
+                <button
+                  type="button"
+                  onClick={() => setTestPreview(null)}
+                  className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  close
                 </button>
               </div>
               <pre className="p-3 rounded-lg bg-[var(--bg)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">

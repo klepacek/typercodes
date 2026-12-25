@@ -11,6 +11,7 @@ import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyThemeToDom } from "@/lib/themes";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
+const THEME_MIGRATION_KEY = "typercodes:theme_v2";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -74,20 +75,35 @@ export function AppProvider({
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
     try {
+      const migrated = localStorage.getItem(THEME_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
+        if (!migrated && parsed.theme === "serika-dark") {
+          parsed.theme = "carbon-dark";
+          localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
+        }
+        if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
+        const resolvedTheme =
+          initialUser?.preferences?.theme && initialUser.preferences.theme !== "serika-dark"
+            ? initialUser.preferences.theme
+            : parsed.theme || initialSettings.defaultTheme || "carbon-dark";
         const merged = {
           ...DEFAULT_PREFERENCES,
-          theme: initialSettings.defaultTheme || DEFAULT_PREFERENCES.theme,
           language: initialSettings.defaultLanguage || DEFAULT_PREFERENCES.language,
           ...parsed,
           ...(initialUser?.preferences ?? {}),
+          theme: resolvedTheme,
         };
         setPrefs(merged);
         applyThemeToDom(merged.theme);
       } else {
-        applyThemeToDom(initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark");
+        if (!migrated) localStorage.setItem(THEME_MIGRATION_KEY, "1");
+        const fallbackTheme =
+          initialUser?.preferences?.theme && (migrated || initialUser.preferences.theme !== "serika-dark")
+            ? initialUser.preferences.theme
+            : initialSettings.defaultTheme || "carbon-dark";
+        applyThemeToDom(fallbackTheme);
       }
 
       const savedDismissed = localStorage.getItem(DISMISSED_KEY);
@@ -96,7 +112,7 @@ export function AppProvider({
       const savedRead = localStorage.getItem(READ_KEY);
       if (savedRead) setReadIds(JSON.parse(savedRead));
     } catch {
-      applyThemeToDom("serika-dark");
+      applyThemeToDom("carbon-dark");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

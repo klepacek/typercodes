@@ -45,7 +45,7 @@ export default async function RootLayout({
     Promise.resolve(getActiveAnnouncements()),
   ]);
 
-  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
+  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "carbon-dark";
   const cssVars = getThemeCssVars(initialThemeId);
 
   return (
@@ -65,6 +65,7 @@ export default async function RootLayout({
                   if (!raw) return;
                   var p = JSON.parse(raw);
                   var themes = {
+                    "carbon-dark": ["#111215","#191b20","#e5b920","#e6e8ed","#5e6573","#262a33","#e05260","#5c1f27"],
                     "serika-dark": ["#323437","#2c2e31","#e2b714","#d1d0c5","#646669","#45474a","#ca4754","#7e2a33"],
                     "tokyo-night": ["#1a1b26","#16161e","#7aa2f7","#c0caf5","#565f89","#292e42","#f7768e","#914c54"],
                     "gruvbox-dark": ["#282828","#212121","#d79921","#ebdbb2","#7c6f64","#3c3836","#fb4934","#9d0006"],

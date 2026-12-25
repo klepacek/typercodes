@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #323437;
-  --bg-alt: #2c2e31;
-  --main: #e2b714;
-  --caret: #e2b714;
-  --sub: #646669;
-  --sub-alt: #45474a;
-  --text: #d1d0c5;
-  --error: #ca4754;
-  --error-extra: #7e2a33;
+  --bg: #111215;
+  --bg-alt: #191b20;
+  --main: #e5b920;
+  --caret: #e5b920;
+  --sub: #5e6573;
+  --sub-alt: #262a33;
+  --text: #e6e8ed;
+  --error: #e05260;
+  --error-extra: #5c1f27;
 
-  --syn-kw: #e2b714;
-  --syn-type: #c5a75b;
-  --syn-fn: #e6dec8;
-  --syn-str: #a3b88c;
-  --syn-num: #d99b66;
-  --syn-cmt: #6d7074;
-  --syn-op: #b5b4a8;
+  --syn-kw: #e5b920;
+  --syn-type: #7ec8e3;
+  --syn-fn: #eef0f4;
+  --syn-str: #98c379;
+  --syn-num: #e59960;
+  --syn-cmt: #5c6370;
+  --syn-op: #a6aebc;
 
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
@@ -72,6 +72,82 @@ body {
   background: var(--sub);
 }
 
+/* Smooth, tactile motion system */
+@keyframes tc-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tc-page-enter {
+  animation: tc-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tc-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tc-modal-backdrop {
+  animation: tc-backdrop-in 160ms ease-out both;
+}
+
+@keyframes tc-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tc-modal-panel {
+  animation: tc-modal-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tc-drawer-in {
+  from {
+    opacity: 0.4;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tc-drawer-panel {
+  animation: tc-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tc-chart-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.tc-chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tc-chart-draw 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tc-error-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-2px, 0, 0); }
+  75% { transform: translate3d(2px, 0, 0); }
+}
+
+.tc-error-shake {
+  animation: tc-error-shake 160ms ease-in-out;
+}
+
 /* Caret blink animation */
 @keyframes tc-caret-blink {
   0%, 100% {
@@ -100,8 +176,14 @@ body {
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .tc-caret-blink,
-  .tc-spin {
-    animation: none;
+  .tc-spin,
+  .tc-page-enter,
+  .tc-modal-backdrop,
+  .tc-modal-panel,
+  .tc-drawer-panel,
+  .tc-chart-draw,
+  .tc-error-shake {
+    animation: none !important;
   }
   *,
   *::before,

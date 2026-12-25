@@ -2,16 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Bell,
-  Crown,
-  Info,
-  Keyboard,
-  LogOut,
-  Settings,
-  Shield,
-  User,
-} from "lucide-react";
 import { useApp } from "./AppContext";
 
 export function Header() {
@@ -41,8 +31,8 @@ export function Header() {
     router.refresh();
   };
 
-  const navIconCls = (active: boolean) =>
-    `p-1.5 rounded transition-colors ${
+  const navLinkCls = (active: boolean) =>
+    `relative px-1.5 py-1 text-[0.8rem] transition-colors duration-150 ${
       active
         ? "text-[var(--main)]"
         : "text-[var(--sub)] hover:text-[var(--text)]"
@@ -50,21 +40,20 @@ export function Header() {
 
   return (
     <header
-      className={`pt-7 pb-4 flex items-center justify-between gap-4 transition-opacity duration-200 ${
+      className={`pt-7 pb-4 flex flex-wrap items-center justify-between gap-4 transition-opacity duration-200 ${
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Left: Brand + compact icon navigation */}
-      <div className="flex items-center gap-5 sm:gap-7">
+      {/* Left: Brand + clear text navigation */}
+      <div className="flex flex-wrap items-center gap-6 sm:gap-8">
         <Link href="/" className="flex items-center gap-2.5 group no-focus-ring">
-          {/* Custom minimal keycap/prompt mark */}
           <svg
-            width="34"
-            height="28"
+            width="32"
+            height="26"
             viewBox="0 0 34 28"
             fill="none"
             aria-hidden="true"
-            className="shrink-0"
+            className="shrink-0 transition-transform duration-150 group-hover:scale-[1.04]"
           >
             <rect
               x="1.25"
@@ -93,97 +82,76 @@ export function Header() {
             <span className="text-[0.62rem] text-[var(--sub)] tracking-tight mb-0.5 pl-0.5">
               {siteSettings.tagline || "code fast"}
             </span>
-            <span className="font-brand text-[1.55rem] sm:text-[1.7rem] font-medium tracking-[-0.03em] text-[var(--text)] group-hover:text-[var(--text)]">
+            <span className="font-brand text-[1.5rem] sm:text-[1.65rem] font-medium tracking-[-0.03em] text-[var(--text)]">
               {siteSettings.siteName || "typer.codes"}
             </span>
           </div>
         </Link>
 
-        <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-2 pt-2">
-          <Link href="/" className={navIconCls(pathname === "/")} title="Start typing test">
-            <Keyboard size={18} strokeWidth={2} />
-          </Link>
-          <Link
-            href="/leaderboard"
-            className={navIconCls(pathname === "/leaderboard")}
-            title="Leaderboards"
-          >
-            <Crown size={18} strokeWidth={2} />
-          </Link>
-          <Link href="/about" className={navIconCls(pathname === "/about")} title="About">
-            <Info size={18} strokeWidth={2} />
-          </Link>
-          <Link
-            href="/settings"
-            className={navIconCls(pathname === "/settings")}
-            title="Settings"
-          >
-            <Settings size={18} strokeWidth={2} />
-          </Link>
+        <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-4 pt-2">
+          {[
+            { href: "/", label: "test" },
+            { href: "/leaderboard", label: "leaderboard" },
+            { href: "/about", label: "about" },
+            { href: "/settings", label: "settings" },
+          ].map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link key={item.href} href={item.href} className={navLinkCls(active)}>
+                <span>{item.label}</span>
+                {active && (
+                  <span className="absolute left-1.5 right-1.5 -bottom-0.5 h-[1.5px] rounded-full bg-[var(--main)] transition-all duration-150" />
+                )}
+              </Link>
+            );
+          })}
         </nav>
       </div>
 
-      {/* Right: Notifications, optional Admin link, Account */}
-      <div className="flex items-center gap-2 sm:gap-3 pt-2">
+      {/* Right: Clear text actions */}
+      <div className="flex items-center gap-4 pt-2 text-[0.8rem]">
         <button
           type="button"
           onClick={() => {
             setDrawerOpen(true);
             markAllRead();
           }}
-          title="Announcements"
-          aria-label="Open announcements"
-          className="relative p-1.5 rounded text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          className="relative text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer flex items-center gap-1.5"
         >
-          <Bell size={18} strokeWidth={2} />
+          <span>updates</span>
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--main)]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)]" aria-label={`${unreadCount} unread`} />
           )}
         </button>
 
         {user?.role === "admin" && (
           <Link
             href="/admin"
-            title="Admin panel"
-            className={`${navIconCls(pathname.startsWith("/admin"))} flex items-center gap-1.5 text-xs`}
+            className={navLinkCls(pathname.startsWith("/admin"))}
           >
-            <Shield size={17} strokeWidth={2} />
-            <span className="hidden md:inline">admin</span>
+            admin
           </Link>
         )}
 
         {user ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Link
               href="/profile"
-              className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
-                pathname === "/profile"
-                  ? "text-[var(--main)]"
-                  : "text-[var(--sub)] hover:text-[var(--text)]"
-              }`}
-              title={`Profile (${user.username})`}
+              className={navLinkCls(pathname === "/profile")}
             >
-              <User size={16} strokeWidth={2} />
-              <span className="hidden sm:inline">{user.username}</span>
+              {user.username}
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-1.5 rounded text-[var(--sub)] hover:text-[var(--error)] transition-colors cursor-pointer"
+              className="text-[var(--sub)] hover:text-[var(--error)] transition-colors duration-150 cursor-pointer"
             >
-              <LogOut size={16} strokeWidth={2} />
+              sign out
             </button>
           </div>
         ) : (
-          <Link
-            href="/login"
-            title="Sign in or register"
-            aria-label="Sign in or register"
-            className={navIconCls(pathname === "/login")}
-          >
-            <User size={18} strokeWidth={2} />
+          <Link href="/login" className={navLinkCls(pathname === "/login")}>
+            sign in
           </Link>
         )}
       </div>

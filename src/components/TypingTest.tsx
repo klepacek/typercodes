@@ -1,23 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Braces,
-  Clock,
-  Code2,
-  ExternalLink,
-  Flame,
-  GitBranch,
-  Globe,
-  Hash,
-  Infinity as InfinityIcon,
-  ListOrdered,
-  MessageSquareCode,
-  MousePointer2,
-  RotateCw,
-  Wrench,
-  X,
-} from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
@@ -90,6 +73,7 @@ export function TypingTest() {
     width: 12,
   });
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [errorPulse, setErrorPulse] = useState(0);
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
@@ -556,7 +540,10 @@ export function TypingTest() {
         totalKeyErrorsRef.current += 1;
         errorsInCurrentSecRef.current += 1;
         playKeySound(prefs.soundPack, "err", prefs.soundVolume);
-        if (prefs.stopOnError) return;
+        if (prefs.stopOnError) {
+          setErrorPulse((n) => n + 1);
+          return;
+        }
       } else {
         playKeySound(prefs.soundPack, "enter", prefs.soundVolume);
       }
@@ -598,10 +585,14 @@ export function TypingTest() {
         errorsInCurrentSecRef.current += 1;
         playKeySound(prefs.soundPack, "err", prefs.soundVolume);
         if (prefs.strictMode) {
+          setErrorPulse((n) => n + 1);
           resetSessionState();
           return;
         }
-        if (prefs.stopOnError) return;
+        if (prefs.stopOnError) {
+          setErrorPulse((n) => n + 1);
+          return;
+        }
       } else {
         playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
       }
@@ -717,87 +708,82 @@ export function TypingTest() {
 
   const activeLang = LANGUAGE_MAP[prefs.language];
 
+  const progressPct = useMemo(() => {
+    if (!startedAt) return 0;
+    if (prefs.mode === "time") {
+      return Math.min(100, Math.max(0, (elapsedSec / Math.max(1, prefs.timeSubMode)) * 100));
+    }
+    if (prefs.mode === "zen") return 0;
+    return code.length > 0 ? Math.min(100, (typed.length / code.length) * 100) : 0;
+  }, [code.length, elapsedSec, prefs.mode, prefs.timeSubMode, startedAt, typed.length]);
+
   return (
     <div className="w-full flex flex-col items-center justify-center gap-8 sm:gap-10 py-2">
-      {/* Mode Configuration Bar (Monkeytype inspired pill bar) */}
+      {/* Mode Configuration Bar — clean text labels */}
       <div
-        className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-lg bg-[var(--bg-alt)] px-3 py-2 text-[0.74rem] sm:text-[0.76rem] select-none transition-opacity duration-200 ${
+        className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2 text-[0.76rem] sm:text-[0.78rem] select-none transition-opacity duration-200 ${
           startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
         {/* Code modifiers */}
-        <div className="flex items-center gap-3 px-2">
+        <div className="flex items-center gap-3.5 px-2">
           <button
             type="button"
             onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`cursor-pointer transition-colors duration-150 ${
               prefs.includeComments ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
-            title="Toggle comments in generated snippets"
+            title="Include comments in generated snippets"
           >
-            <MessageSquareCode size={13} />
-            <span>comments</span>
+            comments
           </button>
           <button
             type="button"
             onClick={() => updatePrefs({ includeTypes: !prefs.includeTypes })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`cursor-pointer transition-colors duration-150 ${
               prefs.includeTypes ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
-            title="Toggle type annotations/structs"
+            title="Include type annotations and structs"
           >
-            <Hash size={13} />
-            <span>types</span>
+            types
           </button>
           <button
             type="button"
             onClick={() => updatePrefs({ symbolBoost: !prefs.symbolBoost })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`cursor-pointer transition-colors duration-150 ${
               prefs.symbolBoost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
             }`}
             title="Boost operator and bracket density"
           >
-            <Braces size={13} />
-            <span>symbols</span>
+            symbols
           </button>
         </div>
 
-        <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1" />
+        <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1.5" />
 
         {/* Modes */}
-        <div className="flex flex-wrap items-center justify-center gap-3 px-2">
-          {(
-            [
-              { id: "time", label: "time", icon: <Clock size={13} /> },
-              { id: "lines", label: "lines", icon: <ListOrdered size={13} /> },
-              { id: "snippet", label: "snippet", icon: <Code2 size={13} /> },
-              { id: "github", label: "github", icon: <GitBranch size={13} /> },
-              { id: "daily", label: "daily", icon: <Flame size={13} /> },
-              { id: "zen", label: "zen", icon: <InfinityIcon size={13} /> },
-              { id: "custom", label: "custom", icon: <Wrench size={13} /> },
-            ] as Array<{ id: TestMode; label: string; icon: React.ReactNode }>
-          ).map((m) => (
+        <div className="flex flex-wrap items-center justify-center gap-3.5 px-2">
+          {(["time", "lines", "snippet", "github", "daily", "zen", "custom"] as TestMode[]).map((modeId) => (
             <button
-              key={m.id}
+              key={modeId}
               type="button"
               onClick={() => {
-                if (m.id === "github" && !siteSettings.githubFetcherEnabled) {
+                if (modeId === "github" && !siteSettings.githubFetcherEnabled) {
                   setLoadNotice("live github fetcher is currently disabled by admin");
                   return;
                 }
-                if (m.id === "custom") {
+                if (modeId === "custom") {
                   updatePrefs({ mode: "custom" });
                   setCustomModalOpen(true);
                   return;
                 }
-                updatePrefs({ mode: m.id });
+                updatePrefs({ mode: modeId });
               }}
-              className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
-                prefs.mode === m.id ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              className={`cursor-pointer transition-colors duration-150 ${
+                prefs.mode === modeId ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
               }`}
             >
-              {m.icon}
-              <span>{m.label}</span>
+              {modeId}
             </button>
           ))}
         </div>
@@ -805,15 +791,15 @@ export function TypingTest() {
         {/* Sub-mode options */}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
           <>
-            <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1" />
-            <div className="flex items-center gap-2.5 px-2">
+            <span className="hidden lg:inline-block w-1 h-4 rounded-full bg-[var(--bg)] mx-1.5" />
+            <div className="flex items-center gap-3 px-2">
               {prefs.mode === "time" &&
                 ([15, 30, 60, 120] as const).map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => updatePrefs({ timeSubMode: sec })}
-                    className={`cursor-pointer transition-colors ${
+                    className={`cursor-pointer transition-colors duration-150 ${
                       prefs.timeSubMode === sec ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
                   >
@@ -826,7 +812,7 @@ export function TypingTest() {
                     key={n}
                     type="button"
                     onClick={() => updatePrefs({ linesSubMode: n })}
-                    className={`cursor-pointer transition-colors ${
+                    className={`cursor-pointer transition-colors duration-150 ${
                       prefs.linesSubMode === n ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
                   >
@@ -839,7 +825,7 @@ export function TypingTest() {
                     key={len}
                     type="button"
                     onClick={() => updatePrefs({ snippetSubMode: len })}
-                    className={`cursor-pointer transition-colors ${
+                    className={`cursor-pointer transition-colors duration-150 ${
                       prefs.snippetSubMode === len ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
                   >
@@ -850,10 +836,9 @@ export function TypingTest() {
                 <button
                   type="button"
                   onClick={() => setCustomModalOpen(true)}
-                  className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer flex items-center gap-1"
+                  className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer transition-colors duration-150"
                 >
-                  <Wrench size={12} />
-                  <span>change</span>
+                  edit
                 </button>
               )}
             </div>
@@ -865,31 +850,30 @@ export function TypingTest() {
       <div className="w-full max-w-[920px] flex flex-col gap-3">
         <div className="flex items-center justify-between min-h-[28px] px-1">
           {/* Live counters once typing starts */}
-          <div className={`flex items-center gap-5 text-[1.25rem] text-[var(--main)] transition-opacity ${startedAt ? "opacity-100" : "opacity-0"}`}>
-            <span>
+          <div className={`flex items-center gap-5 text-[1.2rem] text-[var(--main)] transition-opacity duration-200 ${startedAt ? "opacity-100" : "opacity-0"}`}>
+            <span className="tabular-nums">
               {prefs.mode === "time"
-                ? timeLeft
+                ? `${timeLeft}s`
                 : prefs.mode === "zen"
                 ? `${Math.floor(elapsedSec)}s`
                 : `${currentLineNum}/${totalLinesNum}`}
             </span>
-            {prefs.showLiveWpm && <span className="text-[var(--main)]/85">{liveWpm}</span>}
-            {prefs.showLiveAcc && <span className="text-[var(--sub)] text-base">{liveAcc}%</span>}
+            {prefs.showLiveWpm && <span className="tabular-nums text-[var(--main)]/85">{liveWpm} wpm</span>}
+            {prefs.showLiveAcc && <span className="tabular-nums text-[var(--sub)] text-sm">{liveAcc}%</span>}
           </div>
 
           {/* Language & Source Pill */}
-          <div className={`flex items-center gap-3 text-[0.82rem] transition-opacity ${startedAt ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+          <div className={`flex items-center gap-3 text-[0.82rem] transition-opacity duration-200 ${startedAt ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
             <button
               type="button"
               onClick={() => openPalette("language")}
-              className="flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
             >
-              <Globe size={13} />
-              <span>{activeLang?.name || prefs.language}</span>
+              language: <span className="text-[var(--text)]">{activeLang?.name || prefs.language}</span>
             </button>
 
             {activeWeakDrill.length > 0 && (
-              <span className="text-[0.72rem] text-[var(--main)] bg-[var(--bg-alt)] px-2 py-0.5 rounded">
+              <span className="text-[0.72rem] text-[var(--main)] bg-[var(--bg-alt)] px-2 py-1 rounded-md">
                 drilling: {activeWeakDrill.join(" ")}
               </span>
             )}
@@ -899,19 +883,28 @@ export function TypingTest() {
                 href={meta.url || `https://github.com/${meta.repo}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1 text-[0.72rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+                className="text-[0.74rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors duration-150"
               >
-                <GitBranch size={12} />
-                <span>{meta.repo}</span>
-                <ExternalLink size={10} />
+                source: {meta.repo}
               </a>
             )}
             {!meta.repo && prefs.mode === "daily" && meta.dailyDate && (
-              <span className="text-[0.72rem] text-[var(--sub)]">{meta.dailyDate}</span>
+              <span className="text-[0.74rem] text-[var(--sub)]">{meta.dailyDate}</span>
             )}
           </div>
 
-          <div className="hidden sm:block w-[90px]" />
+          <div className="hidden sm:block w-[110px]" />
+        </div>
+
+        {/* Sleek minimal 2px live progress bar */}
+        <div className="w-full h-[2px] rounded-full bg-[var(--bg-alt)] overflow-hidden">
+          <div
+            className="h-full bg-[var(--main)] transition-all duration-150 ease-out"
+            style={{
+              width: `${progressPct}%`,
+              opacity: startedAt && prefs.mode !== "zen" ? 1 : 0,
+            }}
+          />
         </div>
 
         {loadNotice && !startedAt && (
@@ -920,11 +913,15 @@ export function TypingTest() {
 
         {/* Code Typing Canvas */}
         <div
+          key={errorPulse > 0 ? undefined : "canvas"}
           onClick={() => {
             inputRef.current?.focus();
             setFocused(true);
           }}
-          className="relative w-full min-h-[220px] max-h-[340px] cursor-text select-none rounded-xl"
+          className={`relative w-full min-h-[220px] max-h-[340px] cursor-text select-none rounded-xl ${
+            errorPulse > 0 ? "tc-error-shake" : ""
+          }`}
+          onAnimationEnd={() => setErrorPulse(0)}
         >
           <input
             ref={inputRef}
@@ -946,11 +943,19 @@ export function TypingTest() {
 
           <div
             ref={scrollWrapRef}
-            className={`relative overflow-hidden transition-all duration-200 max-h-[340px] ${
-              !focused && !loading ? "blur-[4px] opacity-45" : "blur-0 opacity-100"
+            style={{
+              maskImage: "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
+            }}
+            className={`relative overflow-hidden transition-[filter,opacity] duration-200 max-h-[340px] ${
+              loading && code
+                ? "opacity-35 blur-[1px]"
+                : !focused && !loading
+                ? "blur-[4px] opacity-40"
+                : "blur-0 opacity-100"
             }`}
           >
-            {loading ? (
+            {loading && !code ? (
               <div className="h-[220px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
@@ -960,26 +965,28 @@ export function TypingTest() {
                 style={{
                   fontSize: `${prefs.fontSize}px`,
                   lineHeight: 1.55,
-                  transform: `translateY(-${scrollOffset}px)`,
+                  transform: `translate3d(0, -${scrollOffset}px, 0)`,
                 }}
-                className="relative transition-transform duration-150 ease-out font-mono-code whitespace-pre pb-12"
+                className="relative transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform font-mono-code whitespace-pre pb-12"
               >
-                {/* Animated Caret */}
-                {focused && (
+                {/* GPU-composited animated caret */}
+                {focused && !loading && (
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute z-10 ${
+                    className={`pointer-events-none absolute top-0 left-0 z-10 will-change-transform ${
                       !startedAt ? "tc-caret-blink" : ""
-                    } ${prefs.smoothCaret ? "transition-all duration-[80ms] ease-out" : ""}`}
+                    }`}
                     style={{
-                      left:
-                        prefs.caretStyle === "line"
-                          ? `${caretPos.left - 1}px`
-                          : `${caretPos.left}px`,
-                      top:
+                      transform: `translate3d(${
+                        prefs.caretStyle === "line" ? caretPos.left - 1 : caretPos.left
+                      }px, ${
                         prefs.caretStyle === "underline"
-                          ? `${caretPos.top + caretPos.height - 3}px`
-                          : `${caretPos.top + 2}px`,
+                          ? caretPos.top + caretPos.height - 3
+                          : caretPos.top + 2
+                      }px, 0)`,
+                      transition: prefs.smoothCaret
+                        ? "transform 65ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease"
+                        : "opacity 120ms ease",
                       width:
                         prefs.caretStyle === "line"
                           ? "2.5px"
@@ -1005,7 +1012,7 @@ export function TypingTest() {
                     }}
                     className="inline-block text-[var(--sub)]"
                   >
-                    start typing anything... (shift+enter to finish)
+                    start typing anything (press shift+enter to finish)
                   </span>
                 )}
 
@@ -1051,10 +1058,11 @@ export function TypingTest() {
                               if (el) charRefs.current.set(absIdx, el);
                               else charRefs.current.delete(absIdx);
                             }}
+                            className="transition-colors duration-75"
                             style={{
                               color,
                               opacity:
-                                !isTyped && prefs.highlightMode === "full" ? 0.48 : 1,
+                                !isTyped && prefs.highlightMode === "full" ? 0.5 : 1,
                               textDecoration: isError && ch === " " ? "underline" : "none",
                               backgroundColor:
                                 isError && ch === " " ? "var(--error-extra)" : "transparent",
@@ -1065,13 +1073,13 @@ export function TypingTest() {
                           </span>
                         );
                       })}
-                      {/* Newline anchor for caret at line end */}
+                      {/* Newline anchor for caret — clean text hint only when caret is at line end or whitespace mode is on */}
                       <span
                         ref={(el) => {
                           if (el) charRefs.current.set(line.newlineIdx, el);
                           else charRefs.current.delete(line.newlineIdx);
                         }}
-                        className="inline-block w-[0.65em] text-[0.75em] select-none"
+                        className="inline-block ml-1.5 text-[0.58em] align-middle select-none transition-opacity duration-100"
                         style={{
                           color:
                             line.newlineIdx < typed.length &&
@@ -1081,13 +1089,15 @@ export function TypingTest() {
                               : "var(--sub)",
                           opacity:
                             line.lineIdx < renderedLines.length - 1
-                              ? prefs.showWhitespaces || typed.length === line.newlineIdx
-                                ? 0.55
-                                : 0.14
+                              ? typed.length === line.newlineIdx
+                                ? 0.75
+                                : prefs.showWhitespaces
+                                ? 0.45
+                                : 0
                               : 0,
                         }}
                       >
-                        ↵
+                        enter
                       </span>
                     </div>
                   </div>
@@ -1096,18 +1106,17 @@ export function TypingTest() {
             )}
           </div>
 
-          {/* Unfocused blur prompt (Monkeytype signature) */}
+          {/* Unfocused blur prompt — clean text */}
           {!focused && !loading && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)]">
-                <MousePointer2 size={18} className="fill-current opacity-85" />
-                <span>Click here or press any key to focus</span>
+              <div className="text-sm sm:text-base text-[var(--text)] tracking-tight">
+                Click here or press any key to focus
               </div>
             </div>
           )}
         </div>
 
-        {/* Restart icon below canvas */}
+        {/* Restart action below canvas — clear text */}
         <div className="flex items-center justify-center pt-2">
           <button
             type="button"
@@ -1119,11 +1128,9 @@ export function TypingTest() {
                 void fetchSnippet({ weak: activeWeakDrill });
               }
             }}
-            title="Restart test (tab + enter)"
-            aria-label="Restart test"
-            className="p-2.5 rounded-lg text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors duration-150 cursor-pointer"
           >
-            <RotateCw size={18} />
+            restart test
           </button>
         </div>
       </div>
@@ -1131,14 +1138,14 @@ export function TypingTest() {
       {/* Custom Code / GitHub URL Modal */}
       {customModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-[2px]"
+          className="tc-modal-backdrop fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 backdrop-blur-[2px]"
           onMouseDown={() => setCustomModalOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Custom code snippet"
-            className="w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4"
+            className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1146,9 +1153,9 @@ export function TypingTest() {
               <button
                 type="button"
                 onClick={() => setCustomModalOpen(false)}
-                className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
               >
-                <X size={18} />
+                close
               </button>
             </div>
 
