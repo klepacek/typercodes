@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import {
   AlignLeft,
@@ -43,7 +44,12 @@ import type {
   SyntaxDnaEntry,
   TestMode,
 } from "@/lib/types";
-import { ResultsView, type CompletedTestStats } from "./ResultsView";
+import type { CompletedTestStats } from "./ResultsView";
+
+const ResultsView = dynamic(
+  () => import("./ResultsView").then((m) => m.ResultsView),
+  { ssr: false }
+);
 
 function tokenColorVar(kind: TokenKind): string {
   switch (kind) {
@@ -160,7 +166,6 @@ const CodeLine = React.memo(function CodeLine({
                 ref={(el) => registerCharRef(absIdx, el)}
                 style={{
                   color,
-                  transition: "color 110ms ease-out",
                   opacity:
                     !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
                       ? highContrast
@@ -643,11 +648,11 @@ export function TypingTest() {
     return () => window.removeEventListener("keydown", onWindowKey);
   }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState]);
 
-  // Pre-compute tokenized lines once per snippet change
+  // Pre-compute tokenized lines only when snippet or language changes (not on every keypress!)
+  const sourceForLines = prefs.mode === "zen" ? typed : code;
   const parsedLines = useMemo<ParsedLine[]>(() => {
-    const sourceText = prefs.mode === "zen" ? typed : code;
-    const toks = tokenizeCode(sourceText, prefs.language);
-    const rawLines = sourceText.split("\n");
+    const toks = tokenizeCode(sourceForLines, prefs.language);
+    const rawLines = sourceForLines.split("\n");
     let cursor = 0;
     return rawLines.map((text, lineIdx) => {
       const start = cursor;
@@ -673,7 +678,7 @@ export function TypingTest() {
         tokenSlice: toks.slice(start, start + len),
       };
     });
-  }, [code, typed, prefs.language, prefs.mode]);
+  }, [sourceForLines, prefs.language]);
 
   const computeCharStats = useCallback(
     (typedStr: string, targetStr: string) => {

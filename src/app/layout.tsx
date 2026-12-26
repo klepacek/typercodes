@@ -8,10 +8,7 @@ import { AppProvider } from "@/components/AppContext";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { CommandPalette } from "@/components/CommandPalette";
-import { NotificationDrawer } from "@/components/NotificationDrawer";
-import { SupportModal } from "@/components/SupportModal";
-import { ChangelogModal } from "@/components/ChangelogModal";
+import { DeferredModals } from "@/components/DeferredModals";
 import { CookieNotice } from "@/components/CookieNotice";
 import { PageTransition } from "@/components/PageTransition";
 
@@ -184,10 +181,7 @@ export default async function RootLayout({
             </main>
             <Footer />
           </div>
-          <CommandPalette />
-          <NotificationDrawer />
-          <SupportModal />
-          <ChangelogModal />
+          <DeferredModals />
           <CookieNotice />
         </AppProvider>
       </body>

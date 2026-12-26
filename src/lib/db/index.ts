@@ -124,14 +124,17 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 7;
+const SCHEMA_MIGRATION_VERSION = 8;
+
+const CACHE_TTL_MS = 60_000;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
   __typercodesSeedPromise?: Promise<void>;
-  __typercodesD1Seeded?: boolean;
   __typercodesSchemaVersion?: number;
   __typercodesMigrationPromise?: Promise<void>;
+  __typercodesSettingsCache?: { data: SiteSettingsDTO; expiresAt: number };
+  __typercodesAnnCache?: { data: AnnouncementDTO[]; expiresAt: number };
 };
 
 async function getLocalSqlite(): Promise<DbClient> {
@@ -244,6 +247,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       created_at TEXT NOT NULL
     )`,
     "CREATE INDEX IF NOT EXISTS idx_recordings_created ON test_recordings(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_results_created ON test_results(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)",
   ];
   for (const sql of securityTables) {
     try {
@@ -320,31 +325,21 @@ async function seedDatabase(client: DbClient): Promise<void> {
 
 export async function getDb(): Promise<DbClient> {
   const env = await getRuntimeEnv();
-  const client = env.DB ? wrapD1(env.DB) : await getLocalSqlite();
-
-  if (client.driver === "d1") {
-    if (!globalForDb.__typercodesD1Seeded) {
-      if (!globalForDb.__typercodesSeedPromise) {
-        globalForDb.__typercodesSeedPromise = seedDatabase(client)
-          .then(() => {
-            globalForDb.__typercodesD1Seeded = true;
-          })
-          .catch((err) => {
-            globalForDb.__typercodesSeedPromise = undefined;
-            throw err;
-          });
-      }
-      await globalForDb.__typercodesSeedPromise;
-    }
-  } else {
-    if (!globalForDb.__typercodesSeedPromise) {
-      globalForDb.__typercodesSeedPromise = seedDatabase(client).catch((err) => {
-        globalForDb.__typercodesSeedPromise = undefined;
-        throw err;
-      });
-    }
-    await globalForDb.__typercodesSeedPromise;
+  if (env.DB) {
+    // Production Cloudflare D1: schema migrations & seeds are managed via wrangler d1 execute,
+    // so skip per-isolate DDL/seed checks to eliminate ~2s cold-start latency.
+    return wrapD1(env.DB);
   }
+
+  const client = await getLocalSqlite();
+
+  if (!globalForDb.__typercodesSeedPromise) {
+    globalForDb.__typercodesSeedPromise = seedDatabase(client).catch((err) => {
+      globalForDb.__typercodesSeedPromise = undefined;
+      throw err;
+    });
+  }
+  await globalForDb.__typercodesSeedPromise;
 
   if (globalForDb.__typercodesSchemaVersion !== SCHEMA_MIGRATION_VERSION) {
     if (!globalForDb.__typercodesMigrationPromise) {
@@ -362,6 +357,36 @@ export async function getDb(): Promise<DbClient> {
   }
 
   return client;
+}
+
+export function invalidateSiteSettingsCache(): void {
+  globalForDb.__typercodesSettingsCache = undefined;
+}
+
+export function invalidateAnnouncementsCache(): void {
+  globalForDb.__typercodesAnnCache = undefined;
+}
+
+export function invalidateAllDbCaches(): void {
+  globalForDb.__typercodesSettingsCache = undefined;
+  globalForDb.__typercodesAnnCache = undefined;
+}
+
+export function getDbCacheStatus(): {
+  settingsCached: boolean;
+  announcementsCached: boolean;
+  ttlSec: number;
+} {
+  const now = Date.now();
+  return {
+    settingsCached: Boolean(
+      globalForDb.__typercodesSettingsCache && globalForDb.__typercodesSettingsCache.expiresAt > now
+    ),
+    announcementsCached: Boolean(
+      globalForDb.__typercodesAnnCache && globalForDb.__typercodesAnnCache.expiresAt > now
+    ),
+    ttlSec: Math.round(CACHE_TTL_MS / 1000),
+  };
 }
 
 export async function getDbDriver(): Promise<"d1" | "sqlite"> {
@@ -427,18 +452,28 @@ export function rowToGithubSource(row: Record<string, unknown>): GithubSourceDTO
 }
 
 export async function getSiteSettings(): Promise<SiteSettingsDTO> {
+  const nowMs = Date.now();
+  const cached = globalForDb.__typercodesSettingsCache;
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.data;
+  }
+
   const db = await getDb();
   const row = await db.first<{ value_json: string }>(
     "SELECT value_json FROM site_settings WHERE key = 'config'"
   );
-  if (!row) return { ...DEFAULT_SITE_SETTINGS };
+  if (!row) {
+    const fallback = { ...DEFAULT_SITE_SETTINGS };
+    globalForDb.__typercodesSettingsCache = { data: fallback, expiresAt: nowMs + CACHE_TTL_MS };
+    return fallback;
+  }
   try {
     const parsed = JSON.parse(row.value_json) as Partial<SiteSettingsDTO>;
     const storedLangs = Array.isArray(parsed.enabledLanguages)
       ? parsed.enabledLanguages
       : DEFAULT_SITE_SETTINGS.enabledLanguages;
     const mergedLangs = Array.from(new Set([...storedLangs, ...NEW_LANGUAGES])) as LanguageId[];
-    return {
+    const result: SiteSettingsDTO = {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
       enabledLanguages: mergedLangs,
@@ -447,14 +482,22 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
         ...(parsed.generatorDefaults ?? {}),
       },
     };
+    globalForDb.__typercodesSettingsCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
+    return result;
   } catch {
     return { ...DEFAULT_SITE_SETTINGS };
   }
 }
 
 export async function getActiveAnnouncements(): Promise<AnnouncementDTO[]> {
+  const nowMs = Date.now();
+  const cached = globalForDb.__typercodesAnnCache;
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.data;
+  }
+
   const db = await getDb();
-  const now = new Date().toISOString();
+  const now = new Date(nowMs).toISOString();
   const rows = await db.all<Record<string, unknown>>(
     `SELECT * FROM announcements
      WHERE is_active = 1
@@ -463,5 +506,7 @@ export async function getActiveAnnouncements(): Promise<AnnouncementDTO[]> {
      ORDER BY priority DESC, created_at DESC`,
     [now, now]
   );
-  return rows.map(rowToAnnouncement);
+  const result = rows.map(rowToAnnouncement);
+  globalForDb.__typercodesAnnCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
+  return result;
 }

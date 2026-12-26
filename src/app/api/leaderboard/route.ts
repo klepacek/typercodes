@@ -94,16 +94,25 @@ export async function GET(req: Request) {
       ? ranked.find((e) => e.username === currentUser.username) ?? null
       : null;
 
-    return NextResponse.json({
-      board,
-      page: safePage,
-      pageSize: PAGE_SIZE,
-      totalCount,
-      totalPages,
-      nextUpdateAt,
-      entries,
-      myEntry,
-    });
+    return NextResponse.json(
+      {
+        board,
+        page: safePage,
+        pageSize: PAGE_SIZE,
+        totalCount,
+        totalPages,
+        nextUpdateAt,
+        entries,
+        myEntry,
+      },
+      {
+        headers: {
+          "Cache-Control": currentUser
+            ? "private, max-age=10"
+            : "public, s-maxage=30, stale-while-revalidate=60",
+        },
+      }
+    );
   }
 
   // all-time & daily: deduplicate to each developer's best run
@@ -177,16 +186,25 @@ export async function GET(req: Request) {
     ? ranked.find((e) => e.username === currentUser.username) ?? null
     : null;
 
-  return NextResponse.json({
-    board,
-    page: safePage,
-    pageSize: PAGE_SIZE,
-    totalCount,
-    totalPages,
-    nextUpdateAt,
-    entries,
-    myEntry,
-  });
+  return NextResponse.json(
+    {
+      board,
+      page: safePage,
+      pageSize: PAGE_SIZE,
+      totalCount,
+      totalPages,
+      nextUpdateAt,
+      entries,
+      myEntry,
+    },
+    {
+      headers: {
+        "Cache-Control": currentUser
+          ? "private, max-age=10"
+          : "public, s-maxage=30, stale-while-revalidate=60",
+      },
+    }
+  );
   } catch (err) {
     console.error("[api/leaderboard] GET failed:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

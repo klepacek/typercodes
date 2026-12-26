@@ -24,12 +24,14 @@ import {
   Trash2,
   User,
   Users,
+  Wrench,
   X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { RunReplayModal } from "./RunReplayModal";
 import { safeJson } from "@/lib/http";
+import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
 import { THEMES } from "@/lib/themes";
 import {
@@ -49,7 +51,81 @@ import type {
   SiteSettingsDTO,
 } from "@/lib/types";
 
-type TabId = "overview" | "recordings" | "announcements" | "sources" | "settings" | "users" | "moderation";
+type TabId =
+  | "overview"
+  | "recordings"
+  | "tools"
+  | "announcements"
+  | "sources"
+  | "settings"
+  | "users"
+  | "moderation";
+
+type ToolsSubTab = "system" | "results" | "sessions" | "backups";
+
+interface SystemInfoData {
+  version: string;
+  driver: "d1" | "sqlite";
+  dbPingMs: number;
+  caches: {
+    settingsCached: boolean;
+    announcementsCached: boolean;
+    ttlSec: number;
+  };
+  counts: {
+    users: number;
+    bannedUsers: number;
+    sessions: number;
+    activeSessions: number;
+    expiredSessions: number;
+    testResults: number;
+    guestResults: number;
+    flaggedResults: number;
+    testRecordings: number;
+    recordingBytes: number;
+    analyticsEvents: number;
+    announcements: number;
+    activeAnnouncements: number;
+    githubSources: number;
+    snippetCache: number;
+    rateLimits: number;
+    expiredRateLimits: number;
+    passwordResetTokens: number;
+    expiredResetTokens: number;
+    auditLogs: number;
+    oauthAccounts: number;
+  };
+}
+
+interface AdminSessionRow {
+  id: string;
+  userId: string;
+  username: string;
+  role: "user" | "admin";
+  userAgent: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+interface AdminResultRow {
+  id: string;
+  username: string;
+  isGuest: boolean;
+  language: string;
+  mode: string;
+  subMode: string;
+  source: string;
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  consistency: number;
+  durationSec: number;
+  isFlagged: boolean;
+  flagReason: string | null;
+  hasRecording: boolean;
+  createdAt: string;
+}
 
 interface AdminRecordingRow {
   resultId: string;
@@ -257,6 +333,22 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [recLoading, setRecLoading] = useState(false);
   const [replayResultId, setReplayResultId] = useState<string | null>(null);
 
+  // Tools & System state
+  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>("system");
+  const [systemInfo, setSystemInfo] = useState<SystemInfoData | null>(null);
+  const [systemLoading, setSystemLoading] = useState(false);
+  const [pruneDays, setPruneDays] = useState(60);
+  const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [explorerResults, setExplorerResults] = useState<AdminResultRow[]>([]);
+  const [explorerLoading, setExplorerLoading] = useState(false);
+  const [expSearch, setExpSearch] = useState("");
+  const [expLang, setExpLang] = useState("all");
+  const [expMode, setExpMode] = useState("all");
+  const [expPlayer, setExpPlayer] = useState<PlayerFilter>("all");
+  const [expFlagged, setExpFlagged] = useState<"all" | "flagged" | "clean">("all");
+  const [expMinWpm, setExpMinWpm] = useState("");
+
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>([]);
   const [sources, setSources] = useState<GithubSourceDTO[]>([]);
@@ -420,6 +512,131 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       void loadRecordings();
     }
   }, [loadRecordings, tab]);
+
+  const loadSystemInfo = useCallback(async () => {
+    setSystemLoading(true);
+    try {
+      const res = await fetch("/api/admin/system", { cache: "no-store" });
+      if (res.ok) {
+        const data = await safeJson<SystemInfoData | null>(res, null);
+        if (data) setSystemInfo(data);
+      }
+    } finally {
+      setSystemLoading(false);
+    }
+  }, []);
+
+  const runSystemAction = async (
+    action:
+      | "purge_expired_sessions"
+      | "clear_rate_limits"
+      | "purge_reset_tokens"
+      | "prune_analytics"
+      | "prune_guest_runs"
+      | "flush_caches"
+  ) => {
+    const res = await fetch("/api/admin/system", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, olderThanDays: pruneDays }),
+    });
+    const data = await safeJson<{ ok?: boolean; message?: string; error?: string }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "System action failed.");
+      return;
+    }
+    notify("ok", data.message || "Done.");
+    await Promise.all([loadSystemInfo(), loadOverview()]);
+  };
+
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    try {
+      const res = await fetch("/api/admin/sessions", { cache: "no-store" });
+      if (res.ok) {
+        const data = await safeJson<{ sessions?: AdminSessionRow[] }>(res, {});
+        setSessionsList(data.sessions ?? []);
+      }
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  const handleRevokeSession = async (id: string) => {
+    const res = await fetch(`/api/admin/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (res.ok) {
+      notify("ok", "Session revoked.");
+      await Promise.all([loadSessions(), loadSystemInfo()]);
+    } else {
+      notify("err", "Could not revoke session.");
+    }
+  };
+
+  const handleRevokeNonAdminSessions = async () => {
+    const res = await fetch("/api/admin/sessions?scope=non_admin", { method: "DELETE" });
+    if (res.ok) {
+      const data = await safeJson<{ deleted?: number }>(res, {});
+      notify("ok", `Revoked ${data.deleted ?? 0} non-admin sessions.`);
+      await Promise.all([loadSessions(), loadSystemInfo()]);
+    } else {
+      notify("err", "Could not revoke sessions.");
+    }
+  };
+
+  const loadExplorerResults = useCallback(async () => {
+    setExplorerLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        q: expSearch.trim(),
+        language: expLang,
+        mode: expMode,
+        playerType: expPlayer,
+        flagged: expFlagged,
+        minWpm: expMinWpm.trim() || "0",
+      });
+      const res = await fetch(`/api/admin/results?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await safeJson<{ results?: AdminResultRow[] }>(res, {});
+        setExplorerResults(data.results ?? []);
+      }
+    } finally {
+      setExplorerLoading(false);
+    }
+  }, [expFlagged, expLang, expMinWpm, expMode, expPlayer, expSearch]);
+
+  const handleToggleFlagResult = async (id: string, nextFlag: boolean) => {
+    const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        isFlagged: nextFlag,
+        flagReason: nextFlag ? "flagged by admin" : null,
+      }),
+    });
+    if (res.ok) {
+      notify("ok", nextFlag ? "Result flagged." : "Result approved.");
+      await Promise.all([loadExplorerResults(), loadOverview()]);
+    } else {
+      notify("err", "Failed to update result.");
+    }
+  };
+
+  const handleDeleteExplorerResult = async (id: string) => {
+    const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (res.ok) {
+      notify("ok", "Result deleted.");
+      await Promise.all([loadExplorerResults(), loadOverview(), loadSystemInfo()]);
+    } else {
+      notify("err", "Failed to delete result.");
+    }
+  };
+
+  useEffect(() => {
+    if (tab !== "tools") return;
+    if (toolsSubTab === "system") void loadSystemInfo();
+    else if (toolsSubTab === "results") void loadExplorerResults();
+    else if (toolsSubTab === "sessions") void loadSessions();
+  }, [loadExplorerResults, loadSessions, loadSystemInfo, tab, toolsSubTab]);
 
   const resetAnnForm = () => {
     setEditingAnnId(null);
@@ -674,6 +891,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: "overview", label: "overview", icon: <Activity size={14} /> },
     { id: "recordings", label: "recordings", icon: <Play size={14} /> },
+    { id: "tools", label: "tools & system", icon: <Wrench size={14} /> },
     { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
     { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
     { id: "settings", label: "site settings", icon: <Settings size={14} /> },
@@ -689,6 +907,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         <div className="flex items-center gap-2.5">
           <Shield size={20} className="text-[var(--main)]" />
           <h1 className="text-xl font-medium text-[var(--text)]">admin panel</h1>
+          <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[0.68rem] text-[var(--main)] tabular-nums">
+            {APP_VERSION}
+          </span>
           {overview?.driver && (
             <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[0.68rem] text-[var(--sub)]">
               {overview.driver === "d1" ? "Cloudflare D1" : "Local SQLite"}
@@ -1643,6 +1864,506 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TOOLS & SYSTEM TAB */}
+      {tab === "tools" && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-1.5 bg-[var(--bg-alt)] p-1.5 rounded-lg">
+            {(
+              [
+                { id: "system", label: "system & cleanup" },
+                { id: "results", label: "results explorer" },
+                { id: "sessions", label: "active sessions" },
+                { id: "backups", label: "backups & export" },
+              ] as Array<{ id: ToolsSubTab; label: string }>
+            ).map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setToolsSubTab(sub.id)}
+                className={`px-3 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
+                  toolsSubTab === sub.id
+                    ? "bg-[var(--bg)] text-[var(--main)] font-medium"
+                    : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {/* SUB-TAB 1: SYSTEM & CLEANUP */}
+          {toolsSubTab === "system" && (
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
+                  <div className="text-[0.68rem] text-[var(--sub)]">version</div>
+                  <div className="text-xl font-medium text-[var(--main)] tabular-nums">
+                    {systemInfo?.version || APP_VERSION}
+                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)]">
+                    {systemInfo?.driver === "d1" ? "Cloudflare D1" : systemInfo?.driver || "checking..."}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
+                  <div className="text-[0.68rem] text-[var(--sub)]">db latency</div>
+                  <div className="text-xl font-medium text-[var(--main)] tabular-nums">
+                    {systemInfo ? `${systemInfo.dbPingMs}ms` : "—"}
+                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)]">SELECT 1 ping</div>
+                </div>
+                <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
+                  <div className="text-[0.68rem] text-[var(--sub)]">active sessions</div>
+                  <div className="text-xl font-medium text-[var(--text)] tabular-nums">
+                    {systemInfo?.counts.activeSessions ?? "—"}
+                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)]">
+                    {systemInfo?.counts.expiredSessions ?? 0} expired
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
+                  <div className="text-[0.68rem] text-[var(--sub)]">recordings size</div>
+                  <div className="text-xl font-medium text-[var(--text)] tabular-nums">
+                    {systemInfo ? `${(systemInfo.counts.recordingBytes / 1024).toFixed(1)} KB` : "—"}
+                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)]">
+                    {systemInfo?.counts.testRecordings ?? 0} runs stored
+                  </div>
+                </div>
+              </div>
+
+              {/* Table row counts */}
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[var(--sub)]">database table counts</span>
+                  <button
+                    type="button"
+                    onClick={() => void loadSystemInfo()}
+                    className="flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    <RefreshCw size={12} className={systemLoading ? "animate-spin" : ""} />
+                    <span>refresh</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
+                  {[
+                    { k: "users", v: systemInfo?.counts.users ?? 0, sub: `${systemInfo?.counts.bannedUsers ?? 0} banned` },
+                    { k: "sessions", v: systemInfo?.counts.sessions ?? 0, sub: `${systemInfo?.counts.expiredSessions ?? 0} expired` },
+                    { k: "test_results", v: systemInfo?.counts.testResults ?? 0, sub: `${systemInfo?.counts.guestResults ?? 0} guest` },
+                    { k: "test_recordings", v: systemInfo?.counts.testRecordings ?? 0, sub: `${((systemInfo?.counts.recordingBytes ?? 0) / 1024).toFixed(1)} KB` },
+                    { k: "analytics_events", v: systemInfo?.counts.analyticsEvents ?? 0 },
+                    { k: "announcements", v: systemInfo?.counts.announcements ?? 0, sub: `${systemInfo?.counts.activeAnnouncements ?? 0} active` },
+                    { k: "github_sources", v: systemInfo?.counts.githubSources ?? 0 },
+                    { k: "snippet_cache", v: systemInfo?.counts.snippetCache ?? 0 },
+                    { k: "rate_limits", v: systemInfo?.counts.rateLimits ?? 0, sub: `${systemInfo?.counts.expiredRateLimits ?? 0} expired` },
+                    { k: "reset_tokens", v: systemInfo?.counts.passwordResetTokens ?? 0, sub: `${systemInfo?.counts.expiredResetTokens ?? 0} expired` },
+                    { k: "audit_logs", v: systemInfo?.counts.auditLogs ?? 0 },
+                    { k: "oauth_accounts", v: systemInfo?.counts.oauthAccounts ?? 0 },
+                  ].map((row) => (
+                    <div key={row.k} className="rounded-lg bg-[var(--bg)] px-3 py-2.5 flex flex-col gap-0.5">
+                      <span className="text-[0.66rem] text-[var(--sub)] font-mono-code">{row.k}</span>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-medium text-[var(--text)] tabular-nums">{row.v}</span>
+                        {row.sub && <span className="text-[0.62rem] text-[var(--sub)] tabular-nums">{row.sub}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cleanup & Cache Actions */}
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="text-xs text-[var(--sub)]">maintenance &amp; cleanup</h2>
+                    <p className="text-[0.7rem] text-[var(--sub)]">
+                      isolate cache ttl: {systemInfo?.caches.ttlSec ?? 60}s · settings:{" "}
+                      {systemInfo?.caches.settingsCached ? "warm" : "cold"} · announcements:{" "}
+                      {systemInfo?.caches.announcementsCached ? "warm" : "cold"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-[var(--sub)]">prune window:</span>
+                    <select
+                      aria-label="Prune age in days"
+                      value={pruneDays}
+                      onChange={(e) => setPruneDays(Number(e.target.value))}
+                      className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                    >
+                      <option value={30}>30 days</option>
+                      <option value={60}>60 days</option>
+                      <option value={90}>90 days</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("purge_expired_sessions")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>purge expired sessions</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.expiredSessions ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("clear_rate_limits")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>clear rate limits</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.rateLimits ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("purge_reset_tokens")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>purge reset tokens</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.expiredResetTokens ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("flush_caches")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>flush isolate caches</span>
+                    <span className="text-[var(--sub)]">now</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("prune_analytics")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>prune analytics (&gt;{pruneDays}d)</span>
+                    <span className="text-[var(--sub)]">run</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runSystemAction("prune_guest_runs")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>prune guest runs (&gt;{pruneDays}d)</span>
+                    <span className="text-[var(--sub)]">run</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 2: RESULTS EXPLORER */}
+          {toolsSubTab === "results" && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="text"
+                  value={expSearch}
+                  onChange={(e) => setExpSearch(e.target.value)}
+                  placeholder="search player..."
+                  className="tc-input text-xs py-1.5 px-3 w-40"
+                />
+                <select
+                  aria-label="Filter results by language"
+                  value={expLang}
+                  onChange={(e) => setExpLang(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">lang: all</option>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter results by mode"
+                  value={expMode}
+                  onChange={(e) => setExpMode(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">mode: all</option>
+                  {["time", "lines", "snippet", "github", "daily", "custom"].map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter results by player type"
+                  value={expPlayer}
+                  onChange={(e) => setExpPlayer(e.target.value as PlayerFilter)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">players: all</option>
+                  <option value="users">users</option>
+                  <option value="guests">guests</option>
+                </select>
+                <select
+                  aria-label="Filter results by status"
+                  value={expFlagged}
+                  onChange={(e) => setExpFlagged(e.target.value as "all" | "flagged" | "clean")}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">status: all</option>
+                  <option value="flagged">flagged</option>
+                  <option value="clean">clean</option>
+                </select>
+                <input
+                  type="number"
+                  min={0}
+                  value={expMinWpm}
+                  onChange={(e) => setExpMinWpm(e.target.value)}
+                  placeholder="min wpm"
+                  className="tc-input text-xs py-1.5 px-2.5 w-24"
+                />
+                <button
+                  type="button"
+                  onClick={() => void loadExplorerResults()}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.72rem] text-[var(--main)] cursor-pointer"
+                >
+                  <RefreshCw size={12} className={explorerLoading ? "animate-spin" : ""} />
+                  <span>apply</span>
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                      <th className="py-2.5 px-4 font-normal">player</th>
+                      <th className="py-2.5 px-3 font-normal">lang</th>
+                      <th className="py-2.5 px-3 font-normal">mode</th>
+                      <th className="py-2.5 px-3 font-normal text-right">wpm</th>
+                      <th className="py-2.5 px-3 font-normal text-right">acc</th>
+                      <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">when</th>
+                      <th className="py-2.5 px-4 font-normal text-right">actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {explorerResults.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-[var(--sub)]">
+                          {explorerLoading ? "loading results..." : "no results match these filters."}
+                        </td>
+                      </tr>
+                    ) : (
+                      explorerResults.map((r) => (
+                        <tr
+                          key={r.id}
+                          className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35"
+                        >
+                          <td className="py-2.5 px-4 whitespace-nowrap">
+                            <span className={r.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
+                              {r.username}
+                            </span>
+                            {r.isFlagged && (
+                              <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] text-[0.62rem]">
+                                flagged
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--text)]">{r.language}</td>
+                          <td className="py-2.5 px-3 text-[var(--sub)]">
+                            {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 text-right tabular-nums ${
+                              r.isFlagged ? "text-[var(--error)]" : "text-[var(--main)]"
+                            }`}
+                          >
+                            {Math.round(r.wpm)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text)]">
+                            {Math.round(r.accuracy)}%
+                          </td>
+                          <td className="hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
+                            {new Date(r.createdAt).toLocaleString([], {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2.5">
+                              {r.hasRecording && (
+                                <button
+                                  type="button"
+                                  onClick={() => setReplayResultId(r.id)}
+                                  className="text-[var(--main)] hover:underline cursor-pointer"
+                                >
+                                  replay
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleFlagResult(r.id, !r.isFlagged)}
+                                className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                              >
+                                {r.isFlagged ? "approve" : "flag"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteExplorerResult(r.id)}
+                                className="text-[var(--error)] hover:underline cursor-pointer"
+                              >
+                                delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 3: ACTIVE SESSIONS */}
+          {toolsSubTab === "sessions" && (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[var(--text)]">
+                  {sessionsList.length} active session{sessionsList.length === 1 ? "" : "s"}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void loadSessions()}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    <RefreshCw size={12} className={sessionsLoading ? "animate-spin" : ""} />
+                    <span>refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRevokeNonAdminSessions()}
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] text-[0.7rem] cursor-pointer hover:opacity-85"
+                  >
+                    revoke all non-admin sessions
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                      <th className="py-2.5 px-4 font-normal">user</th>
+                      <th className="py-2.5 px-3 font-normal">role</th>
+                      <th className="hidden md:table-cell py-2.5 px-3 font-normal">user agent</th>
+                      <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">started</th>
+                      <th className="py-2.5 px-3 font-normal text-right">expires</th>
+                      <th className="py-2.5 px-4 font-normal text-right">action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sessionsList.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-[var(--sub)]">
+                          {sessionsLoading ? "loading sessions..." : "no active sessions."}
+                        </td>
+                      </tr>
+                    ) : (
+                      sessionsList.map((s) => (
+                        <tr key={s.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                          <td className="py-2.5 px-4 whitespace-nowrap text-[var(--text)]">
+                            {s.username}
+                            {s.isCurrent && (
+                              <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] text-[0.62rem]">
+                                current
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--sub)]">{s.role}</td>
+                          <td className="hidden md:table-cell py-2.5 px-3 text-[0.68rem] text-[var(--sub)] max-w-[260px] truncate">
+                            {s.userAgent}
+                          </td>
+                          <td className="hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
+                            {new Date(s.createdAt).toLocaleString([], {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
+                            {new Date(s.expiresAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => void handleRevokeSession(s.id)}
+                              className="text-[var(--error)] hover:underline cursor-pointer"
+                            >
+                              revoke
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SUB-TAB 4: BACKUPS & EXPORT */}
+          {toolsSubTab === "backups" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {[
+                {
+                  scope: "config",
+                  title: "site config",
+                  desc: "Settings, GitHub sources, and all announcements.",
+                },
+                {
+                  scope: "users",
+                  title: "users (sanitized)",
+                  desc: "All accounts with roles, tags, bios, and achievements (password hashes excluded).",
+                },
+                {
+                  scope: "results",
+                  title: "test results",
+                  desc: "Latest 2,000 test results with WPM, accuracy, modes, and flag status.",
+                },
+                {
+                  scope: "audit",
+                  title: "audit logs",
+                  desc: "Latest 1,000 admin actions for review and record keeping.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.scope}
+                  className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-sm font-medium text-[var(--text)]">{item.title}</h3>
+                    <p className="text-xs text-[var(--sub)] leading-relaxed">{item.desc}</p>
+                  </div>
+                  <div>
+                    <a
+                      href={`/api/admin/export?scope=${item.scope}`}
+                      download
+                      className="tc-btn-subtle bg-[var(--bg)] inline-flex items-center gap-2 text-xs py-2 px-3.5"
+                    >
+                      <Download size={13} />
+                      <span>download json</span>
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

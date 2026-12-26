@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, rowToAnnouncement } from "@/lib/db";
+import { getDb, invalidateAnnouncementsCache, rowToAnnouncement } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import type { AnnouncementPlacement, AnnouncementVariant } from "@/lib/types";
@@ -73,6 +73,7 @@ export async function POST(req: Request) {
     [id, title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, auth.user.id, now, now]
   );
 
+  invalidateAnnouncementsCache();
   await logAdminAction(auth.user.id, "announcement.create", "announcement", id, { title, placement, variant });
   const row = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   return NextResponse.json({ announcement: rowToAnnouncement(row!) }, { status: 201 });
@@ -129,6 +130,7 @@ export async function PATCH(req: Request) {
     [title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, now, id]
   );
 
+  invalidateAnnouncementsCache();
   await logAdminAction(auth.user.id, "announcement.update", "announcement", id, { title, isActive: Boolean(isActive) });
   const row = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   return NextResponse.json({ announcement: rowToAnnouncement(row!) });
@@ -146,6 +148,7 @@ export async function DELETE(req: Request) {
   const res = await db.run("DELETE FROM announcements WHERE id = ?", [id]);
   if (res.changes === 0) return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
 
+  invalidateAnnouncementsCache();
   await logAdminAction(auth.user.id, "announcement.delete", "announcement", id, {});
   return NextResponse.json({ ok: true });
 }

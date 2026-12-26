@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings } from "@/lib/db";
+import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings, invalidateSiteSettingsCache } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
 import type { SiteSettingsDTO } from "@/lib/types";
@@ -64,6 +64,8 @@ export async function PATCH(req: Request) {
      ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
     [JSON.stringify(next), now, auth.user.id]
   );
+
+  invalidateSiteSettingsCache();
 
   await logAdminAction(auth.user.id, "settings.update", "site_settings", "config", {
     maintenanceMode: next.maintenanceMode,

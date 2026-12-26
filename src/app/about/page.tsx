@@ -62,40 +62,70 @@ const SUPPORTERS = [
   "My girlfriend",
 ];
 
+const ABOUT_STATS_TTL_MS = 30_000;
+const globalForAbout = globalThis as typeof globalThis & {
+  __typercodesAboutStatsCache?: {
+    totalTests: number;
+    totalSec: number;
+    totalUsers: number;
+    buckets: WpmBucket[];
+    expiresAt: number;
+  };
+};
+
 export default async function AboutPage() {
   let totalTests = 0;
   let totalSec = 0;
   let totalUsers = 0;
-  const bucketCounts = new Map<number, number>();
+  let buckets: WpmBucket[] = [];
 
-  try {
-    const db = await getDb();
-    const [totalsRow, usersRow, distRows] = await Promise.all([
-      db.first<{ cnt: number; total_sec: number }>(
-        "SELECT COUNT(*) AS cnt, COALESCE(SUM(duration_sec), 0) AS total_sec FROM test_results WHERE is_flagged = 0"
-      ),
-      db.first<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM users"),
-      db.all<{ bucket: number; cnt: number }>(
-        "SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE is_flagged = 0 GROUP BY bucket"
-      ),
-    ]);
+  const cached = globalForAbout.__typercodesAboutStatsCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    totalTests = cached.totalTests;
+    totalSec = cached.totalSec;
+    totalUsers = cached.totalUsers;
+    buckets = cached.buckets;
+  } else {
+    const bucketCounts = new Map<number, number>();
+    try {
+      const db = await getDb();
+      const [totalsRow, usersRow, distRows] = await Promise.all([
+        db.first<{ cnt: number; total_sec: number }>(
+          "SELECT COUNT(*) AS cnt, COALESCE(SUM(duration_sec), 0) AS total_sec FROM test_results WHERE is_flagged = 0"
+        ),
+        db.first<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM users"),
+        db.all<{ bucket: number; cnt: number }>(
+          "SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE is_flagged = 0 GROUP BY bucket"
+        ),
+      ]);
 
-    totalTests = Number(totalsRow?.cnt ?? 0);
-    totalSec = Number(totalsRow?.total_sec ?? 0);
-    totalUsers = Number(usersRow?.cnt ?? 0);
+      totalTests = Number(totalsRow?.cnt ?? 0);
+      totalSec = Number(totalsRow?.total_sec ?? 0);
+      totalUsers = Number(usersRow?.cnt ?? 0);
 
-    for (const r of distRows) {
-      const b = Math.max(0, Math.min(20, Number(r.bucket ?? 0)));
-      bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + Number(r.cnt ?? 0));
+      for (const r of distRows) {
+        const b = Math.max(0, Math.min(20, Number(r.bucket ?? 0)));
+        bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + Number(r.cnt ?? 0));
+      }
+
+      buckets = Array.from({ length: 21 }, (_, idx) => {
+        const label = idx === 20 ? "200+" : `${idx * 10} - ${idx * 10 + 9}`;
+        return { label, count: bucketCounts.get(idx) ?? 0 };
+      });
+      globalForAbout.__typercodesAboutStatsCache = {
+        totalTests,
+        totalSec,
+        totalUsers,
+        buckets,
+        expiresAt: Date.now() + ABOUT_STATS_TTL_MS,
+      };
+    } catch {
+      buckets = Array.from({ length: 21 }, (_, idx) => {
+        const label = idx === 20 ? "200+" : `${idx * 10} - ${idx * 10 + 9}`;
+        return { label, count: 0 };
+      });
     }
-  } catch {
-    // Gracefully show zeros if DB is unreachable
   }
-
-  const buckets: WpmBucket[] = Array.from({ length: 21 }, (_, idx) => {
-    const label = idx === 20 ? "200+" : `${idx * 10} - ${idx * 10 + 9}`;
-    return { label, count: bucketCounts.get(idx) ?? 0 };
-  });
 
   const testsFmt = formatBigCount(totalTests);
   const timeFmt = formatTypingTime(totalSec);

@@ -163,7 +163,9 @@ CREATE TABLE IF NOT EXISTS test_recordings (
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
+CREATE INDEX IF NOT EXISTS idx_results_created ON test_results(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active, placement, priority DESC);
 CREATE INDEX IF NOT EXISTS idx_github_sources_lang ON github_sources(language, is_active);
 CREATE INDEX IF NOT EXISTS idx_snippet_cache_lang ON snippet_cache(language, fetched_at DESC);
