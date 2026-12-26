@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { getDb, parseTroll } from "@/lib/db";
 import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import {
@@ -15,6 +15,7 @@ import {
   validateBio,
   validateUsername,
 } from "@/lib/moderation/contentFilter";
+import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 const VALID_ACH_IDS = new Set(ALL_ACHIEVEMENT_DEFS.map((a) => a.id));
 
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
 
   const rows = await db.all<Record<string, unknown>>(
     `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.custom_tag,
-            u.bio, u.avatar_url, u.github_handle, u.level_override,
+            u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
             u.created_at, u.last_login_at,
             COUNT(DISTINCT r.id) as test_count,
@@ -81,6 +82,7 @@ export async function GET(req: Request) {
       testCount: Number(u.test_count ?? 0),
       bestWpm: Number(u.best_wpm ?? 0),
       activeSessions: Number(u.active_sessions ?? 0),
+      hasTroll: Boolean(parseTroll(typeof u.troll_json === "string" ? u.troll_json : null)),
       createdAt: String(u.created_at),
       lastLoginAt: u.last_login_at ? String(u.last_login_at) : null,
     })),
@@ -91,12 +93,70 @@ export async function GET(req: Request) {
   }
 }
 
+export async function POST(req: Request) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
+  let body: {
+    username?: string;
+    email?: string;
+    password?: string;
+    role?: "user" | "admin";
+    customTag?: string;
+  };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const role: "user" | "admin" = body.role === "admin" ? "admin" : "user";
+  const customTag = typeof body.customTag === "string" ? body.customTag.trim().slice(0, 24) : "";
+
+  const nameCheck = validateUsername(username);
+  if (!nameCheck.ok) {
+    return NextResponse.json({ error: nameCheck.error }, { status: 400 });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
+    return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+  if (password.length < 8 || password.length > 128) {
+    return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
+  }
+
+  const db = await getDb();
+  const existing = await db.first<{ id: string }>(
+    "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1",
+    [username, email]
+  );
+  if (existing) {
+    return NextResponse.json({ error: "Username or email already exists." }, { status: 409 });
+  }
+
+  const id = newId();
+  const now = new Date().toISOString();
+  const passwordHash = await hashPassword(password);
+  await db.run(
+    `INSERT INTO users (id, username, email, password_hash, role, custom_tag, preferences_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, username, email, passwordHash, role, customTag, JSON.stringify(DEFAULT_PREFERENCES), now]
+  );
+
+  await logAdminAction(auth.user.id, "user.create", "user", id, { username, role, customTag });
+  return NextResponse.json({ ok: true, id, username, email, role }, { status: 201 });
+}
+
 export async function PATCH(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   let body: {
     id?: string;
+    ids?: string[];
+    bulkAction?: "ban" | "unban" | "kick_sessions" | "clear_trolls";
     role?: "user" | "admin";
     isBanned?: boolean;
     banReason?: string;
@@ -123,10 +183,42 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  const db = await getDb();
+
+  // Bulk moderation actions across multiple users
+  if (body.bulkAction && Array.isArray(body.ids) && body.ids.length > 0) {
+    const safeIds = body.ids.filter((x) => typeof x === "string" && x.length > 0).slice(0, 100);
+    let affected = 0;
+    for (const uid of safeIds) {
+      const row = await db.first<{ id: string; username: string; role: string }>(
+        "SELECT id, username, role FROM users WHERE id = ?",
+        [uid]
+      );
+      if (!row) continue;
+      if (body.bulkAction === "ban") {
+        if (row.id === auth.user.id || isCreatorUsername(row.username) || row.role === "admin") continue;
+        await db.run("UPDATE users SET is_banned = 1, ban_reason = 'bulk ban by admin' WHERE id = ?", [uid]);
+        await db.run("DELETE FROM sessions WHERE user_id = ?", [uid]);
+        affected++;
+      } else if (body.bulkAction === "unban") {
+        await db.run("UPDATE users SET is_banned = 0, ban_reason = '' WHERE id = ?", [uid]);
+        affected++;
+      } else if (body.bulkAction === "kick_sessions") {
+        if (row.id === auth.user.id) continue;
+        await db.run("DELETE FROM sessions WHERE user_id = ?", [uid]);
+        affected++;
+      } else if (body.bulkAction === "clear_trolls") {
+        await db.run("UPDATE users SET troll_json = '{}' WHERE id = ?", [uid]);
+        affected++;
+      }
+    }
+    await logAdminAction(auth.user.id, `user.bulk_${body.bulkAction}`, "user", null, { affected });
+    return NextResponse.json({ ok: true, affected });
+  }
+
   const targetId = body.id ?? "";
   if (!targetId) return NextResponse.json({ error: "User id required" }, { status: 400 });
 
-  const db = await getDb();
   const target = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [targetId]);
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
 

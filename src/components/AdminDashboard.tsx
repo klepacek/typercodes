@@ -14,12 +14,12 @@ import {
   GitBranch,
   LogOut,
   Megaphone,
-  Play,
   Plus,
   RefreshCw,
   Search,
   Settings,
   Shield,
+  Smile,
   Tag,
   Trash2,
   User,
@@ -29,7 +29,6 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { AvatarCropperModal } from "./AvatarCropperModal";
-import { RunReplayModal } from "./RunReplayModal";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
@@ -49,19 +48,21 @@ import type {
   GithubSourceDTO,
   LanguageId,
   SiteSettingsDTO,
+  TrollConfig,
 } from "@/lib/types";
 
 type TabId =
   | "overview"
-  | "recordings"
-  | "tools"
+  | "users"
+  | "sessions"
+  | "troll"
   | "announcements"
   | "sources"
+  | "results"
+  | "moderation"
   | "settings"
-  | "users"
-  | "moderation";
-
-type ToolsSubTab = "system" | "results" | "sessions" | "backups";
+  | "system"
+  | "backups";
 
 interface SystemInfoData {
   version: string;
@@ -81,8 +82,7 @@ interface SystemInfoData {
     testResults: number;
     guestResults: number;
     flaggedResults: number;
-    testRecordings: number;
-    recordingBytes: number;
+    emailVerificationCodes: number;
     analyticsEvents: number;
     announcements: number;
     activeAnnouncements: number;
@@ -123,35 +123,13 @@ interface AdminResultRow {
   durationSec: number;
   isFlagged: boolean;
   flagReason: string | null;
-  hasRecording: boolean;
   createdAt: string;
 }
 
-interface AdminRecordingRow {
-  resultId: string;
-  username: string;
-  isGuest: boolean;
-  language: string;
-  mode: string;
-  subMode: string;
-  source: string;
-  wpm: number;
-  rawWpm: number;
-  accuracy: number;
-  durationSec: number;
-  isFlagged: boolean;
-  flagReason: string | null;
-  keystrokeCount: number;
-  byteSize: number;
-  createdAt: string;
-}
-
-interface RecordingsStorageInfo {
-  count: number;
-  maxCount: number;
-  retentionDays: number;
-  totalBytes: number;
-  maxRowBytes: number;
+interface TrollOverviewData {
+  globalTroll: TrollConfig | null;
+  activeUserTrolls: Array<{ id: string; username: string; troll: TrollConfig }>;
+  users: Array<{ id: string; username: string; role: string }>;
 }
 
 type AnalyticsRange = "24h" | "7d" | "14d" | "30d" | "all";
@@ -230,7 +208,6 @@ interface OverviewData {
     accuracy: number;
     durationSec: number;
     isFlagged: boolean;
-    hasRecording?: boolean;
     createdAt: string;
   }>;
   flaggedResults: Array<{
@@ -244,7 +221,6 @@ interface OverviewData {
     accuracy: number;
     durationSec: number;
     flagReason: string;
-    hasRecording?: boolean;
     createdAt: string;
   }>;
   auditLogs: Array<{
@@ -273,6 +249,7 @@ interface AdminUserRow {
   grantedAchievements?: string[];
   revokedAchievements?: string[];
   activeSessions?: number;
+  hasTroll?: boolean;
   testCount: number;
   bestWpm: number;
   createdAt: string;
@@ -321,20 +298,33 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
 
-  // Recordings state
-  const [recordings, setRecordings] = useState<AdminRecordingRow[]>([]);
-  const [recordingLangs, setRecordingLangs] = useState<string[]>([]);
-  const [recordingStorage, setRecordingStorage] = useState<RecordingsStorageInfo | null>(null);
-  const [recSearch, setRecSearch] = useState("");
-  const [recLang, setRecLang] = useState("all");
-  const [recPlayer, setRecPlayer] = useState<PlayerFilter>("all");
-  const [recFlaggedOnly, setRecFlaggedOnly] = useState(false);
-  const [recExcludeAdmin, setRecExcludeAdmin] = useState(true);
-  const [recLoading, setRecLoading] = useState(false);
-  const [replayResultId, setReplayResultId] = useState<string | null>(null);
+  // Trolling & Fun state
+  const [trollData, setTrollData] = useState<TrollOverviewData | null>(null);
+  const [trollTarget, setTrollTarget] = useState<string>("global");
+  const [trollDuration, setTrollDuration] = useState<string>("15");
+  const [trollDraft, setTrollDraft] = useState<TrollConfig>({
+    forceFunbox: "",
+    forceTheme: "",
+    upsideDown: false,
+    comicFont: false,
+    tinyText: false,
+    giantText: false,
+    runawayRestart: false,
+    swapKeys: false,
+    bannerText: "",
+    popupMessage: "",
+  });
 
-  // Tools & System state
-  const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>("system");
+  // Users create & bulk selection state
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPw, setNewUserPw] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"user" | "admin">("user");
+  const [newUserTag, setNewUserTag] = useState("");
+
+  // System, Sessions & Results Explorer state
   const [systemInfo, setSystemInfo] = useState<SystemInfoData | null>(null);
   const [systemLoading, setSystemLoading] = useState(false);
   const [pruneDays, setPruneDays] = useState(60);
@@ -455,45 +445,89 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadRecordings = useCallback(async () => {
-    setRecLoading(true);
-    try {
-      const qs = new URLSearchParams({
-        q: recSearch.trim(),
-        language: recLang,
-        playerType: recPlayer,
-        flaggedOnly: recFlaggedOnly ? "1" : "0",
-        excludeAdmin: recExcludeAdmin ? "1" : "0",
-      });
-      const res = await fetch(`/api/admin/recordings?${qs.toString()}`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await safeJson<{
-          recordings?: AdminRecordingRow[];
-          languages?: string[];
-          storage?: RecordingsStorageInfo;
-        }>(res, {});
-        setRecordings(data.recordings ?? []);
-        setRecordingLangs(data.languages ?? []);
-        if (data.storage) setRecordingStorage(data.storage);
-      }
-    } finally {
-      setRecLoading(false);
+  const loadTroll = useCallback(async () => {
+    const res = await fetch("/api/admin/troll", { cache: "no-store" });
+    if (res.ok) {
+      const data = await safeJson<TrollOverviewData | null>(res, null);
+      if (data) setTrollData(data);
     }
-  }, [recExcludeAdmin, recFlaggedOnly, recLang, recPlayer, recSearch]);
+  }, []);
 
-  const handlePruneRecordings = async () => {
-    const res = await fetch("/api/admin/recordings?action=prune", {
+  const handleApplyTroll = async (overrideTroll?: TrollConfig) => {
+    const payload = overrideTroll ?? trollDraft;
+    const durationMinutes = trollDuration === "forever" ? null : Number(trollDuration);
+    const res = await fetch("/api/admin/troll", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ target: trollTarget, troll: payload, durationMinutes }),
     });
-    if (res.ok) {
-      const data = await safeJson<{ deleted?: number }>(res, {});
-      notify("ok", `Pruned ${data.deleted ?? 0} old recordings.`);
-      await Promise.all([loadRecordings(), loadOverview()]);
-    } else {
-      notify("err", "Failed to prune recordings.");
+    const data = await safeJson<{ ok?: boolean; error?: string }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Could not apply troll.");
+      return;
     }
+    notify("ok", trollTarget === "global" ? "Global troll active." : "Troll applied to user.");
+    await Promise.all([loadTroll(), loadUsers(userSearch, userFilter), refreshAuth()]);
+  };
+
+  const handleClearTroll = async (params: { scope?: "global" | "all"; userId?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.scope) qs.set("scope", params.scope);
+    if (params.userId) qs.set("userId", params.userId);
+    const res = await fetch(`/api/admin/troll?${qs.toString()}`, { method: "DELETE" });
+    if (res.ok) {
+      notify("ok", params.scope === "all" ? "All trolls cleared." : "Troll cleared.");
+      await Promise.all([loadTroll(), loadUsers(userSearch, userFilter), refreshAuth()]);
+    } else {
+      notify("err", "Failed to clear troll.");
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: newUserName,
+        email: newUserEmail,
+        password: newUserPw,
+        role: newUserRole,
+        customTag: newUserTag,
+      }),
+    });
+    const data = await safeJson<{ ok?: boolean; error?: string }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Could not create user.");
+      return;
+    }
+    setNewUserName("");
+    setNewUserEmail("");
+    setNewUserPw("");
+    setNewUserRole("user");
+    setNewUserTag("");
+    setCreateUserOpen(false);
+    notify("ok", "User created.");
+    await Promise.all([loadUsers(userSearch, userFilter), loadOverview(), loadTroll()]);
+  };
+
+  const handleBulkUserAction = async (
+    bulkAction: "ban" | "unban" | "kick_sessions" | "clear_trolls"
+  ) => {
+    if (selectedUserIds.length === 0) return;
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: selectedUserIds, bulkAction }),
+    });
+    const data = await safeJson<{ ok?: boolean; affected?: number; error?: string }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Bulk action failed.");
+      return;
+    }
+    notify("ok", `Updated ${data.affected ?? 0} user(s).`);
+    setSelectedUserIds([]);
+    await Promise.all([loadUsers(userSearch, userFilter), loadTroll(), loadOverview()]);
   };
 
   useEffect(() => {
@@ -501,17 +535,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     void loadSources();
     void loadSettings();
     void loadUsers();
-  }, [loadAnnouncements, loadSources, loadSettings, loadUsers]);
+    void loadTroll();
+  }, [loadAnnouncements, loadSources, loadSettings, loadUsers, loadTroll]);
 
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
-
-  useEffect(() => {
-    if (tab === "recordings") {
-      void loadRecordings();
-    }
-  }, [loadRecordings, tab]);
 
   const loadSystemInfo = useCallback(async () => {
     setSystemLoading(true);
@@ -531,6 +560,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       | "purge_expired_sessions"
       | "clear_rate_limits"
       | "purge_reset_tokens"
+      | "purge_verification_codes"
       | "prune_analytics"
       | "prune_guest_runs"
       | "flush_caches"
@@ -632,11 +662,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   };
 
   useEffect(() => {
-    if (tab !== "tools") return;
-    if (toolsSubTab === "system") void loadSystemInfo();
-    else if (toolsSubTab === "results") void loadExplorerResults();
-    else if (toolsSubTab === "sessions") void loadSessions();
-  }, [loadExplorerResults, loadSessions, loadSystemInfo, tab, toolsSubTab]);
+    if (tab === "system") void loadSystemInfo();
+    else if (tab === "results") void loadExplorerResults();
+    else if (tab === "sessions") void loadSessions();
+    else if (tab === "troll") void loadTroll();
+  }, [loadExplorerResults, loadSessions, loadSystemInfo, loadTroll, tab]);
 
   const resetAnnForm = () => {
     setEditingAnnId(null);
@@ -888,21 +918,64 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     URL.revokeObjectURL(url);
   };
 
-  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
-    { id: "overview", label: "overview", icon: <Activity size={14} /> },
-    { id: "recordings", label: "recordings", icon: <Play size={14} /> },
-    { id: "tools", label: "tools & system", icon: <Wrench size={14} /> },
-    { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
-    { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
-    { id: "settings", label: "site settings", icon: <Settings size={14} /> },
-    { id: "users", label: "users", icon: <Users size={14} /> },
-    { id: "moderation", label: "moderation & logs", icon: <Shield size={14} /> },
+  const activeTrollCount =
+    (trollData?.globalTroll ? 1 : 0) + (trollData?.activeUserTrolls.length ?? 0);
+
+  const navGroups: Array<{
+    title: string;
+    items: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number; warn?: boolean }>;
+  }> = [
+    {
+      title: "analytics",
+      items: [{ id: "overview", label: "overview", icon: <Activity size={14} /> }],
+    },
+    {
+      title: "people",
+      items: [
+        { id: "users", label: "users", icon: <Users size={14} /> },
+        { id: "sessions", label: "sessions", icon: <LogOut size={14} /> },
+        {
+          id: "troll",
+          label: "trolling & fun",
+          icon: <Smile size={14} />,
+          badge: activeTrollCount || undefined,
+        },
+      ],
+    },
+    {
+      title: "content",
+      items: [
+        { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
+        { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
+        { id: "results", label: "results", icon: <Search size={14} /> },
+      ],
+    },
+    {
+      title: "moderation",
+      items: [
+        {
+          id: "moderation",
+          label: "flagged & logs",
+          icon: <Shield size={14} />,
+          badge: overview?.metrics.flaggedCount || undefined,
+          warn: true,
+        },
+      ],
+    },
+    {
+      title: "system",
+      items: [
+        { id: "settings", label: "site settings", icon: <Settings size={14} /> },
+        { id: "system", label: "system & cleanup", icon: <Wrench size={14} /> },
+        { id: "backups", label: "backups", icon: <Download size={14} /> },
+      ],
+    },
   ];
 
   const previewColors = previewBannerColors(annVariant);
 
   return (
-    <div className="w-full max-w-[1080px] mx-auto py-8 flex flex-col gap-6">
+    <div className="w-full max-w-[1220px] mx-auto py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <Shield size={20} className="text-[var(--main)]" />
@@ -929,29 +1002,89 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-[var(--bg-alt)] p-1.5 rounded-lg">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
-              tab === t.id
-                ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-                : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
-          >
-            {t.icon}
-            <span>{t.label}</span>
-            {t.id === "moderation" && overview && overview.metrics.flaggedCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 rounded bg-[var(--error)]/20 text-[var(--error)] text-[0.65rem]">
-                {overview.metrics.flaggedCount}
-              </span>
+      {/* 2-column organized admin workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-[216px_1fr] gap-6 items-start">
+        <aside className="rounded-xl bg-[var(--bg-alt)] p-3 flex flex-col gap-4 lg:sticky lg:top-6">
+          <div className="flex flex-row lg:flex-col gap-2 lg:gap-4 overflow-x-auto tc-no-scrollbar pb-1 lg:pb-0">
+            {navGroups.map((group) => (
+              <div key={group.title} className="flex flex-row lg:flex-col gap-1 shrink-0">
+                <div className="hidden lg:block px-2.5 pb-0.5 text-[0.64rem] uppercase tracking-wider text-[var(--sub)]/80">
+                  {group.title}
+                </div>
+                {group.items.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                      tab === t.id
+                        ? "bg-[var(--bg)] text-[var(--main)] font-medium"
+                        : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {t.icon}
+                      <span>{t.label}</span>
+                    </span>
+                    {t.badge && t.badge > 0 ? (
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[0.62rem] tabular-nums ${
+                          t.warn
+                            ? "bg-[var(--error)]/20 text-[var(--error)]"
+                            : "bg-[var(--main)]/20 text-[var(--main)]"
+                        }`}
+                      >
+                        {t.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+
+          {/* Quick switches */}
+          <div className="hidden lg:flex flex-col gap-1.5 pt-3 border-t border-[var(--bg)] text-[0.72rem]">
+            <div className="px-2.5 text-[0.64rem] uppercase tracking-wider text-[var(--sub)]/80">
+              quick controls
+            </div>
+            {settings && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSettings({ maintenanceMode: !settings.maintenanceMode })}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--bg)]/60 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+                >
+                  <span>maintenance</span>
+                  <span className={settings.maintenanceMode ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                    {settings.maintenanceMode ? "on" : "off"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSettings({ registrationOpen: !settings.registrationOpen })}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--bg)]/60 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+                >
+                  <span>signups</span>
+                  <span className={settings.registrationOpen ? "text-[var(--main)]" : "text-[var(--error)]"}>
+                    {settings.registrationOpen ? "open" : "closed"}
+                  </span>
+                </button>
+              </>
             )}
-          </button>
-        ))}
-      </div>
+            {activeTrollCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleClearTroll({ scope: "all" })}
+                className="flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] hover:opacity-85 cursor-pointer"
+              >
+                clear all trolls ({activeTrollCount})
+              </button>
+            )}
+          </div>
+        </aside>
+
+        <div className="min-w-0 flex flex-col gap-5">
 
       {/* OVERVIEW TAB */}
       {tab === "overview" && overview && (() => {
@@ -1625,25 +1758,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               {Math.round(r.accuracy)}%
                             </td>
                             <td className="py-2 text-right text-[0.66rem] text-[var(--sub)] whitespace-nowrap">
-                              <span className="inline-flex items-center justify-end gap-2">
-                                {r.hasRecording && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setReplayResultId(r.id)}
-                                    title="Watch run replay"
-                                    aria-label="Watch run replay"
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] hover:opacity-85 cursor-pointer"
-                                  >
-                                    <Play size={10} />
-                                  </button>
-                                )}
-                                <span>
-                                  {new Date(r.createdAt).toLocaleTimeString([], {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
-                                </span>
-                              </span>
+                              {new Date(r.createdAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
                             </td>
                           </tr>
                         ))}
@@ -1684,218 +1802,269 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         );
       })()}
 
-      {/* RECORDINGS TAB */}
-      {tab === "recordings" && (
+      {/* TROLLING & FUN TAB */}
+      {tab === "troll" && (
         <div className="flex flex-col gap-4">
-          {/* Storage budget bar */}
-          <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-col gap-1">
-              <span className="text-[var(--text)] font-medium">run replay storage</span>
-              <span className="text-[0.7rem] text-[var(--sub)] tabular-nums">
-                {recordingStorage ? (
-                  <>
-                    {recordingStorage.count} / {recordingStorage.maxCount} runs stored ·{" "}
-                    {(recordingStorage.totalBytes / 1024).toFixed(1)} KB total · auto-prunes &gt;{" "}
-                    {recordingStorage.retentionDays}d · max{" "}
-                    {Math.round(recordingStorage.maxRowBytes / 1024)} KB/run
-                  </>
-                ) : (
-                  "loading storage usage..."
-                )}
-              </span>
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-medium text-[var(--text)]">trolling &amp; pranks</h2>
+                <p className="text-xs text-[var(--sub)]">
+                  apply temporary visual/typing pranks to everyone (non-admins) or one user.
+                </p>
+              </div>
+              {activeTrollCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearTroll({ scope: "all" })}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] text-xs cursor-pointer hover:opacity-85"
+                >
+                  clear all ({activeTrollCount})
+                </button>
+              )}
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">target</label>
+                <select
+                  aria-label="Troll target"
+                  value={trollTarget}
+                  onChange={(e) => setTrollTarget(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="global">everyone (non-admins)</option>
+                  {(trollData?.users ?? []).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.username} ({u.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">duration</label>
+                <select
+                  aria-label="Troll duration"
+                  value={trollDuration}
+                  onChange={(e) => setTrollDuration(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="5">5 minutes</option>
+                  <option value="15">15 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="1440">24 hours</option>
+                  <option value="forever">until cleared</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 1-Click presets */}
+            <div className="flex flex-col gap-2">
+              <div className="text-[0.68rem] text-[var(--sub)]">1-click presets</div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {(
+                  [
+                    { label: "flashbang", cfg: { forceTheme: "paper-light", giantText: true, popupMessage: "my eyes!!" } },
+                    { label: "australia (180°)", cfg: { upsideDown: true } },
+                    { label: "drunk coder", cfg: { forceFunbox: "nausea", comicFont: true } },
+                    { label: "earthquake + runaway", cfg: { forceFunbox: "earthquake", runawayRestart: true } },
+                    { label: "mirror + key swap", cfg: { forceFunbox: "mirror", swapKeys: true } },
+                    { label: "tiny text", cfg: { tinyText: true, comicFont: true } },
+                  ] as Array<{ label: string; cfg: TrollConfig }>
+                ).map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => void handleApplyTroll(preset.cfg)}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-[var(--text)] hover:text-[var(--main)] border border-[var(--sub-alt)]/50 cursor-pointer transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Custom builder */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-[var(--bg)]">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">force funbox</label>
+                <select
+                  aria-label="Force funbox"
+                  value={trollDraft.forceFunbox || ""}
+                  onChange={(e) =>
+                    setTrollDraft((prev) => ({
+                      ...prev,
+                      forceFunbox: e.target.value as TrollConfig["forceFunbox"],
+                    }))
+                  }
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="">none</option>
+                  {["nausea", "earthquake", "mirror", "crt", "all_caps", "nospace"].map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">force theme</label>
+                <select
+                  aria-label="Force theme"
+                  value={trollDraft.forceTheme || ""}
+                  onChange={(e) => setTrollDraft((prev) => ({ ...prev, forceTheme: e.target.value }))}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="">none</option>
+                  {THEMES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              {(
+                [
+                  { key: "upsideDown", label: "upside down (180°)" },
+                  { key: "comicFont", label: "comic sans font" },
+                  { key: "tinyText", label: "tiny text (12px)" },
+                  { key: "giantText", label: "giant text (52px)" },
+                  { key: "runawayRestart", label: "runaway restart btn" },
+                  { key: "swapKeys", label: "swap a/e keys (20%)" },
+                ] as Array<{ key: keyof TrollConfig; label: string }>
+              ).map((opt) => {
+                const active = Boolean(trollDraft[opt.key]);
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() =>
+                      setTrollDraft((prev) => ({
+                        ...prev,
+                        [opt.key]: !active,
+                        ...(opt.key === "tinyText" && !active ? { giantText: false } : {}),
+                        ...(opt.key === "giantText" && !active ? { tinyText: false } : {}),
+                      }))
+                    }
+                    className={`px-3 py-2 rounded-lg text-left cursor-pointer border transition-colors ${
+                      active
+                        ? "bg-[var(--main)]/15 border-[var(--main)]/50 text-[var(--main)]"
+                        : "bg-[var(--bg)] border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">custom top banner (optional)</label>
+                <input
+                  type="text"
+                  maxLength={140}
+                  value={trollDraft.bannerText || ""}
+                  onChange={(e) => setTrollDraft((prev) => ({ ...prev, bannerText: e.target.value }))}
+                  placeholder="e.g. skill issue detected"
+                  className="tc-input text-xs py-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[var(--sub)]">one-time popup message (optional)</label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={trollDraft.popupMessage || ""}
+                  onChange={(e) => setTrollDraft((prev) => ({ ...prev, popupMessage: e.target.value }))}
+                  placeholder="shows once until dismissed"
+                  className="tc-input text-xs py-2"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={handlePruneRecordings}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                onClick={() => void handleApplyTroll()}
+                className="tc-btn-primary text-xs py-2 px-4"
               >
-                prune old
-              </button>
-              <button
-                type="button"
-                onClick={() => void loadRecordings()}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
-              >
-                <RefreshCw size={12} className={recLoading ? "animate-spin" : ""} />
-                <span>refresh</span>
+                apply troll
               </button>
             </div>
           </div>
 
-          {/* Filter bar */}
-          <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center gap-2 text-xs">
-            <input
-              type="text"
-              value={recSearch}
-              onChange={(e) => setRecSearch(e.target.value)}
-              placeholder="search player..."
-              className="tc-input text-xs py-1.5 px-3 w-44"
-            />
-            <select
-              aria-label="Filter recordings by language"
-              value={recLang}
-              onChange={(e) => setRecLang(e.target.value)}
-              className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-            >
-              <option value="all">language: all</option>
-              {recordingLangs.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter recordings by player type"
-              value={recPlayer}
-              onChange={(e) => setRecPlayer(e.target.value as PlayerFilter)}
-              className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-            >
-              <option value="all">players: all</option>
-              <option value="users">signed-in users</option>
-              <option value="guests">guests only</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => setRecFlaggedOnly((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg text-[0.7rem] cursor-pointer transition-colors ${
-                recFlaggedOnly
-                  ? "bg-[var(--error)]/15 text-[var(--error)]"
-                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
-              }`}
-            >
-              flagged only: {recFlaggedOnly ? "on" : "off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setRecExcludeAdmin((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg text-[0.7rem] cursor-pointer transition-colors ${
-                recExcludeAdmin
-                  ? "bg-[var(--main)]/15 text-[var(--main)]"
-                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
-              }`}
-            >
-              hide admin: {recExcludeAdmin ? "on" : "off"}
-            </button>
-          </div>
-
-          {/* Recordings table */}
-          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                  <th className="py-2.5 px-4 font-normal">player</th>
-                  <th className="py-2.5 px-3 font-normal">lang</th>
-                  <th className="py-2.5 px-3 font-normal">mode</th>
-                  <th className="py-2.5 px-3 font-normal text-right">wpm</th>
-                  <th className="py-2.5 px-3 font-normal text-right">acc</th>
-                  <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">keys</th>
-                  <th className="hidden md:table-cell py-2.5 px-3 font-normal text-right">size</th>
-                  <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">when</th>
-                  <th className="py-2.5 px-4 font-normal text-right">replay</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recordings.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-10 text-center text-[var(--sub)]">
-                      {recLoading
-                        ? "loading recordings..."
-                        : "no recorded runs yet. completed non-zen, non-custom tests will appear here automatically."}
-                    </td>
-                  </tr>
-                ) : (
-                  recordings.map((rec) => (
-                    <tr
-                      key={rec.resultId}
-                      className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35"
+          {/* Active trolls list */}
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+            <h3 className="text-xs text-[var(--sub)]">active trolls</h3>
+            {!trollData?.globalTroll && (trollData?.activeUserTrolls.length ?? 0) === 0 ? (
+              <p className="text-xs text-[var(--sub)]">no active trolls right now.</p>
+            ) : (
+              <div className="flex flex-col divide-y divide-[var(--bg)] text-xs">
+                {trollData?.globalTroll && (
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[var(--main)] font-medium">everyone (non-admins)</span>
+                      <span className="ml-2 text-[var(--sub)]">
+                        {Object.keys(trollData.globalTroll)
+                          .filter((k) => k !== "expiresAt" && k !== "popupNonce")
+                          .join(", ")}
+                        {trollData.globalTroll.expiresAt
+                          ? ` · until ${new Date(trollData.globalTroll.expiresAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}`
+                          : " · manual"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleClearTroll({ scope: "global" })}
+                      className="text-[var(--error)] hover:underline cursor-pointer shrink-0"
                     >
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span className={rec.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
-                          {rec.username}
-                        </span>
-                        {rec.isFlagged && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] text-[0.62rem]">
-                            flagged
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-[var(--text)]">{rec.language}</td>
-                      <td className="py-2.5 px-3 text-[var(--sub)]">
-                        {rec.mode} {rec.subMode !== rec.mode ? rec.subMode : ""}
-                      </td>
-                      <td
-                        className={`py-2.5 px-3 text-right tabular-nums ${
-                          rec.isFlagged ? "text-[var(--error)]" : "text-[var(--main)]"
-                        }`}
-                      >
-                        {Math.round(rec.wpm)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text)]">
-                        {Math.round(rec.accuracy)}%
-                      </td>
-                      <td className="hidden sm:table-cell py-2.5 px-3 text-right tabular-nums text-[var(--sub)]">
-                        {rec.keystrokeCount}
-                      </td>
-                      <td className="hidden md:table-cell py-2.5 px-3 text-right tabular-nums text-[var(--sub)]">
-                        {(rec.byteSize / 1024).toFixed(1)} KB
-                      </td>
-                      <td className="hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
-                        {new Date(rec.createdAt).toLocaleString([], {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setReplayResultId(rec.resultId)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--main)] hover:opacity-85 cursor-pointer"
-                        >
-                          <Play size={11} />
-                          <span>replay</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                      clear
+                    </button>
+                  </div>
                 )}
-              </tbody>
-            </table>
+                {(trollData?.activeUserTrolls ?? []).map((item) => (
+                  <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[var(--text)] font-medium">{item.username}</span>
+                      <span className="ml-2 text-[var(--sub)]">
+                        {Object.keys(item.troll)
+                          .filter((k) => k !== "expiresAt" && k !== "popupNonce")
+                          .join(", ")}
+                        {item.troll.expiresAt
+                          ? ` · until ${new Date(item.troll.expiresAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}`
+                          : " · manual"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleClearTroll({ userId: item.id })}
+                      className="text-[var(--error)] hover:underline cursor-pointer shrink-0"
+                    >
+                      clear
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* TOOLS & SYSTEM TAB */}
-      {tab === "tools" && (
+      {/* SYSTEM, RESULTS, SESSIONS & BACKUPS */}
+      {(tab === "system" || tab === "results" || tab === "sessions" || tab === "backups") && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 bg-[var(--bg-alt)] p-1.5 rounded-lg">
-            {(
-              [
-                { id: "system", label: "system & cleanup" },
-                { id: "results", label: "results explorer" },
-                { id: "sessions", label: "active sessions" },
-                { id: "backups", label: "backups & export" },
-              ] as Array<{ id: ToolsSubTab; label: string }>
-            ).map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => setToolsSubTab(sub.id)}
-                className={`px-3 py-1.5 rounded-md text-xs cursor-pointer transition-colors ${
-                  toolsSubTab === sub.id
-                    ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-                    : "text-[var(--sub)] hover:text-[var(--text)]"
-                }`}
-              >
-                {sub.label}
-              </button>
-            ))}
-          </div>
-
           {/* SUB-TAB 1: SYSTEM & CLEANUP */}
-          {toolsSubTab === "system" && (
+          {tab === "system" && (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
@@ -1924,13 +2093,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </div>
                 </div>
                 <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
-                  <div className="text-[0.68rem] text-[var(--sub)]">recordings size</div>
+                  <div className="text-[0.68rem] text-[var(--sub)]">verify codes</div>
                   <div className="text-xl font-medium text-[var(--text)] tabular-nums">
-                    {systemInfo ? `${(systemInfo.counts.recordingBytes / 1024).toFixed(1)} KB` : "—"}
+                    {systemInfo?.counts.emailVerificationCodes ?? "—"}
                   </div>
-                  <div className="text-[0.64rem] text-[var(--sub)]">
-                    {systemInfo?.counts.testRecordings ?? 0} runs stored
-                  </div>
+                  <div className="text-[0.64rem] text-[var(--sub)]">pending signups</div>
                 </div>
               </div>
 
@@ -1952,7 +2119,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     { k: "users", v: systemInfo?.counts.users ?? 0, sub: `${systemInfo?.counts.bannedUsers ?? 0} banned` },
                     { k: "sessions", v: systemInfo?.counts.sessions ?? 0, sub: `${systemInfo?.counts.expiredSessions ?? 0} expired` },
                     { k: "test_results", v: systemInfo?.counts.testResults ?? 0, sub: `${systemInfo?.counts.guestResults ?? 0} guest` },
-                    { k: "test_recordings", v: systemInfo?.counts.testRecordings ?? 0, sub: `${((systemInfo?.counts.recordingBytes ?? 0) / 1024).toFixed(1)} KB` },
+                    { k: "email_verify", v: systemInfo?.counts.emailVerificationCodes ?? 0 },
                     { k: "analytics_events", v: systemInfo?.counts.analyticsEvents ?? 0 },
                     { k: "announcements", v: systemInfo?.counts.announcements ?? 0, sub: `${systemInfo?.counts.activeAnnouncements ?? 0} active` },
                     { k: "github_sources", v: systemInfo?.counts.githubSources ?? 0 },
@@ -2032,6 +2199,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
+                    onClick={() => void runSystemAction("purge_verification_codes")}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>purge expired verify codes</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.emailVerificationCodes ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void runSystemAction("flush_caches")}
                     className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
                   >
@@ -2060,7 +2237,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           )}
 
           {/* SUB-TAB 2: RESULTS EXPLORER */}
-          {toolsSubTab === "results" && (
+          {tab === "results" && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center gap-2 text-xs">
                 <input
@@ -2194,15 +2371,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           </td>
                           <td className="py-2.5 px-4 text-right">
                             <div className="inline-flex items-center gap-2.5">
-                              {r.hasRecording && (
-                                <button
-                                  type="button"
-                                  onClick={() => setReplayResultId(r.id)}
-                                  className="text-[var(--main)] hover:underline cursor-pointer"
-                                >
-                                  replay
-                                </button>
-                              )}
                               <button
                                 type="button"
                                 onClick={() => void handleToggleFlagResult(r.id, !r.isFlagged)}
@@ -2229,7 +2397,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           )}
 
           {/* SUB-TAB 3: ACTIVE SESSIONS */}
-          {toolsSubTab === "sessions" && (
+          {tab === "sessions" && (
             <div className="flex flex-col gap-4">
               <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-[var(--text)]">
@@ -2318,7 +2486,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           )}
 
           {/* SUB-TAB 4: BACKUPS & EXPORT */}
-          {toolsSubTab === "backups" && (
+          {tab === "backups" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {[
                 {
@@ -2856,42 +3024,152 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const header = "username,email,role,banned,ban_reason,custom_tag,tests,best_wpm,created_at";
-                const rows = users.map((u) =>
-                  [
-                    u.username,
-                    u.email,
-                    u.role,
-                    u.isBanned,
-                    `"${(u.banReason ?? "").replace(/"/g, '""')}"`,
-                    `"${(u.customTag ?? "").replace(/"/g, '""')}"`,
-                    u.testCount,
-                    Math.round(u.bestWpm),
-                    u.createdAt,
-                  ].join(",")
-                );
-                const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "typercodes-users.csv";
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-              className="tc-btn-subtle text-xs py-2"
-            >
-              export csv
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateUserOpen((v) => !v)}
+                className="tc-btn-primary text-xs py-2 px-3"
+              >
+                <Plus size={13} />
+                <span>{createUserOpen ? "close" : "create user"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const header = "username,email,role,banned,ban_reason,custom_tag,tests,best_wpm,created_at";
+                  const rows = users.map((u) =>
+                    [
+                      u.username,
+                      u.email,
+                      u.role,
+                      u.isBanned,
+                      `"${(u.banReason ?? "").replace(/"/g, '""')}"`,
+                      `"${(u.customTag ?? "").replace(/"/g, '""')}"`,
+                      u.testCount,
+                      Math.round(u.bestWpm),
+                      u.createdAt,
+                    ].join(",")
+                  );
+                  const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "typercodes-users.csv";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="tc-btn-subtle text-xs py-2"
+              >
+                export csv
+              </button>
+            </div>
           </div>
+
+          {createUserOpen && (
+            <form
+              onSubmit={handleCreateUser}
+              className="rounded-xl bg-[var(--bg-alt)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs items-end"
+            >
+              <input
+                type="text"
+                required
+                placeholder="username"
+                value={newUserName}
+                onChange={(e) => setNewUserName(e.target.value)}
+                className="tc-input text-xs py-2"
+              />
+              <input
+                type="email"
+                required
+                placeholder="email"
+                value={newUserEmail}
+                onChange={(e) => setNewUserEmail(e.target.value)}
+                className="tc-input text-xs py-2"
+              />
+              <input
+                type="password"
+                required
+                minLength={8}
+                placeholder="password (8+)"
+                value={newUserPw}
+                onChange={(e) => setNewUserPw(e.target.value)}
+                className="tc-input text-xs py-2"
+              />
+              <select
+                aria-label="New user role"
+                value={newUserRole}
+                onChange={(e) => setNewUserRole(e.target.value as "user" | "admin")}
+                className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none"
+              >
+                <option value="user">user</option>
+                <option value="admin">admin</option>
+              </select>
+              <input
+                type="text"
+                placeholder="custom tag (opt)"
+                value={newUserTag}
+                onChange={(e) => setNewUserTag(e.target.value)}
+                className="tc-input text-xs py-2"
+              />
+              <button type="submit" className="tc-btn-primary text-xs py-2">
+                create
+              </button>
+            </form>
+          )}
+
+          {selectedUserIds.length > 0 && (
+            <div className="rounded-xl bg-[var(--bg-alt)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text)]">
+                {selectedUserIds.length} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("ban")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--error)] cursor-pointer hover:opacity-85"
+                >
+                  ban
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("unban")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--main)] cursor-pointer hover:opacity-85"
+                >
+                  unban
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("kick_sessions")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--text)] cursor-pointer hover:opacity-85"
+                >
+                  kick sessions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("clear_trolls")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  clear trolls
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                  <th className="py-3 px-4 font-normal">user</th>
+                  <th className="py-3 pl-4 pr-1 font-normal w-8">
+                    <input
+                      type="checkbox"
+                      checked={users.length > 0 && selectedUserIds.length === users.length}
+                      onChange={(e) =>
+                        setSelectedUserIds(e.target.checked ? users.map((u) => u.id) : [])
+                      }
+                      className="accent-[var(--main)]"
+                    />
+                  </th>
+                  <th className="py-3 px-3 font-normal">user</th>
                   <th className="py-3 px-4 font-normal">badges</th>
                   <th className="py-3 px-4 font-normal text-right">tests</th>
                   <th className="py-3 px-4 font-normal text-right">best wpm</th>
@@ -2910,7 +3188,19 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       : "");
                   return (
                     <tr key={u.id} className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35">
-                      <td className="py-2.5 px-4">
+                      <td className="py-2.5 pl-4 pr-1">
+                        <input
+                          type="checkbox"
+                          checked={selectedUserIds.includes(u.id)}
+                          onChange={(e) =>
+                            setSelectedUserIds((prev) =>
+                              e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id)
+                            )
+                          }
+                          className="accent-[var(--main)]"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2.5">
                           <span className="w-7 h-7 rounded-full bg-[var(--bg)] overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
                             {avatarSrc ? (
@@ -2968,13 +3258,27 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         )}
                       </td>
                       <td className="py-2.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openManageUser(u)}
-                          className="tc-mt-btn py-1 px-3 text-[0.72rem] bg-[var(--bg)]"
-                        >
-                          manage
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTrollTarget(u.id);
+                              setTab("troll");
+                            }}
+                            className={`tc-mt-btn py-1 px-2.5 text-[0.7rem] bg-[var(--bg)] ${
+                              u.hasTroll ? "text-[var(--main)]" : ""
+                            }`}
+                          >
+                            {u.hasTroll ? "trolled" : "troll"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openManageUser(u)}
+                            className="tc-mt-btn py-1 px-3 text-[0.72rem] bg-[var(--bg)]"
+                          >
+                            manage
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -3543,16 +3847,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       <td className="py-2.5 px-4 text-[var(--sub)]">{r.flagReason}</td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-3">
-                          {r.hasRecording && (
-                            <button
-                              type="button"
-                              onClick={() => setReplayResultId(r.id)}
-                              className="inline-flex items-center gap-1 text-[var(--text)] hover:text-[var(--main)] cursor-pointer"
-                            >
-                              <Play size={12} />
-                              replay
-                            </button>
-                          )}
                           <button
                             type="button"
                             onClick={() => handleModerateResult(r.id, "approve")}
@@ -3621,14 +3915,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
         </div>
       )}
-      <RunReplayModal
-        resultId={replayResultId}
-        onClose={() => setReplayResultId(null)}
-        onDeleted={async () => {
-          notify("ok", "Recording deleted.");
-          await Promise.all([loadRecordings(), loadOverview()]);
-        }}
-      />
+        </div>
+      </div>
     </div>
   );
 }

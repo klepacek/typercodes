@@ -5,11 +5,6 @@ import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage } from "@/lib/languages";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
-import {
-  MAX_STORED_RECORDINGS,
-  RECORDING_RETENTION_DAYS,
-  sanitizeRecordingInput,
-} from "@/lib/recording";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
@@ -166,45 +161,6 @@ export async function POST(req: Request) {
       now,
     ]
   );
-
-  // Store compact run recording for non-zen, non-custom runs with bounded retention
-  if (mode !== "zen" && mode !== "custom" && body.recording) {
-    try {
-      const rec = sanitizeRecordingInput(body.recording);
-      if (rec) {
-        await db.run(
-          `INSERT OR REPLACE INTO test_recordings
-           (result_id, target_code, events_json, keystroke_count, byte_size, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [id, rec.targetCode, rec.eventsJson, rec.keystrokeCount, rec.byteSize, now]
-        );
-
-        const cutoffIso = new Date(
-          Date.now() - RECORDING_RETENTION_DAYS * 24 * 60 * 60 * 1000
-        ).toISOString();
-        await db.run(
-          `DELETE FROM test_recordings
-           WHERE created_at < ?
-             AND result_id NOT IN (SELECT id FROM test_results WHERE is_flagged = 1)`,
-          [cutoffIso]
-        );
-        await db.run(
-          `DELETE FROM test_recordings
-           WHERE result_id IN (
-             SELECT rec.result_id
-             FROM test_recordings rec
-             LEFT JOIN test_results r ON r.id = rec.result_id
-             WHERE COALESCE(r.is_flagged, 0) = 0
-             ORDER BY rec.created_at DESC
-             LIMIT -1 OFFSET ?
-           )`,
-          [MAX_STORED_RECORDINGS]
-        );
-      }
-    } catch (err) {
-      console.error("[api/results] recording save/prune failed:", err);
-    }
-  }
 
   return NextResponse.json(
     {

@@ -7,6 +7,16 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.5.0] — 2026-12-26
+
+### Added
+- Profile privacy controls (private profile, show/hide stats & PBs, activity & recent runs, achievements, GitHub handle, and leaderboard opt-out) enforced on `/api/profile/[username]`, `/u/[username]` OpenGraph metadata, and `/api/leaderboard`.
+- 2-step 6-digit email verification codes via Resend on account registration (`POST /api/auth/register/send-code` + `email_verification_codes` table with hashed codes, 15m expiry, 5-attempt cap, and 45s cooldown).
+- Reorganized Admin Panel into a 2-column grouped sidebar workspace with quick maintenance/signup toggles, `+ create user`, bulk user actions (`ban`, `unban`, `kick sessions`, `clear trolls`), and a **Trolling & Fun** suite with 1-click presets, custom effects, timers, and emergency `clear all`.
+
+### Removed
+- Removed run playback recordings UI, APIs, and `test_recordings` table to keep storage minimal.
+
 ## [v2.4.0] — 2026-12-26
 
 ### Added

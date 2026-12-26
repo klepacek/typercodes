@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   granted_achievements_json TEXT NOT NULL DEFAULT '[]',
   revoked_achievements_json TEXT NOT NULL DEFAULT '[]',
   preferences_json TEXT NOT NULL DEFAULT '{}',
+  privacy_json TEXT NOT NULL DEFAULT '{}',
+  troll_json TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   last_login_at TEXT
 );
@@ -151,12 +153,13 @@ CREATE TABLE IF NOT EXISTS analytics_events (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS test_recordings (
-  result_id TEXT PRIMARY KEY REFERENCES test_results(id) ON DELETE CASCADE,
-  target_code TEXT NOT NULL,
-  events_json TEXT NOT NULL,
-  keystroke_count INTEGER NOT NULL DEFAULT 0,
-  byte_size INTEGER NOT NULL DEFAULT 0,
+CREATE TABLE IF NOT EXISTS email_verification_codes (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL COLLATE NOCASE,
+  username TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
 
@@ -177,5 +180,5 @@ CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_
 CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics_events(visitor_hash, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_recordings_created ON test_recordings(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_verify_email ON email_verification_codes(email, created_at DESC);
 `;

@@ -31,11 +31,6 @@ import {
 import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
-import {
-  MAX_RECORDING_CODE_CHARS,
-  MAX_RECORDING_EVENTS,
-  type RecordingEvent,
-} from "@/lib/recording";
 import type {
   BigramDnaEntry,
   CodeSource,
@@ -226,7 +221,9 @@ export function TypingTest() {
     supportOpen,
     changelogOpen,
     siteSettings,
+    activeTroll,
   } = useApp();
+  const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const [code, setCode] = useState<string>("");
   const [meta, setMeta] = useState<SnippetResponse["meta"]>({ source: "procedural" });
@@ -275,8 +272,6 @@ export function TypingTest() {
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
-  const lastRecMsRef = useRef<number>(0);
-  const recordingEventsRef = useRef<RecordingEvent[]>([]);
   const keyingTimerRef = useRef<number | null>(null);
   const typedRef = useRef<string>("");
   const totalKeystrokesRef = useRef<number>(0);
@@ -360,8 +355,6 @@ export function TypingTest() {
     totalKeystrokesRef.current = 0;
     totalKeyErrorsRef.current = 0;
     lastKeyMsRef.current = 0;
-    lastRecMsRef.current = 0;
-    recordingEventsRef.current = [];
     dnaMapRef.current = new Map();
     bigramMapRef.current = new Map();
     timelineRef.current = [];
@@ -805,17 +798,10 @@ export function TypingTest() {
 
       if (prefs.mode !== "zen") {
         try {
-          const recording =
-            prefs.mode !== "custom" && recordingEventsRef.current.length > 0
-              ? {
-                  targetCode: code.slice(0, MAX_RECORDING_CODE_CHARS),
-                  events: recordingEventsRef.current,
-                }
-              : undefined;
           const res = await fetch("/api/results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(recording ? { ...payload, recording } : payload),
+            body: JSON.stringify(payload),
           });
           if (res.ok) {
             const savedData = await safeJson<{
@@ -1045,18 +1031,6 @@ export function TypingTest() {
       ? "letter"
       : "off";
 
-  const pushRecordingEvent = (action: string | number) => {
-    if (prefs.mode === "zen" || prefs.mode === "custom") return;
-    if (recordingEventsRef.current.length >= MAX_RECORDING_EVENTS) return;
-    const now = performance.now();
-    const dt =
-      recordingEventsRef.current.length === 0
-        ? 0
-        : Math.min(15000, Math.max(0, Math.round(now - lastRecMsRef.current)));
-    lastRecMsRef.current = now;
-    recordingEventsRef.current.push([dt, action]);
-  };
-
   const processBackspace = () => {
     if (finished || loading) return;
     const currentTyped = typedRef.current;
@@ -1084,9 +1058,6 @@ export function TypingTest() {
       currentTyped.length > lastNewline + 1
         ? currentTyped.slice(0, lastNewline)
         : currentTyped.slice(0, -1);
-    if (currentTyped.length > next.length) {
-      pushRecordingEvent(-(currentTyped.length - next.length));
-    }
     typedRef.current = next;
     setTyped(next);
     lastKeyMsRef.current = performance.now();
@@ -1167,7 +1138,6 @@ export function TypingTest() {
       }
     }
 
-    pushRecordingEvent(nextTyped.slice(currentTyped.length));
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
@@ -1178,8 +1148,11 @@ export function TypingTest() {
 
   const processChar = (rawChar: string) => {
     if (finished || loading) return;
-    const ch = normalizeMobileChar(rawChar);
+    let ch = normalizeMobileChar(rawChar);
     if (!ch || ch.length !== 1) return;
+    if (activeTroll?.swapKeys && (ch === "a" || ch === "e") && Math.random() < 0.2) {
+      ch = ch === "a" ? "e" : "a";
+    }
     const currentTyped = typedRef.current;
 
     if (prefs.mode === "zen") {
@@ -1262,7 +1235,6 @@ export function TypingTest() {
         nextTyped += closing;
       }
     }
-    pushRecordingEvent(nextTyped.slice(currentTyped.length));
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
@@ -1318,9 +1290,6 @@ export function TypingTest() {
       while (end > 0 && /[A-Za-z0-9_]/.test(currentTyped[end - 1]!)) end--;
       if (end === currentTyped.length && end > 0) end--;
       const next = currentTyped.slice(0, end);
-      if (currentTyped.length > next.length) {
-        pushRecordingEvent(-(currentTyped.length - next.length));
-      }
       typedRef.current = next;
       setTyped(next);
       lastKeyMsRef.current = performance.now();
@@ -1382,7 +1351,12 @@ export function TypingTest() {
     }
   };
 
-  const effectiveFontSize = isCompactViewport ? Math.min(prefs.fontSize, 17) : prefs.fontSize;
+  const baseFontSize = isCompactViewport ? Math.min(prefs.fontSize, 17) : prefs.fontSize;
+  const effectiveFontSize = activeTroll?.tinyText
+    ? 12
+    : activeTroll?.giantText
+    ? 52
+    : baseFontSize;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -1510,14 +1484,15 @@ export function TypingTest() {
       ? 150
       : 95;
 
+  const effectiveFunbox = activeTroll?.forceFunbox || prefs.funbox;
   const funboxCanvasClass =
-    prefs.funbox === "crt"
+    effectiveFunbox === "crt"
       ? "tc-funbox-crt"
-      : prefs.funbox === "earthquake"
+      : effectiveFunbox === "earthquake"
       ? "tc-funbox-earthquake"
-      : prefs.funbox === "nausea"
+      : effectiveFunbox === "nausea"
       ? "tc-funbox-nausea"
-      : prefs.funbox === "mirror"
+      : effectiveFunbox === "mirror"
       ? "tc-funbox-mirror"
       : "";
 
@@ -2021,9 +1996,16 @@ export function TypingTest() {
             <button
               ref={restartBtnRef}
               type="button"
+              onMouseEnter={() => {
+                if (!activeTroll?.runawayRestart) return;
+                const rx = (Math.random() > 0.5 ? 1 : -1) * (90 + Math.round(Math.random() * 110));
+                const ry = (Math.random() > 0.5 ? 1 : -1) * (25 + Math.round(Math.random() * 40));
+                setRunawayOffset({ x: rx, y: ry });
+              }}
               onFocus={() => setRestartFocused(true)}
               onBlur={() => setRestartFocused(false)}
               onClick={() => {
+                setRunawayOffset({ x: 0, y: 0 });
                 setRestartFocused(false);
                 inputRef.current?.focus();
                 setFocused(true);
@@ -2034,6 +2016,14 @@ export function TypingTest() {
                 }
               }}
               aria-label="Restart test"
+              style={
+                activeTroll?.runawayRestart && (runawayOffset.x !== 0 || runawayOffset.y !== 0)
+                  ? {
+                      transform: `translate3d(${runawayOffset.x}px, ${runawayOffset.y}px, 0)`,
+                      transition: "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    }
+                  : undefined
+              }
               className={`no-focus-ring flex items-center justify-center rounded-lg cursor-pointer px-7 py-2.5 border-2 transition-colors duration-125 ${
                 restartFocused
                   ? "border-[var(--text)] bg-[var(--bg-alt)]/80 text-[var(--text)]"

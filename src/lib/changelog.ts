@@ -12,6 +12,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.5.0",
+    date: "Dec 26, 2026",
+    title: "profile privacy, email verification codes & reorganized admin",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added per-section profile privacy settings (private profile, hide stats/PBs, activity/runs, achievements, GitHub handle, and leaderboard opt-out), enforced across profile API, OpenGraph metadata, and leaderboards.",
+      },
+      {
+        kind: "feat",
+        text: "Added 2-step 6-digit email verification codes via Resend when registering a new account, with hashed storage, 15-minute expiry, attempt limits, and 45s resend cooldown.",
+      },
+      {
+        kind: "feat",
+        text: "Reorganized the admin panel into a grouped sidebar workspace (Analytics, People, Content, Moderation, System) with quick controls, + Create User, bulk user actions, and a Trolling & Fun suite (presets, upside down, comic sans, runaway restart, key swap, forced theme/funbox, banners, popups).",
+      },
+      {
+        kind: "fix",
+        text: "Removed run playback recordings and dropped the test_recordings table to keep the database minimal and lean.",
+      },
+    ],
+  },
+  {
     version: "v2.4.0",
     date: "Dec 26, 2026",
     title: "performance overhaul & pro admin tools",

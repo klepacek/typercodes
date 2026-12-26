@@ -33,6 +33,7 @@ export async function GET(req: Request) {
       "r.is_flagged = 0",
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
+      "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
       "r.created_at >= ?",
     ];
     const params: Array<string | number> = [cutoff];
@@ -116,7 +117,12 @@ export async function GET(req: Request) {
   }
 
   // all-time & daily: deduplicate to each developer's best run
-  const where: string[] = ["r.is_flagged = 0", "r.user_id IS NOT NULL", "u.is_banned = 0"];
+  const where: string[] = [
+    "r.is_flagged = 0",
+    "r.user_id IS NOT NULL",
+    "u.is_banned = 0",
+    "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
+  ];
   const params: Array<string | number> = [];
 
   if (langParam !== "all" && isValidLanguage(langParam)) {

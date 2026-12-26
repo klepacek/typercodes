@@ -63,11 +63,9 @@ export async function GET(req: Request) {
     const rows = await db.all<Record<string, unknown>>(
       `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
               r.accuracy, r.consistency, r.duration_sec, r.is_flagged, r.flag_reason, r.created_at,
-              u.username,
-              CASE WHEN rec.result_id IS NOT NULL THEN 1 ELSE 0 END as has_recording
+              u.username
        FROM test_results r
        LEFT JOIN users u ON u.id = r.user_id
-       LEFT JOIN test_recordings rec ON rec.result_id = r.id
        WHERE ${where}
        ORDER BY r.created_at DESC
        LIMIT ?`,
@@ -90,7 +88,6 @@ export async function GET(req: Request) {
         durationSec: Number(r.duration_sec),
         isFlagged: Boolean(r.is_flagged),
         flagReason: r.flag_reason ? String(r.flag_reason) : null,
-        hasRecording: Boolean(r.has_recording),
         createdAt: String(r.created_at),
       })),
     });

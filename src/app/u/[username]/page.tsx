@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getDb } from "@/lib/db";
+import { getDb, parsePrivacy } from "@/lib/db";
 import { ProfileView } from "@/components/ProfileView";
 
 export async function generateMetadata({
@@ -11,8 +11,8 @@ export async function generateMetadata({
   const decoded = decodeURIComponent(username);
   try {
     const db = await getDb();
-    const row = await db.first<{ username: string; bio: string; best_wpm: number }>(
-      `SELECT u.username, u.bio,
+    const row = await db.first<{ username: string; bio: string; privacy_json: string; best_wpm: number }>(
+      `SELECT u.username, u.bio, u.privacy_json,
               COALESCE(MAX(CASE WHEN r.is_flagged = 0 THEN r.wpm ELSE 0 END), 0) AS best_wpm
        FROM users u
        LEFT JOIN test_results r ON r.user_id = u.id
@@ -22,7 +22,25 @@ export async function generateMetadata({
       [decoded]
     );
     if (row) {
-      const wpm = Math.round(Number(row.best_wpm ?? 0));
+      const privacy = parsePrivacy(row.privacy_json);
+      if (privacy.isPrivate) {
+        return {
+          title: row.username,
+          description: `Private profile on typer.codes.`,
+          openGraph: {
+            title: `${row.username} · typer.codes`,
+            description: `Private profile on typer.codes.`,
+            images: ["/og-image.png"],
+          },
+          twitter: {
+            card: "summary_large_image",
+            title: `${row.username} · typer.codes`,
+            description: `Private profile on typer.codes.`,
+            images: ["/og-image.png"],
+          },
+        };
+      }
+      const wpm = privacy.showStats ? Math.round(Number(row.best_wpm ?? 0)) : 0;
       const title = wpm > 0 ? `${row.username} · ${wpm} WPM` : row.username;
       const description =
         row.bio?.trim() ||

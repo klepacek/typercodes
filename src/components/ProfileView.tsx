@@ -10,6 +10,7 @@ import {
   Crown,
   Flame,
   GitBranch,
+  Lock,
   Target,
   Terminal,
   Trophy,
@@ -27,9 +28,17 @@ import { UserTag } from "./UserTag";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { useApp } from "./AppContext";
 import { safeJson } from "@/lib/http";
-import type { LanguageId, PublicUser } from "@/lib/types";
+import { DEFAULT_PROFILE_PRIVACY, type LanguageId, type ProfilePrivacy, type PublicUser } from "@/lib/types";
 
 interface ProfilePayload {
+  privateProfile?: boolean;
+  visibility?: {
+    showStats: boolean;
+    showActivity: boolean;
+    showAchievements: boolean;
+    showGithub: boolean;
+  };
+  privacy?: ProfilePrivacy;
   profile: {
     username: string;
     role: string;
@@ -126,6 +135,8 @@ export function ProfileView({ username }: { username: string }) {
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [delPw, setDelPw] = useState("");
+  const [privacyDraft, setPrivacyDraft] = useState<ProfilePrivacy>(DEFAULT_PROFILE_PRIVACY);
+  const [privacySaving, setPrivacySaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [shared, setShared] = useState(false);
 
@@ -158,6 +169,10 @@ export function ProfileView({ username }: { username: string }) {
         setData(payload);
         setBioDraft(payload.profile.bio);
         setGhDraft(payload.profile.githubHandle);
+        if (payload.privacy) setPrivacyDraft(payload.privacy);
+        else if (user?.privacy && user.username.toLowerCase() === payload.profile.username.toLowerCase()) {
+          setPrivacyDraft(user.privacy);
+        }
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
@@ -262,6 +277,31 @@ export function ProfileView({ username }: { username: string }) {
     router.refresh();
   };
 
+  const handleTogglePrivacy = async (key: keyof ProfilePrivacy) => {
+    const next = { ...privacyDraft, [key]: !privacyDraft[key] };
+    setPrivacyDraft(next);
+    setPrivacySaving(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privacy: next }),
+      });
+      const j = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
+      if (!res.ok || !j.user) {
+        setPrivacyDraft(privacyDraft);
+        setMsg({ kind: "err", text: j.error || "Could not update privacy settings" });
+        return;
+      }
+      setUser(j.user);
+      setData((prev) => (prev ? { ...prev, privacy: j.user!.privacy } : prev));
+      setMsg({ kind: "ok", text: "Privacy updated" });
+    } finally {
+      setPrivacySaving(false);
+    }
+  };
+
   if (loading) {
     return <div className="py-16 text-center text-sm text-[var(--sub)]">Loading profile</div>;
   }
@@ -269,6 +309,34 @@ export function ProfileView({ username }: { username: string }) {
     return (
       <div className="py-16 text-center text-sm text-[var(--error)]">
         {error || "User not found"}
+      </div>
+    );
+  }
+
+  const vis = data.visibility ?? {
+    showStats: true,
+    showActivity: true,
+    showAchievements: true,
+    showGithub: true,
+  };
+
+  if (data.privateProfile) {
+    return (
+      <div className="w-full max-w-[680px] mx-auto py-12">
+        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-10 flex flex-col items-center text-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-[var(--bg)] border border-[var(--sub-alt)]/70 flex items-center justify-center overflow-hidden">
+            {data.profile.avatarUrl ? (
+              <img src={data.profile.avatarUrl} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <Lock size={22} className="text-[var(--sub)]" />
+            )}
+          </div>
+          <h1 className="text-xl font-medium text-[var(--text)]">{data.profile.username}</h1>
+          <p className="text-xs text-[var(--sub)] flex items-center gap-1.5">
+            <Lock size={13} />
+            <span>This profile is private.</span>
+          </p>
+        </section>
       </div>
     );
   }
@@ -400,35 +468,38 @@ export function ProfileView({ username }: { username: string }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 shrink-0">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-[var(--sub)]">Best wpm</span>
-              <span className="text-2xl font-medium text-[var(--main)] tabular-nums leading-none">
-                {Math.round(data.stats.bestWpm)}
-              </span>
+          {vis.showStats && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 shrink-0">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">Best wpm</span>
+                <span className="text-2xl font-medium text-[var(--main)] tabular-nums leading-none">
+                  {Math.round(data.stats.bestWpm)}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">Tests</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {data.stats.totalTests}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">Avg acc</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {data.stats.avgAcc.toFixed(1)}%
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">Time typing</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {formatDuration(data.stats.totalTimeSec)}
+                </span>
+              </div>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-[var(--sub)]">Tests</span>
-              <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                {data.stats.totalTests}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-[var(--sub)]">Avg acc</span>
-              <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                {data.stats.avgAcc.toFixed(1)}%
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-[var(--sub)]">Time typing</span>
-              <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                {formatDuration(data.stats.totalTimeSec)}
-              </span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Rank progress bar */}
+        {vis.showStats && (
         <div className="flex flex-col gap-2 pt-4 border-t border-[var(--bg)]">
           <div className="flex items-center justify-between text-xs text-[var(--sub)]">
             <span>
@@ -452,6 +523,7 @@ export function ProfileView({ username }: { username: string }) {
             />
           </div>
         </div>
+        )}
 
         {/* Account self-service panel */}
         {isOwner && manageOpen && (
@@ -531,6 +603,54 @@ export function ProfileView({ username }: { username: string }) {
               </button>
             </form>
 
+            <div className="md:col-span-3 pt-4 border-t border-[var(--bg)] flex flex-col gap-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+                <Lock size={14} className="text-[var(--sub)]" />
+                <span>Privacy settings</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {(
+                  [
+                    { key: "isPrivate", label: "Private profile", desc: "Hide your profile from others" },
+                    { key: "showStats", label: "Show stats & bests", desc: "Display WPM, rank & PBs" },
+                    { key: "showActivity", label: "Show activity & runs", desc: "Display heatmap & recent runs" },
+                    { key: "showAchievements", label: "Show achievements", desc: "Display unlocked badges" },
+                    { key: "showGithub", label: "Show GitHub handle", desc: "Link your GitHub account" },
+                    { key: "showOnLeaderboard", label: "Appear on leaderboards", desc: "Include your scores publicly" },
+                  ] as Array<{ key: keyof ProfilePrivacy; label: string; desc: string }>
+                ).map((item) => {
+                  const active = privacyDraft[item.key];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      disabled={privacySaving}
+                      onClick={() => void handleTogglePrivacy(item.key)}
+                      className={`rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-3 border cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
+                          : "bg-[var(--bg)] border-transparent text-[var(--sub)]"
+                      }`}
+                    >
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="text-xs font-medium truncate">{item.label}</span>
+                        <span className="text-[0.68rem] text-[var(--sub)] truncate">{item.desc}</span>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
+                          active
+                            ? "bg-[var(--main)] text-[var(--bg)]"
+                            : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                        }`}
+                      >
+                        {active ? "on" : "off"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {msg && (
               <div
                 className={`md:col-span-3 text-xs ${
@@ -545,7 +665,9 @@ export function ProfileView({ username }: { username: string }) {
       </section>
 
       {/* Primary visual moment: Activity calendar & Personal bests */}
-      <section className="grid grid-cols-1 md:grid-cols-[1.35fr_1fr] gap-6">
+      {(vis.showActivity || vis.showStats) && (
+      <section className={`grid grid-cols-1 ${vis.showActivity && vis.showStats ? "md:grid-cols-[1.35fr_1fr]" : ""} gap-6`}>
+        {vis.showActivity && (
         <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-sm font-medium text-[var(--text)]">Activity</h2>
@@ -591,7 +713,9 @@ export function ProfileView({ username }: { username: string }) {
             <span>More</span>
           </div>
         </div>
+        )}
 
+        {vis.showStats && (
         <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
@@ -629,10 +753,12 @@ export function ProfileView({ username }: { username: string }) {
             </div>
           )}
         </div>
+        )}
       </section>
+      )}
 
       {/* Signature detail: Weak code symbol keycaps */}
-      {data.weakSymbols.length > 0 && (
+      {vis.showStats && data.weakSymbols.length > 0 && (
         <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-sm font-medium text-[var(--text)]">Weak symbols</h2>
@@ -656,6 +782,7 @@ export function ProfileView({ username }: { username: string }) {
       )}
 
       {/* Achievements */}
+      {vis.showAchievements && (
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-3">
@@ -750,8 +877,10 @@ export function ProfileView({ username }: { username: string }) {
           </div>
         )}
       </section>
+      )}
 
       {/* Recent runs */}
+      {vis.showActivity && (
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-x-auto">
         <div className="px-6 pt-5 pb-3 flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Recent runs</h2>
@@ -822,6 +951,7 @@ export function ProfileView({ username }: { username: string }) {
           </tbody>
         </table>
       </section>
+      )}
 
       {isOwner && (
         <AvatarCropperModal

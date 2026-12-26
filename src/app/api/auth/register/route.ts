@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
-import { hashPassword, newId } from "@/lib/auth/crypto";
+import { hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { validateUsername } from "@/lib/moderation/contentFilter";
@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  const rl = await checkPersistentRateLimit(`register:${ip}`, 6, 15 * 60 * 1000);
+  const rl = await checkPersistentRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Too many registration attempts. Try again in ${rl.retryAfterSec}s.` },
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const code = typeof body.code === "string" ? body.code.trim() : "";
 
   const usernameCheck = validateUsername(username);
   if (!usernameCheck.ok) {
@@ -52,8 +53,53 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+  if (!/^\d{6}$/.test(code)) {
+    return NextResponse.json(
+      { error: "Enter the 6-digit verification code sent to your email." },
+      { status: 400 }
+    );
+  }
 
   const db = await getDb();
+  const codeRow = await db.first<{
+    id: string;
+    code_hash: string;
+    attempts: number;
+    expires_at: string;
+  }>(
+    `SELECT id, code_hash, attempts, expires_at
+     FROM email_verification_codes
+     WHERE email = ?
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [email]
+  );
+
+  if (!codeRow || new Date(codeRow.expires_at).getTime() <= Date.now()) {
+    return NextResponse.json(
+      { error: "Verification code expired. Request a new one." },
+      { status: 400 }
+    );
+  }
+  if (Number(codeRow.attempts) >= 5) {
+    return NextResponse.json(
+      { error: "Too many incorrect attempts. Request a new verification code." },
+      { status: 429 }
+    );
+  }
+
+  const expectedHash = await sha256(`${email}:${code}`);
+  if (expectedHash !== codeRow.code_hash) {
+    await db.run(
+      "UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ?",
+      [codeRow.id]
+    );
+    return NextResponse.json(
+      { error: "Incorrect verification code." },
+      { status: 400 }
+    );
+  }
+
   const existing = await db.first<{ id: string }>(
     "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1",
     [username, email]
@@ -64,6 +110,8 @@ export async function POST(req: Request) {
       { status: 409 }
     );
   }
+
+  await db.run("DELETE FROM email_verification_codes WHERE email = ?", [email]);
 
   const id = newId();
   const now = new Date().toISOString();

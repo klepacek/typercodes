@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getActiveAnnouncements, getSiteSettings } from "@/lib/db";
+import { getActiveAnnouncements, getGlobalTroll, getSiteSettings } from "@/lib/db";
 import { getThemeCssVars } from "@/lib/themes";
 import { AppProvider } from "@/components/AppContext";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
+import { TrollOverlay } from "@/components/TrollOverlay";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { DeferredModals } from "@/components/DeferredModals";
@@ -88,10 +89,11 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [user, settings, announcements] = await Promise.all([
+  const [user, settings, announcements, globalTroll] = await Promise.all([
     getCurrentUser(),
     getSiteSettings(),
     getActiveAnnouncements(),
+    getGlobalTroll(),
   ]);
 
   const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
@@ -172,7 +174,9 @@ export default async function RootLayout({
           initialUser={user}
           initialSettings={settings}
           initialAnnouncements={announcements}
+          initialGlobalTroll={globalTroll}
         >
+          <TrollOverlay />
           <AnnouncementBanner />
           <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-4 sm:px-10">
             <Header />

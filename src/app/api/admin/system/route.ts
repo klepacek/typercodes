@@ -28,7 +28,7 @@ export async function GET(req: Request) {
       resultsRow,
       guestResultsRow,
       flaggedRow,
-      recRow,
+      verifyCodesRow,
       analyticsRow,
       annRow,
       activeAnnRow,
@@ -48,9 +48,7 @@ export async function GET(req: Request) {
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results WHERE user_id IS NULL"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results WHERE is_flagged = 1"),
-      db.first<{ c: number; bytes: number }>(
-        "SELECT COUNT(*) as c, COALESCE(SUM(byte_size), 0) as bytes FROM test_recordings"
-      ),
+      db.first<{ c: number }>("SELECT COUNT(*) as c FROM email_verification_codes"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM analytics_events"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements WHERE is_active = 1"),
@@ -84,8 +82,7 @@ export async function GET(req: Request) {
         testResults: Number(resultsRow?.c ?? 0),
         guestResults: Number(guestResultsRow?.c ?? 0),
         flaggedResults: Number(flaggedRow?.c ?? 0),
-        testRecordings: Number(recRow?.c ?? 0),
-        recordingBytes: Number(recRow?.bytes ?? 0),
+        emailVerificationCodes: Number(verifyCodesRow?.c ?? 0),
         analyticsEvents: Number(analyticsRow?.c ?? 0),
         announcements: Number(annRow?.c ?? 0),
         activeAnnouncements: Number(activeAnnRow?.c ?? 0),
@@ -146,6 +143,12 @@ export async function POST(req: Request) {
         );
         deleted = res.changes;
         message = `Purged ${deleted} expired/used reset tokens.`;
+        break;
+      }
+      case "purge_verification_codes": {
+        const res = await db.run("DELETE FROM email_verification_codes WHERE expires_at < ?", [now]);
+        deleted = res.changes;
+        message = `Purged ${deleted} expired verification codes.`;
         break;
       }
       case "prune_analytics": {

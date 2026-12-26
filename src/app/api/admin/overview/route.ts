@@ -352,11 +352,9 @@ export async function GET(req: Request) {
       ),
       db.all<Record<string, unknown>>(
         `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.accuracy,
-                r.duration_sec, r.is_flagged, r.created_at, u.username,
-                CASE WHEN rec.result_id IS NOT NULL THEN 1 ELSE 0 END as has_recording
+                r.duration_sec, r.is_flagged, r.created_at, u.username
          FROM test_results r
          LEFT JOIN users u ON u.id = r.user_id
-         LEFT JOIN test_recordings rec ON rec.result_id = r.id
          WHERE ${resultWhere}
          ORDER BY r.created_at DESC
          LIMIT 40`,
@@ -364,11 +362,9 @@ export async function GET(req: Request) {
       ),
       db.all<Record<string, unknown>>(
         `SELECT r.id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
-                r.duration_sec, r.flag_reason, r.created_at, u.username,
-                CASE WHEN rec.result_id IS NOT NULL THEN 1 ELSE 0 END as has_recording
+                r.duration_sec, r.flag_reason, r.created_at, u.username
          FROM test_results r
          LEFT JOIN users u ON u.id = r.user_id
-         LEFT JOIN test_recordings rec ON rec.result_id = r.id
          WHERE r.is_flagged = 1
          ORDER BY r.created_at DESC
          LIMIT 50`
@@ -528,7 +524,6 @@ export async function GET(req: Request) {
         accuracy: Number(r.accuracy),
         durationSec: Number(r.duration_sec),
         isFlagged: Boolean(r.is_flagged),
-        hasRecording: Boolean(r.has_recording),
         createdAt: String(r.created_at),
       })),
       flaggedResults: flaggedResults.map((r) => ({
@@ -542,7 +537,6 @@ export async function GET(req: Request) {
         accuracy: Number(r.accuracy),
         durationSec: Number(r.duration_sec),
         flagReason: r.flag_reason ? String(r.flag_reason) : "flagged",
-        hasRecording: Boolean(r.has_recording),
         createdAt: String(r.created_at),
       })),
       auditLogs: auditLogs.map((l) => ({

@@ -77,6 +77,39 @@ export type FunboxMode =
 export type AnnouncementPlacement = "banner" | "inbox" | "both";
 export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
 
+export interface ProfilePrivacy {
+  isPrivate: boolean;
+  showStats: boolean;
+  showActivity: boolean;
+  showAchievements: boolean;
+  showGithub: boolean;
+  showOnLeaderboard: boolean;
+}
+
+export const DEFAULT_PROFILE_PRIVACY: ProfilePrivacy = {
+  isPrivate: false,
+  showStats: true,
+  showActivity: true,
+  showAchievements: true,
+  showGithub: true,
+  showOnLeaderboard: true,
+};
+
+export interface TrollConfig {
+  forceFunbox?: "" | "nausea" | "earthquake" | "mirror" | "crt" | "all_caps" | "nospace";
+  forceTheme?: string;
+  upsideDown?: boolean;
+  comicFont?: boolean;
+  tinyText?: boolean;
+  giantText?: boolean;
+  runawayRestart?: boolean;
+  swapKeys?: boolean;
+  bannerText?: string;
+  popupMessage?: string;
+  popupNonce?: string;
+  expiresAt?: string | null;
+}
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -87,6 +120,8 @@ export interface PublicUser {
   avatarUrl: string;
   customTag: string;
   preferences: UserPreferences;
+  privacy: ProfilePrivacy;
+  troll?: TrollConfig | null;
   createdAt: string;
 }
 

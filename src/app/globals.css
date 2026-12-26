@@ -93,6 +93,17 @@
   background: var(--sub);
 }
 
+/* Admin troll effects */
+html.tc-troll-upside-down body {
+  transform: rotate(180deg);
+}
+
+html.tc-troll-comic body,
+html.tc-troll-comic .font-mono-code,
+html.tc-troll-comic .font-brand {
+  font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive !important;
+}
+
 /* Monkeytype-inspired fluent motion system */
 @keyframes tc-page-enter {
   from {

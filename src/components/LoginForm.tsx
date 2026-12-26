@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, GitBranch, LogIn, UserPlus } from "lucide-react";
+import { Eye, EyeOff, GitBranch, LogIn, Mail, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
@@ -15,11 +15,15 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const nextUrl = searchParams.get("next") || "/";
   const oauthError = searchParams.get("error");
 
-  // Register state (single email field — no confirm repeat)
+  // Register state (2-step email verification code)
+  const [regStep, setRegStep] = useState<"details" | "verify">("details");
   const [regUsername, setRegUsername] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
+  const [regCode, setRegCode] = useState("");
+  const [regNotice, setRegNotice] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [showRegPw, setShowRegPw] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [regLoading, setRegLoading] = useState(false);
@@ -32,13 +36,59 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setResendCooldown((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [resendCooldown]);
+
+  const sendVerificationCode = async () => {
     setRegError(null);
+    setRegNotice(null);
     if (regPassword !== regPasswordConfirm) {
       setRegError("Passwords do not match.");
       return;
     }
+    setRegLoading(true);
+    try {
+      const res = await fetch("/api/auth/register/send-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: regUsername,
+          email: regEmail,
+          password: regPassword,
+        }),
+      });
+      const data = await safeJson<{ ok?: boolean; error?: string; devMode?: boolean }>(res, {});
+      if (!res.ok || !data.ok) {
+        setRegError(data.error || "Could not send verification code.");
+        return;
+      }
+      setRegStep("verify");
+      setResendCooldown(45);
+      setRegNotice(
+        data.devMode
+          ? "Dev mode: verification code logged to server console."
+          : `6-digit code sent to ${regEmail.trim().toLowerCase()}.`
+      );
+    } catch {
+      setRegError("Network error while sending verification code.");
+    } finally {
+      setRegLoading(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (regStep === "details") {
+      await sendVerificationCode();
+      return;
+    }
+
+    setRegError(null);
     setRegLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -48,11 +98,12 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           username: regUsername,
           email: regEmail,
           password: regPassword,
+          code: regCode.trim(),
         }),
       });
       const data = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
       if (!res.ok || !data.user) {
-        setRegError(data.error || "Could not create account.");
+        setRegError(data.error || "Could not verify code.");
         return;
       }
       setUser(data.user);
@@ -99,8 +150,12 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       {/* Left column: Register */}
       <form onSubmit={handleRegister} className="flex flex-col gap-3">
         <div className="flex items-center gap-2 text-sm text-[var(--text)] mb-1">
-          <UserPlus size={15} className="text-[var(--sub)]" />
-          <span>register</span>
+          {regStep === "verify" ? (
+            <Mail size={15} className="text-[var(--main)]" />
+          ) : (
+            <UserPlus size={15} className="text-[var(--sub)]" />
+          )}
+          <span>{regStep === "verify" ? "verify email" : "register"}</span>
         </div>
 
         {!siteSettings.registrationOpen && (
@@ -109,68 +164,123 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           </div>
         )}
 
-        <input
-          type="text"
-          placeholder="username"
-          value={regUsername}
-          onChange={(e) => setRegUsername(e.target.value)}
-          disabled={!siteSettings.registrationOpen}
-          required
-          autoComplete="username"
-          className="tc-input"
-        />
-        <input
-          type="email"
-          placeholder="email"
-          value={regEmail}
-          onChange={(e) => setRegEmail(e.target.value)}
-          disabled={!siteSettings.registrationOpen}
-          required
-          autoComplete="email"
-          className="tc-input"
-        />
-        <div className="relative">
-          <input
-            type={showRegPw ? "text" : "password"}
-            placeholder="password (min 8 chars)"
-            value={regPassword}
-            onChange={(e) => setRegPassword(e.target.value)}
-            disabled={!siteSettings.registrationOpen}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            className="tc-input pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => setShowRegPw((v) => !v)}
-            aria-label={showRegPw ? "Hide password" : "Show password"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-          >
-            {showRegPw ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-        </div>
-        <input
-          type={showRegPw ? "text" : "password"}
-          placeholder="verify password"
-          value={regPasswordConfirm}
-          onChange={(e) => setRegPasswordConfirm(e.target.value)}
-          disabled={!siteSettings.registrationOpen}
-          required
-          minLength={8}
-          autoComplete="new-password"
-          className="tc-input"
-        />
+        {regStep === "details" ? (
+          <>
+            <input
+              type="text"
+              placeholder="username"
+              value={regUsername}
+              onChange={(e) => setRegUsername(e.target.value)}
+              disabled={!siteSettings.registrationOpen}
+              required
+              autoComplete="username"
+              className="tc-input"
+            />
+            <input
+              type="email"
+              placeholder="email"
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+              disabled={!siteSettings.registrationOpen}
+              required
+              autoComplete="email"
+              className="tc-input"
+            />
+            <div className="relative">
+              <input
+                type={showRegPw ? "text" : "password"}
+                placeholder="password (min 8 chars)"
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                disabled={!siteSettings.registrationOpen}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                className="tc-input pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowRegPw((v) => !v)}
+                aria-label={showRegPw ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                {showRegPw ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+            <input
+              type={showRegPw ? "text" : "password"}
+              placeholder="verify password"
+              value={regPasswordConfirm}
+              onChange={(e) => setRegPasswordConfirm(e.target.value)}
+              disabled={!siteSettings.registrationOpen}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              className="tc-input"
+            />
+          </>
+        ) : (
+          <>
+            {regNotice && (
+              <p className="text-xs text-[var(--sub)] leading-relaxed">{regNotice}</p>
+            )}
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="000000"
+              value={regCode}
+              onChange={(e) => setRegCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              required
+              autoFocus
+              className="tc-input text-center font-mono-code text-lg tracking-[0.4em] tabular-nums"
+            />
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setRegStep("details");
+                  setRegError(null);
+                  setRegNotice(null);
+                }}
+                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                edit details
+              </button>
+              <button
+                type="button"
+                disabled={resendCooldown > 0 || regLoading}
+                onClick={() => void sendVerificationCode()}
+                className="text-[var(--sub)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {resendCooldown > 0 ? `resend in ${resendCooldown}s` : "resend code"}
+              </button>
+            </div>
+          </>
+        )}
 
         {regError && <p className="text-xs text-[var(--error)] pt-1">{regError}</p>}
 
         <button
           type="submit"
-          disabled={regLoading || !siteSettings.registrationOpen}
+          disabled={
+            regLoading ||
+            !siteSettings.registrationOpen ||
+            (regStep === "verify" && regCode.length !== 6)
+          }
           className="tc-btn-subtle w-full mt-1"
         >
-          <UserPlus size={15} />
-          <span>{regLoading ? "creating..." : "sign up"}</span>
+          {regStep === "verify" ? <Mail size={15} /> : <UserPlus size={15} />}
+          <span>
+            {regLoading
+              ? regStep === "verify"
+                ? "verifying..."
+                : "sending code..."
+              : regStep === "verify"
+              ? "verify & create account"
+              : "send verification code"}
+          </span>
         </button>
       </form>
 

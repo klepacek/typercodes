@@ -5,11 +5,13 @@ import type {
   AnnouncementDTO,
   GithubSourceDTO,
   LanguageId,
+  ProfilePrivacy,
   PublicUser,
   SiteSettingsDTO,
+  TrollConfig,
   UserPreferences,
 } from "../types";
-import { DEFAULT_PREFERENCES } from "../types";
+import { DEFAULT_PREFERENCES, DEFAULT_PROFILE_PRIVACY } from "../types";
 import { LANGUAGES } from "../languages";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
@@ -124,9 +126,10 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 8;
+const SCHEMA_MIGRATION_VERSION = 9;
 
 const CACHE_TTL_MS = 60_000;
+const TROLL_CACHE_TTL_MS = 30_000;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -135,6 +138,7 @@ const globalForDb = globalThis as typeof globalThis & {
   __typercodesMigrationPromise?: Promise<void>;
   __typercodesSettingsCache?: { data: SiteSettingsDTO; expiresAt: number };
   __typercodesAnnCache?: { data: AnnouncementDTO[]; expiresAt: number };
+  __typercodesTrollCache?: { data: TrollConfig | null; expiresAt: number };
 };
 
 async function getLocalSqlite(): Promise<DbClient> {
@@ -190,6 +194,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN revoked_achievements_json TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE analytics_events ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE analytics_events ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN privacy_json TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE users ADD COLUMN troll_json TEXT NOT NULL DEFAULT '{}'",
   ];
   for (const sql of statements) {
     try {
@@ -238,15 +244,17 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, created_at DESC)",
     "UPDATE analytics_events SET is_admin = 1 WHERE is_admin = 0 AND user_id IN (SELECT id FROM users WHERE role = 'admin')",
-    `CREATE TABLE IF NOT EXISTS test_recordings (
-      result_id TEXT PRIMARY KEY REFERENCES test_results(id) ON DELETE CASCADE,
-      target_code TEXT NOT NULL,
-      events_json TEXT NOT NULL,
-      keystroke_count INTEGER NOT NULL DEFAULT 0,
-      byte_size INTEGER NOT NULL DEFAULT 0,
+    "DROP TABLE IF EXISTS test_recordings",
+    `CREATE TABLE IF NOT EXISTS email_verification_codes (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL COLLATE NOCASE,
+      username TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
       created_at TEXT NOT NULL
     )`,
-    "CREATE INDEX IF NOT EXISTS idx_recordings_created ON test_recordings(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_email_verify_email ON email_verification_codes(email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_results_created ON test_results(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)",
   ];
@@ -370,6 +378,11 @@ export function invalidateAnnouncementsCache(): void {
 export function invalidateAllDbCaches(): void {
   globalForDb.__typercodesSettingsCache = undefined;
   globalForDb.__typercodesAnnCache = undefined;
+  globalForDb.__typercodesTrollCache = undefined;
+}
+
+export function invalidateGlobalTrollCache(): void {
+  globalForDb.__typercodesTrollCache = undefined;
 }
 
 export function getDbCacheStatus(): {
@@ -404,6 +417,68 @@ export function parsePreferences(raw: string | null | undefined): UserPreference
   }
 }
 
+export function parsePrivacy(raw: string | null | undefined): ProfilePrivacy {
+  if (!raw) return { ...DEFAULT_PROFILE_PRIVACY };
+  try {
+    const p = JSON.parse(raw) as Partial<ProfilePrivacy>;
+    return {
+      isPrivate: Boolean(p.isPrivate),
+      showStats: p.showStats !== false,
+      showActivity: p.showActivity !== false,
+      showAchievements: p.showAchievements !== false,
+      showGithub: p.showGithub !== false,
+      showOnLeaderboard: p.showOnLeaderboard !== false,
+    };
+  } catch {
+    return { ...DEFAULT_PROFILE_PRIVACY };
+  }
+}
+
+export function parseTroll(raw: string | null | undefined): TrollConfig | null {
+  if (!raw) return null;
+  try {
+    const t = JSON.parse(raw) as TrollConfig;
+    if (!t || typeof t !== "object") return null;
+    if (t.expiresAt && new Date(t.expiresAt).getTime() <= Date.now()) {
+      return null;
+    }
+    const hasEffect = Boolean(
+      t.forceFunbox ||
+        t.forceTheme ||
+        t.upsideDown ||
+        t.comicFont ||
+        t.tinyText ||
+        t.giantText ||
+        t.runawayRestart ||
+        t.swapKeys ||
+        t.bannerText ||
+        t.popupMessage
+    );
+    return hasEffect ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getGlobalTroll(): Promise<TrollConfig | null> {
+  const nowMs = Date.now();
+  const cached = globalForDb.__typercodesTrollCache;
+  if (cached && cached.expiresAt > nowMs) {
+    if (cached.data?.expiresAt && new Date(cached.data.expiresAt).getTime() <= nowMs) {
+      globalForDb.__typercodesTrollCache = { data: null, expiresAt: nowMs + TROLL_CACHE_TTL_MS };
+      return null;
+    }
+    return cached.data;
+  }
+  const db = await getDb();
+  const row = await db.first<{ value_json: string }>(
+    "SELECT value_json FROM site_settings WHERE key = 'global_troll'"
+  );
+  const parsed = row ? parseTroll(row.value_json) : null;
+  globalForDb.__typercodesTrollCache = { data: parsed, expiresAt: nowMs + TROLL_CACHE_TTL_MS };
+  return parsed;
+}
+
 export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
   return {
     id: String(row.id),
@@ -415,6 +490,8 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     avatarUrl: String(row.avatar_url ?? ""),
     customTag: String(row.custom_tag ?? ""),
     preferences: parsePreferences(typeof row.preferences_json === "string" ? row.preferences_json : null),
+    privacy: parsePrivacy(typeof row.privacy_json === "string" ? row.privacy_json : null),
+    troll: parseTroll(typeof row.troll_json === "string" ? row.troll_json : null),
     createdAt: String(row.created_at),
   };
 }

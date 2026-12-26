@@ -6,6 +6,7 @@ import type {
   AnnouncementDTO,
   PublicUser,
   SiteSettingsDTO,
+  TrollConfig,
   UserPreferences,
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
@@ -46,6 +47,7 @@ interface AppContextValue {
   setSupportOpen: (v: boolean) => void;
   changelogOpen: boolean;
   setChangelogOpen: (v: boolean) => void;
+  activeTroll: TrollConfig | null;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -55,15 +57,18 @@ export function AppProvider({
   initialUser,
   initialSettings,
   initialAnnouncements,
+  initialGlobalTroll = null,
 }: {
   children: React.ReactNode;
   initialUser: PublicUser | null;
   initialSettings: SiteSettingsDTO;
   initialAnnouncements: AnnouncementDTO[];
+  initialGlobalTroll?: TrollConfig | null;
 }) {
   const pathname = usePathname();
   const [user, setUserState] = useState<PublicUser | null>(initialUser);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsDTO>(initialSettings);
+  const [globalTroll, setGlobalTroll] = useState<TrollConfig | null>(initialGlobalTroll);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>(initialAnnouncements);
   const [bannerEnabled, setBannerEnabled] = useState<boolean>(initialSettings.bannerEnabled);
 
@@ -237,12 +242,19 @@ export function AppProvider({
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (!res.ok) return;
-      const data = await safeJson<{ user: PublicUser | null; settings: SiteSettingsDTO } | null>(res, null);
+      const data = await safeJson<{
+        user: PublicUser | null;
+        settings: SiteSettingsDTO;
+        globalTroll?: TrollConfig | null;
+      } | null>(res, null);
       if (!data) return;
       setUserState(data.user);
       if (data.settings) {
         setSiteSettings(data.settings);
         setBannerEnabled(data.settings.bannerEnabled);
+      }
+      if ("globalTroll" in data) {
+        setGlobalTroll(data.globalTroll ?? null);
       }
     } catch {
       // ignore
@@ -336,6 +348,12 @@ export function AppProvider({
     setPaletteOpen(true);
   }, []);
 
+  const activeTroll: TrollConfig | null = user?.troll
+    ? user.troll
+    : user?.role === "admin"
+    ? null
+    : globalTroll;
+
   return (
     <AppContext.Provider
       value={{
@@ -365,6 +383,7 @@ export function AppProvider({
         setSupportOpen,
         changelogOpen,
         setChangelogOpen,
+        activeTroll,
       }}
     >
       {children}

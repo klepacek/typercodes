@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server";
-import { getDb, rowToPublicUser } from "@/lib/db";
+import { getDb, parsePrivacy, rowToPublicUser } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
 import { clearSessionCookie, requireUser } from "@/lib/auth/session";
 import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
+import type { ProfilePrivacy } from "@/lib/types";
 
 export async function PATCH(req: Request) {
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
 
-  let body: { bio?: string; githubHandle?: string; avatarUrl?: string };
+  let body: {
+    bio?: string;
+    githubHandle?: string;
+    avatarUrl?: string;
+    privacy?: Partial<ProfilePrivacy>;
+  };
   try {
-    body = (await req.json()) as { bio?: string; githubHandle?: string; avatarUrl?: string };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
@@ -21,7 +27,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: bioCheck.error }, { status: 400 });
   }
 
-  const rawGh = typeof body.githubHandle === "string" ? body.githubHandle.trim().replace(/^@/, "") : auth.user.githubHandle;
+  const rawGh =
+    typeof body.githubHandle === "string"
+      ? body.githubHandle.trim().replace(/^@/, "")
+      : auth.user.githubHandle;
   if (rawGh && !/^[a-zA-Z0-9-]{1,39}$/.test(rawGh)) {
     return NextResponse.json({ error: "Invalid GitHub username format." }, { status: 400 });
   }
@@ -37,14 +46,19 @@ export async function PATCH(req: Request) {
     nextAvatar = body.avatarUrl;
   }
 
+  let nextPrivacy = auth.user.privacy;
+  if (body.privacy && typeof body.privacy === "object") {
+    nextPrivacy = parsePrivacy(JSON.stringify({ ...auth.user.privacy, ...body.privacy }));
+  }
+
   const db = await getDb();
-  await db.run("UPDATE users SET bio = ?, github_handle = ?, avatar_url = ? WHERE id = ?", [
-    bio,
-    rawGh,
-    nextAvatar,
+  await db.run(
+    "UPDATE users SET bio = ?, github_handle = ?, avatar_url = ?, privacy_json = ? WHERE id = ?",
+    [bio, rawGh, nextAvatar, JSON.stringify(nextPrivacy), auth.user.id]
+  );
+  const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [
     auth.user.id,
   ]);
-  const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [auth.user.id]);
   return NextResponse.json({ user: rowToPublicUser(updated!) });
 }
 
@@ -61,11 +75,17 @@ export async function DELETE(req: Request) {
 
   const password = typeof body.password === "string" ? body.password : "";
   if (!password) {
-    return NextResponse.json({ error: "Confirm your current password to delete your account." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Confirm your current password to delete your account." },
+      { status: 400 }
+    );
   }
 
   const db = await getDb();
-  const row = await db.first<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", [auth.user.id]);
+  const row = await db.first<{ password_hash: string }>(
+    "SELECT password_hash FROM users WHERE id = ?",
+    [auth.user.id]
+  );
   if (!row || !(await verifyPassword(password, row.password_hash))) {
     return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
   }
