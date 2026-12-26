@@ -644,7 +644,10 @@ export default function LeaderboardPage() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody
+              key={`${board}-${lang}-${subMode}-${page}-${loading ? "l" : "r"}`}
+              className={!loading ? "tc-words-enter" : undefined}
+            >
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-14 text-center text-xs text-[var(--sub)]">

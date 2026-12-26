@@ -68,8 +68,8 @@ export function Header() {
   return (
     <header
       aria-hidden={isTypingActive}
-      className={`pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 transition-opacity duration-200 ${
-        isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
+      className={`pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
+        isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
       {/* Left: Brand mark + wordmark */}

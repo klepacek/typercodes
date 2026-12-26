@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.11.3] — 2026-12-26
+
+### Changed
+- Refined the global motion system in `globals.css` with unified exponential/smooth easing tokens, smoother theme and button transitions, and full `prefers-reduced-motion` coverage.
+- Added smooth exit slide animation to the Updates drawer (`NotificationDrawer`), gentle focus-mode glides on header/footer/banner/mode pills, zero-jump snippet cross-fades on restart/new code, staggered results reveals, and smooth leaderboard table cross-fades.
+
 ## [v2.11.2] — 2026-12-26
 
 ### Added

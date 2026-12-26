@@ -330,9 +330,9 @@ export function ResultsView({
   const canReview = Boolean(stats.targetCode && stats.typedCode && stats.mode !== "zen");
 
   return (
-    <div className="tc-page-enter w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8">
+    <div className="w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8">
       {/* Top row: Hero WPM/ACC + Chart */}
-      <div className="grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
+      <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -485,7 +485,7 @@ export function ResultsView({
       </div>
 
       {/* Bottom stats strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-sm">
+      <div className="tc-stagger-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-sm">
         <div>
           <div className="text-xs text-[var(--sub)] mb-1">test type</div>
           <div className="text-[var(--main)] text-xs leading-snug">
@@ -616,7 +616,7 @@ export function ResultsView({
       )}
 
       {/* Action strip */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
+      <div className="tc-stagger-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
         <button type="button" onClick={onNext} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
           next test
         </button>

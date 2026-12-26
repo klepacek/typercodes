@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.11.3",
+    date: "Dec 26, 2026",
+    title: "smoother motion system, drawer exit & staggered reveals",
+    changes: [
+      {
+        kind: "feat",
+        text: "Refined global easing curves and transitions across buttons, inputs, modals, accordions, and theme switching, with full reduced-motion support.",
+      },
+      {
+        kind: "feat",
+        text: "Added smooth exit slide animation to the Updates drawer, gentle vertical glides for focus-mode header/footer/mode pills, zero-jump snippet cross-fades, staggered results reveals, and smooth leaderboard filter transitions.",
+      },
+    ],
+  },
+  {
     version: "v2.11.2",
     date: "Dec 26, 2026",
     title: "exit race action with host transfer & room cleanup",

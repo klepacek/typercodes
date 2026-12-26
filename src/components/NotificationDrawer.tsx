@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Inbox, Megaphone, MessageSquare, X } from "lucide-react";
 import { useApp } from "./AppContext";
@@ -28,7 +29,24 @@ export function NotificationDrawer() {
     deleteNotification,
   } = useApp();
 
-  if (!drawerOpen) return null;
+  const [rendered, setRendered] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (drawerOpen) {
+      setRendered(true);
+      setClosing(false);
+    } else if (rendered) {
+      setClosing(true);
+      const id = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 200);
+      return () => window.clearTimeout(id);
+    }
+  }, [drawerOpen, rendered]);
+
+  if (!rendered) return null;
 
   const drawerAnnouncements = announcements.filter(
     (a) => a.isActive && (a.placement === "inbox" || a.placement === "both")
@@ -183,12 +201,16 @@ export function NotificationDrawer() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="tc-modal-backdrop absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+        className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${
+          closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
+        }`}
         onClick={() => setDrawerOpen(false)}
       />
       <aside
         aria-label="Updates"
-        className="tc-drawer-panel relative w-full max-w-sm h-full bg-[var(--bg)] border-l border-[var(--sub-alt)] flex flex-col"
+        className={`relative w-full max-w-sm h-full bg-[var(--bg)] border-l border-[var(--sub-alt)] flex flex-col ${
+          closing ? "tc-drawer-panel-out" : "tc-drawer-panel"
+        }`}
       >
         <div className="px-5 py-3.5 border-b border-[var(--sub-alt)] flex items-center justify-between text-xs">
           <span className="text-[var(--sub)]">updates</span>

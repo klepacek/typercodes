@@ -228,6 +228,7 @@ export function TypingTest() {
   const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const [code, setCode] = useState<string>("");
+  const [snippetKey, setSnippetKey] = useState<number>(0);
   const [meta, setMeta] = useState<SnippetResponse["meta"]>({ source: "procedural" });
   const [loading, setLoading] = useState(true);
   const [showOutOfFocus, setShowOutOfFocus] = useState(false);
@@ -391,6 +392,7 @@ export function TypingTest() {
       }
       resetSessionState();
       setCode(nextCode);
+      setSnippetKey((k) => k + 1);
       setMeta(data.meta || { source: "procedural" });
       if (data.meta?.fallbackReason) {
         setLoadNotice(data.meta.fallbackReason);
@@ -1421,6 +1423,7 @@ export function TypingTest() {
     }
     charRefs.current.clear();
     setCode(cleaned);
+    setSnippetKey((k) => k + 1);
     setMeta({ source: "custom" });
     setCustomModalOpen(false);
     resetSessionState();
@@ -1519,8 +1522,8 @@ export function TypingTest() {
     <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
-        className={`mt-1 sm:mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none transition-opacity duration-200 ${
-          startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
+        className={`mt-1 sm:mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${
+          startedAt ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
         }`}
       >
         {/* Pill 1: Code modifiers */}
@@ -1707,7 +1710,7 @@ export function TypingTest() {
               color: progressColorVar,
               opacity: startedAt ? prefs.liveProgressOpacity : 0,
             }}
-            className="flex items-baseline gap-5 leading-none tabular-nums transition-opacity duration-150"
+            className="flex items-baseline gap-5 leading-none tabular-nums transition-opacity duration-250 ease-out"
           >
             {(prefs.liveProgressStyle === "mini" || prefs.liveProgressStyle === "text") && (
               <span
@@ -1743,7 +1746,7 @@ export function TypingTest() {
 
           {/* Centered globe + language selector when idle */}
           <div
-            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.9rem] transition-opacity duration-150 ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.9rem] transition-opacity duration-250 ease-out ${
               startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
             }`}
           >
@@ -1829,7 +1832,7 @@ export function TypingTest() {
               maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
               WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
             }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-150 ease-out h-[250px] sm:h-[360px] ${
+            className={`relative overflow-hidden transition-[filter,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] h-[250px] sm:h-[360px] ${
               loading
                 ? "opacity-0 blur-0"
                 : showOutOfFocus
@@ -1922,31 +1925,33 @@ export function TypingTest() {
                   </span>
                 )}
 
-                {parsedLines.map((line) => {
-                  const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
-                  const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
-                  const newlineTyped =
-                    typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
-                  return (
-                    <CodeLine
-                      key={line.lineIdx}
-                      line={line}
-                      typedSlice={typedSlice}
-                      newlineTyped={newlineTyped}
-                      isZen={prefs.mode === "zen"}
-                      isLastLine={line.lineIdx === parsedLines.length - 1}
-                      lineNumbers={prefs.lineNumbers}
-                      showWhitespaces={prefs.showWhitespaces}
-                      highlightMode={prefs.highlightMode}
-                      blindMode={prefs.blindMode}
-                      indicateTypos={prefs.indicateTypos}
-                      flipTestColors={prefs.flipTestColors}
-                      colorfulMode={prefs.colorfulMode}
-                      highContrast={prefs.highContrast}
-                      registerCharRef={registerCharRef}
-                    />
-                  );
-                })}
+                <div key={snippetKey} className="tc-words-enter">
+                  {parsedLines.map((line) => {
+                    const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
+                    const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
+                    const newlineTyped =
+                      typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
+                    return (
+                      <CodeLine
+                        key={line.lineIdx}
+                        line={line}
+                        typedSlice={typedSlice}
+                        newlineTyped={newlineTyped}
+                        isZen={prefs.mode === "zen"}
+                        isLastLine={line.lineIdx === parsedLines.length - 1}
+                        lineNumbers={prefs.lineNumbers}
+                        showWhitespaces={prefs.showWhitespaces}
+                        highlightMode={prefs.highlightMode}
+                        blindMode={prefs.blindMode}
+                        indicateTypos={prefs.indicateTypos}
+                        flipTestColors={prefs.flipTestColors}
+                        colorfulMode={prefs.colorfulMode}
+                        highContrast={prefs.highContrast}
+                        registerCharRef={registerCharRef}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

@@ -21,6 +21,10 @@
 
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @layer base {
@@ -46,7 +50,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 220ms ease, color 140ms ease;
+    transition: background-color 280ms var(--ease-out-smooth), color 180ms ease;
   }
 }
 
@@ -108,7 +112,7 @@ html.tc-troll-comic .font-brand {
 @keyframes tc-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -117,7 +121,37 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-page-enter {
-  animation: tc-page-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: tc-page-enter 260ms var(--ease-out-expo) backwards;
+}
+
+@keyframes tc-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tc-stagger-1 {
+  animation: tc-rise-in 280ms var(--ease-out-expo) 0ms both;
+}
+
+.tc-stagger-2 {
+  animation: tc-rise-in 280ms var(--ease-out-expo) 55ms both;
+}
+
+.tc-stagger-3 {
+  animation: tc-rise-in 280ms var(--ease-out-expo) 110ms both;
+}
+
+.tc-chrome-fade {
+  transition:
+    opacity 300ms var(--ease-out-smooth),
+    transform 300ms var(--ease-out-smooth);
+  will-change: opacity, transform;
 }
 
 @keyframes tc-words-enter {
@@ -130,7 +164,7 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-words-enter {
-  animation: tc-words-enter 160ms ease-out both;
+  animation: tc-words-enter 210ms var(--ease-out-smooth) both;
 }
 
 @keyframes tc-backdrop-in {
@@ -152,17 +186,17 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-modal-backdrop {
-  animation: tc-backdrop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tc-backdrop-in 190ms var(--ease-out-smooth) both;
 }
 
 .tc-modal-backdrop-out {
-  animation: tc-backdrop-out 140ms ease-in both;
+  animation: tc-backdrop-out 160ms ease-in both;
 }
 
 @keyframes tc-modal-in {
   from {
     opacity: 0;
-    transform: translate3d(0, -6px, 0) scale(0.985);
+    transform: translate3d(0, 6px, 0) scale(0.985);
   }
   to {
     opacity: 1;
@@ -177,16 +211,16 @@ html.tc-troll-comic .font-brand {
   }
   to {
     opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.985);
+    transform: translate3d(0, 4px, 0) scale(0.985);
   }
 }
 
 .tc-modal-panel {
-  animation: tc-modal-in 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tc-modal-in 220ms var(--ease-out-expo) both;
 }
 
 .tc-modal-panel-out {
-  animation: tc-modal-out 140ms ease-in both;
+  animation: tc-modal-out 160ms var(--ease-in-out) both;
 }
 
 @keyframes tc-tooltip-in {
@@ -201,13 +235,13 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-tooltip-in {
-  animation: tc-tooltip-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tc-tooltip-in 140ms var(--ease-out-expo) both;
 }
 
 @keyframes tc-drawer-in {
   from {
-    opacity: 0.4;
-    transform: translate3d(28px, 0, 0);
+    opacity: 0.6;
+    transform: translate3d(100%, 0, 0);
   }
   to {
     opacity: 1;
@@ -215,8 +249,23 @@ html.tc-troll-comic .font-brand {
   }
 }
 
+@keyframes tc-drawer-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.6;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 .tc-drawer-panel {
-  animation: tc-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tc-drawer-in 280ms var(--ease-out-expo) both;
+}
+
+.tc-drawer-panel-out {
+  animation: tc-drawer-out 200ms var(--ease-in-out) both;
 }
 
 /* Smooth grid accordion (Monkeytype settings groups) */
@@ -225,8 +274,8 @@ html.tc-troll-comic .font-brand {
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms ease;
+    grid-template-rows 280ms var(--ease-out-expo),
+    opacity 220ms ease;
 }
 
 .tc-accordion-content[data-open="true"] {
@@ -393,6 +442,10 @@ html.tc-troll-comic .font-brand {
   .tc-modal-panel-out,
   .tc-tooltip-in,
   .tc-drawer-panel,
+  .tc-drawer-panel-out,
+  .tc-stagger-1,
+  .tc-stagger-2,
+  .tc-stagger-3,
   .tc-bar-grow,
   .tc-chart-draw,
   .tc-error-shake,
@@ -446,7 +499,7 @@ html.tc-troll-comic .font-brand {
     padding: 10px 14px;
     font-family: var(--font-mono);
     font-size: 0.9rem;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: border-color 180ms var(--ease-out-smooth), background-color 180ms var(--ease-out-smooth);
   }
 
   .tc-input::placeholder {
@@ -475,10 +528,10 @@ html.tc-troll-comic .font-brand {
     cursor: pointer;
     user-select: none;
     transition:
-      background-color 125ms ease,
-      color 125ms ease,
-      opacity 125ms ease,
-      transform 90ms ease;
+      background-color 180ms var(--ease-out-smooth),
+      color 180ms var(--ease-out-smooth),
+      opacity 180ms var(--ease-out-smooth),
+      transform 120ms var(--ease-out-expo);
   }
 
   .tc-mt-btn:hover {
@@ -514,10 +567,10 @@ html.tc-troll-comic .font-brand {
     cursor: pointer;
     user-select: none;
     transition:
-      background-color 125ms ease,
-      color 125ms ease,
-      opacity 125ms ease,
-      transform 90ms ease;
+      background-color 180ms var(--ease-out-smooth),
+      color 180ms var(--ease-out-smooth),
+      opacity 180ms var(--ease-out-smooth),
+      transform 120ms var(--ease-out-expo);
   }
 
   .tc-mt-btn-active:hover {
@@ -546,7 +599,11 @@ html.tc-troll-comic .font-brand {
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 125ms ease, color 125ms ease, opacity 125ms ease, transform 90ms ease;
+    transition:
+      background-color 180ms var(--ease-out-smooth),
+      color 180ms var(--ease-out-smooth),
+      opacity 180ms var(--ease-out-smooth),
+      transform 120ms var(--ease-out-expo);
   }
 
   .tc-btn-primary:hover {
@@ -576,7 +633,11 @@ html.tc-troll-comic .font-brand {
     font-family: var(--font-mono);
     font-size: 0.85rem;
     cursor: pointer;
-    transition: background-color 125ms ease, color 125ms ease, border-color 125ms ease;
+    transition:
+      background-color 180ms var(--ease-out-smooth),
+      color 180ms var(--ease-out-smooth),
+      border-color 180ms var(--ease-out-smooth),
+      transform 120ms var(--ease-out-expo);
   }
 
   .tc-btn-subtle:hover {

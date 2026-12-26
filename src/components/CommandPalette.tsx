@@ -241,7 +241,7 @@ export function CommandPalette() {
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 140);
+      }, 160);
       return () => window.clearTimeout(id);
     }
   }, [paletteOpen, paletteInitialView, prefs.singleListCommandLine, prefs.theme, rendered]);
@@ -841,7 +841,7 @@ export function CommandPalette() {
                       type="button"
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={item.action}
-                      className={`w-full px-5 py-2.5 flex items-center justify-between text-left text-[0.86rem] cursor-pointer transition-colors duration-100 ${
+                      className={`w-full px-5 py-2.5 flex items-center justify-between text-left text-[0.86rem] cursor-pointer transition-colors duration-150 ease-out ${
                         selected
                           ? "bg-[var(--text)] text-[var(--bg)]"
                           : "text-[var(--text)]/90 hover:bg-[var(--bg-alt)]"

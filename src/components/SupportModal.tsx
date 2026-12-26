@@ -19,12 +19,8 @@ export function SupportModal() {
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 140);
-      const rawDonateUrl = siteSettings.donationUrl?.trim() || "";
-  const isExternalDonate = /^https?:\/\//i.test(rawDonateUrl);
-  const donateHref = rawDonateUrl || "mailto:vojtechklep@gmail.com?subject=Donating%20to%20typer.codes";
-
-  return () => window.clearTimeout(id);
+      }, 160);
+      return () => window.clearTimeout(id);
     }
   }, [supportOpen, rendered]);
 

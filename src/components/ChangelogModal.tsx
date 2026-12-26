@@ -20,7 +20,7 @@ export function ChangelogModal() {
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 140);
+      }, 160);
       return () => window.clearTimeout(id);
     }
   }, [changelogOpen, rendered]);
