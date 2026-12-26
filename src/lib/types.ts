@@ -110,6 +110,33 @@ export interface TrollConfig {
   expiresAt?: string | null;
 }
 
+export type ProfileBannerPreset = "none" | "accent" | "dots" | "grid" | "horizon" | "code";
+export type ProfileAvatarRing = "subtle" | "accent" | "double" | "none";
+
+export interface ProfileCustomization {
+  bannerPreset: ProfileBannerPreset;
+  accentColor: string;
+  avatarRing: ProfileAvatarRing;
+  keyboard: string;
+  website: string;
+  twitterHandle: string;
+  favoriteLang: LanguageId | "";
+  featuredBadgeId: string;
+  pinnedQuote: string;
+}
+
+export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
+  bannerPreset: "none",
+  accentColor: "",
+  avatarRing: "subtle",
+  keyboard: "",
+  website: "",
+  twitterHandle: "",
+  favoriteLang: "",
+  featuredBadgeId: "",
+  pinnedQuote: "",
+};
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -121,6 +148,7 @@ export interface PublicUser {
   customTag: string;
   preferences: UserPreferences;
   privacy: ProfilePrivacy;
+  profileStyle: ProfileCustomization;
   troll?: TrollConfig | null;
   createdAt: string;
 }
@@ -225,7 +253,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   smoothCaretSpeed: "medium",
   paceCaretStyle: "line",
   smoothLineScroll: true,
-  soundOnError: "damage",
+  soundOnError: "off",
   liveProgressStyle: "mini",
   liveSpeedStyle: "off",
   liveAccStyle: "off",

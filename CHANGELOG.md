@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.6.0] — 2026-12-26
+
+### Added
+- Rich profile customization (`users.profile_style_json`): 6 CSS banner presets, curated accent colors, 4 avatar ring styles, keyboard setup, favorite language, website & X/Twitter links, pinned status quote, and featured unlocked achievement badge inside a tabbed `Edit profile` drawer (`Profile & Links`, `Appearance`, `Privacy`, `Security`) with live preview.
+- Smooth RGB cycling level tag for the `#1` player on leaderboards (all-time, daily, and weekly XP) and on their profile header (with `prefers-reduced-motion` support and high-contrast `#111214` text).
+
+### Changed
+- Turned off error sounds (`soundOnError: "off"`) by default, with a one-time migration flag (`typercodes:err_sound_off_v6`) for existing browsers.
+
 ## [v2.5.0] — 2026-12-26
 
 ### Added

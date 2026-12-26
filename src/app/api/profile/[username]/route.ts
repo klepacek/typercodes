@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getDb, parsePrivacy } from "@/lib/db";
+import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
 import { getWeakSymbols, mergeSyntaxDna, round1 } from "@/lib/scoring";
-import type { SyntaxDnaEntry } from "@/lib/types";
+import { DEFAULT_PROFILE_CUSTOMIZATION, type SyntaxDnaEntry } from "@/lib/types";
 
 export async function GET(
   _req: Request,
@@ -11,11 +11,15 @@ export async function GET(
 ) {
   try {
     const { username } = await context.params;
-    const [db, viewer] = await Promise.all([getDb(), getCurrentUser().catch(() => null)]);
+    const [db, viewer, championUserId] = await Promise.all([
+      getDb(),
+      getCurrentUser().catch(() => null),
+      getLeaderboardChampionUserId().catch(() => null),
+    ]);
     const userRow = await db.first<Record<string, unknown>>(
       `SELECT id, username, role, bio, github_handle, avatar_url, custom_tag,
               level_override, granted_achievements_json, revoked_achievements_json,
-              privacy_json, created_at
+              privacy_json, profile_style_json, created_at
        FROM users WHERE username = ? AND is_banned = 0 LIMIT 1`,
       [username]
     );
@@ -27,17 +31,22 @@ export async function GET(
     const privacy = parsePrivacy(
       typeof userRow.privacy_json === "string" ? userRow.privacy_json : null
     );
+    const customization = parseProfileStyle(
+      typeof userRow.profile_style_json === "string" ? userRow.profile_style_json : null
+    );
     const canViewAll = Boolean(viewer && (viewer.id === userId || viewer.role === "admin"));
 
     if (!canViewAll && privacy.isPrivate) {
       return NextResponse.json({
         privateProfile: true,
+        isLeaderboardChampion: false,
         visibility: {
           showStats: false,
           showActivity: false,
           showAchievements: false,
           showGithub: false,
         },
+        customization: { ...DEFAULT_PROFILE_CUSTOMIZATION },
         profile: {
           username: String(userRow.username),
           role: String(userRow.role),
@@ -73,6 +82,9 @@ export async function GET(
       showAchievements: canViewAll || privacy.showAchievements,
       showGithub: canViewAll || privacy.showGithub,
     };
+
+    const isLeaderboardChampion =
+      visibility.showStats && Boolean(championUserId && championUserId === userId);
 
     const results = await db.all<Record<string, unknown>>(
       "SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT 300",
@@ -136,7 +148,9 @@ export async function GET(
 
     return NextResponse.json({
       privateProfile: false,
+      isLeaderboardChampion,
       visibility,
+      customization,
       ...(canViewAll ? { privacy } : {}),
       profile: {
         username: String(userRow.username),

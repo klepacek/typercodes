@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { getDb, invalidateChampionCache } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
@@ -161,6 +161,10 @@ export async function POST(req: Request) {
       now,
     ]
   );
+
+  if (user && !check.isFlagged && isNewPb) {
+    invalidateChampionCache();
+  }
 
   return NextResponse.json(
     {

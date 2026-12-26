@@ -17,6 +17,7 @@ import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
 const SIZE_MIGRATION_KEY = "typercodes:size_v5";
+const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -93,6 +94,7 @@ export function AppProvider({
     try {
       const serikaMigrated = localStorage.getItem(SERIKA_MIGRATION_KEY);
       const sizeMigrated = localStorage.getItem(SIZE_MIGRATION_KEY);
+      const errSoundMigrated = localStorage.getItem(ERR_SOUND_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
@@ -109,6 +111,11 @@ export function AppProvider({
           localStorage.setItem(SIZE_MIGRATION_KEY, "1");
           changed = true;
         }
+        if (!errSoundMigrated) {
+          parsed.soundOnError = "off";
+          localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
+          changed = true;
+        }
         if (changed) {
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
@@ -123,12 +130,16 @@ export function AppProvider({
           ...(initialUser?.preferences ?? {}),
           theme: resolvedTheme,
           fontSize: !sizeMigrated ? 30 : (parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 30),
+          soundOnError: !errSoundMigrated
+            ? "off"
+            : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
         };
         setPrefs(merged);
         applyThemeToDom(merged.theme);
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
         if (!sizeMigrated) localStorage.setItem(SIZE_MIGRATION_KEY, "1");
+        if (!errSoundMigrated) localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
         const fallbackTheme =
           !serikaMigrated
             ? "serika-dark"

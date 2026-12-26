@@ -72,7 +72,7 @@ export function playKeySound(
   pack: SoundPack,
   kind: "ok" | "err" | "enter",
   volume = 0.4,
-  errorSound: SoundOnErrorMode = "damage"
+  errorSound: SoundOnErrorMode = "off"
 ): void {
   if (volume <= 0) return;
 

@@ -60,17 +60,20 @@ export function UserTag({
   icon = "tag",
   size = "sm",
   title,
+  rgb = false,
 }: {
   label: string;
   icon?: UserTagIconKind;
   size?: "sm" | "md";
   title?: string;
+  rgb?: boolean;
 }) {
   const iconSize = size === "md" ? 12 : 11;
+  const colorCls = rgb ? "tc-rgb-tag" : "bg-[var(--main)] text-[var(--bg)] font-medium";
   const cls =
     size === "md"
-      ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[var(--main)] text-[var(--bg)] text-[0.72rem] font-medium leading-none tracking-[-0.01em] whitespace-nowrap shrink-0"
-      : "inline-flex items-center gap-1 px-2 py-[3px] rounded-[5px] bg-[var(--main)] text-[var(--bg)] text-[0.68rem] font-medium leading-none tracking-[-0.01em] whitespace-nowrap shrink-0";
+      ? `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] ${colorCls} text-[0.72rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0`
+      : `inline-flex items-center gap-1 px-2 py-[3px] rounded-[5px] ${colorCls} text-[0.68rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0`;
 
   return (
     <span className={cls} title={title || label}>

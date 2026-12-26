@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.6.0",
+    date: "Dec 26, 2026",
+    title: "profile customization, #1 rgb level tag & quiet errors",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added rich profile customization with 6 banner presets, curated accent colors, 4 avatar ring styles, keyboard setup, favorite language, website/X links, pinned status quote, and a featured unlocked achievement badge inside a tabbed Edit profile panel with live preview.",
+      },
+      {
+        kind: "feat",
+        text: "Added a smooth RGB cycling level tag for the #1 ranked player on leaderboards (including weekly XP) and their profile page.",
+      },
+      {
+        kind: "fix",
+        text: "Turned off error sounds by default (with a one-time local migration for existing browsers so you can still re-enable them manually in settings).",
+      },
+    ],
+  },
+  {
     version: "v2.5.0",
     date: "Dec 26, 2026",
     title: "profile privacy, email verification codes & reorganized admin",

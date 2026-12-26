@@ -5,14 +5,21 @@ import type {
   AnnouncementDTO,
   GithubSourceDTO,
   LanguageId,
+  ProfileAvatarRing,
+  ProfileBannerPreset,
+  ProfileCustomization,
   ProfilePrivacy,
   PublicUser,
   SiteSettingsDTO,
   TrollConfig,
   UserPreferences,
 } from "../types";
-import { DEFAULT_PREFERENCES, DEFAULT_PROFILE_PRIVACY } from "../types";
-import { LANGUAGES } from "../languages";
+import {
+  DEFAULT_PREFERENCES,
+  DEFAULT_PROFILE_CUSTOMIZATION,
+  DEFAULT_PROFILE_PRIVACY,
+} from "../types";
+import { LANGUAGES, isValidLanguage } from "../languages";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   siteName: "typer.codes",
@@ -126,10 +133,11 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 9;
+const SCHEMA_MIGRATION_VERSION = 10;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
+const CHAMPION_CACHE_TTL_MS = 30_000;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -139,6 +147,7 @@ const globalForDb = globalThis as typeof globalThis & {
   __typercodesSettingsCache?: { data: SiteSettingsDTO; expiresAt: number };
   __typercodesAnnCache?: { data: AnnouncementDTO[]; expiresAt: number };
   __typercodesTrollCache?: { data: TrollConfig | null; expiresAt: number };
+  __typercodesChampionCache?: { data: string | null; expiresAt: number };
 };
 
 async function getLocalSqlite(): Promise<DbClient> {
@@ -195,6 +204,7 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE analytics_events ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE analytics_events ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN privacy_json TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE users ADD COLUMN profile_style_json TEXT NOT NULL DEFAULT '{}'",
     "ALTER TABLE users ADD COLUMN troll_json TEXT NOT NULL DEFAULT '{}'",
   ];
   for (const sql of statements) {
@@ -379,10 +389,38 @@ export function invalidateAllDbCaches(): void {
   globalForDb.__typercodesSettingsCache = undefined;
   globalForDb.__typercodesAnnCache = undefined;
   globalForDb.__typercodesTrollCache = undefined;
+  globalForDb.__typercodesChampionCache = undefined;
 }
 
 export function invalidateGlobalTrollCache(): void {
   globalForDb.__typercodesTrollCache = undefined;
+}
+
+export function invalidateChampionCache(): void {
+  globalForDb.__typercodesChampionCache = undefined;
+}
+
+export async function getLeaderboardChampionUserId(): Promise<string | null> {
+  const nowMs = Date.now();
+  const cached = globalForDb.__typercodesChampionCache;
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.data;
+  }
+  const db = await getDb();
+  const row = await db.first<{ user_id: string }>(
+    `SELECT r.user_id
+     FROM test_results r
+     JOIN users u ON u.id = r.user_id
+     WHERE r.is_flagged = 0
+       AND r.user_id IS NOT NULL
+       AND u.is_banned = 0
+       AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+     ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
+     LIMIT 1`
+  );
+  const userId = row?.user_id ? String(row.user_id) : null;
+  globalForDb.__typercodesChampionCache = { data: userId, expiresAt: nowMs + CHAMPION_CACHE_TTL_MS };
+  return userId;
 }
 
 export function getDbCacheStatus(): {
@@ -431,6 +469,61 @@ export function parsePrivacy(raw: string | null | undefined): ProfilePrivacy {
     };
   } catch {
     return { ...DEFAULT_PROFILE_PRIVACY };
+  }
+}
+
+const VALID_BANNER_PRESETS = new Set<ProfileBannerPreset>([
+  "none",
+  "accent",
+  "dots",
+  "grid",
+  "horizon",
+  "code",
+]);
+
+const VALID_AVATAR_RINGS = new Set<ProfileAvatarRing>(["subtle", "accent", "double", "none"]);
+
+export function parseProfileStyle(raw: string | null | undefined): ProfileCustomization {
+  if (!raw) return { ...DEFAULT_PROFILE_CUSTOMIZATION };
+  try {
+    const s = JSON.parse(raw) as Partial<ProfileCustomization>;
+    if (!s || typeof s !== "object") return { ...DEFAULT_PROFILE_CUSTOMIZATION };
+    const bannerPreset: ProfileBannerPreset =
+      typeof s.bannerPreset === "string" && VALID_BANNER_PRESETS.has(s.bannerPreset as ProfileBannerPreset)
+        ? (s.bannerPreset as ProfileBannerPreset)
+        : "none";
+    const avatarRing: ProfileAvatarRing =
+      typeof s.avatarRing === "string" && VALID_AVATAR_RINGS.has(s.avatarRing as ProfileAvatarRing)
+        ? (s.avatarRing as ProfileAvatarRing)
+        : "subtle";
+    const rawAccent = typeof s.accentColor === "string" ? s.accentColor.trim() : "";
+    const accentColor = /^#[0-9a-fA-F]{6}$/.test(rawAccent) ? rawAccent.toLowerCase() : "";
+    const keyboard = typeof s.keyboard === "string" ? s.keyboard.trim().slice(0, 60) : "";
+    const rawWebsite = typeof s.website === "string" ? s.website.trim().slice(0, 120) : "";
+    const website = /^https?:\/\/.+/i.test(rawWebsite) ? rawWebsite : "";
+    const rawTwitter = typeof s.twitterHandle === "string" ? s.twitterHandle.trim().replace(/^@/, "") : "";
+    const twitterHandle = /^[a-zA-Z0-9_]{1,32}$/.test(rawTwitter) ? rawTwitter : "";
+    const favoriteLang: LanguageId | "" =
+      typeof s.favoriteLang === "string" && s.favoriteLang && isValidLanguage(s.favoriteLang)
+        ? (s.favoriteLang as LanguageId)
+        : "";
+    const featuredBadgeId =
+      typeof s.featuredBadgeId === "string" ? s.featuredBadgeId.trim().slice(0, 40) : "";
+    const pinnedQuote = typeof s.pinnedQuote === "string" ? s.pinnedQuote.trim().slice(0, 80) : "";
+
+    return {
+      bannerPreset,
+      accentColor,
+      avatarRing,
+      keyboard,
+      website,
+      twitterHandle,
+      favoriteLang,
+      featuredBadgeId,
+      pinnedQuote,
+    };
+  } catch {
+    return { ...DEFAULT_PROFILE_CUSTOMIZATION };
   }
 }
 
@@ -491,6 +584,9 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     customTag: String(row.custom_tag ?? ""),
     preferences: parsePreferences(typeof row.preferences_json === "string" ? row.preferences_json : null),
     privacy: parsePrivacy(typeof row.privacy_json === "string" ? row.privacy_json : null),
+    profileStyle: parseProfileStyle(
+      typeof row.profile_style_json === "string" ? row.profile_style_json : null
+    ),
     troll: parseTroll(typeof row.troll_json === "string" ? row.troll_json : null),
     createdAt: String(row.created_at),
   };

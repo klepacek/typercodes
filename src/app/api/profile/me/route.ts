@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
-import { getDb, parsePrivacy, rowToPublicUser } from "@/lib/db";
+import {
+  getDb,
+  invalidateChampionCache,
+  parsePrivacy,
+  parseProfileStyle,
+  rowToPublicUser,
+} from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
 import { clearSessionCookie, requireUser } from "@/lib/auth/session";
 import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
-import type { ProfilePrivacy } from "@/lib/types";
+import { ALL_ACHIEVEMENT_DEFS } from "@/lib/gamification";
+import { isValidLanguage } from "@/lib/languages";
+import type { ProfileCustomization, ProfilePrivacy } from "@/lib/types";
+
+const VALID_ACHIEVEMENT_IDS = new Set(ALL_ACHIEVEMENT_DEFS.map((a) => a.id));
 
 export async function PATCH(req: Request) {
   const auth = await requireUser(req);
@@ -14,6 +24,7 @@ export async function PATCH(req: Request) {
     githubHandle?: string;
     avatarUrl?: string;
     privacy?: Partial<ProfilePrivacy>;
+    profileStyle?: Partial<ProfileCustomization>;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -47,15 +58,94 @@ export async function PATCH(req: Request) {
   }
 
   let nextPrivacy = auth.user.privacy;
+  let privacyChanged = false;
   if (body.privacy && typeof body.privacy === "object") {
     nextPrivacy = parsePrivacy(JSON.stringify({ ...auth.user.privacy, ...body.privacy }));
+    privacyChanged =
+      nextPrivacy.showOnLeaderboard !== auth.user.privacy.showOnLeaderboard ||
+      nextPrivacy.isPrivate !== auth.user.privacy.isPrivate;
+  }
+
+  let nextStyle = auth.user.profileStyle;
+  if (body.profileStyle && typeof body.profileStyle === "object") {
+    const incoming = body.profileStyle;
+
+    if (typeof incoming.keyboard === "string" && incoming.keyboard.trim()) {
+      const kbCheck = validateBio(incoming.keyboard.trim().slice(0, 60));
+      if (!kbCheck.ok) {
+        return NextResponse.json({ error: "Keyboard field contains disallowed content." }, { status: 400 });
+      }
+    }
+
+    if (typeof incoming.pinnedQuote === "string" && incoming.pinnedQuote.trim()) {
+      const qCheck = validateBio(incoming.pinnedQuote.trim().slice(0, 80));
+      if (!qCheck.ok) {
+        return NextResponse.json({ error: "Status quote contains disallowed content." }, { status: 400 });
+      }
+    }
+
+    if (typeof incoming.website === "string" && incoming.website.trim()) {
+      const w = incoming.website.trim();
+      let validUrl = false;
+      try {
+        const parsed = new URL(w);
+        validUrl = parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        validUrl = false;
+      }
+      if (!validUrl) {
+        return NextResponse.json(
+          { error: "Website URL must start with https:// or http://." },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (typeof incoming.twitterHandle === "string" && incoming.twitterHandle.trim()) {
+      const cleanTw = incoming.twitterHandle.trim().replace(/^@/, "");
+      if (!/^[a-zA-Z0-9_]{1,32}$/.test(cleanTw)) {
+        return NextResponse.json({ error: "Invalid X / Twitter handle format." }, { status: 400 });
+      }
+    }
+
+    if (typeof incoming.accentColor === "string" && incoming.accentColor.trim()) {
+      if (!/^#[0-9a-fA-F]{6}$/.test(incoming.accentColor.trim())) {
+        return NextResponse.json({ error: "Accent color must be a 6-digit hex code." }, { status: 400 });
+      }
+    }
+
+    if (typeof incoming.favoriteLang === "string" && incoming.favoriteLang.trim()) {
+      if (!isValidLanguage(incoming.favoriteLang.trim())) {
+        return NextResponse.json({ error: "Invalid favorite language." }, { status: 400 });
+      }
+    }
+
+    if (typeof incoming.featuredBadgeId === "string" && incoming.featuredBadgeId.trim()) {
+      if (!VALID_ACHIEVEMENT_IDS.has(incoming.featuredBadgeId.trim())) {
+        return NextResponse.json({ error: "Invalid featured achievement." }, { status: 400 });
+      }
+    }
+
+    nextStyle = parseProfileStyle(JSON.stringify({ ...auth.user.profileStyle, ...incoming }));
   }
 
   const db = await getDb();
   await db.run(
-    "UPDATE users SET bio = ?, github_handle = ?, avatar_url = ?, privacy_json = ? WHERE id = ?",
-    [bio, rawGh, nextAvatar, JSON.stringify(nextPrivacy), auth.user.id]
+    "UPDATE users SET bio = ?, github_handle = ?, avatar_url = ?, privacy_json = ?, profile_style_json = ? WHERE id = ?",
+    [
+      bio,
+      rawGh,
+      nextAvatar,
+      JSON.stringify(nextPrivacy),
+      JSON.stringify(nextStyle),
+      auth.user.id,
+    ]
   );
+
+  if (privacyChanged) {
+    invalidateChampionCache();
+  }
+
   const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [
     auth.user.id,
   ]);
