@@ -26,6 +26,38 @@ export async function PATCH(req: Request) {
     ? body.enabledLanguages.filter((l) => isValidLanguage(l))
     : current.enabledLanguages;
 
+  let supporters = current.supporters;
+  if (Array.isArray(body.supporters)) {
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const raw of body.supporters) {
+      if (typeof raw !== "string") continue;
+      const name = raw.trim().slice(0, 60);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cleaned.push(name);
+      if (cleaned.length >= 200) break;
+    }
+    supporters = cleaned;
+  }
+
+  let donationUrl = current.donationUrl;
+  if (typeof body.donationUrl === "string") {
+    const rawUrl = body.donationUrl.trim().slice(0, 300);
+    if (!rawUrl) {
+      donationUrl = "";
+    } else if (/^(https?:\/\/|mailto:)/i.test(rawUrl)) {
+      donationUrl = rawUrl;
+    } else {
+      return NextResponse.json(
+        { error: "Donation URL must start with https://, http://, or mailto:." },
+        { status: 400 }
+      );
+    }
+  }
+
   const next: SiteSettingsDTO = {
     siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,
     tagline: typeof body.tagline === "string" ? body.tagline.trim().slice(0, 40) : current.tagline,
@@ -36,6 +68,8 @@ export async function PATCH(req: Request) {
     defaultLanguage: isValidLanguage(body.defaultLanguage) ? body.defaultLanguage : current.defaultLanguage,
     defaultTheme: typeof body.defaultTheme === "string" && body.defaultTheme.trim() ? body.defaultTheme.trim() : current.defaultTheme,
     enabledLanguages: enabledLanguages.length > 0 ? enabledLanguages : DEFAULT_SITE_SETTINGS.enabledLanguages,
+    supporters,
+    donationUrl,
     generatorDefaults: {
       includeComments:
         typeof body.generatorDefaults?.includeComments === "boolean"
@@ -72,6 +106,8 @@ export async function PATCH(req: Request) {
     registrationOpen: next.registrationOpen,
     bannerEnabled: next.bannerEnabled,
     githubFetcherEnabled: next.githubFetcherEnabled,
+    supportersCount: next.supporters.length,
+    hasDonationUrl: Boolean(next.donationUrl),
   });
 
   return NextResponse.json({ settings: next });

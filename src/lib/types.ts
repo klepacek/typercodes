@@ -363,6 +363,8 @@ export interface SiteSettingsDTO {
   defaultLanguage: LanguageId;
   defaultTheme: string;
   enabledLanguages: LanguageId[];
+  supporters: string[];
+  donationUrl: string;
   generatorDefaults: {
     includeComments: boolean;
     includeTypes: boolean;

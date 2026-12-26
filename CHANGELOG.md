@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.9.0] — 2026-12-26
+
+### Added
+- Dynamic **Supporters** list management (add, reorder, remove) and a configurable **Support / Donation URL** in **Admin Panel → Site Settings**, powering `/about` and the `Donate` button in the Support modal (falling back to email when blank).
+
+### Removed
+- Removed snippet collections (`/collections`, API routes, starter packs, nav & command palette entries) and dropped the `snippet_collections` and `collection_items` tables via `migrations/0013_drop_collections.sql`.
+
 ## [v2.8.1] — 2026-12-26
 
 ### Changed

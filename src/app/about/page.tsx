@@ -18,7 +18,7 @@ function GithubIcon({ size = 16 }: { size?: number }) {
     </svg>
   );
 }
-import { getDb } from "@/lib/db";
+import { getDb, getSiteSettings } from "@/lib/db";
 import { LANGUAGES } from "@/lib/languages";
 import { AboutStatsChart, SupportSection, type WpmBucket } from "@/components/AboutInteractive";
 import { ScrollToTop } from "@/components/ScrollToTop";
@@ -57,11 +57,6 @@ function formatBigCount(n: number): { value: string; unit: string } {
   return { value: n.toLocaleString(), unit: n === 1 ? "test" : "tests" };
 }
 
-const SUPPORTERS = [
-  "Pacewoven",
-  "My girlfriend",
-];
-
 const ABOUT_STATS_TTL_MS = 30_000;
 const globalForAbout = globalThis as typeof globalThis & {
   __typercodesAboutStatsCache?: {
@@ -74,6 +69,8 @@ const globalForAbout = globalThis as typeof globalThis & {
 };
 
 export default async function AboutPage() {
+  const siteSettings = await getSiteSettings();
+  const supporters = siteSettings.supporters ?? [];
   let totalTests = 0;
   let totalSec = 0;
   let totalUsers = 0;
@@ -416,11 +413,15 @@ export default async function AboutPage() {
           <Heart size={20} strokeWidth={2} />
           <h2 className="text-[1.75rem] font-normal tracking-tight">supporters</h2>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-x-6 gap-y-1.5 text-[0.88rem] text-[var(--text)]">
-          {SUPPORTERS.map((name) => (
-            <span key={name}>{name}</span>
-          ))}
-        </div>
+        {supporters.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-x-6 gap-y-1.5 text-[0.88rem] text-[var(--text)]">
+            {supporters.map((name) => (
+              <span key={name}>{name}</span>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--sub)]">No supporters listed yet.</p>
+        )}
       </section>
 
       <ScrollToTop />

@@ -5,7 +5,7 @@ import { Check, HandCoins, Mail, Share2, Star } from "lucide-react";
 import { useApp } from "./AppContext";
 
 export function SupportModal() {
-  const { supportOpen, setSupportOpen } = useApp();
+  const { supportOpen, setSupportOpen, siteSettings } = useApp();
   const [rendered, setRendered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -20,7 +20,11 @@ export function SupportModal() {
         setRendered(false);
         setClosing(false);
       }, 140);
-      return () => window.clearTimeout(id);
+      const rawDonateUrl = siteSettings.donationUrl?.trim() || "";
+  const isExternalDonate = /^https?:\/\//i.test(rawDonateUrl);
+  const donateHref = rawDonateUrl || "mailto:vojtechklep@gmail.com?subject=Donating%20to%20typer.codes";
+
+  return () => window.clearTimeout(id);
     }
   }, [supportOpen, rendered]);
 
@@ -37,6 +41,10 @@ export function SupportModal() {
       // ignore
     }
   };
+
+  const rawDonateUrl = siteSettings.donationUrl?.trim() || "";
+  const isExternalDonate = /^https?:\/\//i.test(rawDonateUrl);
+  const donateHref = rawDonateUrl || "mailto:vojtechklep@gmail.com?subject=Donating%20to%20typer.codes";
 
   return (
     <div
@@ -76,7 +84,9 @@ export function SupportModal() {
           </a>
 
           <a
-            href="mailto:vojtechklep@gmail.com?subject=Donating%20to%20typer.codes"
+            href={donateHref}
+            target={isExternalDonate ? "_blank" : undefined}
+            rel={isExternalDonate ? "noopener noreferrer" : undefined}
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
             <HandCoins size={28} strokeWidth={2.1} />

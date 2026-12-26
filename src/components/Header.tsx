@@ -8,7 +8,6 @@ import {
   Flame,
   Info,
   Keyboard,
-  Library,
   LogOut,
   Settings,
   Shield,
@@ -99,14 +98,6 @@ export function Header() {
           aria-label="live race"
         >
           <Swords size={17} strokeWidth={2.1} />
-        </Link>
-        <Link
-          href="/collections"
-          className={navIconCls(pathname.startsWith("/collections"))}
-          title="collections"
-          aria-label="collections"
-        >
-          <Library size={17} strokeWidth={2.1} />
         </Link>
         <Link
           href="/about"

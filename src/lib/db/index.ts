@@ -31,6 +31,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   defaultLanguage: "typescript",
   defaultTheme: "serika-dark",
   enabledLanguages: LANGUAGES.map((l) => l.id),
+  supporters: ["Pacewoven", "My girlfriend"],
+  donationUrl: "",
   generatorDefaults: {
     includeComments: true,
     includeTypes: true,
@@ -133,7 +135,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 12;
+const SCHEMA_MIGRATION_VERSION = 13;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
@@ -305,31 +307,10 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       duration_sec REAL NOT NULL,
       created_at TEXT NOT NULL
     )`,
-    `CREATE TABLE IF NOT EXISTS snippet_collections (
-      id TEXT PRIMARY KEY,
-      slug TEXT NOT NULL UNIQUE,
-      owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      language TEXT NOT NULL,
-      is_public INTEGER NOT NULL DEFAULT 1,
-      play_count INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )`,
-    `CREATE TABLE IF NOT EXISTS collection_items (
-      id TEXT PRIMARY KEY,
-      collection_id TEXT NOT NULL REFERENCES snippet_collections(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      code TEXT NOT NULL,
-      position INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
-    )`,
+    "DROP TABLE IF EXISTS collection_items",
+    "DROP TABLE IF EXISTS snippet_collections",
     "CREATE INDEX IF NOT EXISTS idx_challenges_created ON challenges(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_challenge_attempts_board ON challenge_attempts(challenge_id, wpm DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_collections_public ON snippet_collections(is_public, play_count DESC, created_at DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_collections_owner ON snippet_collections(owner_user_id, created_at DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_collection_items_order ON collection_items(collection_id, position ASC)",
     `CREATE TABLE IF NOT EXISTS user_banners (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       data_url TEXT NOT NULL,
@@ -718,10 +699,16 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
       ? parsed.enabledLanguages
       : DEFAULT_SITE_SETTINGS.enabledLanguages;
     const mergedLangs = Array.from(new Set([...storedLangs, ...NEW_LANGUAGES])) as LanguageId[];
+    const supporters = Array.isArray(parsed.supporters)
+      ? parsed.supporters.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+      : DEFAULT_SITE_SETTINGS.supporters;
+    const donationUrl = typeof parsed.donationUrl === "string" ? parsed.donationUrl.trim() : "";
     const result: SiteSettingsDTO = {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
       enabledLanguages: mergedLangs,
+      supporters,
+      donationUrl,
       generatorDefaults: {
         ...DEFAULT_SITE_SETTINGS.generatorDefaults,
         ...(parsed.generatorDefaults ?? {}),

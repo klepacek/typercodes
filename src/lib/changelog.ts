@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.9.0",
+    date: "Dec 26, 2026",
+    title: "admin supporters editor, donation url & removed collections",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added Supporters list management (add, reorder, remove) and a configurable Donation URL directly in Admin Panel -> Site Settings, wired live to /about and the Support modal.",
+      },
+      {
+        kind: "fix",
+        text: "Removed snippet collections routes, UI, navigation links, and dropped the snippet_collections and collection_items database tables.",
+      },
+    ],
+  },
+  {
     version: "v2.8.1",
     date: "Dec 26, 2026",
     title: "redesigned og banner & github icons",

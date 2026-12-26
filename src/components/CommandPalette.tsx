@@ -10,7 +10,6 @@ import {
   Gamepad2,
   GitBranch,
   Info,
-  Library,
   Palette,
   Search,
   Settings,
@@ -321,15 +320,6 @@ export function CommandPalette() {
         action: () => {
           closePalette();
           router.push("/changelog");
-        },
-      },
-      {
-        id: "nav-collections",
-        label: "snippet collections / playlists",
-        icon: <Library size={15} />,
-        action: () => {
-          closePalette();
-          router.push("/collections");
         },
       },
       {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  ArrowDown,
   ArrowUp,
   Award,
   Ban,
@@ -328,6 +329,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [systemInfo, setSystemInfo] = useState<SystemInfoData | null>(null);
   const [systemLoading, setSystemLoading] = useState(false);
   const [pruneDays, setPruneDays] = useState(60);
+  const [supporterDraft, setSupporterDraft] = useState("");
+  const [donationUrlDraft, setDonationUrlDraft] = useState("");
   const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [explorerResults, setExplorerResults] = useState<AdminResultRow[]>([]);
@@ -809,11 +812,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       body: JSON.stringify(patch),
     });
     if (!res.ok) {
-      notify("err", "Failed to save site settings.");
+      const errData = await safeJson<{ error?: string }>(res, {});
+      notify("err", errData.error || "Failed to save site settings.");
       return;
     }
     const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
-    if (data.settings) setSettings(data.settings);
+    if (data.settings) {
+      setSettings(data.settings);
+      setDonationUrlDraft(data.settings.donationUrl ?? "");
+    }
     notify("ok", "Site settings saved.");
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
   };
@@ -3000,6 +3007,139 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 );
               })}
             </div>
+          </div>
+
+          {/* Supporters management */}
+          <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-sm text-[var(--text)]">supporters</div>
+              <span className="text-xs text-[var(--sub)] tabular-nums">
+                {(settings.supporters ?? []).length} listed on /about
+              </span>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = supporterDraft.trim();
+                if (!name) return;
+                const current = settings.supporters ?? [];
+                if (current.some((s) => s.toLowerCase() === name.toLowerCase())) {
+                  notify("err", "Supporter is already listed.");
+                  return;
+                }
+                setSupporterDraft("");
+                void handleSaveSettings({ supporters: [...current, name] });
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="text"
+                maxLength={60}
+                value={supporterDraft}
+                onChange={(e) => setSupporterDraft(e.target.value)}
+                placeholder="add supporter name..."
+                className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[200px]"
+              />
+              <button type="submit" className="tc-btn-primary text-xs py-2 px-4">
+                <Plus size={13} />
+                <span>add supporter</span>
+              </button>
+            </form>
+
+            {(settings.supporters ?? []).length === 0 ? (
+              <p className="text-xs text-[var(--sub)]">no supporters listed yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(settings.supporters ?? []).map((name, idx, list) => (
+                  <div
+                    key={`${name}-${idx}`}
+                    className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 text-xs text-[var(--text)]"
+                  >
+                    <span>{name}</span>
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const next = [...list];
+                        [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                        void handleSaveSettings({ supporters: next });
+                      }}
+                      title="Move earlier"
+                      className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ArrowUp size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === list.length - 1}
+                      onClick={() => {
+                        const next = [...list];
+                        [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
+                        void handleSaveSettings({ supporters: next });
+                      }}
+                      title="Move later"
+                      className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ArrowDown size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = list.filter((_, i) => i !== idx);
+                        void handleSaveSettings({ supporters: next });
+                      }}
+                      title={`Remove ${name}`}
+                      className="p-0.5 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Support / Donation URL */}
+          <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-2.5">
+            <div className="text-sm text-[var(--text)]">support / donation url</div>
+            <p className="text-xs text-[var(--sub)]">
+              used by the donate button in the support modal. leave blank to fall back to email (vojtechklep@gmail.com).
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                maxLength={300}
+                value={donationUrlDraft}
+                onChange={(e) => setDonationUrlDraft(e.target.value)}
+                placeholder={settings.donationUrl || "https://hcb.hackclub.com/... or https://ko-fi.com/..."}
+                className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[220px]"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSaveSettings({ donationUrl: donationUrlDraft.trim() })}
+                className="tc-btn-primary text-xs py-2 px-4"
+              >
+                save url
+              </button>
+              {settings.donationUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDonationUrlDraft("");
+                    void handleSaveSettings({ donationUrl: "" });
+                  }}
+                  className="tc-btn-subtle bg-[var(--bg)] text-xs py-2 px-3.5"
+                >
+                  clear
+                </button>
+              )}
+            </div>
+            {settings.donationUrl && (
+              <div className="text-[0.7rem] text-[var(--sub)]">
+                active link: <span className="text-[var(--main)] break-all">{settings.donationUrl}</span>
+              </div>
+            )}
           </div>
         </div>
       )}
