@@ -3,23 +3,30 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowUpRight,
   Award,
   Camera,
+  Check,
   Clock,
   Code2,
   Crown,
+  Download,
   Flame,
   GitBranch,
   Globe,
   Keyboard,
   Lock,
   Palette,
+  Pencil,
   Quote,
+  Share2,
   Shield,
   Target,
   Terminal,
   Trophy,
+  Upload,
   User,
+  X,
   Zap,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
@@ -31,6 +38,7 @@ import {
 } from "@/lib/gamification";
 import { UserTag } from "./UserTag";
 import { AvatarCropperModal } from "./AvatarCropperModal";
+import { BannerCropperModal } from "./BannerCropperModal";
 import { useApp } from "./AppContext";
 import { safeJson } from "@/lib/http";
 import {
@@ -43,14 +51,6 @@ import {
   type ProfilePrivacy,
   type PublicUser,
 } from "@/lib/types";
-
-interface SyntaxDnaHistoryBucket {
-  label: string;
-  tests: number;
-  accuracy: number;
-  latencyMs: number;
-  symbols: Record<string, { accuracy: number; latencyMs: number; attempts: number }>;
-}
 
 interface ProfilePayload {
   privateProfile?: boolean;
@@ -77,6 +77,7 @@ interface ProfilePayload {
     bio: string;
     githubHandle: string;
     avatarUrl: string;
+    bannerUrl?: string;
     customTag: string;
     levelOverride?: string;
     grantedAchievements?: string[];
@@ -101,17 +102,6 @@ interface ProfilePayload {
     createdAt: string;
   }>;
   heatmap: Record<string, number>;
-  weakSymbols: Array<{
-    symbol: string;
-    accuracy: number;
-    attempts: number;
-    errors: number;
-    avgLatencyMs: number;
-  }>;
-  syntaxDnaHistory?: {
-    buckets: SyntaxDnaHistoryBucket[];
-    trackedSymbols: string[];
-  };
   recentTests: Array<{
     id: string;
     language: LanguageId;
@@ -128,7 +118,6 @@ interface ProfilePayload {
   }>;
 }
 
-type AchievementFilter = "all" | "unlocked" | "locked";
 type EditTab = "profile" | "appearance" | "privacy" | "security";
 
 const BANNER_OPTIONS: Array<{ id: ProfileBannerPreset; label: string }> = [
@@ -238,8 +227,8 @@ export function ProfileView({ username }: { username: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [bannerOpen, setBannerOpen] = useState(false);
 
-  const [achFilter, setAchFilter] = useState<AchievementFilter>("all");
   const [manageOpen, setManageOpen] = useState(false);
   const [editTab, setEditTab] = useState<EditTab>("profile");
   const [bioDraft, setBioDraft] = useState("");
@@ -253,8 +242,6 @@ export function ProfileView({ username }: { username: string }) {
   const [styleSaving, setStyleSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [shared, setShared] = useState(false);
-  const [dnaSymbol, setDnaSymbol] = useState<string>("all");
-  const [dnaHoverIdx, setDnaHoverIdx] = useState<number | null>(null);
   const [reminderSaving, setReminderSaving] = useState(false);
 
   const handleShareProfile = async () => {
@@ -356,14 +343,18 @@ export function ProfileView({ username }: { username: string }) {
   }, [data]);
 
   const visibleAchievements = useMemo(() => {
-    const filtered =
-      achFilter === "unlocked"
-        ? achievements.filter((a) => a.unlocked)
-        : achFilter === "locked"
-        ? achievements.filter((a) => !a.unlocked)
-        : achievements;
-    return [...filtered].sort((a, b) => Number(b.unlocked) - Number(a.unlocked));
-  }, [achievements, achFilter]);
+    return [...achievements].sort((a, b) => {
+      if (a.unlocked !== b.unlocked) return Number(b.unlocked) - Number(a.unlocked);
+      if (a.unlocked && b.unlocked) {
+        if (a.id === "creator") return -1;
+        if (b.id === "creator") return 1;
+        return 0;
+      }
+      const ratioA = a.progress / Math.max(1, a.target);
+      const ratioB = b.progress / Math.max(1, b.target);
+      return ratioB - ratioA;
+    });
+  }, [achievements]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -590,10 +581,28 @@ export function ProfileView({ username }: { username: string }) {
     >
       {/* Header panel */}
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
-        {custom.bannerPreset !== "none" && (
+        {data.profile.bannerUrl ? (
+          <div className="h-28 sm:h-36 w-full relative border-b border-[var(--bg)]/70 group overflow-hidden">
+            <img
+              src={data.profile.bannerUrl}
+              alt={`${data.profile.username} banner`}
+              className="w-full h-full object-cover block"
+            />
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setBannerOpen(true)}
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/65 text-xs text-[var(--text)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+              >
+                <Camera size={12} />
+                <span>Change banner</span>
+              </button>
+            )}
+          </div>
+        ) : custom.bannerPreset !== "none" ? (
           <div
             aria-hidden="true"
-            className="h-24 sm:h-28 w-full relative border-b border-[var(--bg)]/70"
+            className="h-24 sm:h-28 w-full relative border-b border-[var(--bg)]/70 group"
             style={getBannerStyle(custom.bannerPreset, accent)}
           >
             {custom.bannerPreset === "code" && (
@@ -606,8 +615,18 @@ export function ProfileView({ username }: { username: string }) {
                 </span>
               </div>
             )}
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setBannerOpen(true)}
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/55 text-xs text-[var(--text)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer pointer-events-auto"
+              >
+                <Upload size={12} />
+                <span>Upload banner</span>
+              </button>
+            )}
           </div>
-        )}
+        ) : null}
 
         <div className="p-6">
           <div className="flex flex-col gap-6">
@@ -713,8 +732,8 @@ export function ProfileView({ username }: { username: string }) {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--sub)]">
                   <span>Joined {joined}</span>
                   {custom.keyboard && (
-                    <span className="inline-flex items-center gap-1.5 text-[var(--text)]/80">
-                      <Keyboard size={12} className="text-[var(--sub)]" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <Keyboard size={12} />
                       <span>{custom.keyboard}</span>
                     </span>
                   )}
@@ -729,9 +748,10 @@ export function ProfileView({ username }: { username: string }) {
                       href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:text-[var(--text)] transition-colors duration-150"
+                      className="inline-flex items-center gap-0.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
                     >
-                      github.com/{data.profile.githubHandle}
+                      <span>github.com/{data.profile.githubHandle}</span>
+                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                   {custom.twitterHandle && (
@@ -739,9 +759,10 @@ export function ProfileView({ username }: { username: string }) {
                       href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:text-[var(--text)] transition-colors duration-150"
+                      className="inline-flex items-center gap-0.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
                     >
-                      @{custom.twitterHandle}
+                      <span>@{custom.twitterHandle}</span>
+                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                   {custom.website && (
@@ -749,39 +770,44 @@ export function ProfileView({ username }: { username: string }) {
                       href={custom.website}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 hover:text-[var(--text)] transition-colors duration-150"
+                      className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
                     >
                       <Globe size={12} />
                       <span>{cleanWebsiteHost}</span>
+                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                 </div>
 
-                <div className="flex items-center gap-4 text-xs text-[var(--sub)]">
+                <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
                   <button
                     type="button"
                     onClick={handleShareProfile}
-                    className="inline-grid whitespace-nowrap hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
                   >
-                    <span
-                      className={`col-start-1 row-start-1 text-left ${shared ? "invisible" : ""}`}
-                      aria-hidden={shared}
-                    >
-                      Share
-                    </span>
-                    <span
-                      className={`col-start-1 row-start-1 text-left ${shared ? "" : "invisible"}`}
-                      aria-hidden={!shared}
-                    >
-                      Link copied
+                    {shared ? <Check size={12} className="text-[var(--main)]" /> : <Share2 size={12} />}
+                    <span className="inline-grid">
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${shared ? "invisible" : ""}`}
+                        aria-hidden={shared}
+                      >
+                        Share
+                      </span>
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${shared ? "" : "invisible"}`}
+                        aria-hidden={!shared}
+                      >
+                        Copied
+                      </span>
                     </span>
                   </button>
                   <a
                     href={`/api/og/profile/${encodeURIComponent(data.profile.username)}`}
                     download={`typercodes-${data.profile.username}.png`}
-                    className="whitespace-nowrap hover:text-[var(--text)] transition-colors duration-150"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
                   >
-                    Card PNG
+                    <Download size={12} />
+                    <span>Card PNG</span>
                   </a>
                   {isOwner && (
                     <button
@@ -791,20 +817,23 @@ export function ProfileView({ username }: { username: string }) {
                         setManageOpen((v) => !v);
                         setMsg(null);
                       }}
-                      className="inline-grid whitespace-nowrap text-[var(--text)] hover:opacity-85 transition-opacity duration-150 cursor-pointer"
-                      style={manageOpen ? { color: accent } : undefined}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)] hover:border-[var(--sub)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                      style={manageOpen ? { borderColor: accent, color: accent } : undefined}
                     >
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
-                        aria-hidden={manageOpen}
-                      >
-                        Edit profile
-                      </span>
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
-                        aria-hidden={!manageOpen}
-                      >
-                        Close
+                      {manageOpen ? <X size={12} /> : <Pencil size={12} />}
+                      <span className="inline-grid">
+                        <span
+                          className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
+                          aria-hidden={manageOpen}
+                        >
+                          Edit profile
+                        </span>
+                        <span
+                          className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
+                          aria-hidden={!manageOpen}
+                        >
+                          Close editor
+                        </span>
                       </span>
                     </button>
                   )}
@@ -1072,7 +1101,47 @@ export function ProfileView({ username }: { username: string }) {
               {editTab === "appearance" && (
                 <form onSubmit={handleSaveAppearance} className="flex flex-col gap-5">
                   <div className="flex flex-col gap-2">
-                    <span className="text-[var(--sub)]">Banner preset (live preview above)</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[var(--sub)]">Custom banner image</span>
+                      <span className="text-[0.68rem] text-[var(--sub)]">
+                        Cropped to 960×240 · compressed automatically
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBannerOpen(true)}
+                        className="tc-mt-btn bg-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 px-3.5"
+                      >
+                        <Upload size={13} />
+                        <span>{data.profile.bannerUrl ? "Change banner image" : "Upload custom banner"}</span>
+                      </button>
+                      {data.profile.bannerUrl && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch("/api/profile/me", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ bannerUrl: "" }),
+                            });
+                            if (res.ok) {
+                              setData((prev) =>
+                                prev ? { ...prev, profile: { ...prev.profile, bannerUrl: "" } } : prev
+                              );
+                              setMsg({ kind: "ok", text: "Banner removed" });
+                            }
+                          }}
+                          className="tc-btn-subtle bg-[var(--bg)] text-[var(--error)] text-xs py-2 px-3.5"
+                        >
+                          Remove banner
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[var(--sub)]">Banner preset (used when no custom image is uploaded)</span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
                       {BANNER_OPTIONS.map((opt) => {
                         const active = styleDraft.bannerPreset === opt.id;
@@ -1404,239 +1473,17 @@ export function ProfileView({ username }: { username: string }) {
       </section>
       )}
 
-      {/* Signature detail: Syntax DNA & progress over time */}
-      {vis.showStats && data.weakSymbols.length > 0 && (() => {
-        const history = data.syntaxDnaHistory;
-        const rawBuckets = history?.buckets ?? [];
-        const points = rawBuckets
-          .map((b) => {
-            if (dnaSymbol === "all") {
-              return { label: b.label, tests: b.tests, accuracy: b.accuracy, latencyMs: b.latencyMs };
-            }
-            const sym = b.symbols[dnaSymbol];
-            if (!sym) return null;
-            return { label: b.label, tests: b.tests, accuracy: sym.accuracy, latencyMs: sym.latencyMs };
-          })
-          .filter((p): p is { label: string; tests: number; accuracy: number; latencyMs: number } => Boolean(p));
-
-        const accDelta =
-          points.length >= 2 ? Number((points[points.length - 1]!.accuracy - points[0]!.accuracy).toFixed(1)) : 0;
-        const latDelta =
-          points.length >= 2 ? Math.round(points[points.length - 1]!.latencyMs - points[0]!.latencyMs) : 0;
-
-        const W = 680;
-        const H = 152;
-        const padL = 38;
-        const padR = 44;
-        const padT = 14;
-        const padB = 24;
-        const innerW = W - padL - padR;
-        const innerH = H - padT - padB;
-        const minAcc = points.length > 0 ? Math.max(0, Math.min(80, Math.floor(Math.min(...points.map((p) => p.accuracy)) / 10) * 10)) : 0;
-        const maxLat = points.length > 0 ? Math.max(180, Math.ceil(Math.max(...points.map((p) => p.latencyMs)) / 50) * 50) : 300;
-        const xAt = (i: number) => padL + (i / Math.max(1, points.length - 1)) * innerW;
-        const yAcc = (v: number) => padT + innerH - ((v - minAcc) / Math.max(1, 100 - minAcc)) * innerH;
-        const yLat = (v: number) => padT + innerH - (v / Math.max(1, maxLat)) * innerH;
-        const accPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAcc(p.accuracy).toFixed(1)}`).join(" ");
-        const latPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yLat(p.latencyMs).toFixed(1)}`).join(" ");
-        const hovered = dnaHoverIdx !== null && points[dnaHoverIdx] ? points[dnaHoverIdx]! : null;
-
-        return (
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div className="flex items-baseline gap-3">
-                <h2 className="text-sm font-medium text-[var(--text)]">Syntax DNA &amp; progress</h2>
-                <span className="text-xs text-[var(--sub)]">Accuracy and mean latency</span>
-              </div>
-              {points.length >= 2 && (
-                <div className="flex items-center gap-2 text-xs tabular-nums">
-                  <span
-                    className={`px-2 py-0.5 rounded bg-[var(--bg)] ${
-                      accDelta >= 0 ? "text-[var(--main)]" : "text-[var(--error)]"
-                    }`}
-                  >
-                    {accDelta >= 0 ? `+${accDelta}` : accDelta}% acc
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded bg-[var(--bg)] ${
-                      latDelta <= 0 ? "text-[var(--text)]" : "text-[var(--sub)]"
-                    }`}
-                  >
-                    {latDelta > 0 ? `+${latDelta}` : latDelta}ms
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {data.weakSymbols.map((s) => (
-                <button
-                  key={s.symbol}
-                  type="button"
-                  onClick={() => {
-                    setDnaSymbol((prev) => (prev === s.symbol ? "all" : s.symbol));
-                    setDnaHoverIdx(null);
-                  }}
-                  className={`px-3 py-2 rounded-[6px] bg-[var(--bg)] border text-xs flex items-center gap-3 tabular-nums cursor-pointer transition-colors ${
-                    dnaSymbol === s.symbol
-                      ? "border-[var(--main)]"
-                      : "border-[var(--sub-alt)]/60 hover:border-[var(--sub)]"
-                  }`}
-                >
-                  <span className="text-[var(--text)] font-medium">{s.symbol}</span>
-                  <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                    {Math.round(s.accuracy)}%
-                  </span>
-                  <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
-                </button>
-              ))}
-            </div>
-
-            {points.length >= 2 && (
-              <div className="flex flex-col gap-2 pt-3 border-t border-[var(--bg)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.7rem] text-[var(--sub)]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDnaSymbol("all");
-                        setDnaHoverIdx(null);
-                      }}
-                      className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
-                        dnaSymbol === "all"
-                          ? "bg-[var(--bg)] text-[var(--text)]"
-                          : "hover:text-[var(--text)]"
-                      }`}
-                    >
-                      all symbols
-                    </button>
-                    {(history?.trackedSymbols ?? []).map((sym) => (
-                      <button
-                        key={sym}
-                        type="button"
-                        onClick={() => {
-                          setDnaSymbol(sym);
-                          setDnaHoverIdx(null);
-                        }}
-                        className={`px-2 py-0.5 rounded font-mono-code cursor-pointer transition-colors ${
-                          dnaSymbol === sym
-                            ? "bg-[var(--bg)] text-[var(--main)]"
-                            : "hover:text-[var(--text)]"
-                        }`}
-                      >
-                        {sym}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-3 tabular-nums">
-                    {hovered ? (
-                      <span className="text-[var(--text)]">
-                        {hovered.label}: {hovered.accuracy.toFixed(1)}% · {hovered.latencyMs}ms
-                      </span>
-                    ) : (
-                      <>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-3 h-0.5 inline-block" style={{ backgroundColor: accent }} />
-                          acc %
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-3 h-0 inline-block border-t border-dashed border-[var(--sub)]" />
-                          latency ms
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <svg
-                  viewBox={`0 0 ${W} ${H}`}
-                  className="w-full h-36 overflow-visible"
-                  onMouseLeave={() => setDnaHoverIdx(null)}
-                >
-                  {[minAcc, Math.round((minAcc + 100) / 2), 100].map((tick) => (
-                    <g key={tick}>
-                      <line
-                        x1={padL}
-                        x2={W - padR}
-                        y1={yAcc(tick)}
-                        y2={yAcc(tick)}
-                        stroke="var(--bg)"
-                        strokeWidth={1}
-                      />
-                      <text x={padL - 6} y={yAcc(tick) + 3} textAnchor="end" fontSize={9} fill="var(--sub)">
-                        {tick}%
-                      </text>
-                    </g>
-                  ))}
-                  <text x={W - padR + 6} y={yLat(maxLat) + 3} fontSize={9} fill="var(--sub)">
-                    {maxLat}ms
-                  </text>
-                  <text x={W - padR + 6} y={yLat(0) + 3} fontSize={9} fill="var(--sub)">
-                    0ms
-                  </text>
-
-                  <path d={latPath} fill="none" stroke="var(--sub)" strokeWidth={1.5} strokeDasharray="4 3" />
-                  <path d={accPath} fill="none" stroke={accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-
-                  {points.map((p, i) => (
-                    <g
-                      key={`${p.label}-${i}`}
-                      onMouseEnter={() => setDnaHoverIdx(i)}
-                      className="cursor-pointer"
-                    >
-                      <circle cx={xAt(i)} cy={yAcc(p.accuracy)} r={dnaHoverIdx === i ? 4.5 : 2.8} fill={accent} />
-                      <circle cx={xAt(i)} cy={yLat(p.latencyMs)} r={dnaHoverIdx === i ? 3.5 : 2} fill="var(--sub)" />
-                      <text
-                        x={xAt(i)}
-                        y={H - 6}
-                        textAnchor="middle"
-                        fontSize={9}
-                        fill={dnaHoverIdx === i ? "var(--text)" : "var(--sub)"}
-                      >
-                        {p.label}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-              </div>
-            )}
-          </section>
-        );
-      })()}
-
       {/* Achievements */}
       {vis.showAchievements && (
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-baseline gap-3">
-            <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
-            <span className="text-xs text-[var(--sub)] tabular-nums">
-              {unlockedCount} / {achievements.length} unlocked
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--bg)] p-1 text-xs">
-            {(["all", "unlocked", "locked"] as AchievementFilter[]).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setAchFilter(opt)}
-                className={`px-3 py-1 rounded-[6px] capitalize transition-colors duration-150 cursor-pointer ${
-                  achFilter === opt
-                    ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
-                    : "text-[var(--sub)] hover:text-[var(--text)]"
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
+          <span className="text-xs text-[var(--sub)] tabular-nums">
+            {unlockedCount} / {achievements.length} unlocked
+          </span>
         </div>
 
-        {visibleAchievements.length === 0 ? (
-          <p className="text-xs text-[var(--sub)] py-4">No achievements in this filter</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {visibleAchievements.map((ach) => {
               const ratio = Math.min(1, Math.max(0, ach.progress / Math.max(1, ach.target)));
               const isCreatorBadge = ach.unlocked && ach.id === "creator";
@@ -1698,7 +1545,6 @@ export function ProfileView({ username }: { username: string }) {
               );
             })}
           </div>
-        )}
       </section>
       )}
 
@@ -1777,16 +1623,29 @@ export function ProfileView({ username }: { username: string }) {
       )}
 
       {isOwner && (
-        <AvatarCropperModal
-          open={avatarOpen}
-          currentAvatarUrl={data.profile.avatarUrl}
-          onClose={() => setAvatarOpen(false)}
-          onSaved={(nextAvatarUrl) => {
-            setData((prev) =>
-              prev ? { ...prev, profile: { ...prev.profile, avatarUrl: nextAvatarUrl } } : prev
-            );
-          }}
-        />
+        <>
+          <AvatarCropperModal
+            open={avatarOpen}
+            currentAvatarUrl={data.profile.avatarUrl}
+            onClose={() => setAvatarOpen(false)}
+            onSaved={(nextAvatarUrl) => {
+              setData((prev) =>
+                prev ? { ...prev, profile: { ...prev.profile, avatarUrl: nextAvatarUrl } } : prev
+              );
+            }}
+          />
+          <BannerCropperModal
+            open={bannerOpen}
+            currentBannerUrl={data.profile.bannerUrl ?? ""}
+            onClose={() => setBannerOpen(false)}
+            onSaved={(nextBannerUrl) => {
+              setData((prev) =>
+                prev ? { ...prev, profile: { ...prev.profile, bannerUrl: nextBannerUrl } } : prev
+              );
+              setMsg({ kind: "ok", text: nextBannerUrl ? "Banner updated" : "Banner removed" });
+            }}
+          />
+        </>
       )}
     </div>
   );

@@ -8,7 +8,11 @@ import {
 } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
 import { clearSessionCookie, requireUser } from "@/lib/auth/session";
-import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
+import {
+  validateAvatarDataUrl,
+  validateBannerDataUrl,
+  validateBio,
+} from "@/lib/moderation/contentFilter";
 import { ALL_ACHIEVEMENT_DEFS } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
 import type { ProfileCustomization, ProfilePrivacy } from "@/lib/types";
@@ -23,6 +27,7 @@ export async function PATCH(req: Request) {
     bio?: string;
     githubHandle?: string;
     avatarUrl?: string;
+    bannerUrl?: string;
     privacy?: Partial<ProfilePrivacy>;
     profileStyle?: Partial<ProfileCustomization>;
     streakReminders?: boolean;
@@ -130,6 +135,15 @@ export async function PATCH(req: Request) {
     nextStyle = parseProfileStyle(JSON.stringify({ ...auth.user.profileStyle, ...incoming }));
   }
 
+  if (typeof body.bannerUrl === "string") {
+    if (!validateBannerDataUrl(body.bannerUrl)) {
+      return NextResponse.json(
+        { error: "Invalid banner image. Upload a smaller PNG, JPEG, or WebP." },
+        { status: 400 }
+      );
+    }
+  }
+
   const nextReminders =
     typeof body.streakReminders === "boolean"
       ? body.streakReminders
@@ -149,6 +163,20 @@ export async function PATCH(req: Request) {
     ]
   );
 
+  let savedBannerUrl: string | undefined;
+  if (typeof body.bannerUrl === "string") {
+    if (body.bannerUrl === "") {
+      await db.run("DELETE FROM user_banners WHERE user_id = ?", [auth.user.id]);
+      savedBannerUrl = "";
+    } else {
+      await db.run(
+        "INSERT OR REPLACE INTO user_banners (user_id, data_url, updated_at) VALUES (?, ?, ?)",
+        [auth.user.id, body.bannerUrl, new Date().toISOString()]
+      );
+      savedBannerUrl = body.bannerUrl;
+    }
+  }
+
   if (privacyChanged) {
     invalidateChampionCache();
   }
@@ -156,7 +184,10 @@ export async function PATCH(req: Request) {
   const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [
     auth.user.id,
   ]);
-  return NextResponse.json({ user: rowToPublicUser(updated!) });
+  return NextResponse.json({
+    user: rowToPublicUser(updated!),
+    ...(savedBannerUrl !== undefined ? { bannerUrl: savedBannerUrl } : {}),
+  });
 }
 
 export async function DELETE(req: Request) {

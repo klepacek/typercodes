@@ -7,6 +7,18 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.8.0] — 2026-12-26
+
+### Added
+- Custom profile banner uploads (`user_banners` table + `BannerCropperModal.tsx`), cropped to `960×240` (4:1) and automatically compressed to WebP/JPEG under `~100 KB` (`<= 160 KB` validated cap). Stored in a dedicated table so `SELECT u.*` session lookups never transfer banner bytes.
+
+### Changed
+- Made clickable vs non-clickable elements unmistakable on profiles: external links (`github`, `X`, `website`) display subtle underlines and `ArrowUpRight` icons, while `Share`/`Copied`, `Card PNG`, and `Edit profile`/`Close editor` render as compact tactile pill buttons with icons.
+- Simplified achievements: removed the `All | Unlocked | Locked` filter bar and sorted completed achievements at the top (Creator first), followed by locked achievements ordered by completion progress.
+
+### Removed
+- Removed the **Syntax DNA & progress** section from profiles and dropped the redundant DNA aggregation loop from `/api/profile/[username]`.
+
 ## [v2.7.0] — 2026-12-26
 
 ### Added

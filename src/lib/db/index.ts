@@ -133,7 +133,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 11;
+const SCHEMA_MIGRATION_VERSION = 12;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
@@ -330,6 +330,11 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_collections_public ON snippet_collections(is_public, play_count DESC, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_collections_owner ON snippet_collections(owner_user_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_collection_items_order ON collection_items(collection_id, position ASC)",
+    `CREATE TABLE IF NOT EXISTS user_banners (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      data_url TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
   ];
   for (const sql of securityTables) {
     try {

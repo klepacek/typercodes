@@ -2,115 +2,9 @@ import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
-import { getWeakSymbols, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import { round1 } from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
-import { DEFAULT_PROFILE_CUSTOMIZATION, type SyntaxDnaEntry } from "@/lib/types";
-
-function isoWeekKey(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const dayNum = target.getUTCDay() || 7;
-  target.setUTCDate(target.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((target.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-  return `${target.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
-}
-
-function buildSyntaxDnaHistory(validResultsDesc: Array<Record<string, unknown>>) {
-  const asc = [...validResultsDesc].reverse();
-  const parsedRuns: Array<{ createdAt: string; dna: SyntaxDnaEntry[] }> = [];
-  for (const r of asc) {
-    try {
-      const raw = JSON.parse(String(r.syntax_dna_json || "[]"));
-      if (Array.isArray(raw) && raw.length > 0) {
-        parsedRuns.push({ createdAt: String(r.created_at), dna: raw as SyntaxDnaEntry[] });
-      }
-    } catch {
-      // ignore malformed
-    }
-  }
-
-  if (parsedRuns.length === 0) {
-    return { buckets: [], trackedSymbols: [] as string[] };
-  }
-
-  const weekSet = new Set(parsedRuns.map((r) => isoWeekKey(r.createdAt)));
-  const useWeeks = weekSet.size >= 2;
-
-  type BucketAcc = {
-    label: string;
-    tests: number;
-    symMap: Map<string, { attempts: number; errors: number; totalLatencyMs: number }>;
-  };
-
-  const bucketsMap = new Map<string, BucketAcc>();
-  if (useWeeks) {
-    for (const run of parsedRuns) {
-      const key = isoWeekKey(run.createdAt);
-      const b = bucketsMap.get(key) ?? { label: key.slice(5), tests: 0, symMap: new Map() };
-      b.tests += 1;
-      for (const e of run.dna) {
-        const cur = b.symMap.get(e.symbol) ?? { attempts: 0, errors: 0, totalLatencyMs: 0 };
-        cur.attempts += Number(e.attempts || 0);
-        cur.errors += Number(e.errors || 0);
-        cur.totalLatencyMs += Number(e.totalLatencyMs || 0);
-        b.symMap.set(e.symbol, cur);
-      }
-      bucketsMap.set(key, b);
-    }
-  } else {
-    const slice = parsedRuns.slice(-10);
-    slice.forEach((run, i) => {
-      const key = `run-${i + 1}`;
-      const symMap = new Map<string, { attempts: number; errors: number; totalLatencyMs: number }>();
-      for (const e of run.dna) {
-        const cur = symMap.get(e.symbol) ?? { attempts: 0, errors: 0, totalLatencyMs: 0 };
-        cur.attempts += Number(e.attempts || 0);
-        cur.errors += Number(e.errors || 0);
-        cur.totalLatencyMs += Number(e.totalLatencyMs || 0);
-        symMap.set(e.symbol, cur);
-      }
-      bucketsMap.set(key, { label: `#${i + 1}`, tests: 1, symMap });
-    });
-  }
-
-  const allTotals = new Map<string, number>();
-  const finalBuckets = Array.from(bucketsMap.values())
-    .slice(-12)
-    .map((b) => {
-      let totAttempts = 0;
-      let totErrors = 0;
-      let totLatency = 0;
-      const symbols: Record<string, { accuracy: number; latencyMs: number; attempts: number }> = {};
-      for (const [sym, v] of b.symMap.entries()) {
-        if (v.attempts <= 0) continue;
-        totAttempts += v.attempts;
-        totErrors += v.errors;
-        totLatency += v.totalLatencyMs;
-        allTotals.set(sym, (allTotals.get(sym) ?? 0) + v.attempts);
-        symbols[sym] = {
-          accuracy: round1(((v.attempts - v.errors) / v.attempts) * 100),
-          latencyMs: Math.round(v.totalLatencyMs / v.attempts),
-          attempts: v.attempts,
-        };
-      }
-      return {
-        label: b.label,
-        tests: b.tests,
-        accuracy: totAttempts > 0 ? round1(((totAttempts - totErrors) / totAttempts) * 100) : 100,
-        latencyMs: totAttempts > 0 ? Math.round(totLatency / totAttempts) : 0,
-        symbols,
-      };
-    });
-
-  const trackedSymbols = Array.from(allTotals.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([s]) => s);
-
-  return { buckets: finalBuckets, trackedSymbols };
-}
+import { DEFAULT_PROFILE_CUSTOMIZATION } from "@/lib/types";
 
 export async function GET(
   _req: Request,
@@ -124,11 +18,15 @@ export async function GET(
       getLeaderboardChampionUserId().catch(() => null),
     ]);
     const userRow = await db.first<Record<string, unknown>>(
-      `SELECT id, username, role, bio, github_handle, avatar_url, custom_tag,
-              level_override, granted_achievements_json, revoked_achievements_json,
-              privacy_json, profile_style_json, streak_current, streak_longest,
-              streak_last_day, streak_reminders, created_at
-       FROM users WHERE username = ? AND is_banned = 0 LIMIT 1`,
+      `SELECT u.id, u.username, u.role, u.bio, u.github_handle, u.avatar_url, u.custom_tag,
+              u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
+              u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
+              u.streak_last_day, u.streak_reminders, u.created_at,
+              COALESCE(b.data_url, '') AS banner_url
+       FROM users u
+       LEFT JOIN user_banners b ON b.user_id = u.id
+       WHERE u.username = ? AND u.is_banned = 0
+       LIMIT 1`,
       [username]
     );
     if (!userRow) {
@@ -161,6 +59,7 @@ export async function GET(
           bio: "",
           githubHandle: "",
           avatarUrl: String(userRow.avatar_url ?? ""),
+          bannerUrl: "",
           customTag: String(userRow.custom_tag ?? ""),
           levelOverride: "",
           grantedAchievements: [],
@@ -179,8 +78,6 @@ export async function GET(
         },
         personalBests: [],
         heatmap: {},
-        weakSymbols: [],
-        syntaxDnaHistory: { buckets: [], trackedSymbols: [] },
         recentTests: [],
       });
     }
@@ -241,20 +138,6 @@ export async function GET(
       }
     }
 
-    let mergedDna: SyntaxDnaEntry[] = [];
-    if (visibility.showStats) {
-      for (const r of validResults) {
-        try {
-          const parsed = JSON.parse(String(r.syntax_dna_json || "[]"));
-          if (Array.isArray(parsed)) {
-            mergedDna = mergeSyntaxDna(mergedDna, parsed as SyntaxDnaEntry[]);
-          }
-        } catch {
-          // ignore malformed
-        }
-      }
-    }
-
     const effectiveStreak = userRow.streak_last_day
       ? resolveEffectiveStreak(
           Number(userRow.streak_current ?? 0),
@@ -262,10 +145,6 @@ export async function GET(
           String(userRow.streak_last_day ?? "")
         )
       : computeStreaksFromDates(validResults.map((r) => String(r.created_at)));
-
-    const syntaxDnaHistory = visibility.showStats
-      ? buildSyntaxDnaHistory(validResults)
-      : { buckets: [], trackedSymbols: [] };
 
     return NextResponse.json({
       privateProfile: false,
@@ -287,6 +166,7 @@ export async function GET(
         bio: String(userRow.bio ?? ""),
         githubHandle: visibility.showGithub ? String(userRow.github_handle ?? "") : "",
         avatarUrl: String(userRow.avatar_url ?? ""),
+        bannerUrl: String(userRow.banner_url ?? ""),
         customTag: String(userRow.custom_tag ?? ""),
         levelOverride: visibility.showStats ? String(userRow.level_override ?? "") : "",
         grantedAchievements: visibility.showAchievements
@@ -322,8 +202,6 @@ export async function GET(
         ? Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm)
         : [],
       heatmap,
-      weakSymbols: visibility.showStats ? getWeakSymbols(mergedDna, 10) : [],
-      syntaxDnaHistory,
       recentTests: visibility.showActivity
         ? results.slice(0, 20).map((r) => ({
             id: String(r.id),

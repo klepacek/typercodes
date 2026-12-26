@@ -226,6 +226,12 @@ CREATE TABLE IF NOT EXISTS collection_items (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_banners (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data_url TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);

@@ -240,3 +240,9 @@ export function validateAvatarDataUrl(dataUrl: string): boolean {
   if (dataUrl.length > 120_000) return false;
   return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
 }
+
+export function validateBannerDataUrl(dataUrl: string): boolean {
+  if (dataUrl === "") return true;
+  if (dataUrl.length > 160_000) return false;
+  return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
+}

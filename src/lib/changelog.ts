@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.8.0",
+    date: "Dec 26, 2026",
+    title: "custom banners, clearer profile actions & cleaner achievements",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added custom profile banner uploads (cropped to 960x240, auto-compressed under ~100 KB) stored in a dedicated user_banners table so non-profile routes stay fast and lightweight.",
+      },
+      {
+        kind: "fix",
+        text: "Made clickable links and buttons unmistakable on profiles: external links now show underlines and external arrows, while Share, Card PNG, and Edit profile / Close editor render as compact pill buttons with icons.",
+      },
+      {
+        kind: "fix",
+        text: "Removed the All/Unlocked/Locked achievement filter bar (completed achievements always sit at the top, followed by highest-progress locked ones) and removed the Syntax DNA & progress section from profiles.",
+      },
+    ],
+  },
+  {
     version: "v2.7.0",
     date: "Dec 26, 2026",
     title: "og cards, streaks, syntax dna charts, challenges & collections",
