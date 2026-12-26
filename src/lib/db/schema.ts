@@ -239,6 +239,19 @@ CREATE TABLE IF NOT EXISTS race_participants (
   PRIMARY KEY (room_code, player_id)
 );
 
+CREATE TABLE IF NOT EXISTS user_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL CHECK (category IN ('inbox', 'notification')),
+  tag TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  link_text TEXT,
+  link_url TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -260,4 +273,6 @@ CREATE INDEX IF NOT EXISTS idx_email_verify_email ON email_verification_codes(em
 CREATE INDEX IF NOT EXISTS idx_challenges_created ON challenges(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_challenge_attempts_board ON challenge_attempts(challenge_id, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_race_rooms_updated ON race_rooms(updated_at);
+CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications(user_id, is_read);
 `;

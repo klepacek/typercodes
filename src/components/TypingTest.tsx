@@ -215,6 +215,7 @@ export function TypingTest() {
     updatePrefs,
     user,
     refreshAuth,
+    refreshNotifications,
     setTypingActive,
     openPalette,
     paletteOpen,
@@ -817,6 +818,7 @@ export function TypingTest() {
               isFlagged?: boolean;
               flagReason?: string | null;
               isNewPb?: boolean;
+              notificationsCreated?: number;
               streak?: { current: number; longest: number };
             } | null>(res, null);
             if (savedData) {
@@ -835,8 +837,13 @@ export function TypingTest() {
                     }
                   : prev
               );
-              if (savedData.streak && user) {
-                void refreshAuth();
+              if (user) {
+                if (savedData.streak) {
+                  void refreshAuth();
+                }
+                if ((savedData.notificationsCreated ?? 0) > 0) {
+                  void refreshNotifications();
+                }
               }
             }
           }
@@ -845,7 +852,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, overrideLines, prefs, refreshAuth, setTypingActive, startedAt, targetLinesForMode, user]
+    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)

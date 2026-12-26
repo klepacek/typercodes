@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.11.0",
+    date: "Dec 26, 2026",
+    title: "automatic personal inbox/notifications & frameless 1v1 typing UI",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added a personal user_notifications system (GET/PATCH/DELETE /api/notifications) with automatic triggers for #1 overall and per-language overtaken alerts (Inbox), head-to-head challenge beaten/attempted notices, rank tier unlocks, newly unlocked achievements, and streak milestones — while keeping global Announcements admin-authored.",
+      },
+      {
+        kind: "feat",
+        text: "Rebuilt live races (/race/[code]) and head-to-head challenges (/challenge/[slug]) around a frameless DuelTypingCanvas matching the main typing UI: syntax highlighting, smooth GPU caret, minimal horizontal top progress bars, and live opponent ghost cursor(s) with floating name tags.",
+      },
+    ],
+  },
+  {
     version: "v2.10.1",
     date: "Dec 26, 2026",
     title: "player avatars & tags in search results",

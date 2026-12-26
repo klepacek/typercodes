@@ -9,6 +9,12 @@ import { calcAccuracy, calcConsistency, calcRawWpm, calcWpm } from "@/lib/scorin
 import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
 import { useApp } from "./AppContext";
+import {
+  DuelTypingCanvas,
+  OPPONENT_COLORS,
+  type DuelGhostCursor,
+  type DuelRacer,
+} from "./DuelTypingCanvas";
 import type { LanguageId } from "@/lib/types";
 
 export interface ChallengeData {
@@ -47,7 +53,7 @@ export interface ChallengeAttempt {
 const INPUT_SENTINEL = " ";
 
 export function ChallengeClient({ slug }: { slug: string }) {
-  const { user, prefs } = useApp();
+  const { user, prefs, setTypingActive } = useApp();
   const [challenge, setChallenge] = useState<ChallengeData | null>(null);
   const [attempts, setAttempts] = useState<ChallengeAttempt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,11 +62,11 @@ export function ChallengeClient({ slug }: { slug: string }) {
   const [typed, setTyped] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [focused, setFocused] = useState(false);
   const [finished, setFinished] = useState(false);
   const [copied, setCopied] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [ghostCharIndex, setGhostCharIndex] = useState(0);
   const [result, setResult] = useState<{
     wpm: number;
     rawWpm: number;
@@ -83,7 +89,10 @@ export function ChallengeClient({ slug }: { slug: string }) {
     fetch(`/api/challenges/${encodeURIComponent(slug)}`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("Challenge not found");
-        return safeJson<{ challenge: ChallengeData; attempts: ChallengeAttempt[] } | null>(res, null);
+        return safeJson<{ challenge: ChallengeData; attempts: ChallengeAttempt[] } | null>(
+          res,
+          null
+        );
       })
       .then((data) => {
         if (!data?.challenge) throw new Error("Challenge not found");
@@ -112,6 +121,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
     typedRef.current = "";
     setStartedAt(null);
     setElapsedSec(0);
+    setGhostCharIndex(0);
     setFinished(false);
     setResult(null);
     totalKeystrokesRef.current = 0;
@@ -122,6 +132,13 @@ export function ChallengeClient({ slug }: { slug: string }) {
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
+  // Fade header/footer cleanly while typing
+  useEffect(() => {
+    setTypingActive(Boolean(startedAt && !finished));
+    return () => setTypingActive(false);
+  }, [finished, setTypingActive, startedAt]);
+
+  // Elapsed timer for stats & progress
   useEffect(() => {
     if (!startedAt || finished) return;
     const id = window.setInterval(() => {
@@ -135,6 +152,21 @@ export function ChallengeClient({ slug }: { slug: string }) {
     }, 100);
     return () => window.clearInterval(id);
   }, [startedAt, finished]);
+
+  // Smooth 60fps ghost cursor for the challenger
+  useEffect(() => {
+    if (!startedAt || finished || !challenge || !code) return;
+    let rafId = 0;
+    const charsPerSec = Math.max(0.5, (challenge.creatorWpm * 5) / 60);
+    const tick = () => {
+      const sec = (Date.now() - startedAt) / 1000;
+      const idx = Math.min(code.length, Math.floor(sec * charsPerSec));
+      setGhostCharIndex((prev) => (prev === idx ? prev : idx));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [challenge, code, finished, startedAt]);
 
   const finishRun = useCallback(
     async (finalTyped: string) => {
@@ -183,42 +215,56 @@ export function ChallengeClient({ slug }: { slug: string }) {
     [challenge, code, finished, guestName, startedAt, user]
   );
 
-  const applyChar = (ch: string) => {
-    if (finished || !code) return;
-    const now = Date.now();
-    if (!startedAt) setStartedAt(now);
-    const cur = typedRef.current;
-    if (cur.length >= code.length) return;
-    const expected = code[cur.length];
-    const ok = ch === expected;
-    totalKeystrokesRef.current += 1;
-    if (!ok) totalErrorsRef.current += 1;
-    playKeySound(prefs.soundPack, ch === "\n" ? "enter" : ok ? "ok" : "err", prefs.soundVolume, prefs.soundOnError);
+  const applyChar = useCallback(
+    (ch: string) => {
+      if (finished || !code) return;
+      const now = Date.now();
+      if (!startedAt) setStartedAt(now);
+      const cur = typedRef.current;
+      if (cur.length >= code.length) return;
+      const expected = code[cur.length];
+      const ok = ch === expected;
+      totalKeystrokesRef.current += 1;
+      if (!ok) totalErrorsRef.current += 1;
+      playKeySound(
+        prefs.soundPack,
+        ch === "\n" ? "enter" : ok ? "ok" : "err",
+        prefs.soundVolume,
+        prefs.soundOnError
+      );
 
-    let next = cur + ch;
-    // Smart auto-indent after newline
-    if (ch === "\n" && expected === "\n" && prefs.autoIndent) {
-      let i = next.length;
-      while (i < code.length && code[i] === " ") {
-        next += " ";
-        i++;
+      let next = cur + ch;
+      if (ch === "\n" && expected === "\n" && prefs.autoIndent) {
+        let i = next.length;
+        while (i < code.length && code[i] === " ") {
+          next += " ";
+          i++;
+        }
       }
-    }
-    typedRef.current = next;
-    setTyped(next);
-    if (next.length >= code.length) {
-      void finishRun(next);
-    }
-  };
+      typedRef.current = next;
+      setTyped(next);
+      if (next.length >= code.length) {
+        void finishRun(next);
+      }
+    },
+    [code, finishRun, finished, prefs.autoIndent, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, startedAt]
+  );
 
-  const applyBackspace = () => {
+  const applyBackspace = useCallback(() => {
     if (finished) return;
     const cur = typedRef.current;
     if (!cur) return;
-    const next = cur.slice(0, -1);
+    const lastNewline = cur.lastIndexOf("\n");
+    const next =
+      prefs.autoIndent &&
+      lastNewline !== -1 &&
+      cur.slice(lastNewline + 1).trim() === "" &&
+      cur.length > lastNewline + 1
+        ? cur.slice(0, lastNewline)
+        : cur.slice(0, -1);
     typedRef.current = next;
     setTyped(next);
-  };
+  }, [finished, prefs.autoIndent]);
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}/challenge/${slug}`;
@@ -246,90 +292,105 @@ export function ChallengeClient({ slug }: { slug: string }) {
   }
 
   const langName = LANGUAGE_MAP[challenge.language]?.name || challenge.language;
-  const userProgress = code.length > 0 ? Math.min(1, typed.length / code.length) : 0;
-  const ghostChars = startedAt
-    ? Math.min(code.length, (elapsedSec * challenge.creatorWpm * 5) / 60)
-    : 0;
-  const ghostProgress = code.length > 0 ? Math.min(1, ghostChars / code.length) : 0;
+  const userProgressPct = code.length > 0 ? Math.min(100, (typed.length / code.length) * 100) : 0;
+  const ghostProgressPct =
+    code.length > 0 ? Math.min(100, (ghostCharIndex / code.length) * 100) : 0;
+
+  let correct = 0;
+  for (let i = 0; i < Math.min(typed.length, code.length); i++) {
+    if (typed[i] === code[i]) correct++;
+  }
+  const liveWpm = startedAt ? calcWpm(correct, Math.max(0.5, elapsedSec)) : 0;
+  const liveAcc =
+    totalKeystrokesRef.current > 0
+      ? calcAccuracy(
+          Math.max(0, totalKeystrokesRef.current - totalErrorsRef.current),
+          totalKeystrokesRef.current
+        )
+      : 100;
+
+  const racers: DuelRacer[] = [
+    {
+      id: "self",
+      label: `${user ? user.username : guestName || "you"} (you)`,
+      isSelf: true,
+      progressPct: userProgressPct,
+      wpm: liveWpm,
+      accuracy: liveAcc,
+      color: "var(--main)",
+    },
+    {
+      id: "creator",
+      label: challenge.creatorName,
+      isSelf: false,
+      progressPct: ghostProgressPct,
+      wpm: challenge.creatorWpm,
+      accuracy: challenge.creatorAccuracy,
+      color: OPPONENT_COLORS[0]!,
+    },
+  ];
+
+  const ghosts: DuelGhostCursor[] = startedAt
+    ? [
+        {
+          id: "creator",
+          name: challenge.creatorName,
+          charIndex: ghostCharIndex,
+          color: OPPONENT_COLORS[0]!,
+          finished: ghostCharIndex >= code.length,
+        },
+      ]
+    : [];
 
   return (
-    <div className="w-full max-w-[960px] mx-auto py-8 flex flex-col gap-6">
-      {/* Challenger target banner */}
-      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <div className="inline-flex items-center gap-2 text-xs text-[var(--main)]">
-            <Swords size={14} />
-            <span>head-to-head challenge · {langName}</span>
-          </div>
-          <h1 className="text-xl font-medium text-[var(--text)]">
-            Beat <span className="text-[var(--main)]">{challenge.creatorName}</span>
-          </h1>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--sub)] tabular-nums">
-            <span>target {Math.round(challenge.creatorWpm)} wpm</span>
-            <span>{challenge.creatorAccuracy.toFixed(1)}% acc</span>
-            <span>{challenge.creatorDurationSec.toFixed(1)}s</span>
-          </div>
+    <div className="w-full max-w-[1120px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
+      {/* Minimal frameless top bar */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200 ${
+          startedAt && !finished ? "opacity-45 hover:opacity-100" : "opacity-100"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+          <Swords size={16} className="text-[var(--main)]" />
+          <span className="text-[var(--sub)]">beat</span>
+          <span className="text-[var(--text)] font-medium">{challenge.creatorName}</span>
+          <span className="text-[var(--sub)] tabular-nums">
+            · {langName} · target {Math.round(challenge.creatorWpm)} wpm
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {!user && (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          {!user && !startedAt && (
             <input
               type="text"
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
               maxLength={24}
-              placeholder="your name (optional)"
-              className="tc-input bg-[var(--bg)] text-xs py-2 w-40"
+              placeholder="your name"
+              className="tc-input bg-[var(--bg-alt)] text-xs py-1 px-2.5 w-32"
             />
           )}
           <button
             type="button"
             onClick={handleCopyLink}
-            className="tc-btn-subtle bg-[var(--bg)] text-xs py-2 px-3"
+            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? <Check size={13} className="text-[var(--main)]" /> : <Copy size={13} />}
             <span>{copied ? "copied" : "copy link"}</span>
           </button>
           <button
             type="button"
             onClick={resetRun}
-            className="tc-btn-subtle bg-[var(--bg)] text-xs py-2 px-3"
+            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
             title="Restart challenge"
           >
             <RotateCw size={13} />
+            <span>restart</span>
           </button>
-        </div>
-      </section>
-
-      {/* Live race progress bars */}
-      <div className="rounded-xl bg-[var(--bg-alt)]/60 p-4 flex flex-col gap-2.5 text-xs">
-        <div className="flex items-center gap-3">
-          <span className="w-24 truncate text-[var(--text)]">you</span>
-          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[var(--main)] transition-all duration-100"
-              style={{ width: `${Math.round(userProgress * 100)}%` }}
-            />
-          </div>
-          <span className="w-12 text-right tabular-nums text-[var(--sub)]">
-            {Math.round(userProgress * 100)}%
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="w-24 truncate text-[var(--sub)]">{challenge.creatorName}</span>
-          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[var(--sub)] transition-all duration-100"
-              style={{ width: `${Math.round(ghostProgress * 100)}%` }}
-            />
-          </div>
-          <span className="w-12 text-right tabular-nums text-[var(--sub)]">
-            {Math.round(challenge.creatorWpm)}wpm
-          </span>
         </div>
       </div>
 
-      {/* Typing surface OR Head-to-head result */}
+      {/* Typing surface (frameless) OR Head-to-head result */}
       {result ? (
         <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -363,7 +424,8 @@ export function ChallengeClient({ slug }: { slug: string }) {
             <div className="rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-2 border border-[var(--sub-alt)]/50">
               <div className="text-[var(--sub)]">{challenge.creatorName}</div>
               <div className="text-3xl font-medium text-[var(--text)] tabular-nums">
-                {Math.round(challenge.creatorWpm)} <span className="text-sm text-[var(--sub)]">wpm</span>
+                {Math.round(challenge.creatorWpm)}{" "}
+                <span className="text-sm text-[var(--sub)]">wpm</span>
               </div>
               <div className="flex gap-4 text-[var(--sub)] tabular-nums">
                 <span>{challenge.creatorAccuracy.toFixed(1)}% acc</span>
@@ -376,7 +438,11 @@ export function ChallengeClient({ slug }: { slug: string }) {
             <button type="button" onClick={resetRun} className="tc-btn-primary text-xs px-5 py-2.5">
               rematch
             </button>
-            <button type="button" onClick={handleCopyLink} className="tc-btn-subtle text-xs px-4 py-2.5">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="tc-btn-subtle text-xs px-4 py-2.5"
+            >
               {copied ? "copied" : "copy challenge link"}
             </button>
             <Link href="/" className="tc-btn-subtle text-xs px-4 py-2.5">
@@ -385,109 +451,50 @@ export function ChallengeClient({ slug }: { slug: string }) {
           </div>
         </section>
       ) : (
-        <div
-          onClick={() => inputRef.current?.focus()}
-          className="relative rounded-xl bg-[var(--bg-alt)]/70 border border-[var(--sub-alt)]/50 p-5 sm:p-7 cursor-text"
-        >
-          <textarea
-            ref={inputRef}
-            defaultValue={INPUT_SENTINEL}
-            aria-label="Challenge typing input"
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            data-tc-typing-input="true"
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(e) => {
-              if (e.metaKey || e.ctrlKey || e.altKey) return;
-              if (e.key === "Backspace") {
-                e.preventDefault();
-                applyBackspace();
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                applyChar("\n");
-              } else if (e.key === "Tab") {
-                e.preventDefault();
-                applyChar(" ");
-                applyChar(" ");
-              } else if (e.key.length === 1) {
-                e.preventDefault();
-                applyChar(e.key);
-              }
-            }}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v.length < INPUT_SENTINEL.length) {
-                applyBackspace();
-              } else if (v.length > INPUT_SENTINEL.length) {
-                const inserted = v.slice(INPUT_SENTINEL.length);
-                for (const ch of inserted) applyChar(ch);
-              }
-              e.target.value = INPUT_SENTINEL;
-            }}
-            className="absolute opacity-0 w-px h-px top-0 left-0"
-            style={{ fontSize: "16px" }}
-          />
-          <pre
-            className={`font-mono-code text-[0.95rem] sm:text-[1.1rem] leading-[1.7] whitespace-pre-wrap break-words select-none transition-opacity ${
-              !focused && !startedAt ? "opacity-75" : "opacity-100"
-            }`}
-          >
-            {code.split("").map((ch, i) => {
-              const isTyped = i < typed.length;
-              const isCurrent = i === typed.length;
-              const ok = isTyped && typed[i] === ch;
-              const err = isTyped && typed[i] !== ch;
-              return (
-                <span
-                  key={i}
-                  className={isCurrent && focused ? "border-l-2 border-[var(--caret)]" : undefined}
-                  style={{
-                    color: err ? "var(--error)" : ok ? "var(--text)" : "var(--sub)",
-                    backgroundColor: err && ch === " " ? "var(--error-extra)" : undefined,
-                  }}
-                >
-                  {ch}
-                </span>
-              );
-            })}
-          </pre>
-          {!focused && !startedAt && (
-            <div className="mt-4 text-xs text-[var(--sub)]">click here and start typing to race {challenge.creatorName}</div>
-          )}
-        </div>
+        <DuelTypingCanvas
+          code={code}
+          language={challenge.language}
+          typed={typed}
+          active={!finished}
+          disabled={finished}
+          racers={racers}
+          ghosts={ghosts}
+          ghostTransitionMs={80}
+          inputRef={inputRef}
+          onChar={applyChar}
+          onBackspace={applyBackspace}
+          onEnter={() => applyChar("\n")}
+        />
       )}
 
-      {/* Challenge attempts leaderboard */}
-      {attempts.length > 0 && (
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[var(--bg)] text-xs text-[var(--sub)]">
+      {/* Challenge attempts leaderboard (shown once finished or if attempts exist while idle) */}
+      {attempts.length > 0 && (!startedAt || result) && (
+        <section className="pt-4 border-t border-[var(--sub-alt)]/45 overflow-hidden">
+          <div className="pb-3 text-xs text-[var(--sub)]">
             challenge leaderboard ({attempts.length})
           </div>
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                <th className="py-2.5 px-5 font-normal w-12">#</th>
-                <th className="py-2.5 px-3 font-normal">player</th>
-                <th className="py-2.5 px-3 font-normal text-right">wpm</th>
-                <th className="py-2.5 px-3 font-normal text-right">acc</th>
-                <th className="py-2.5 px-5 font-normal text-right">time</th>
+              <tr className="text-[var(--sub)] border-b border-[var(--sub-alt)]/50">
+                <th className="py-2 pr-4 font-normal w-10">#</th>
+                <th className="py-2 px-3 font-normal">player</th>
+                <th className="py-2 px-3 font-normal text-right">wpm</th>
+                <th className="py-2 px-3 font-normal text-right">acc</th>
+                <th className="py-2 pl-3 font-normal text-right">time</th>
               </tr>
             </thead>
             <tbody>
               {attempts.map((a) => (
-                <tr key={a.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
-                  <td className="py-2.5 px-5 tabular-nums text-[var(--sub)]">{a.rank}</td>
-                  <td className="py-2.5 px-3 text-[var(--text)]">{a.playerName}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-[var(--main)] font-medium">
+                <tr key={a.id} className="border-b border-[var(--sub-alt)]/30 last:border-b-0">
+                  <td className="py-2 pr-4 tabular-nums text-[var(--sub)]">{a.rank}</td>
+                  <td className="py-2 px-3 text-[var(--text)]">{a.playerName}</td>
+                  <td className="py-2 px-3 text-right tabular-nums text-[var(--main)] font-medium">
                     {Math.round(a.wpm)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text)]">
+                  <td className="py-2 px-3 text-right tabular-nums text-[var(--text)]">
                     {a.accuracy.toFixed(1)}%
                   </td>
-                  <td className="py-2.5 px-5 text-right tabular-nums text-[var(--sub)]">
+                  <td className="py-2 pl-3 text-right tabular-nums text-[var(--sub)]">
                     {a.durationSec.toFixed(1)}s
                   </td>
                 </tr>

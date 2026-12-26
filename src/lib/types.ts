@@ -288,6 +288,18 @@ export interface AnnouncementDTO {
   updatedAt: string;
 }
 
+export interface UserNotificationDTO {
+  id: string;
+  category: "inbox" | "notification";
+  tag: string;
+  title: string;
+  message: string;
+  linkText: string | null;
+  linkUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface GithubSourceDTO {
   id: string;
   language: LanguageId;

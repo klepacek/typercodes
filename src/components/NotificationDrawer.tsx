@@ -1,28 +1,88 @@
 "use client";
 
 import Link from "next/link";
-import { Inbox, Megaphone, MessageSquare } from "lucide-react";
+import { Inbox, Megaphone, MessageSquare, X } from "lucide-react";
 import { useApp } from "./AppContext";
-import type { AnnouncementDTO } from "@/lib/types";
+
+interface DrawerItem {
+  id: string;
+  isPersonal: boolean;
+  title: string;
+  message: string;
+  tag: string;
+  linkText: string | null;
+  linkUrl: string | null;
+  unread: boolean;
+  createdAt: string;
+}
 
 export function NotificationDrawer() {
-  const { drawerOpen, setDrawerOpen, announcements, readIds, markAllRead } = useApp();
+  const {
+    drawerOpen,
+    setDrawerOpen,
+    announcements,
+    userNotifications,
+    readIds,
+    markAllRead,
+    markNotificationRead,
+    deleteNotification,
+  } = useApp();
 
   if (!drawerOpen) return null;
 
-  const drawerItems = announcements.filter(
+  const drawerAnnouncements = announcements.filter(
     (a) => a.isActive && (a.placement === "inbox" || a.placement === "both")
   );
 
-  const inboxItems = drawerItems.filter((a) => a.category === "inbox");
-  const announcementItems = drawerItems.filter(
-    (a) => !a.category || a.category === "announcement"
-  );
-  const notificationItems = drawerItems.filter((a) => a.category === "notification");
-  const inboxUnread = inboxItems.filter((a) => !readIds.includes(a.id)).length;
+  const mapAnnouncement = (a: (typeof drawerAnnouncements)[number]): DrawerItem => ({
+    id: a.id,
+    isPersonal: false,
+    title: a.title,
+    message: a.message,
+    tag: a.tag || "",
+    linkText: a.linkText,
+    linkUrl: a.linkUrl,
+    unread: !readIds.includes(a.id),
+    createdAt: a.createdAt,
+  });
 
-  const renderCard = (item: AnnouncementDTO) => {
-    const unread = !readIds.includes(item.id);
+  const mapPersonal = (n: (typeof userNotifications)[number]): DrawerItem => ({
+    id: n.id,
+    isPersonal: true,
+    title: n.title,
+    message: n.message,
+    tag: n.tag || "",
+    linkText: n.linkText,
+    linkUrl: n.linkUrl,
+    unread: !n.isRead,
+    createdAt: n.createdAt,
+  });
+
+  const sortNewest = (a: DrawerItem, b: DrawerItem) =>
+    new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+
+  const inboxItems = [
+    ...userNotifications.filter((n) => n.category === "inbox").map(mapPersonal),
+    ...drawerAnnouncements.filter((a) => a.category === "inbox").map(mapAnnouncement),
+  ].sort(sortNewest);
+
+  const announcementItems = drawerAnnouncements
+    .filter((a) => !a.category || a.category === "announcement")
+    .map(mapAnnouncement)
+    .sort(sortNewest);
+
+  const notificationItems = [
+    ...userNotifications.filter((n) => n.category === "notification").map(mapPersonal),
+    ...drawerAnnouncements.filter((a) => a.category === "notification").map(mapAnnouncement),
+  ].sort(sortNewest);
+
+  const inboxUnread = inboxItems.filter((i) => i.unread).length;
+  const hasAnyUnread =
+    inboxUnread > 0 ||
+    announcementItems.some((i) => i.unread) ||
+    notificationItems.some((i) => i.unread);
+
+  const renderCard = (item: DrawerItem) => {
     const date = new Date(item.createdAt).toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
@@ -31,12 +91,17 @@ export function NotificationDrawer() {
     const isExternal = item.linkUrl?.startsWith("http");
     return (
       <article
-        key={item.id}
-        className="p-3.5 rounded-lg bg-[var(--bg-alt)] border border-transparent hover:border-[var(--sub-alt)] transition-colors"
+        key={`${item.isPersonal ? "u" : "g"}-${item.id}`}
+        onClick={() => {
+          if (item.isPersonal && item.unread) {
+            markNotificationRead(item.id);
+          }
+        }}
+        className="group p-3.5 rounded-lg bg-[var(--bg-alt)] border border-transparent hover:border-[var(--sub-alt)] transition-colors"
       >
         <div className="flex items-start justify-between gap-2 mb-1">
           <h3 className="text-sm font-medium text-[var(--text)] flex flex-wrap items-center gap-1.5">
-            {unread && (
+            {item.unread && (
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
             )}
             <span>{item.title}</span>
@@ -46,7 +111,22 @@ export function NotificationDrawer() {
               </span>
             )}
           </h3>
-          <span className="text-[0.68rem] text-[var(--sub)] shrink-0">{date}</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[0.68rem] text-[var(--sub)]">{date}</span>
+            {item.isPersonal && (
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void deleteNotification(item.id);
+                }}
+                className="text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
         </div>
         <p className="text-xs text-[var(--sub)] leading-relaxed">{item.message}</p>
         {item.linkUrl && item.linkText && (
@@ -62,7 +142,12 @@ export function NotificationDrawer() {
           ) : (
             <Link
               href={item.linkUrl}
-              onClick={() => setDrawerOpen(false)}
+              onClick={() => {
+                if (item.isPersonal && item.unread) {
+                  markNotificationRead(item.id);
+                }
+                setDrawerOpen(false);
+              }}
               className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
             >
               {item.linkText}
@@ -76,7 +161,7 @@ export function NotificationDrawer() {
   const renderSection = (
     title: string,
     icon: React.ReactNode,
-    items: AnnouncementDTO[],
+    items: DrawerItem[],
     rightMeta?: React.ReactNode
   ) => (
     <section className="flex flex-col gap-3">
@@ -108,7 +193,7 @@ export function NotificationDrawer() {
         <div className="px-5 py-3.5 border-b border-[var(--sub-alt)] flex items-center justify-between text-xs">
           <span className="text-[var(--sub)]">updates</span>
           <div className="flex items-center gap-4">
-            {drawerItems.length > 0 && (
+            {hasAnyUnread && (
               <button
                 type="button"
                 onClick={markAllRead}

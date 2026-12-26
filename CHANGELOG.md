@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.11.0] — 2026-12-26
+
+### Added
+- Automatic personal Inbox & Notifications system backed by D1 (`migrations/0016_user_notifications.sql`, `GET/PATCH/DELETE /api/notifications`) with triggers for `#1` leaderboard overtaken alerts (Inbox) and claimed notices, head-to-head challenge beaten/attempted notices, rank tier upgrades, newly unlocked achievements, and streak milestones.
+- Individual dismiss (`×`) and `mark read` controls in the 3-section notification drawer, preserving admin-authored global Announcements.
+- Frameless 1v1 duel typing UI (`DuelTypingCanvas`) for both Live Races (`/race/[code]`) and Head-to-Head Challenges (`/challenge/[slug]`) matching the main typing canvas with full syntax highlighting, slim top progress bars, and smooth opponent ghost cursor(s) with name labels.
+
 ## [v2.10.1] — 2026-12-26
 
 ### Added

@@ -135,7 +135,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 15;
+const SCHEMA_MIGRATION_VERSION = 16;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
@@ -344,6 +344,20 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       PRIMARY KEY (room_code, player_id)
     )`,
     "CREATE INDEX IF NOT EXISTS idx_race_rooms_updated ON race_rooms(updated_at)",
+    `CREATE TABLE IF NOT EXISTS user_notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL CHECK (category IN ('inbox', 'notification')),
+      tag TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      link_text TEXT,
+      link_url TEXT,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications(user_id, is_read)",
   ];
   for (const sql of securityTables) {
     try {

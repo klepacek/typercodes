@@ -3,7 +3,9 @@ import { getDb, invalidateChampionCache } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
-import { isValidLanguage } from "@/lib/languages";
+import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
+import { computeAchievements, getTypingTier, parseIdList } from "@/lib/gamification";
+import { createUserNotification } from "@/lib/notifications";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
@@ -108,6 +110,25 @@ export async function POST(req: Request) {
 
   const db = await getDb();
   let isNewPb = false;
+  let prevOverallChamp: { user_id: string; wpm: number } | null = null;
+  let prevLangChamp: { user_id: string; wpm: number } | null = null;
+  let prevAgg: {
+    total_tests: number;
+    best_wpm: number;
+    max_accuracy: number;
+    total_time_sec: number;
+    distinct_languages: number;
+    github_tests: number;
+    has_lang: number;
+  } | null = null;
+  let userMeta: {
+    level_override: string;
+    granted_achievements_json: string;
+    revoked_achievements_json: string;
+    streak_current: number;
+    streak_longest: number;
+    streak_last_day: string;
+  } | null = null;
 
   if (!user) {
     const ip = getClientIp(req);
@@ -119,14 +140,78 @@ export async function POST(req: Request) {
       );
     }
   } else if (!check.isFlagged) {
-    const prevBest = await db.first<{ best_wpm: number | null }>(
-      `SELECT MAX(wpm) as best_wpm
-       FROM test_results
-       WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND is_flagged = 0`,
-      [user.id, language, mode, subMode]
-    );
+    const [prevBest, overallChampRow, langChampRow, aggRow, metaRow] = await Promise.all([
+      db.first<{ best_wpm: number | null }>(
+        `SELECT MAX(wpm) as best_wpm
+         FROM test_results
+         WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND is_flagged = 0`,
+        [user.id, language, mode, subMode]
+      ),
+      db.first<{ user_id: string; wpm: number }>(
+        `SELECT r.user_id, r.wpm
+         FROM test_results r
+         JOIN users u ON u.id = r.user_id
+         WHERE r.is_flagged = 0
+           AND r.user_id IS NOT NULL
+           AND u.is_banned = 0
+           AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+         ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
+         LIMIT 1`
+      ),
+      db.first<{ user_id: string; wpm: number }>(
+        `SELECT r.user_id, r.wpm
+         FROM test_results r
+         JOIN users u ON u.id = r.user_id
+         WHERE r.is_flagged = 0
+           AND r.language = ?
+           AND r.user_id IS NOT NULL
+           AND u.is_banned = 0
+           AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+         ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
+         LIMIT 1`,
+        [language]
+      ),
+      db.first<{
+        total_tests: number;
+        best_wpm: number;
+        max_accuracy: number;
+        total_time_sec: number;
+        distinct_languages: number;
+        github_tests: number;
+        has_lang: number;
+      }>(
+        `SELECT COUNT(*) AS total_tests,
+                COALESCE(MAX(wpm), 0) AS best_wpm,
+                COALESCE(MAX(accuracy), 0) AS max_accuracy,
+                COALESCE(SUM(duration_sec), 0) AS total_time_sec,
+                COUNT(DISTINCT language) AS distinct_languages,
+                SUM(CASE WHEN source = 'github' THEN 1 ELSE 0 END) AS github_tests,
+                SUM(CASE WHEN language = ? THEN 1 ELSE 0 END) AS has_lang
+         FROM test_results
+         WHERE user_id = ? AND is_flagged = 0`,
+        [language, user.id]
+      ),
+      db.first<{
+        level_override: string;
+        granted_achievements_json: string;
+        revoked_achievements_json: string;
+        streak_current: number;
+        streak_longest: number;
+        streak_last_day: string;
+      }>(
+        `SELECT level_override, granted_achievements_json, revoked_achievements_json,
+                streak_current, streak_longest, streak_last_day
+         FROM users
+         WHERE id = ?`,
+        [user.id]
+      ),
+    ]);
     const prev = prevBest?.best_wpm !== null && prevBest?.best_wpm !== undefined ? Number(prevBest.best_wpm) : null;
     isNewPb = prev === null || wpm > prev;
+    prevOverallChamp = overallChampRow;
+    prevLangChamp = langChampRow;
+    prevAgg = aggRow;
+    userMeta = metaRow;
   }
 
   const id = newId();
@@ -164,24 +249,17 @@ export async function POST(req: Request) {
   );
 
   let streakInfo: { current: number; longest: number } | undefined;
+  let notificationsCreated = 0;
   if (user && !check.isFlagged) {
     if (isNewPb) {
       invalidateChampionCache();
     }
-    const streakRow = await db.first<{
-      streak_current: number;
-      streak_longest: number;
-      streak_last_day: string;
-    }>(
-      "SELECT streak_current, streak_longest, streak_last_day FROM users WHERE id = ?",
-      [user.id]
-    );
     let nextStreak: { current: number; longest: number; lastDay: string };
-    if (streakRow?.streak_last_day) {
+    if (userMeta?.streak_last_day) {
       nextStreak = nextStreakState(
-        Number(streakRow.streak_current ?? 0),
-        Number(streakRow.streak_longest ?? 0),
-        String(streakRow.streak_last_day ?? "")
+        Number(userMeta.streak_current ?? 0),
+        Number(userMeta.streak_longest ?? 0),
+        String(userMeta.streak_last_day ?? "")
       );
     } else {
       const dateRows = await db.all<{ created_at: string }>(
@@ -200,6 +278,165 @@ export async function POST(req: Request) {
       [nextStreak.current, nextStreak.longest, nextStreak.lastDay, user.id]
     );
     streakInfo = { current: nextStreak.current, longest: nextStreak.longest };
+
+    // Fire automatic personal Inbox & Notification events without blocking/failing result saves
+    try {
+      const langName = LANGUAGE_MAP[language]?.name || language;
+      const visibleOnLeaderboard =
+        !user.privacy.isPrivate && user.privacy.showOnLeaderboard !== false;
+
+      // 1. #1 Leaderboard overtaken (Inbox to previous #1) / claimed (Notification to user)
+      if (
+        visibleOnLeaderboard &&
+        prevOverallChamp &&
+        String(prevOverallChamp.user_id) !== user.id &&
+        wpm > Number(prevOverallChamp.wpm)
+      ) {
+        await Promise.all([
+          createUserNotification({
+            userId: String(prevOverallChamp.user_id),
+            category: "inbox",
+            tag: "#1 overtaken",
+            title: "Your #1 overall spot was overtaken!",
+            message: `${user.username} hit ${Math.round(wpm)} wpm in ${langName}, beating your ${Math.round(Number(prevOverallChamp.wpm))} wpm record.`,
+            linkText: "view leaderboard",
+            linkUrl: "/leaderboard",
+          }),
+          createUserNotification({
+            userId: user.id,
+            category: "notification",
+            tag: "rank #1",
+            title: "You claimed #1 overall!",
+            message: `Your ${Math.round(wpm)} wpm run in ${langName} put you at the top of the global leaderboard.`,
+            linkText: "view leaderboard",
+            linkUrl: "/leaderboard",
+          }),
+        ]);
+        notificationsCreated += 1;
+      } else if (
+        visibleOnLeaderboard &&
+        prevLangChamp &&
+        String(prevLangChamp.user_id) !== user.id &&
+        wpm > Number(prevLangChamp.wpm)
+      ) {
+        await createUserNotification({
+          userId: String(prevLangChamp.user_id),
+          category: "inbox",
+          tag: "#1 overtaken",
+          title: `Your #1 ${langName} spot was overtaken!`,
+          message: `${user.username} scored ${Math.round(wpm)} wpm in ${langName}, passing your ${Math.round(Number(prevLangChamp.wpm))} wpm.`,
+          linkText: "view leaderboard",
+          linkUrl: "/leaderboard",
+        });
+      }
+
+      // 2. Rank tier unlocked (Notification)
+      const prevBestWpm = Number(prevAgg?.best_wpm ?? 0);
+      if (!String(userMeta?.level_override ?? "").trim()) {
+        const prevTier = getTypingTier(prevBestWpm);
+        const nextTier = getTypingTier(Math.max(prevBestWpm, wpm));
+        if (nextTier.id !== prevTier.id) {
+          await createUserNotification({
+            userId: user.id,
+            category: "notification",
+            tag: "rank up",
+            title: `Rank up: ${nextTier.label}!`,
+            message: `You leveled up from ${prevTier.label} to ${nextTier.label} with a ${Math.round(wpm)} wpm run in ${langName}.`,
+            linkText: "view profile",
+            linkUrl: "/profile",
+          });
+          notificationsCreated += 1;
+        }
+      }
+
+      // 3. New achievements unlocked (Notification)
+      const grantedIds = parseIdList(userMeta?.granted_achievements_json);
+      const revokedIds = parseIdList(userMeta?.revoked_achievements_json);
+      const prevTotalTests = Number(prevAgg?.total_tests ?? 0);
+      const prevMaxAccuracy = Number(prevAgg?.max_accuracy ?? 0);
+      const prevTotalTimeSec = Number(prevAgg?.total_time_sec ?? 0);
+      const prevDistinctLangs = Number(prevAgg?.distinct_languages ?? 0);
+      const prevGithubTests = Number(prevAgg?.github_tests ?? 0);
+      const hadLang = Number(prevAgg?.has_lang ?? 0) > 0;
+
+      const prevAch = computeAchievements({
+        username: user.username,
+        totalTests: prevTotalTests,
+        bestWpm: prevBestWpm,
+        maxAccuracy: prevMaxAccuracy,
+        totalTimeSec: prevTotalTimeSec,
+        distinctLanguages: prevDistinctLangs,
+        githubTests: prevGithubTests,
+        grantedIds,
+        revokedIds,
+      });
+      const prevUnlockedIds = new Set(prevAch.filter((a) => a.unlocked).map((a) => a.id));
+
+      const nextAch = computeAchievements({
+        username: user.username,
+        totalTests: prevTotalTests + 1,
+        bestWpm: Math.max(prevBestWpm, wpm),
+        maxAccuracy: Math.max(prevMaxAccuracy, accuracy),
+        totalTimeSec: prevTotalTimeSec + durationSec,
+        distinctLanguages: prevDistinctLangs + (hadLang ? 0 : 1),
+        githubTests: prevGithubTests + (source === "github" ? 1 : 0),
+        grantedIds,
+        revokedIds,
+      });
+      const newlyUnlocked = nextAch.filter((a) => a.unlocked && !prevUnlockedIds.has(a.id));
+
+      if (newlyUnlocked.length > 0) {
+        const direct = newlyUnlocked.length > 3 ? newlyUnlocked.slice(0, 2) : newlyUnlocked;
+        for (const ach of direct) {
+          await createUserNotification({
+            userId: user.id,
+            category: "notification",
+            tag: "achievement",
+            title: `Achievement unlocked: ${ach.title}`,
+            message: ach.description,
+            linkText: "view profile",
+            linkUrl: "/profile",
+          });
+          notificationsCreated += 1;
+        }
+        if (newlyUnlocked.length > 3) {
+          const rest = newlyUnlocked.length - 2;
+          await createUserNotification({
+            userId: user.id,
+            category: "notification",
+            tag: "achievement",
+            title: `+${rest} more achievements unlocked`,
+            message: newlyUnlocked
+              .slice(2)
+              .map((a) => a.title)
+              .join(", "),
+            linkText: "view profile",
+            linkUrl: "/profile",
+          });
+          notificationsCreated += 1;
+        }
+      }
+
+      // 4. Streak milestone (Notification)
+      const prevStreakCurrent = Number(userMeta?.streak_current ?? 0);
+      if (
+        nextStreak.current > prevStreakCurrent &&
+        [7, 14, 30, 60, 100, 365].includes(nextStreak.current)
+      ) {
+        await createUserNotification({
+          userId: user.id,
+          category: "notification",
+          tag: "streak",
+          title: `${nextStreak.current}-day coding streak!`,
+          message: `You've kept your daily coding streak alive for ${nextStreak.current} days in a row.`,
+          linkText: "view profile",
+          linkUrl: "/profile",
+        });
+        notificationsCreated += 1;
+      }
+    } catch {
+      // Never fail saving a test result due to notification errors
+    }
   }
 
   return NextResponse.json(
@@ -210,6 +447,7 @@ export async function POST(req: Request) {
       isFlagged: check.isFlagged,
       flagReason: check.flagReason,
       isNewPb,
+      notificationsCreated,
       ...(streakInfo ? { streak: streakInfo } : {}),
     },
     { status: 201 }

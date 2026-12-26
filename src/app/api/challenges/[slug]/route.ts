@@ -4,7 +4,10 @@ import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { round1 } from "@/lib/scoring";
+import { LANGUAGE_MAP } from "@/lib/languages";
+import { createUserNotification } from "@/lib/notifications";
 import { validateBio } from "@/lib/moderation/contentFilter";
+import type { LanguageId } from "@/lib/types";
 
 export async function GET(
   _req: Request,
@@ -88,7 +91,7 @@ export async function POST(
 
   const db = await getDb();
   const row = await db.first<Record<string, unknown>>(
-    "SELECT id, creator_wpm, creator_accuracy FROM challenges WHERE slug = ? LIMIT 1",
+    "SELECT id, creator_user_id, creator_name, language, creator_wpm, creator_accuracy FROM challenges WHERE slug = ? LIMIT 1",
     [slug]
   );
   if (!row) {
@@ -140,6 +143,39 @@ export async function POST(
 
   const creatorWpm = Number(row.creator_wpm ?? 0);
   const verdict = wpm > creatorWpm ? "won" : wpm < creatorWpm ? "lost" : "tied";
+  const creatorUserId = row.creator_user_id ? String(row.creator_user_id) : "";
+
+  if (creatorUserId && (!user || user.id !== creatorUserId)) {
+    const langName = LANGUAGE_MAP[String(row.language) as LanguageId]?.name || String(row.language);
+    try {
+      if (verdict === "won") {
+        await createUserNotification({
+          userId: creatorUserId,
+          category: "inbox",
+          tag: "challenge",
+          title: `${playerName} beat your ${langName} challenge!`,
+          message: `Scored ${Math.round(wpm)} wpm (${accuracy.toFixed(1)}% acc) vs your ${Math.round(creatorWpm)} wpm (+${round1(wpm - creatorWpm)} wpm).`,
+          linkText: "rematch",
+          linkUrl: `/challenge/${slug}`,
+        });
+      } else {
+        await createUserNotification({
+          userId: creatorUserId,
+          category: "notification",
+          tag: "challenge",
+          title:
+            verdict === "tied"
+              ? `${playerName} tied your ${langName} challenge`
+              : `${playerName} tried your ${langName} challenge`,
+          message: `Finished at ${Math.round(wpm)} wpm (${accuracy.toFixed(1)}% acc) against your ${Math.round(creatorWpm)} wpm.`,
+          linkText: "view challenge",
+          linkUrl: `/challenge/${slug}`,
+        });
+      }
+    } catch {
+      // ignore notification errors
+    }
+  }
 
   return NextResponse.json(
     {

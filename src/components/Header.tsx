@@ -26,17 +26,20 @@ export function Header() {
     user,
     setUser,
     announcements,
+    userNotifications,
+    refreshNotifications,
     readIds,
     setDrawerOpen,
-    markAllRead,
     openPalette,
     isTypingActive,
     siteSettings,
   } = useApp();
 
-  const unreadCount = announcements.filter(
-    (a) => a.isActive && (a.placement === "inbox" || a.placement === "both") && !readIds.includes(a.id)
-  ).length;
+  const unreadCount =
+    announcements.filter(
+      (a) =>
+        a.isActive && (a.placement === "inbox" || a.placement === "both") && !readIds.includes(a.id)
+    ).length + userNotifications.filter((n) => !n.isRead).length;
 
   const userStreak = user
     ? resolveEffectiveStreak(
@@ -134,10 +137,10 @@ export function Header() {
           type="button"
           onClick={() => {
             setDrawerOpen(true);
-            markAllRead();
+            void refreshNotifications();
           }}
-          title="announcements"
-          aria-label="announcements"
+          title="updates"
+          aria-label="updates"
           className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
         >
           <Bell size={18} strokeWidth={2.1} />

@@ -1,11 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Check, Play, RotateCcw, Swords } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Crown, Play, RotateCcw, Swords } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcWpm } from "@/lib/scoring";
+import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
+import {
+  DuelTypingCanvas,
+  OPPONENT_COLORS,
+  type DuelGhostCursor,
+  type DuelRacer,
+} from "./DuelTypingCanvas";
 import type { LanguageId } from "@/lib/types";
 
 interface RaceParticipantDTO {
@@ -34,16 +41,8 @@ interface RaceRoomDTO {
 
 const INPUT_SENTINEL = " ";
 
-function normalizeMobileChar(ch: string): string {
-  if (ch === "\u201C" || ch === "\u201D") return '"';
-  if (ch === "\u2018" || ch === "\u2019") return "'";
-  if (ch === "\u2014" || ch === "\u2013") return "-";
-  if (ch === "\u00A0") return " ";
-  return ch;
-}
-
 export function RaceRoom({ code }: { code: string }) {
-  const { user } = useApp();
+  const { user, prefs, setTypingActive } = useApp();
   const [room, setRoom] = useState<RaceRoomDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string>("");
@@ -53,6 +52,7 @@ export function RaceRoom({ code }: { code: string }) {
   const [typed, setTyped] = useState("");
   const typedRef = useRef("");
   const [countdownLeft, setCountdownLeft] = useState<number>(0);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const keystrokesRef = useRef(0);
   const errorsRef = useRef(0);
   const lastReportRef = useRef(0);
@@ -97,37 +97,40 @@ export function RaceRoom({ code }: { code: string }) {
     setPlayerName(name);
   }, [user]);
 
-  const joinRoom = useCallback(async (pid: string, pname: string) => {
-    const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "join", playerId: pid, username: pname }),
-    });
-    if (!res.ok) {
-      const j = await safeJson<{ error?: string }>(res, {});
-      setError(j.error || "Race room not found or expired.");
-      return;
-    }
-    const data = await safeJson<{ room?: RaceRoomDTO }>(res, {});
-    if (!data.room) {
-      setError("Could not load race room.");
-      return;
-    }
-    setError(null);
-    applyServerRoom(data.room);
-  }, [applyServerRoom, code]);
+  const joinRoom = useCallback(
+    async (pid: string, pname: string) => {
+      const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "join", playerId: pid, username: pname }),
+      });
+      if (!res.ok) {
+        const j = await safeJson<{ error?: string }>(res, {});
+        setError(j.error || "Race room not found or expired.");
+        return;
+      }
+      const data = await safeJson<{ room?: RaceRoomDTO }>(res, {});
+      if (!data.room) {
+        setError("Could not load race room.");
+        return;
+      }
+      setError(null);
+      applyServerRoom(data.room);
+    },
+    [applyServerRoom, code]
+  );
 
   useEffect(() => {
     if (!playerId) return;
     void joinRoom(playerId, playerName);
   }, [joinRoom, playerId, playerName]);
 
-  // Adaptive D1-backed polling (works reliably across all Cloudflare Worker isolates)
+  // Adaptive D1-backed polling (fast during countdown/racing for smooth opponent ghost cursors)
   const roomStatus = room?.status ?? "waiting";
   useEffect(() => {
     if (error) return;
     let closed = false;
-    const intervalMs = roomStatus === "countdown" || roomStatus === "racing" ? 550 : 1400;
+    const intervalMs = roomStatus === "countdown" || roomStatus === "racing" ? 400 : 1400;
     const poll = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
       fetch(`/api/race/${encodeURIComponent(code)}`, { cache: "no-store" })
@@ -167,11 +170,30 @@ export function RaceRoom({ code }: { code: string }) {
     return () => window.clearInterval(id);
   }, [room?.countdownEndsAt, room?.status]);
 
+  // Local live WPM ticker while racing
+  const me = room?.participants.find((p) => p.id === playerId) ?? null;
+  const myFinished = Boolean(
+    me?.finishedAt || (room && typed.length >= room.snippet.length && room.snippet.length > 0)
+  );
+
+  useEffect(() => {
+    if (!room || room.status !== "racing" || myFinished) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [myFinished, room]);
+
+  // Fade header/footer cleanly during active race
+  useEffect(() => {
+    const isActiveRace = Boolean(room && room.status === "racing" && !myFinished);
+    setTypingActive(isActiveRace);
+    return () => setTypingActive(false);
+  }, [myFinished, room, setTypingActive]);
+
   const sendProgress = useCallback(
     (nextTyped: string, finished = false) => {
       if (!room || !playerId) return;
       const now = Date.now();
-      if (!finished && now - lastReportRef.current < 220) return;
+      if (!finished && now - lastReportRef.current < 200) return;
       lastReportRef.current = now;
 
       let correct = 0;
@@ -179,7 +201,9 @@ export function RaceRoom({ code }: { code: string }) {
         if (nextTyped[i] === room.snippet[i]) correct++;
       }
       const elapsedSec = Math.max(0.5, (now - (room.startedAt || now)) / 1000);
-      const progressPct = Math.round((nextTyped.length / Math.max(1, room.snippet.length)) * 100);
+      const progressPct = Number(
+        ((nextTyped.length / Math.max(1, room.snippet.length)) * 100).toFixed(2)
+      );
       const wpm = Math.round(calcWpm(correct, elapsedSec));
       const accuracy = Math.round(
         calcAccuracy(
@@ -209,22 +233,38 @@ export function RaceRoom({ code }: { code: string }) {
     [applyServerRoom, code, playerId, room]
   );
 
-  const processRaceBackspace = () => {
-    const next = typedRef.current.slice(0, -1);
+  const processRaceBackspace = useCallback(() => {
+    if (!room || room.status !== "racing" || myFinished) return;
+    const cur = typedRef.current;
+    if (!cur) return;
+    const lastNewline = cur.lastIndexOf("\n");
+    const next =
+      prefs.autoIndent &&
+      lastNewline !== -1 &&
+      cur.slice(lastNewline + 1).trim() === "" &&
+      cur.length > lastNewline + 1
+        ? cur.slice(0, lastNewline)
+        : cur.slice(0, -1);
     typedRef.current = next;
     setTyped(next);
-  };
+  }, [myFinished, prefs.autoIndent, room]);
 
-  const processRaceEnter = () => {
-    if (!room || room.status !== "racing") return;
+  const processRaceEnter = useCallback(() => {
+    if (!room || room.status !== "racing" || myFinished) return;
     const target = room.snippet;
     const cur = typedRef.current;
     if (cur.length >= target.length) return;
     const isOk = target[cur.length] === "\n";
     keystrokesRef.current += 1;
     if (!isOk) errorsRef.current += 1;
+    playKeySound(
+      prefs.soundPack,
+      isOk ? "enter" : "err",
+      prefs.soundVolume,
+      prefs.soundOnError
+    );
     let next = cur + "\n";
-    if (isOk) {
+    if (isOk && prefs.autoIndent) {
       let i = next.length;
       while (i < target.length && target[i] === " ") {
         next += " ";
@@ -234,75 +274,113 @@ export function RaceRoom({ code }: { code: string }) {
     typedRef.current = next;
     setTyped(next);
     sendProgress(next, next.length >= target.length);
-  };
+  }, [myFinished, prefs.autoIndent, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, room, sendProgress]);
 
-  const processRaceChar = (rawChar: string) => {
-    if (!room || room.status !== "racing") return;
-    const ch = normalizeMobileChar(rawChar);
-    if (!ch || ch.length !== 1) return;
-    const target = room.snippet;
-    const cur = typedRef.current;
-    if (cur.length >= target.length) return;
-    const isOk = ch === target[cur.length];
-    keystrokesRef.current += 1;
-    if (!isOk) errorsRef.current += 1;
-    const next = cur + ch;
-    typedRef.current = next;
-    setTyped(next);
-    sendProgress(next, next.length >= target.length);
-  };
+  const processRaceChar = useCallback(
+    (ch: string) => {
+      if (!room || room.status !== "racing" || myFinished) return;
+      const target = room.snippet;
+      const cur = typedRef.current;
+      if (cur.length >= target.length) return;
+      const isOk = ch === target[cur.length];
+      keystrokesRef.current += 1;
+      if (!isOk) errorsRef.current += 1;
+      playKeySound(
+        prefs.soundPack,
+        isOk ? "ok" : "err",
+        prefs.soundVolume,
+        prefs.soundOnError
+      );
+      const next = cur + ch;
+      typedRef.current = next;
+      setTyped(next);
+      sendProgress(next, next.length >= target.length);
+    },
+    [myFinished, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, room, sendProgress]
+  );
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!room || room.status !== "racing") return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (
-      e.key === "Unidentified" ||
-      e.key === "Process" ||
-      e.nativeEvent.isComposing ||
-      e.keyCode === 229
-    ) {
-      return;
-    }
+  // Compute live racers & ghost cursors
+  const { racers, ghosts } = useMemo<{ racers: DuelRacer[]; ghosts: DuelGhostCursor[] }>(() => {
+    if (!room) return { racers: [], ghosts: [] };
+    const snippetLen = Math.max(1, room.snippet.length);
+    const syncedNow = nowTick + serverOffsetRef.current;
+    const elapsedSec = Math.max(0.5, (syncedNow - (room.startedAt || syncedNow)) / 1000);
 
-    if (e.key === "Backspace") {
-      e.preventDefault();
-      processRaceBackspace();
-      return;
+    let localCorrect = 0;
+    for (let i = 0; i < Math.min(typed.length, room.snippet.length); i++) {
+      if (typed[i] === room.snippet[i]) localCorrect++;
     }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      processRaceEnter();
-      return;
-    }
-    if (e.key.length === 1) {
-      e.preventDefault();
-      processRaceChar(e.key);
-    }
-  };
+    const localProgressPct = (typed.length / snippetLen) * 100;
+    const localWpm =
+      room.status === "racing" && !myFinished
+        ? Math.round(calcWpm(localCorrect, elapsedSec))
+        : me?.wpm ?? 0;
+    const localAcc =
+      keystrokesRef.current > 0
+        ? Math.round(
+            calcAccuracy(
+              Math.max(0, keystrokesRef.current - errorsRef.current),
+              keystrokesRef.current
+            )
+          )
+        : me?.accuracy ?? 100;
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.currentTarget.value;
-    e.currentTarget.value = INPUT_SENTINEL;
-    if (!room || room.status !== "racing") return;
-    if (val.length === 0) {
-      processRaceBackspace();
-      return;
-    }
-    const inserted = val.startsWith(INPUT_SENTINEL) ? val.slice(INPUT_SENTINEL.length) : val;
-    for (const ch of inserted) {
-      if (ch === "\n" || ch === "\r") {
-        processRaceEnter();
+    let oppColorIdx = 0;
+    const nextRacers: DuelRacer[] = [];
+    const nextGhosts: DuelGhostCursor[] = [];
+
+    for (const p of room.participants) {
+      const isSelf = p.id === playerId;
+      if (isSelf) {
+        nextRacers.push({
+          id: p.id,
+          label: `${p.username} (you)`,
+          isSelf: true,
+          progressPct: myFinished ? 100 : Math.max(p.progressPct, localProgressPct),
+          wpm: myFinished ? Math.max(p.wpm, localWpm) : localWpm,
+          accuracy: localAcc,
+          place: p.place,
+          finished: Boolean(p.finishedAt || myFinished),
+          color: "var(--main)",
+        });
       } else {
-        processRaceChar(ch);
+        const color = OPPONENT_COLORS[oppColorIdx % OPPONENT_COLORS.length]!;
+        oppColorIdx += 1;
+        nextRacers.push({
+          id: p.id,
+          label: p.username,
+          isSelf: false,
+          progressPct: p.progressPct,
+          wpm: p.wpm,
+          accuracy: p.accuracy,
+          place: p.place,
+          finished: Boolean(p.finishedAt),
+          color,
+        });
+        if (room.status === "racing") {
+          nextGhosts.push({
+            id: p.id,
+            name: p.username,
+            charIndex: Math.round((p.progressPct / 100) * room.snippet.length),
+            color,
+            finished: Boolean(p.finishedAt),
+          });
+        }
       }
     }
-  };
+
+    return { racers: nextRacers, ghosts: nextGhosts };
+  }, [me?.accuracy, me?.wpm, myFinished, nowTick, playerId, room, typed]);
 
   if (error) {
     return <div className="py-16 text-center text-sm text-[var(--error)]">{error}</div>;
   }
   if (!room) {
-    return <div className="py-16 text-center text-sm text-[var(--sub)]">connecting to room {code}...</div>;
+    return (
+      <div className="py-16 text-center text-sm text-[var(--sub)]">
+        connecting to room {code}...
+      </div>
+    );
   }
 
   const isHost = room.hostId === playerId;
@@ -318,21 +396,40 @@ export function RaceRoom({ code }: { code: string }) {
     }
   };
 
+  const waitingOverlay =
+    room.status === "countdown" ? (
+      <div className="text-center text-6xl font-semibold text-[var(--main)] tabular-nums">
+        {countdownLeft > 0 ? countdownLeft : "go!"}
+      </div>
+    ) : room.status === "waiting" ? (
+      <div className="text-center text-xs text-[var(--text)]/85 tracking-wide">
+        {isHost ? "press start race when everyone has joined" : "waiting for host to start..."}
+      </div>
+    ) : null;
+
   return (
-    <div className="w-full max-w-[960px] mx-auto py-8 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Swords size={20} className="text-[var(--main)]" />
-          <h1 className="text-xl font-medium text-[var(--text)]">
-            race <span className="text-[var(--main)]">{room.code}</span>
-          </h1>
-          <span className="text-xs text-[var(--sub)]">{langName}</span>
+    <div className="w-full max-w-[1120px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
+      {/* Minimal frameless top action strip */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200 ${
+          room.status === "racing" && !myFinished ? "opacity-45 hover:opacity-100" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+          <Swords size={16} className="text-[var(--main)]" />
+          <span className="text-[var(--sub)]">race</span>
+          <span className="text-[var(--text)] font-medium tracking-wider">{room.code}</span>
+          <span className="text-[var(--sub)]">· {langName}</span>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <button type="button" onClick={copyShareUrl} className="tc-btn-subtle text-xs py-2">
-            {copiedLink ? <Check size={14} className="text-[var(--main)]" /> : <Copy size={14} />}
-            {copiedLink ? "link copied" : "copy invite link"}
+        <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={copyShareUrl}
+            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            {copiedLink ? <Check size={13} className="text-[var(--main)]" /> : <Copy size={13} />}
+            <span>{copiedLink ? "copied" : "copy invite"}</span>
           </button>
 
           {isHost && room.status === "waiting" && (
@@ -349,9 +446,9 @@ export function RaceRoom({ code }: { code: string }) {
                   if (d?.room) applyServerRoom(d.room);
                 }
               }}
-              className="tc-btn-primary text-xs py-2"
+              className="tc-btn-primary text-xs px-4 py-1.5"
             >
-              <Play size={14} />
+              <Play size={13} />
               start race
             </button>
           )}
@@ -375,102 +472,83 @@ export function RaceRoom({ code }: { code: string }) {
                   if (d?.room) applyServerRoom(d.room);
                 }
               }}
-              className="tc-btn-subtle text-xs py-2"
+              className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer"
             >
-              <RotateCcw size={14} />
-              rematch
+              <RotateCcw size={13} />
+              <span>rematch</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Live participant lanes */}
-      <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-        {room.participants.map((p) => (
-          <div key={p.id} className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[var(--text)]">
-                {p.place ? `#${p.place} ` : ""}
-                {p.username}
-                {p.id === playerId && <span className="text-[var(--main)]"> (you)</span>}
-              </span>
-              <span className="text-[var(--sub)] tabular-nums">
-                {p.wpm} wpm · {p.accuracy}% · {Math.round(p.progressPct)}%
-              </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-[var(--bg)] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-150"
-                style={{
-                  width: `${Math.max(2, p.progressPct)}%`,
-                  backgroundColor: p.id === playerId ? "var(--main)" : "var(--sub)",
+      {/* Frameless typing canvas matching regular TypingTest */}
+      <DuelTypingCanvas
+        code={room.snippet}
+        language={room.language}
+        typed={typed}
+        active={room.status === "racing" && !myFinished}
+        disabled={room.status !== "racing" || myFinished}
+        racers={racers}
+        ghosts={ghosts}
+        ghostTransitionMs={240}
+        inputRef={inputRef}
+        onChar={processRaceChar}
+        onBackspace={processRaceBackspace}
+        onEnter={processRaceEnter}
+        waitingOverlay={waitingOverlay}
+        dimmed={room.status === "waiting" || room.status === "countdown"}
+      />
+
+      {/* Standings strip when finished */}
+      {(room.status === "finished" || myFinished) && (
+        <div className="pt-4 border-t border-[var(--sub-alt)]/55 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
+            <span>{room.status === "finished" ? "final standings" : "waiting for opponents to finish..."}</span>
+            {isHost && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setTyped("");
+                  typedRef.current = "";
+                  keystrokesRef.current = 0;
+                  errorsRef.current = 0;
+                  if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
+                  const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "rematch", playerId }),
+                  });
+                  if (res.ok) {
+                    const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+                    if (d?.room) applyServerRoom(d.room);
+                  }
                 }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Countdown banner */}
-      {room.status === "countdown" && (
-        <div className="text-center py-6 text-4xl font-semibold text-[var(--main)] tabular-nums">
-          {countdownLeft > 0 ? `starting in ${countdownLeft}...` : "go!"}
-        </div>
-      )}
-
-      {room.status === "waiting" && !isHost && (
-        <div className="text-center text-xs text-[var(--sub)]">
-          waiting for the host to start the race...
-        </div>
-      )}
-
-      {/* Shared typing snippet */}
-      <div
-        onClick={() => inputRef.current?.focus()}
-        className={`relative rounded-xl bg-[var(--bg-alt)]/60 p-4 sm:p-6 cursor-text transition-opacity overflow-x-auto ${
-          room.status === "waiting" ? "opacity-55" : "opacity-100"
-        }`}
-      >
-        <textarea
-          ref={inputRef}
-          data-tc-typing-input="true"
-          rows={1}
-          defaultValue={INPUT_SENTINEL}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          onFocus={(e) => {
-            e.currentTarget.value = INPUT_SENTINEL;
-          }}
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          inputMode="text"
-          enterKeyHint="enter"
-          aria-label="Race typing input"
-          style={{ fontSize: "16px" }}
-          className="absolute top-0 left-0 opacity-0 w-px h-px pointer-events-none resize-none overflow-hidden"
-        />
-        <div className="font-mono-code text-[15px] sm:text-[20px] leading-[1.65] whitespace-pre-wrap select-none">
-          {room.snippet.split("").map((ch, idx) => {
-            const isTyped = idx < typed.length;
-            const isOk = isTyped && typed[idx] === ch;
-            const isErr = isTyped && typed[idx] !== ch;
-            const isCaret = idx === typed.length && room.status === "racing";
-            return (
-              <span
-                key={idx}
-                style={{
-                  color: isErr ? "var(--error)" : isOk ? "var(--text)" : "var(--sub)",
-                  borderLeft: isCaret ? "2px solid var(--main)" : undefined,
-                }}
+                className="tc-btn-primary text-xs px-4 py-1.5"
               >
-                {ch}
-              </span>
-            );
-          })}
+                <RotateCcw size={13} />
+                rematch
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-8 gap-y-2 text-xs tabular-nums">
+            {room.participants.map((p, idx) => (
+              <div key={p.id} className="flex items-center gap-2">
+                {p.place === 1 || (!p.place && idx === 0 && room.status === "finished") ? (
+                  <Crown size={13} className="text-[var(--main)] fill-current" />
+                ) : (
+                  <span className="text-[var(--sub)]">#{p.place ?? idx + 1}</span>
+                )}
+                <span className={p.id === playerId ? "text-[var(--main)] font-medium" : "text-[var(--text)]"}>
+                  {p.username}
+                </span>
+                <span className="text-[var(--sub)]">
+                  {p.wpm} wpm · {p.accuracy}%
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

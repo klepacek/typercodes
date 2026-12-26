@@ -3,6 +3,7 @@ import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getActiveAnnouncements, getGlobalTroll, getSiteSettings } from "@/lib/db";
+import { getUserNotifications } from "@/lib/notifications";
 import { getThemeCssVars } from "@/lib/themes";
 import { AppProvider } from "@/components/AppContext";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -95,6 +96,9 @@ export default async function RootLayout({
     getActiveAnnouncements(),
     getGlobalTroll(),
   ]);
+  const initialUserNotifications = user
+    ? await getUserNotifications(user.id, 40).catch(() => [])
+    : [];
 
   const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
   const cssVars = getThemeCssVars(initialThemeId);
@@ -174,6 +178,7 @@ export default async function RootLayout({
           initialUser={user}
           initialSettings={settings}
           initialAnnouncements={announcements}
+          initialUserNotifications={initialUserNotifications}
           initialGlobalTroll={globalTroll}
         >
           <TrollOverlay />

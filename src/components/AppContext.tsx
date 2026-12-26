@@ -7,6 +7,7 @@ import type {
   PublicUser,
   SiteSettingsDTO,
   TrollConfig,
+  UserNotificationDTO,
   UserPreferences,
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
@@ -32,6 +33,10 @@ interface AppContextValue {
   announcements: AnnouncementDTO[];
   bannerEnabled: boolean;
   refreshAnnouncements: () => Promise<void>;
+  userNotifications: UserNotificationDTO[];
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => void;
+  deleteNotification: (id: string) => Promise<void>;
   dismissedIds: string[];
   dismissAnnouncement: (id: string) => void;
   readIds: string[];
@@ -58,12 +63,14 @@ export function AppProvider({
   initialUser,
   initialSettings,
   initialAnnouncements,
+  initialUserNotifications = [],
   initialGlobalTroll = null,
 }: {
   children: React.ReactNode;
   initialUser: PublicUser | null;
   initialSettings: SiteSettingsDTO;
   initialAnnouncements: AnnouncementDTO[];
+  initialUserNotifications?: UserNotificationDTO[];
   initialGlobalTroll?: TrollConfig | null;
 }) {
   const pathname = usePathname();
@@ -71,6 +78,9 @@ export function AppProvider({
   const [siteSettings, setSiteSettings] = useState<SiteSettingsDTO>(initialSettings);
   const [globalTroll, setGlobalTroll] = useState<TrollConfig | null>(initialGlobalTroll);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>(initialAnnouncements);
+  const [userNotifications, setUserNotifications] = useState<UserNotificationDTO[]>(
+    initialUserNotifications
+  );
   const [bannerEnabled, setBannerEnabled] = useState<boolean>(initialSettings.bannerEnabled);
 
   const [prefs, setPrefs] = useState<UserPreferences>(() => ({
@@ -234,20 +244,41 @@ export function AppProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [changelogOpen, drawerOpen, paletteOpen, prefs.quickRestart, supportOpen]);
 
-  const setUser = useCallback((u: PublicUser | null) => {
-    setUserState(u);
-    if (u?.preferences) {
-      setPrefs((prev) => {
-        const merged = { ...prev, ...u.preferences };
-        try {
-          localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(merged));
-        } catch {
-          // ignore storage errors
-        }
-        return merged;
-      });
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await safeJson<{ notifications?: UserNotificationDTO[] } | null>(res, null);
+      if (data && Array.isArray(data.notifications)) {
+        setUserNotifications(data.notifications);
+      }
+    } catch {
+      // ignore
     }
   }, []);
+
+  const setUser = useCallback(
+    (u: PublicUser | null) => {
+      setUserState(u);
+      if (!u) {
+        setUserNotifications([]);
+      } else {
+        void refreshNotifications();
+      }
+      if (u?.preferences) {
+        setPrefs((prev) => {
+          const merged = { ...prev, ...u.preferences };
+          try {
+            localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(merged));
+          } catch {
+            // ignore storage errors
+          }
+          return merged;
+        });
+      }
+    },
+    [refreshNotifications]
+  );
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -260,6 +291,11 @@ export function AppProvider({
       } | null>(res, null);
       if (!data) return;
       setUserState(data.user);
+      if (data.user) {
+        void refreshNotifications();
+      } else {
+        setUserNotifications([]);
+      }
       if (data.settings) {
         setSiteSettings(data.settings);
         setBannerEnabled(data.settings.bannerEnabled);
@@ -270,7 +306,7 @@ export function AppProvider({
     } catch {
       // ignore
     }
-  }, []);
+  }, [refreshNotifications]);
 
   const refreshAnnouncements = useCallback(async () => {
     try {
@@ -344,6 +380,38 @@ export function AppProvider({
     });
   }, []);
 
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      setUserNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+      if (user) {
+        void fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: [id] }),
+        }).catch(() => undefined);
+      }
+    },
+    [user]
+  );
+
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      setUserNotifications((prev) => prev.filter((n) => n.id !== id));
+      if (user) {
+        try {
+          await fetch("/api/notifications", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+          });
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [user]
+  );
+
   const markAllRead = useCallback(() => {
     const ids = announcements.map((a) => a.id);
     setReadIds(ids);
@@ -352,7 +420,15 @@ export function AppProvider({
     } catch {
       // ignore
     }
-  }, [announcements]);
+    if (user && userNotifications.some((n) => !n.isRead)) {
+      setUserNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      void fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).catch(() => undefined);
+    }
+  }, [announcements, user, userNotifications]);
 
   const openPalette = useCallback((view: "root" | "language" | "theme" | "players" = "root") => {
     setPaletteInitialView(view);
@@ -378,6 +454,10 @@ export function AppProvider({
         announcements,
         bannerEnabled,
         refreshAnnouncements,
+        userNotifications,
+        refreshNotifications,
+        markNotificationRead,
+        deleteNotification,
         dismissedIds,
         dismissAnnouncement,
         readIds,
