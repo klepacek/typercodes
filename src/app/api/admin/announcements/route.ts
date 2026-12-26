@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { getDb, invalidateAnnouncementsCache, rowToAnnouncement } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
-import type { AnnouncementPlacement, AnnouncementVariant } from "@/lib/types";
+import type { AnnouncementCategory, AnnouncementPlacement, AnnouncementVariant } from "@/lib/types";
 
 const VALID_PLACEMENTS = new Set<AnnouncementPlacement>(["banner", "inbox", "both"]);
 const VALID_VARIANTS = new Set<AnnouncementVariant>(["accent", "info", "warning", "release"]);
+const VALID_CATEGORIES = new Set<AnnouncementCategory>(["inbox", "announcement", "notification"]);
 
 function cleanLinkUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -57,6 +58,10 @@ export async function POST(req: Request) {
   const variant = VALID_VARIANTS.has(body.variant as AnnouncementVariant)
     ? (body.variant as AnnouncementVariant)
     : "accent";
+  const category = VALID_CATEGORIES.has(body.category as AnnouncementCategory)
+    ? (body.category as AnnouncementCategory)
+    : "announcement";
+  const tag = typeof body.tag === "string" ? body.tag.trim().slice(0, 24) : "";
   const isActive = body.isActive !== false ? 1 : 0;
   const dismissible = body.dismissible !== false ? 1 : 0;
   const priority = Number.isFinite(Number(body.priority)) ? Math.floor(Number(body.priority)) : 0;
@@ -68,13 +73,13 @@ export async function POST(req: Request) {
   const db = await getDb();
   await db.run(
     `INSERT INTO announcements
-     (id, title, message, link_text, link_url, placement, variant, is_active, dismissible, priority, starts_at, ends_at, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, auth.user.id, now, now]
+     (id, title, message, link_text, link_url, placement, variant, category, tag, is_active, dismissible, priority, starts_at, ends_at, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, title, message, linkText, linkUrl, placement, variant, category, tag, isActive, dismissible, priority, startsAt, endsAt, auth.user.id, now, now]
   );
 
   invalidateAnnouncementsCache();
-  await logAdminAction(auth.user.id, "announcement.create", "announcement", id, { title, placement, variant });
+  await logAdminAction(auth.user.id, "announcement.create", "announcement", id, { title, placement, variant, category, tag });
   const row = await db.first<Record<string, unknown>>("SELECT * FROM announcements WHERE id = ?", [id]);
   return NextResponse.json({ announcement: rowToAnnouncement(row!) }, { status: 201 });
 }
@@ -113,6 +118,11 @@ export async function PATCH(req: Request) {
   const variant = VALID_VARIANTS.has(body.variant as AnnouncementVariant)
     ? (body.variant as AnnouncementVariant)
     : (existing.variant as AnnouncementVariant);
+  const category = VALID_CATEGORIES.has(body.category as AnnouncementCategory)
+    ? (body.category as AnnouncementCategory)
+    : (String(existing.category || "announcement") as AnnouncementCategory);
+  const tag =
+    typeof body.tag === "string" ? body.tag.trim().slice(0, 24) : String(existing.tag ?? "");
   const isActive = typeof body.isActive === "boolean" ? (body.isActive ? 1 : 0) : Number(existing.is_active);
   const dismissible = typeof body.dismissible === "boolean" ? (body.dismissible ? 1 : 0) : Number(existing.dismissible);
   const priority = body.priority !== undefined && Number.isFinite(Number(body.priority))
@@ -125,9 +135,9 @@ export async function PATCH(req: Request) {
   await db.run(
     `UPDATE announcements
      SET title = ?, message = ?, link_text = ?, link_url = ?, placement = ?, variant = ?,
-         is_active = ?, dismissible = ?, priority = ?, starts_at = ?, ends_at = ?, updated_at = ?
+         category = ?, tag = ?, is_active = ?, dismissible = ?, priority = ?, starts_at = ?, ends_at = ?, updated_at = ?
      WHERE id = ?`,
-    [title, message, linkText, linkUrl, placement, variant, isActive, dismissible, priority, startsAt, endsAt, now, id]
+    [title, message, linkText, linkUrl, placement, variant, category, tag, isActive, dismissible, priority, startsAt, endsAt, now, id]
   );
 
   invalidateAnnouncementsCache();

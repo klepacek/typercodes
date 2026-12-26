@@ -40,8 +40,8 @@ interface AppContextValue {
   setTypingActive: (v: boolean) => void;
   paletteOpen: boolean;
   setPaletteOpen: (v: boolean) => void;
-  paletteInitialView: "root" | "language" | "theme";
-  openPalette: (view?: "root" | "language" | "theme") => void;
+  paletteInitialView: "root" | "language" | "theme" | "players";
+  openPalette: (view?: "root" | "language" | "theme" | "players") => void;
   drawerOpen: boolean;
   setDrawerOpen: (v: boolean) => void;
   supportOpen: boolean;
@@ -84,7 +84,7 @@ export function AppProvider({
   const [readIds, setReadIds] = useState<string[]>([]);
   const [isTypingActive, setTypingActive] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme">("root");
+  const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme" | "players">("root");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -354,7 +354,7 @@ export function AppProvider({
     }
   }, [announcements]);
 
-  const openPalette = useCallback((view: "root" | "language" | "theme" = "root") => {
+  const openPalette = useCallback((view: "root" | "language" | "theme" | "players" = "root") => {
     setPaletteInitialView(view);
     setPaletteOpen(true);
   }, []);

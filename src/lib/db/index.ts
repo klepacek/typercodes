@@ -135,7 +135,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 14;
+const SCHEMA_MIGRATION_VERSION = 15;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
@@ -213,6 +213,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN streak_last_day TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN streak_reminders INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN streak_reminded_day TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE announcements ADD COLUMN category TEXT NOT NULL DEFAULT 'announcement'",
+    "ALTER TABLE announcements ADD COLUMN tag TEXT NOT NULL DEFAULT ''",
   ];
   for (const sql of statements) {
     try {
@@ -672,6 +674,9 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
 }
 
 export function rowToAnnouncement(row: Record<string, unknown>): AnnouncementDTO {
+  const rawCat = String(row.category || "announcement");
+  const category: AnnouncementDTO["category"] =
+    rawCat === "inbox" || rawCat === "notification" ? rawCat : "announcement";
   return {
     id: String(row.id),
     title: String(row.title),
@@ -680,6 +685,8 @@ export function rowToAnnouncement(row: Record<string, unknown>): AnnouncementDTO
     linkUrl: row.link_url ? String(row.link_url) : null,
     placement: (row.placement as AnnouncementDTO["placement"]) || "both",
     variant: (row.variant as AnnouncementDTO["variant"]) || "accent",
+    category,
+    tag: String(row.tag ?? ""),
     isActive: Boolean(row.is_active),
     dismissible: Boolean(row.dismissible),
     priority: Number(row.priority ?? 0),

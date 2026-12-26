@@ -76,6 +76,7 @@ export type FunboxMode =
 
 export type AnnouncementPlacement = "banner" | "inbox" | "both";
 export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
+export type AnnouncementCategory = "inbox" | "announcement" | "notification";
 
 export interface ProfilePrivacy {
   isPrivate: boolean;
@@ -276,6 +277,8 @@ export interface AnnouncementDTO {
   linkUrl: string | null;
   placement: AnnouncementPlacement;
   variant: AnnouncementVariant;
+  category: AnnouncementCategory;
+  tag: string;
   isActive: boolean;
   dismissible: boolean;
   priority: number;

@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.10.0] — 2026-12-26
+
+### Added
+- Announcement categories (`inbox`, `announcement`, `notification`) and optional tags with quick presets in Admin Panel, plus a redesigned 3-section notification drawer (`Inbox` with `unread/total`, `Announcements`, `Notifications`) and tag pills in the top banner.
+- Live player search (`GET /api/players/search`) wired into the header search icon, Command Palette (`Esc` → `find player` or type any username), and the leaderboard sidebar (respects profile privacy settings).
+
+### Security
+- Added multi-layer anti-bot verification on signup (`/api/auth/register/challenge` + `POST /api/auth/register/send-code`): HMAC-signed SHA-256 Proof-of-Work (`"I am human"` checkbox), silent honeypot, 2s minimum dwell time, single-use replay protection, disposable email domain blocking, and optional Cloudflare Turnstile validation (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` / `TURNSTILE_HOSTNAMES`).
+
 ## [v2.9.1] — 2026-12-26
 
 ### Fixed

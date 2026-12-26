@@ -1,12 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, GitBranch, LogIn, Mail, UserPlus } from "lucide-react";
+import { Check, Eye, EyeOff, GitBranch, Loader2, LogIn, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: HTMLElement,
+        options: {
+          sitekey: string;
+          action?: string;
+          theme?: "dark" | "light" | "auto";
+          callback: (token: string) => void;
+          "expired-callback"?: () => void;
+          "error-callback"?: () => void;
+        }
+      ) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
+
+async function solvePow(noncePrefix: string, difficulty: number): Promise<string> {
+  const targetPrefix = "0".repeat(Math.max(1, Math.floor(difficulty / 4)));
+  const enc = new TextEncoder();
+  let nonce = 0;
+  while (nonce < 2_000_000) {
+    const digest = await crypto.subtle.digest("SHA-256", enc.encode(`${noncePrefix}:${nonce}`));
+    const bytes = new Uint8Array(digest);
+    const hexStart =
+      bytes[0]!.toString(16).padStart(2, "0") + bytes[1]!.toString(16).padStart(2, "0");
+    if (hexStart.startsWith(targetPrefix)) {
+      return String(nonce);
+    }
+    nonce += 1;
+    if (nonce % 2000 === 0) {
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return String(nonce);
+}
 
 export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean }) {
   const router = useRouter();
@@ -27,6 +66,96 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const [showRegPw, setShowRegPw] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [regLoading, setRegLoading] = useState(false);
+
+  // Anti-bot challenge state
+  const [botToken, setBotToken] = useState("");
+  const [botNoncePrefix, setBotNoncePrefix] = useState("");
+  const [botDifficulty, setBotDifficulty] = useState(16);
+  const [botNonce, setBotNonce] = useState("");
+  const [botState, setBotState] = useState<"idle" | "solving" | "verified">("idle");
+  const [honeypot, setHoneypot] = useState("");
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
+  const loadBotChallenge = useCallback(async () => {
+    setBotNonce("");
+    setBotState("idle");
+    setTurnstileToken("");
+    if (turnstileWidgetIdRef.current && window.turnstile) {
+      try {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      const res = await fetch("/api/auth/register/challenge", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await safeJson<{
+        token?: string;
+        noncePrefix?: string;
+        difficulty?: number;
+        turnstileSiteKey?: string | null;
+      }>(res, {});
+      if (data.token && data.noncePrefix) {
+        setBotToken(data.token);
+        setBotNoncePrefix(data.noncePrefix);
+        setBotDifficulty(data.difficulty || 16);
+      }
+      setTurnstileSiteKey(data.turnstileSiteKey || null);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBotChallenge();
+  }, [loadBotChallenge]);
+
+  useEffect(() => {
+    if (!turnstileSiteKey || regStep !== "details") return;
+    const renderWidget = () => {
+      if (!turnstileRef.current || !window.turnstile || turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: turnstileSiteKey,
+        action: "signup",
+        theme: "dark",
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+    if (window.turnstile) {
+      renderWidget();
+      return;
+    }
+    const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+    if (existing) {
+      existing.addEventListener("load", renderWidget);
+      return () => existing.removeEventListener("load", renderWidget);
+    }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = renderWidget;
+    document.head.appendChild(script);
+  }, [regStep, turnstileSiteKey]);
+
+  const handleRunHumanCheck = async () => {
+    if (botState === "solving" || botState === "verified") return;
+    if (!botNoncePrefix || !botToken) {
+      await loadBotChallenge();
+      return;
+    }
+    setBotState("solving");
+    setRegError(null);
+    const solved = await solvePow(botNoncePrefix, botDifficulty);
+    setBotNonce(solved);
+    setBotState("verified");
+  };
 
   // Login state
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -51,6 +180,10 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       setRegError("Passwords do not match.");
       return;
     }
+    if (regStep === "details" && (botState !== "verified" || !botNonce || (turnstileSiteKey && !turnstileToken))) {
+      setRegError("Please complete the human verification check first.");
+      return;
+    }
     setRegLoading(true);
     try {
       const res = await fetch("/api/auth/register/send-code", {
@@ -60,11 +193,18 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           username: regUsername,
           email: regEmail,
           password: regPassword,
+          botToken,
+          botNonce,
+          honeypot,
+          turnstileToken,
         }),
       });
       const data = await safeJson<{ ok?: boolean; error?: string; devMode?: boolean }>(res, {});
       if (!res.ok || !data.ok) {
         setRegError(data.error || "Could not send verification code.");
+        if (regStep === "details") {
+          void loadBotChallenge();
+        }
         return;
       }
       setRegStep("verify");
@@ -218,6 +358,59 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
               autoComplete="new-password"
               className="tc-input"
             />
+
+            {/* Silent honeypot field (humans never fill this) */}
+            <input
+              type="text"
+              name="website_url_confirm"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              tabIndex={-1}
+              aria-hidden="true"
+              autoComplete="off"
+              className="absolute -left-[9999px] w-px h-px opacity-0 pointer-events-none"
+            />
+
+            {/* Anti-bot human verification */}
+            <button
+              type="button"
+              disabled={!siteSettings.registrationOpen || botState === "solving"}
+              onClick={() => void handleRunHumanCheck()}
+              className={`w-full rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs border transition-colors cursor-pointer ${
+                botState === "verified"
+                  ? "bg-[var(--bg-alt)] border-[var(--main)]/60 text-[var(--text)]"
+                  : "bg-[var(--bg-alt)] border-[var(--sub-alt)]/70 text-[var(--sub)] hover:text-[var(--text)] hover:border-[var(--sub)]"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <span
+                  className={`w-5 h-5 rounded-[4px] flex items-center justify-center border transition-colors ${
+                    botState === "verified"
+                      ? "bg-[var(--main)] border-[var(--main)] text-[var(--bg)]"
+                      : "bg-[var(--bg)] border-[var(--sub-alt)]"
+                  }`}
+                >
+                  {botState === "solving" ? (
+                    <Loader2 size={12} className="animate-spin text-[var(--main)]" />
+                  ) : botState === "verified" ? (
+                    <Check size={13} strokeWidth={2.8} />
+                  ) : null}
+                </span>
+                <span>
+                  {botState === "solving"
+                    ? "verifying you're human..."
+                    : botState === "verified"
+                    ? "human verified"
+                    : "verify you are human"}
+                </span>
+              </span>
+              <ShieldCheck
+                size={15}
+                className={botState === "verified" ? "text-[var(--main)]" : "text-[var(--sub)]/70"}
+              />
+            </button>
+
+            {turnstileSiteKey && <div ref={turnstileRef} className="min-h-[65px]" />}
           </>
         ) : (
           <>
@@ -243,6 +436,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
                   setRegStep("details");
                   setRegError(null);
                   setRegNotice(null);
+                  void loadBotChallenge();
                 }}
                 className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
@@ -267,6 +461,8 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           disabled={
             regLoading ||
             !siteSettings.registrationOpen ||
+            (regStep === "details" &&
+              (botState !== "verified" || (Boolean(turnstileSiteKey) && !turnstileToken))) ||
             (regStep === "verify" && regCode.length !== 6)
           }
           className="tc-btn-subtle w-full mt-1"

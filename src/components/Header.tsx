@@ -9,6 +9,7 @@ import {
   Info,
   Keyboard,
   LogOut,
+  Search,
   Settings,
   Shield,
   Swords,
@@ -28,6 +29,7 @@ export function Header() {
     readIds,
     setDrawerOpen,
     markAllRead,
+    openPalette,
     isTypingActive,
     siteSettings,
   } = useApp();
@@ -117,8 +119,17 @@ export function Header() {
         </Link>
       </nav>
 
-      {/* Right: Bell + optional Admin + User */}
+      {/* Right: Search + Bell + optional Admin + User */}
       <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
+        <button
+          type="button"
+          onClick={() => openPalette("players")}
+          title="find player"
+          aria-label="find player"
+          className="p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+        >
+          <Search size={17} strokeWidth={2.1} />
+        </button>
         <button
           type="button"
           onClick={() => {

@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS announcements (
   link_url TEXT,
   placement TEXT NOT NULL DEFAULT 'both' CHECK (placement IN ('banner', 'inbox', 'both')),
   variant TEXT NOT NULL DEFAULT 'accent' CHECK (variant IN ('accent', 'info', 'warning', 'release')),
+  category TEXT NOT NULL DEFAULT 'announcement',
+  tag TEXT NOT NULL DEFAULT '',
   is_active INTEGER NOT NULL DEFAULT 1,
   dismissible INTEGER NOT NULL DEFAULT 1,
   priority INTEGER NOT NULL DEFAULT 0,

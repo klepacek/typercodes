@@ -38,7 +38,8 @@ type PaletteView =
   | "sound"
   | "highlight"
   | "difficulty"
-  | "funbox";
+  | "funbox"
+  | "players";
 
 interface PaletteItem {
   id: string;
@@ -99,7 +100,47 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [listExpanded, setListExpanded] = useState(false);
+  const [playerHits, setPlayerHits] = useState<
+    Array<{ username: string; bestWpm: number; isPrivate: boolean }>
+  >([]);
+  const [playersLoading, setPlayersLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const raw = query.trim();
+    const shouldSearch = view === "players" ? raw.length >= 1 : view === "root" && raw.length >= 2 && !raw.startsWith(">");
+    if (!shouldSearch) {
+      setPlayerHits([]);
+      setPlayersLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPlayersLoading(true);
+    const id = window.setTimeout(() => {
+      fetch(`/api/players/search?q=${encodeURIComponent(raw)}`, { cache: "no-store" })
+        .then((r) =>
+          r.ok
+            ? (r.json() as Promise<{
+                players?: Array<{ username: string; bestWpm: number; isPrivate: boolean }>;
+              }>)
+            : Promise.resolve({ players: [] })
+        )
+        .then((d) => {
+          if (!cancelled) setPlayerHits(d.players ?? []);
+        })
+        .catch(() => {
+          if (!cancelled) setPlayerHits([]);
+        })
+        .finally(() => {
+          if (!cancelled) setPlayersLoading(false);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [paletteOpen, query, view]);
 
   useEffect(() => {
     if (paletteOpen) {
@@ -331,6 +372,17 @@ export function CommandPalette() {
           router.push(user ? "/profile" : "/login");
         },
       },
+      {
+        id: "view-players",
+        label: "find player",
+        hint: "search usernames",
+        icon: <Search size={15} />,
+        action: () => {
+          setView("players");
+          setQuery("");
+          setListExpanded(true);
+        },
+      },
     ];
 
     if (user?.role === "admin") {
@@ -516,24 +568,79 @@ export function CommandPalette() {
       }));
     }
 
+    if (view === "players") {
+      if (!query.trim()) {
+        return [
+          {
+            id: "player-hint",
+            label: "type a username to search...",
+            icon: <Search size={15} />,
+            action: () => inputRef.current?.focus(),
+          },
+        ];
+      }
+      if (playersLoading) {
+        return [
+          {
+            id: "player-loading",
+            label: "searching players...",
+            icon: <Search size={15} />,
+            action: () => undefined,
+          },
+        ];
+      }
+      if (playerHits.length === 0) {
+        return [
+          {
+            id: "player-none",
+            label: `no players matching "${query.trim()}"`,
+            icon: <User size={15} />,
+            action: () => undefined,
+          },
+        ];
+      }
+      return playerHits.map((p) => ({
+        id: `player-${p.username}`,
+        label: p.username,
+        hint: p.isPrivate ? "private profile" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "profile",
+        icon: <User size={15} />,
+        action: () => {
+          closePalette();
+          router.push(`/u/${encodeURIComponent(p.username)}`);
+        },
+      }));
+    }
+
     const q = query.trim();
     if (q.length > 0 && q !== ">") {
-      return flatSearchItems;
+      const matchedPlayers: PaletteItem[] = playerHits.map((p) => ({
+        id: `player-${p.username}`,
+        label: `player: ${p.username}`,
+        hint: p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "profile",
+        icon: <User size={15} />,
+        action: () => {
+          closePalette();
+          router.push(`/u/${encodeURIComponent(p.username)}`);
+        },
+      }));
+      return [...matchedPlayers, ...flatSearchItems];
     }
     return rootItems;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flatSearchItems, prefs, query, rootItems, siteSettings.enabledLanguages, updatePrefs, view]);
+  }, [flatSearchItems, playerHits, playersLoading, prefs, query, rootItems, siteSettings.enabledLanguages, updatePrefs, view]);
 
   const filtered = useMemo(() => {
+    if (view === "players") return items;
     const raw = query.trim().toLowerCase();
     const q = raw.startsWith(">") ? raw.slice(1).trim() : raw;
     if (!q) return items;
     return items.filter(
       (item) =>
+        item.id.startsWith("player-") ||
         item.label.toLowerCase().includes(q) ||
         (item.hint?.toLowerCase().includes(q) ?? false)
     );
-  }, [items, query]);
+  }, [items, query, view]);
 
   useEffect(() => {
     setSelectedIndex(0);

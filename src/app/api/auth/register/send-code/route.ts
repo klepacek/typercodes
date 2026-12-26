@@ -5,6 +5,7 @@ import { verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { validateUsername } from "@/lib/moderation/contentFilter";
 import { sendVerificationCodeEmail } from "@/lib/email";
+import { isDisposableEmail, verifyBotChallenge } from "@/lib/auth/antibot";
 
 function generateSixDigitCode(): string {
   const arr = new Uint32Array(1);
@@ -45,12 +46,29 @@ export async function POST(req: Request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
+  const botCheck = await verifyBotChallenge({
+    token: typeof body.botToken === "string" ? body.botToken : "",
+    powNonce: typeof body.botNonce === "string" ? body.botNonce : "",
+    honeypot: typeof body.honeypot === "string" ? body.honeypot : "",
+    turnstileToken: typeof body.turnstileToken === "string" ? body.turnstileToken : "",
+    clientIp: ip,
+  });
+  if (!botCheck.ok) {
+    return NextResponse.json({ error: botCheck.error }, { status: botCheck.status || 403 });
+  }
+
   const usernameCheck = validateUsername(username);
   if (!usernameCheck.ok) {
     return NextResponse.json({ error: usernameCheck.error }, { status: 400 });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+  if (isDisposableEmail(email)) {
+    return NextResponse.json(
+      { error: "Temporary or disposable email addresses are not allowed." },
+      { status: 400 }
+    );
   }
   if (password.length < 8 || password.length > 128) {
     return NextResponse.json(

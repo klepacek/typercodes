@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.10.0",
+    date: "Dec 26, 2026",
+    title: "announcement categories & tags, player search & anti-bot signup",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added announcement categories (Inbox, Announcements, Notifications) and optional tags with quick presets in Admin Panel, plus a redesigned 3-section notification drawer with unread counters and banner tag pills.",
+      },
+      {
+        kind: "feat",
+        text: "Added live player search (/api/players/search) accessible from the header search icon, command palette (Esc), and the leaderboard sidebar, respecting profile privacy settings.",
+      },
+      {
+        kind: "security",
+        text: "Added anti-bot verification on account registration with signed SHA-256 Proof-of-Work challenges, silent honeypot, minimum dwell time, replay protection, disposable email blocking, and optional Cloudflare Turnstile support.",
+      },
+    ],
+  },
+  {
     version: "v2.9.1",
     date: "Dec 26, 2026",
     title: "fix live race rooms across worker isolates",

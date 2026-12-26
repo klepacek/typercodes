@@ -22,6 +22,9 @@ export interface RuntimeEnv {
   GITHUB_TOKEN?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+  TURNSTILE_HOSTNAMES?: string;
   APP_URL?: string;
   DATABASE_PATH?: string;
   SITE_URL?: string;
@@ -56,6 +59,9 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
     GITHUB_TOKEN: process.env.GITHUB_TOKEN,
     GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
+    TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+    TURNSTILE_SECRET: process.env.TURNSTILE_SECRET,
+    TURNSTILE_HOSTNAMES: process.env.TURNSTILE_HOSTNAMES,
     APP_URL: process.env.APP_URL,
     DATABASE_PATH: process.env.DATABASE_PATH,
     SITE_URL: process.env.SITE_URL,

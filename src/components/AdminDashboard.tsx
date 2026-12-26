@@ -43,6 +43,7 @@ import {
 } from "@/lib/gamification";
 import { UserTag } from "./UserTag";
 import type {
+  AnnouncementCategory,
   AnnouncementDTO,
   AnnouncementPlacement,
   AnnouncementVariant,
@@ -369,6 +370,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [annLinkUrl, setAnnLinkUrl] = useState("");
   const [annPlacement, setAnnPlacement] = useState<AnnouncementPlacement>("both");
   const [annVariant, setAnnVariant] = useState<AnnouncementVariant>("accent");
+  const [annCategory, setAnnCategory] = useState<AnnouncementCategory>("announcement");
+  const [annTag, setAnnTag] = useState("");
   const [annPriority, setAnnPriority] = useState(0);
   const [annDismissible, setAnnDismissible] = useState(true);
   const [annActive, setAnnActive] = useState(true);
@@ -689,6 +692,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     setAnnLinkUrl("");
     setAnnPlacement("both");
     setAnnVariant("accent");
+    setAnnCategory("announcement");
+    setAnnTag("");
     setAnnPriority(0);
     setAnnDismissible(true);
     setAnnActive(true);
@@ -706,6 +711,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       linkUrl: annLinkUrl || null,
       placement: annPlacement,
       variant: annVariant,
+      category: annCategory,
+      tag: annTag.trim(),
       priority: annPriority,
       dismissible: annDismissible,
       isActive: annActive,
@@ -2605,9 +2612,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   onChange={(e) => setAnnPlacement(e.target.value as AnnouncementPlacement)}
                   className="tc-input bg-[var(--bg)] text-xs"
                 >
-                  <option value="both">banner + inbox</option>
+                  <option value="both">banner + drawer</option>
                   <option value="banner">banner only</option>
-                  <option value="inbox">inbox only</option>
+                  <option value="inbox">drawer only</option>
                 </select>
                 <select
                   value={annVariant}
@@ -2619,6 +2626,45 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   <option value="release">release (green)</option>
                   <option value="warning">warning (red)</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-start">
+              <select
+                value={annCategory}
+                onChange={(e) => setAnnCategory(e.target.value as AnnouncementCategory)}
+                className="tc-input bg-[var(--bg)] text-xs"
+                aria-label="Drawer category"
+              >
+                <option value="announcement">category: announcements</option>
+                <option value="inbox">category: inbox</option>
+                <option value="notification">category: notifications</option>
+              </select>
+              <div className="flex flex-col gap-2">
+                <input
+                  type="text"
+                  maxLength={24}
+                  placeholder="tag (optional, e.g. release, update, event, maintenance)"
+                  value={annTag}
+                  onChange={(e) => setAnnTag(e.target.value)}
+                  className="tc-input bg-[var(--bg)] text-xs"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {["release", "update", "event", "maintenance", "tip", "news"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setAnnTag((prev) => (prev === preset ? "" : preset))}
+                      className={`text-[0.66rem] px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                        annTag === preset
+                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -2715,6 +2761,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-sm font-medium text-[var(--text)]">{a.title}</span>
                     <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
+                      {a.category || "announcement"}
+                    </span>
+                    {a.tag && (
+                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] border border-[var(--sub-alt)]/60">
+                        {a.tag}
+                      </span>
+                    )}
+                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
                       {a.placement}
                     </span>
                     <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
@@ -2743,6 +2797,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       setAnnLinkUrl(a.linkUrl || "");
                       setAnnPlacement(a.placement);
                       setAnnVariant(a.variant);
+                      setAnnCategory(a.category || "announcement");
+                      setAnnTag(a.tag || "");
                       setAnnPriority(a.priority);
                       setAnnDismissible(a.dismissible);
                       setAnnActive(a.isActive);
