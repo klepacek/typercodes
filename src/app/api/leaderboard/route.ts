@@ -83,6 +83,7 @@ export async function GET(req: Request) {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const where: string[] = [
       "r.is_flagged = 0",
+      "r.mode NOT IN ('custom', 'zen')",
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
       "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
@@ -184,6 +185,7 @@ export async function GET(req: Request) {
   // all-time & daily: deduplicate to each developer's best run
   const where: string[] = [
     "r.is_flagged = 0",
+    "r.mode NOT IN ('custom', 'zen')",
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
     "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",

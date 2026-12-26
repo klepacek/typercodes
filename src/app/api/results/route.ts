@@ -109,6 +109,7 @@ export async function POST(req: Request) {
   });
 
   const db = await getDb();
+  const isRankedMode = mode !== "custom" && mode !== "zen";
   let isNewPb = false;
   let prevOverallChamp: { user_id: string; wpm: number } | null = null;
   let prevLangChamp: { user_id: string; wpm: number } | null = null;
@@ -139,7 +140,7 @@ export async function POST(req: Request) {
         { status: 429 }
       );
     }
-  } else if (!check.isFlagged) {
+  } else if (isRankedMode && !check.isFlagged) {
     const [prevBest, overallChampRow, langChampRow, aggRow, metaRow] = await Promise.all([
       db.first<{ best_wpm: number | null }>(
         `SELECT MAX(wpm) as best_wpm
@@ -152,6 +153,7 @@ export async function POST(req: Request) {
          FROM test_results r
          JOIN users u ON u.id = r.user_id
          WHERE r.is_flagged = 0
+           AND r.mode NOT IN ('custom', 'zen')
            AND r.user_id IS NOT NULL
            AND u.is_banned = 0
            AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
@@ -163,6 +165,7 @@ export async function POST(req: Request) {
          FROM test_results r
          JOIN users u ON u.id = r.user_id
          WHERE r.is_flagged = 0
+           AND r.mode NOT IN ('custom', 'zen')
            AND r.language = ?
            AND r.user_id IS NOT NULL
            AND u.is_banned = 0
@@ -188,7 +191,7 @@ export async function POST(req: Request) {
                 SUM(CASE WHEN source = 'github' THEN 1 ELSE 0 END) AS github_tests,
                 SUM(CASE WHEN language = ? THEN 1 ELSE 0 END) AS has_lang
          FROM test_results
-         WHERE user_id = ? AND is_flagged = 0`,
+         WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
         [language, user.id]
       ),
       db.first<{
@@ -250,7 +253,7 @@ export async function POST(req: Request) {
 
   let streakInfo: { current: number; longest: number } | undefined;
   let notificationsCreated = 0;
-  if (user && !check.isFlagged) {
+  if (user && isRankedMode && !check.isFlagged) {
     if (isNewPb) {
       invalidateChampionCache();
     }
@@ -263,7 +266,7 @@ export async function POST(req: Request) {
       );
     } else {
       const dateRows = await db.all<{ created_at: string }>(
-        "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 ORDER BY created_at DESC LIMIT 365",
+        "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen') ORDER BY created_at DESC LIMIT 365",
         [user.id]
       );
       const backfilled = computeStreaksFromDates(dateRows.map((r) => String(r.created_at)));
@@ -446,7 +449,8 @@ export async function POST(req: Request) {
       id,
       isFlagged: check.isFlagged,
       flagReason: check.flagReason,
-      isNewPb,
+      isRanked: isRankedMode,
+      isNewPb: isRankedMode ? isNewPb : false,
       notificationsCreated,
       ...(streakInfo ? { streak: streakInfo } : {}),
     },

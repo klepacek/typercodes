@@ -92,7 +92,7 @@ export default async function AboutPage() {
         ),
         db.first<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM users"),
         db.all<{ bucket: number; cnt: number }>(
-          "SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE is_flagged = 0 GROUP BY bucket"
+          "SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE is_flagged = 0 AND mode NOT IN ('custom', 'zen') GROUP BY bucket"
         ),
       ]);
 

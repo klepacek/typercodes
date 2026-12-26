@@ -748,9 +748,9 @@ export function TypingTest() {
       const syntaxDna = Array.from(dnaMapRef.current.values());
       const bigrams = Array.from(bigramMapRef.current.values());
 
-      // Local guest PB tracking
+      // Local guest PB tracking (ranked modes only)
       let localNewPb = false;
-      if (prefs.mode !== "zen") {
+      if (prefs.mode !== "zen" && prefs.mode !== "custom") {
         try {
           const key = "typercodes:pbs";
           const map = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, number>;

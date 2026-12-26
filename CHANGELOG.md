@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.2] — 2026-12-26
+
+### Fixed
+- Excluded `custom` and `zen` modes from leaderboards (all-time, weekly XP, daily), `#1` champion detection, personal bests, rank/level-up progression, achievements, streak notifications, player search best WPM, profile OG cards, and the About WPM distribution chart.
+- Added clear `unranked` labels in ResultsView and Profile recent test history for `custom` and `zen` runs.
+
 ## [v2.13.1] — 2026-12-26
 
 ### Added

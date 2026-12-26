@@ -97,7 +97,9 @@ export async function GET(
       [userId]
     );
 
-    const validResults = results.filter((r) => !r.is_flagged);
+    const validResults = results.filter(
+      (r) => !r.is_flagged && r.mode !== "custom" && r.mode !== "zen"
+    );
     const totalTests = validResults.length;
     const totalTimeSec = validResults.reduce((acc, r) => acc + Number(r.duration_sec || 0), 0);
     const avgWpm =

@@ -1668,6 +1668,11 @@ export function ProfileView({ username }: { username: string }) {
                     }`}
                   >
                     {t.mode} {t.subMode}
+                    {(t.mode === "custom" || t.mode === "zen") && (
+                      <span className="ml-2 text-[0.65rem] px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
+                        unranked
+                      </span>
+                    )}
                   </td>
                   <td
                     className={`py-3 px-6 text-right tabular-nums ${

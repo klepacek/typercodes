@@ -24,8 +24,8 @@ export async function GET(req: Request) {
   const rows = await db.all<Record<string, unknown>>(
     `SELECT u.id, u.username, u.role, u.avatar_url, u.github_handle, u.custom_tag,
             u.level_override, u.privacy_json, u.streak_current, u.streak_last_day,
-            COALESCE(MAX(CASE WHEN r.is_flagged = 0 THEN r.wpm ELSE 0 END), 0) AS best_wpm,
-            COUNT(CASE WHEN r.is_flagged = 0 THEN 1 END) AS tests
+            COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) AS best_wpm,
+            COUNT(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN 1 END) AS tests
      FROM users u
      LEFT JOIN test_results r ON r.user_id = u.id
      WHERE u.is_banned = 0

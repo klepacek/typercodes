@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.2",
+    date: "Dec 26, 2026",
+    title: "exclude custom and zen modes from rank & leaderboards",
+    changes: [
+      {
+        kind: "fix",
+        text: "Excluded custom and zen runs from leaderboards, #1 champion detection, personal bests, rank level-ups, achievements, streak milestones, player search WPM, profile OG cards, and the About WPM histogram. Unranked runs are clearly labeled in Results and Profile history.",
+      },
+    ],
+  },
+  {
     version: "v2.13.1",
     date: "Dec 26, 2026",
     title: "grouped session manager with device parsing & per-user revoke",

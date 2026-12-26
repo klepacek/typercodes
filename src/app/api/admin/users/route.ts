@@ -53,7 +53,7 @@ export async function GET(req: Request) {
             u.granted_achievements_json, u.revoked_achievements_json,
             u.created_at, u.last_login_at,
             COUNT(DISTINCT r.id) as test_count,
-            COALESCE(MAX(CASE WHEN r.is_flagged = 0 THEN r.wpm ELSE 0 END), 0) as best_wpm,
+            COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) as best_wpm,
             (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) as active_sessions
      FROM users u
      LEFT JOIN test_results r ON r.user_id = u.id
@@ -293,7 +293,7 @@ export async function PATCH(req: Request) {
 
   if (body.action === "level_up") {
     const bestRow = await db.first<{ best_wpm: number }>(
-      "SELECT COALESCE(MAX(wpm), 0) as best_wpm FROM test_results WHERE user_id = ? AND is_flagged = 0",
+      "SELECT COALESCE(MAX(wpm), 0) as best_wpm FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')",
       [targetId]
     );
     const bestWpm = Number(bestRow?.best_wpm ?? 0);
