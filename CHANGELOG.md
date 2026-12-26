@@ -2,6 +2,45 @@
 
 All notable changes to **typer.codes** are documented here. See also the live changelog at [typer.codes/changelog](https://typer.codes/changelog).
 
+This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`):
+- **PATCH** (`x.x.+1`): bug fixes, copy/UI tweaks, and small performance improvements
+- **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
+- **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
+
+## [v2.3.0] — 2026-12-26
+
+### Added
+- Compact run recording capture in a dedicated `test_recordings` table (delta-encoded `[dtMs, inserted | -deleted]` events, excluding `custom` and `zen` modes) with hard per-row caps (`24 KB`, `1500` events, `4000` code chars), 30-day retention, and automatic 500-recording cap.
+- Admin Panel **Recordings** tab and interactive **Run Replay** modal with play/pause, speed controls (`0.5x`–`4x`), timeline scrubber, live WPM/accuracy, last-key telemetry, and keystroke rhythm sparkline.
+- Strict SemVer versioning with `APP_VERSION` derived from `CHANGELOG_ENTRIES` and `npm run version:patch|minor|major` helper scripts.
+
+## [v2.2.1] — 2026-12-26
+
+### Fixed
+- Simplified the about page credits and moved supporters into a clean multi-column text grid.
+- Unified admin analytics bar charts and displayed full country names instead of two-letter codes.
+
+## [v2.2.0] — 2026-12-26
+
+### Added
+- Optimized mobile layout with a compact responsive header, scaled code font, quick-access code symbol bar, always-accessible restart button, and cleaner leaderboard/settings/results views.
+- Upgraded analytics with cross-day unique visitors, ephemeral tab sessions, bounce & engagement rates, conversion funnel, hourly/daily trends, top pages, in-app browser detection, and referrer normalization.
+- Interactive Admin Overview filters (time range, device, country, language, player type, hide admin traffic) and CSV export.
+
+### Fixed
+- Fixed mobile typing on Android Gboard, iOS Safari, and in-app WebViews (including Reddit) by handling IME/`Unidentified` keystrokes via a unified textarea input, normalizing smart quotes, and preventing iOS focus zoom.
+
+## [v2.1.2] — 2026-12-25
+
+### Added
+- Replaced the site logo, favicons, app icons, OpenGraph image, and PNG result card mark with the `{t.c}` keyboard-frame logo.
+- Added early supporter and playtester acknowledgements on the about page.
+
+## [v2.1.1] — 2026-12-25
+
+### Fixed
+- Moved procedural code generation to run synchronously on the client for instant `0ms` restarts and added background prefetching for GitHub mode.
+
 ## [v2.1.0] — 2026-12-25
 
 ### Added
@@ -10,7 +49,7 @@ All notable changes to **typer.codes** are documented here. See also the live ch
 - Upgraded Admin Panel Overview with traffic & gameplay KPIs, interactive 14-day trend chart, referrers, countries, devices/browsers, modes/sources breakdown, and recent completed runs feed.
 - Added **High Contrast** readability toggle (Settings → Appearance and `Esc` command palette) and a **High Contrast Dark** theme (`sub: #9ea3ae` on `#111214`).
 
-## [v2.0.2] — 2026-12-25
+## [v2.0.1] — 2026-12-25
 
 ### Added
 - GitHub snippet cleaner strips license/copyright/SPDX headers, block comments, triple-quoted docstrings, and multi-line comment runs, collapses extra blank lines, and respects the `@ comments` toggle.
@@ -39,7 +78,7 @@ All notable changes to **typer.codes** are documented here. See also the live ch
 ### Fixed
 - Fixed stale DB column migration guard during hot reloads and added `safeJson` client response handling.
 
-## [v1.2.0] — 2026-12-25
+## [v1.1.0] — 2026-12-25
 
 ### Added
 - Expanded to 28 programming languages with 185+ procedural snippet archetypes across 20 domains and anti-repeat tracking.

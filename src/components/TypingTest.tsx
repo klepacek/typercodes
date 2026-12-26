@@ -30,6 +30,11 @@ import {
 import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
+import {
+  MAX_RECORDING_CODE_CHARS,
+  MAX_RECORDING_EVENTS,
+  type RecordingEvent,
+} from "@/lib/recording";
 import type {
   BigramDnaEntry,
   CodeSource,
@@ -265,6 +270,8 @@ export function TypingTest() {
 
   const tabArmedRef = useRef<number>(0);
   const lastKeyMsRef = useRef<number>(0);
+  const lastRecMsRef = useRef<number>(0);
+  const recordingEventsRef = useRef<RecordingEvent[]>([]);
   const keyingTimerRef = useRef<number | null>(null);
   const typedRef = useRef<string>("");
   const totalKeystrokesRef = useRef<number>(0);
@@ -348,6 +355,8 @@ export function TypingTest() {
     totalKeystrokesRef.current = 0;
     totalKeyErrorsRef.current = 0;
     lastKeyMsRef.current = 0;
+    lastRecMsRef.current = 0;
+    recordingEventsRef.current = [];
     dnaMapRef.current = new Map();
     bigramMapRef.current = new Map();
     timelineRef.current = [];
@@ -791,10 +800,17 @@ export function TypingTest() {
 
       if (prefs.mode !== "zen") {
         try {
+          const recording =
+            prefs.mode !== "custom" && recordingEventsRef.current.length > 0
+              ? {
+                  targetCode: code.slice(0, MAX_RECORDING_CODE_CHARS),
+                  events: recordingEventsRef.current,
+                }
+              : undefined;
           const res = await fetch("/api/results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(recording ? { ...payload, recording } : payload),
           });
           if (res.ok) {
             const savedData = await safeJson<{
@@ -1024,6 +1040,18 @@ export function TypingTest() {
       ? "letter"
       : "off";
 
+  const pushRecordingEvent = (action: string | number) => {
+    if (prefs.mode === "zen" || prefs.mode === "custom") return;
+    if (recordingEventsRef.current.length >= MAX_RECORDING_EVENTS) return;
+    const now = performance.now();
+    const dt =
+      recordingEventsRef.current.length === 0
+        ? 0
+        : Math.min(15000, Math.max(0, Math.round(now - lastRecMsRef.current)));
+    lastRecMsRef.current = now;
+    recordingEventsRef.current.push([dt, action]);
+  };
+
   const processBackspace = () => {
     if (finished || loading) return;
     const currentTyped = typedRef.current;
@@ -1051,6 +1079,9 @@ export function TypingTest() {
       currentTyped.length > lastNewline + 1
         ? currentTyped.slice(0, lastNewline)
         : currentTyped.slice(0, -1);
+    if (currentTyped.length > next.length) {
+      pushRecordingEvent(-(currentTyped.length - next.length));
+    }
     typedRef.current = next;
     setTyped(next);
     lastKeyMsRef.current = performance.now();
@@ -1131,6 +1162,7 @@ export function TypingTest() {
       }
     }
 
+    pushRecordingEvent(nextTyped.slice(currentTyped.length));
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
@@ -1225,6 +1257,7 @@ export function TypingTest() {
         nextTyped += closing;
       }
     }
+    pushRecordingEvent(nextTyped.slice(currentTyped.length));
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
@@ -1280,6 +1313,9 @@ export function TypingTest() {
       while (end > 0 && /[A-Za-z0-9_]/.test(currentTyped[end - 1]!)) end--;
       if (end === currentTyped.length && end > 0) end--;
       const next = currentTyped.slice(0, end);
+      if (currentTyped.length > next.length) {
+        pushRecordingEvent(-(currentTyped.length - next.length));
+      }
       typedRef.current = next;
       setTyped(next);
       lastKeyMsRef.current = performance.now();

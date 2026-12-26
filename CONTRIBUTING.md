@@ -29,6 +29,15 @@ Thanks for your interest in contributing to **typer.codes**! Bug fixes, realisti
 - **Cloudflare Workers compatible:** Avoid adding Node-only imports to code that runs in Workers or Client Components. Use Web Crypto and standard `fetch`.
 - **Keyboard-first:** Keep interactions smooth without layout shift or intrusive visual clutter during typing.
 
+## Versioning (SemVer)
+
+This project follows strict `MAJOR.MINOR.PATCH` Semantic Versioning:
+- **patch** (`npm run version:patch "short title"`): bug fixes, copy/UI tweaks, and small performance improvements.
+- **minor** (`npm run version:minor "short title"`): new features, modes, analytics metrics, or admin tools.
+- **major** (`npm run version:major "short title"`): breaking changes or major redesigns.
+
+The bump script updates `package.json`, `src/lib/changelog.ts`, and `CHANGELOG.md` together. `APP_VERSION` is derived directly from the first entry in `CHANGELOG_ENTRIES`.
+
 ## Before Opening a Pull Request
 
 Run both checks and make sure they pass:

@@ -1,5 +1,3 @@
-export const APP_VERSION = "v2.2.0";
-
 export interface ChangelogChange {
   kind: "feat" | "fix" | "security";
   text: string;
@@ -13,6 +11,40 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: "v2.3.0",
+    date: "Dec 26, 2026",
+    title: "run replay recordings & strict semver versioning",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added compact run recording capture (delta-encoded keystrokes in a dedicated test_recordings table, excluding custom and zen modes) with hard per-row byte caps, 30-day retention, and automatic 500-recording pruning.",
+      },
+      {
+        kind: "feat",
+        text: "Added a Recordings tab and interactive Run Replay modal in the admin panel with play/pause, speed controls (0.5x–4x), timeline scrubber, live WPM/accuracy, last-key telemetry, and keystroke rhythm sparkline.",
+      },
+      {
+        kind: "feat",
+        text: "Normalized version history to strict SemVer (MAJOR.MINOR.PATCH), derived APP_VERSION from CHANGELOG_ENTRIES as a single source of truth, and added npm run version:patch|minor|major scripts.",
+      },
+    ],
+  },
+  {
+    version: "v2.2.1",
+    date: "Dec 26, 2026",
+    title: "about credits/supporters & unified analytics bars",
+    changes: [
+      {
+        kind: "fix",
+        text: "Simplified the about page credits and moved supporters into a clean multi-column text grid.",
+      },
+      {
+        kind: "fix",
+        text: "Unified admin analytics bar charts and displayed full country names instead of two-letter codes.",
+      },
+    ],
+  },
   {
     version: "v2.2.0",
     date: "Dec 26, 2026",
@@ -33,6 +65,32 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       {
         kind: "feat",
         text: "Added interactive Admin Overview filters (time range, device, country, language, player type, hide admin traffic) and CSV export.",
+      },
+    ],
+  },
+  {
+    version: "v2.1.2",
+    date: "Dec 25, 2026",
+    title: "{t.c} brand mark & supporter credits",
+    changes: [
+      {
+        kind: "feat",
+        text: "Replaced the site logo, favicons, app icons, OpenGraph image, and PNG result card mark with the {t.c} keyboard-frame logo.",
+      },
+      {
+        kind: "feat",
+        text: "Added early supporter and playtester acknowledgements on the about page.",
+      },
+    ],
+  },
+  {
+    version: "v2.1.1",
+    date: "Dec 25, 2026",
+    title: "instant 0ms test restarts & github prefetch",
+    changes: [
+      {
+        kind: "fix",
+        text: "Moved procedural code generation to run synchronously on the client for instant 0ms restarts and added background prefetching for GitHub mode.",
       },
     ],
   },
@@ -60,7 +118,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
   },
   {
-    version: "v2.0.2",
+    version: "v2.0.1",
     date: "Dec 25, 2026",
     title: "snippet cleaner, zen mode & modal fixes",
     changes: [
@@ -109,12 +167,12 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       },
       {
         kind: "fix",
-        text: "Fixed stale DB schema migration guard during dev reloads and added safe JSON response parsing across client fetches.",
+        text: "Fixed stale DB column migration guard during dev reloads and added safe JSON response parsing across client fetches.",
       },
     ],
   },
   {
-    version: "v1.2.0",
+    version: "v1.1.0",
     date: "Dec 25, 2026",
     title: "28 languages, profiles & monkeytype-style polish",
     changes: [
@@ -152,3 +210,5 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     ],
   },
 ];
+
+export const APP_VERSION = CHANGELOG_ENTRIES[0]!.version;

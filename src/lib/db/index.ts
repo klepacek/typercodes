@@ -124,7 +124,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 6;
+const SCHEMA_MIGRATION_VERSION = 7;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -235,6 +235,15 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, created_at DESC)",
     "UPDATE analytics_events SET is_admin = 1 WHERE is_admin = 0 AND user_id IN (SELECT id FROM users WHERE role = 'admin')",
+    `CREATE TABLE IF NOT EXISTS test_recordings (
+      result_id TEXT PRIMARY KEY REFERENCES test_results(id) ON DELETE CASCADE,
+      target_code TEXT NOT NULL,
+      events_json TEXT NOT NULL,
+      keystroke_count INTEGER NOT NULL DEFAULT 0,
+      byte_size INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_recordings_created ON test_recordings(created_at DESC)",
   ];
   for (const sql of securityTables) {
     try {

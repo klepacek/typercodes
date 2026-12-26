@@ -1,6 +1,6 @@
 {
   "name": "typercodes",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "description": "Minimalist, Monkeytype-inspired typing test for developers across 28 programming languages.",
   "license": "MIT",
   "homepage": "https://typer.codes",
@@ -19,7 +19,10 @@
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "wrangler dev --config dist/server/wrangler.json",
-    "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json"
+    "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "version:patch": "node scripts/bump-version.mjs patch",
+    "version:minor": "node scripts/bump-version.mjs minor",
+    "version:major": "node scripts/bump-version.mjs major"
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",

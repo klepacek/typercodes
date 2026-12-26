@@ -151,6 +151,15 @@ CREATE TABLE IF NOT EXISTS analytics_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS test_recordings (
+  result_id TEXT PRIMARY KEY REFERENCES test_results(id) ON DELETE CASCADE,
+  target_code TEXT NOT NULL,
+  events_json TEXT NOT NULL,
+  keystroke_count INTEGER NOT NULL DEFAULT 0,
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -166,4 +175,5 @@ CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_
 CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics_events(visitor_hash, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_recordings_created ON test_recordings(created_at DESC);
 `;

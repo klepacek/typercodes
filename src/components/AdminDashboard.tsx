@@ -14,6 +14,7 @@ import {
   GitBranch,
   LogOut,
   Megaphone,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { AvatarCropperModal } from "./AvatarCropperModal";
+import { RunReplayModal } from "./RunReplayModal";
 import { safeJson } from "@/lib/http";
 import { LANGUAGES } from "@/lib/languages";
 import { THEMES } from "@/lib/themes";
@@ -47,7 +49,34 @@ import type {
   SiteSettingsDTO,
 } from "@/lib/types";
 
-type TabId = "overview" | "announcements" | "sources" | "settings" | "users" | "moderation";
+type TabId = "overview" | "recordings" | "announcements" | "sources" | "settings" | "users" | "moderation";
+
+interface AdminRecordingRow {
+  resultId: string;
+  username: string;
+  isGuest: boolean;
+  language: string;
+  mode: string;
+  subMode: string;
+  source: string;
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  durationSec: number;
+  isFlagged: boolean;
+  flagReason: string | null;
+  keystrokeCount: number;
+  byteSize: number;
+  createdAt: string;
+}
+
+interface RecordingsStorageInfo {
+  count: number;
+  maxCount: number;
+  retentionDays: number;
+  totalBytes: number;
+  maxRowBytes: number;
+}
 
 type AnalyticsRange = "24h" | "7d" | "14d" | "30d" | "all";
 type DeviceFilter = "all" | "desktop" | "mobile" | "tablet";
@@ -125,6 +154,7 @@ interface OverviewData {
     accuracy: number;
     durationSec: number;
     isFlagged: boolean;
+    hasRecording?: boolean;
     createdAt: string;
   }>;
   flaggedResults: Array<{
@@ -138,6 +168,7 @@ interface OverviewData {
     accuracy: number;
     durationSec: number;
     flagReason: string;
+    hasRecording?: boolean;
     createdAt: string;
   }>;
   auditLogs: Array<{
@@ -213,6 +244,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+
+  // Recordings state
+  const [recordings, setRecordings] = useState<AdminRecordingRow[]>([]);
+  const [recordingLangs, setRecordingLangs] = useState<string[]>([]);
+  const [recordingStorage, setRecordingStorage] = useState<RecordingsStorageInfo | null>(null);
+  const [recSearch, setRecSearch] = useState("");
+  const [recLang, setRecLang] = useState("all");
+  const [recPlayer, setRecPlayer] = useState<PlayerFilter>("all");
+  const [recFlaggedOnly, setRecFlaggedOnly] = useState(false);
+  const [recExcludeAdmin, setRecExcludeAdmin] = useState(true);
+  const [recLoading, setRecLoading] = useState(false);
+  const [replayResultId, setReplayResultId] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>([]);
@@ -320,6 +363,47 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
+  const loadRecordings = useCallback(async () => {
+    setRecLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        q: recSearch.trim(),
+        language: recLang,
+        playerType: recPlayer,
+        flaggedOnly: recFlaggedOnly ? "1" : "0",
+        excludeAdmin: recExcludeAdmin ? "1" : "0",
+      });
+      const res = await fetch(`/api/admin/recordings?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await safeJson<{
+          recordings?: AdminRecordingRow[];
+          languages?: string[];
+          storage?: RecordingsStorageInfo;
+        }>(res, {});
+        setRecordings(data.recordings ?? []);
+        setRecordingLangs(data.languages ?? []);
+        if (data.storage) setRecordingStorage(data.storage);
+      }
+    } finally {
+      setRecLoading(false);
+    }
+  }, [recExcludeAdmin, recFlaggedOnly, recLang, recPlayer, recSearch]);
+
+  const handlePruneRecordings = async () => {
+    const res = await fetch("/api/admin/recordings?action=prune", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    if (res.ok) {
+      const data = await safeJson<{ deleted?: number }>(res, {});
+      notify("ok", `Pruned ${data.deleted ?? 0} old recordings.`);
+      await Promise.all([loadRecordings(), loadOverview()]);
+    } else {
+      notify("err", "Failed to prune recordings.");
+    }
+  };
+
   useEffect(() => {
     void loadAnnouncements();
     void loadSources();
@@ -330,6 +414,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (tab === "recordings") {
+      void loadRecordings();
+    }
+  }, [loadRecordings, tab]);
 
   const resetAnnForm = () => {
     setEditingAnnId(null);
@@ -583,6 +673,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: "overview", label: "overview", icon: <Activity size={14} /> },
+    { id: "recordings", label: "recordings", icon: <Play size={14} /> },
     { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
     { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
     { id: "settings", label: "site settings", icon: <Settings size={14} /> },
@@ -1313,10 +1404,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               {Math.round(r.accuracy)}%
                             </td>
                             <td className="py-2 text-right text-[0.66rem] text-[var(--sub)] whitespace-nowrap">
-                              {new Date(r.createdAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
+                              <span className="inline-flex items-center justify-end gap-2">
+                                {r.hasRecording && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReplayResultId(r.id)}
+                                    title="Watch run replay"
+                                    aria-label="Watch run replay"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] hover:opacity-85 cursor-pointer"
+                                  >
+                                    <Play size={10} />
+                                  </button>
+                                )}
+                                <span>
+                                  {new Date(r.createdAt).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </span>
+                              </span>
                             </td>
                           </tr>
                         ))}
@@ -1356,6 +1462,189 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
         );
       })()}
+
+      {/* RECORDINGS TAB */}
+      {tab === "recordings" && (
+        <div className="flex flex-col gap-4">
+          {/* Storage budget bar */}
+          <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-col gap-1">
+              <span className="text-[var(--text)] font-medium">run replay storage</span>
+              <span className="text-[0.7rem] text-[var(--sub)] tabular-nums">
+                {recordingStorage ? (
+                  <>
+                    {recordingStorage.count} / {recordingStorage.maxCount} runs stored ·{" "}
+                    {(recordingStorage.totalBytes / 1024).toFixed(1)} KB total · auto-prunes &gt;{" "}
+                    {recordingStorage.retentionDays}d · max{" "}
+                    {Math.round(recordingStorage.maxRowBytes / 1024)} KB/run
+                  </>
+                ) : (
+                  "loading storage usage..."
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePruneRecordings}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+              >
+                prune old
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadRecordings()}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+              >
+                <RefreshCw size={12} className={recLoading ? "animate-spin" : ""} />
+                <span>refresh</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter bar */}
+          <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="text"
+              value={recSearch}
+              onChange={(e) => setRecSearch(e.target.value)}
+              placeholder="search player..."
+              className="tc-input text-xs py-1.5 px-3 w-44"
+            />
+            <select
+              aria-label="Filter recordings by language"
+              value={recLang}
+              onChange={(e) => setRecLang(e.target.value)}
+              className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+            >
+              <option value="all">language: all</option>
+              {recordingLangs.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter recordings by player type"
+              value={recPlayer}
+              onChange={(e) => setRecPlayer(e.target.value as PlayerFilter)}
+              className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+            >
+              <option value="all">players: all</option>
+              <option value="users">signed-in users</option>
+              <option value="guests">guests only</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setRecFlaggedOnly((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-[0.7rem] cursor-pointer transition-colors ${
+                recFlaggedOnly
+                  ? "bg-[var(--error)]/15 text-[var(--error)]"
+                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              flagged only: {recFlaggedOnly ? "on" : "off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecExcludeAdmin((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-[0.7rem] cursor-pointer transition-colors ${
+                recExcludeAdmin
+                  ? "bg-[var(--main)]/15 text-[var(--main)]"
+                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              hide admin: {recExcludeAdmin ? "on" : "off"}
+            </button>
+          </div>
+
+          {/* Recordings table */}
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                  <th className="py-2.5 px-4 font-normal">player</th>
+                  <th className="py-2.5 px-3 font-normal">lang</th>
+                  <th className="py-2.5 px-3 font-normal">mode</th>
+                  <th className="py-2.5 px-3 font-normal text-right">wpm</th>
+                  <th className="py-2.5 px-3 font-normal text-right">acc</th>
+                  <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">keys</th>
+                  <th className="hidden md:table-cell py-2.5 px-3 font-normal text-right">size</th>
+                  <th className="hidden sm:table-cell py-2.5 px-3 font-normal text-right">when</th>
+                  <th className="py-2.5 px-4 font-normal text-right">replay</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recordings.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-10 text-center text-[var(--sub)]">
+                      {recLoading
+                        ? "loading recordings..."
+                        : "no recorded runs yet. completed non-zen, non-custom tests will appear here automatically."}
+                    </td>
+                  </tr>
+                ) : (
+                  recordings.map((rec) => (
+                    <tr
+                      key={rec.resultId}
+                      className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35"
+                    >
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <span className={rec.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
+                          {rec.username}
+                        </span>
+                        {rec.isFlagged && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] text-[0.62rem]">
+                            flagged
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--text)]">{rec.language}</td>
+                      <td className="py-2.5 px-3 text-[var(--sub)]">
+                        {rec.mode} {rec.subMode !== rec.mode ? rec.subMode : ""}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right tabular-nums ${
+                          rec.isFlagged ? "text-[var(--error)]" : "text-[var(--main)]"
+                        }`}
+                      >
+                        {Math.round(rec.wpm)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text)]">
+                        {Math.round(rec.accuracy)}%
+                      </td>
+                      <td className="hidden sm:table-cell py-2.5 px-3 text-right tabular-nums text-[var(--sub)]">
+                        {rec.keystrokeCount}
+                      </td>
+                      <td className="hidden md:table-cell py-2.5 px-3 text-right tabular-nums text-[var(--sub)]">
+                        {(rec.byteSize / 1024).toFixed(1)} KB
+                      </td>
+                      <td className="hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
+                        {new Date(rec.createdAt).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setReplayResultId(rec.resultId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--main)] hover:opacity-85 cursor-pointer"
+                        >
+                          <Play size={11} />
+                          <span>replay</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ANNOUNCEMENTS TAB */}
       {tab === "announcements" && (
@@ -2533,6 +2822,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       <td className="py-2.5 px-4 text-[var(--sub)]">{r.flagReason}</td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-3">
+                          {r.hasRecording && (
+                            <button
+                              type="button"
+                              onClick={() => setReplayResultId(r.id)}
+                              className="inline-flex items-center gap-1 text-[var(--text)] hover:text-[var(--main)] cursor-pointer"
+                            >
+                              <Play size={12} />
+                              replay
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleModerateResult(r.id, "approve")}
@@ -2601,6 +2900,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
         </div>
       )}
+      <RunReplayModal
+        resultId={replayResultId}
+        onClose={() => setReplayResultId(null)}
+        onDeleted={async () => {
+          notify("ok", "Recording deleted.");
+          await Promise.all([loadRecordings(), loadOverview()]);
+        }}
+      />
     </div>
   );
 }
