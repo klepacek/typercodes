@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.6.1",
+    date: "Dec 26, 2026",
+    title: "smooth profile edit toggle",
+    changes: [
+      {
+        kind: "fix",
+        text: "Fixed the Edit profile / Close settings layout jump by moving Share and Edit profile onto a dedicated non-wrapping row with fixed overlapping labels, and animated the edit drawer smoothly with a CSS grid accordion.",
+      },
+    ],
+  },
+  {
     version: "v2.6.0",
     date: "Dec 26, 2026",
     title: "profile customization, #1 rgb level tag & quiet errors",

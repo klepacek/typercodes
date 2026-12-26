@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.6.1] — 2026-12-26
+
+### Fixed
+- Eliminated the `Edit profile` / `Close settings` layout jump on profile pages by moving `Share` and `Edit profile` onto their own non-wrapping action row with zero-shift `inline-grid` overlapping labels (`Edit profile` / `Close` and `Share` / `Link copied`), and animated the edit drawer with `.tc-accordion-content` (0px collapsed height).
+
 ## [v2.6.0] — 2026-12-26
 
 ### Added

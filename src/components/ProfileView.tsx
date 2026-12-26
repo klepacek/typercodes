@@ -558,8 +558,9 @@ export function ProfileView({ username }: { username: string }) {
           </div>
         )}
 
-        <div className="p-6 flex flex-col gap-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="p-6">
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-5 min-w-0">
               <div className="relative shrink-0 group">
                 <div
@@ -703,24 +704,50 @@ export function ProfileView({ username }: { username: string }) {
                       <span>{cleanWebsiteHost}</span>
                     </a>
                   )}
+                </div>
+
+                <div className="flex items-center gap-4 text-xs text-[var(--sub)]">
                   <button
                     type="button"
                     onClick={handleShareProfile}
-                    className="hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+                    className="inline-grid whitespace-nowrap hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
                   >
-                    {shared ? "Link copied" : "Share"}
+                    <span
+                      className={`col-start-1 row-start-1 text-left ${shared ? "invisible" : ""}`}
+                      aria-hidden={shared}
+                    >
+                      Share
+                    </span>
+                    <span
+                      className={`col-start-1 row-start-1 text-left ${shared ? "" : "invisible"}`}
+                      aria-hidden={!shared}
+                    >
+                      Link copied
+                    </span>
                   </button>
                   {isOwner && (
                     <button
                       type="button"
+                      aria-expanded={manageOpen}
                       onClick={() => {
                         setManageOpen((v) => !v);
                         setMsg(null);
                       }}
-                      className="text-[var(--text)] hover:opacity-85 transition-opacity duration-150 cursor-pointer"
+                      className="inline-grid whitespace-nowrap text-[var(--text)] hover:opacity-85 transition-opacity duration-150 cursor-pointer"
                       style={manageOpen ? { color: accent } : undefined}
                     >
-                      {manageOpen ? "Close settings" : "Edit profile"}
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
+                        aria-hidden={manageOpen}
+                      >
+                        Edit profile
+                      </span>
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
+                        aria-hidden={!manageOpen}
+                      >
+                        Close
+                      </span>
                     </button>
                   )}
                 </div>
@@ -788,10 +815,17 @@ export function ProfileView({ username }: { username: string }) {
               </div>
             </div>
           )}
+          </div>
 
           {/* Account self-service panel (4 clean tabs) */}
-          {isOwner && manageOpen && (
-            <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-5 text-xs">
+          {isOwner && (
+            <div
+              className="tc-accordion-content"
+              data-open={manageOpen ? "true" : "false"}
+              aria-hidden={!manageOpen}
+            >
+              <div className="tc-accordion-inner">
+                <div className="mt-6 pt-5 border-t border-[var(--bg)] flex flex-col gap-5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[var(--bg)] p-1 w-fit">
                 {(
                   [
@@ -1167,6 +1201,8 @@ export function ProfileView({ username }: { username: string }) {
                   {msg.text}
                 </div>
               )}
+                </div>
+              </div>
             </div>
           )}
         </div>
