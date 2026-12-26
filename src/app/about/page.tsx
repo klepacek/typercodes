@@ -57,6 +57,11 @@ function formatBigCount(n: number): { value: string; unit: string } {
   return { value: n.toLocaleString(), unit: n === 1 ? "test" : "tests" };
 }
 
+const SUPPORTERS = [
+  "Pacewoven",
+  "My girlfriend",
+];
+
 export default async function AboutPage() {
   let totalTests = 0;
   let totalSec = 0;
@@ -349,46 +354,27 @@ export default async function AboutPage() {
         </div>
         <ul className="flex flex-col gap-2 text-[0.86rem]">
           <li>
-            <a
-              href="https://monkeytype.com"
-              target="_blank"
-              rel="noreferrer"
-              className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
-            >
-              Miodec &amp; Monkeytype
-            </a>{" "}
-            <span className="text-[var(--text)]/90">
-              for the original minimalist typing design, animation philosophy, and open-source inspiration
-            </span>
-          </li>
-          <li>
             <span className="text-[var(--sub)]">Vojtech Klepacek</span>{" "}
             <span className="text-[var(--text)]/90">
               creator &amp; maintainer of typer.codes
             </span>
           </li>
           <li>
-            <span className="text-[var(--sub)]">My girlfriend</span>{" "}
+            <span className="text-[var(--sub)]">Everyone</span>{" "}
             <span className="text-[var(--text)]/90">
-              for being so supportive throughout the way
+              who provided valuable feedback on the original reddit post and playtested typer.codes
             </span>
           </li>
           <li>
-            <span className="text-[var(--sub)]">Pacewoven</span>{" "}
+            <span className="text-[var(--sub)]">Supporters</span>{" "}
             <span className="text-[var(--text)]/90">
-              for playtesting typer.codes and sharing valuable feedback
+              who supported the project and helped keep typer.codes going
             </span>
           </li>
           <li>
-            <span className="text-[var(--sub)]">Open-source maintainers</span>{" "}
+            <span className="text-[var(--sub)]">Contributors</span>{" "}
             <span className="text-[var(--text)]/90">
-              whose public GitHub repositories power live code practice mode
-            </span>
-          </li>
-          <li>
-            <span className="text-[var(--sub)]">Community &amp; testers</span>{" "}
-            <span className="text-[var(--text)]/90">
-              for feedback, bug reports, and ideas that shape typer.codes
+              and open-source maintainers whose work powers code practice
             </span>
           </li>
         </ul>
@@ -400,19 +386,10 @@ export default async function AboutPage() {
           <Heart size={20} strokeWidth={2} />
           <h2 className="text-[1.75rem] font-normal tracking-tight">supporters</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-[var(--text)]">Pacewoven</span>
-            <span className="text-xs text-[var(--sub)]">
-              playtester &amp; feedback supporter
-            </span>
-          </div>
-          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-[var(--text)]">My girlfriend</span>
-            <span className="text-xs text-[var(--sub)]">
-              for being so supportive throughout the way
-            </span>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-x-6 gap-y-1.5 text-[0.88rem] text-[var(--text)]">
+          {SUPPORTERS.map((name) => (
+            <span key={name}>{name}</span>
+          ))}
         </div>
       </section>
 
