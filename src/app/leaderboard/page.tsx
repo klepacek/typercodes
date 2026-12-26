@@ -115,12 +115,29 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
   );
 }
 
-function AvatarCell({ entry }: { entry: LeaderboardEntry }) {
+interface LeaderboardPlayerResult {
+  username: string;
+  role: "user" | "admin";
+  avatarUrl: string;
+  githubHandle: string;
+  customTag: string;
+  levelOverride: string;
+  bestWpm: number;
+  isPrivate: boolean;
+  isChampion: boolean;
+}
+
+function AvatarCell({ entry }: { entry: { avatarUrl?: string; githubHandle: string } }) {
   const [imgErr, setImgErr] = useState(false);
   const handle = entry.githubHandle.replace(/^@/, "").trim();
   const src =
     entry.avatarUrl ||
     (handle ? `https://github.com/${encodeURIComponent(handle)}.png?size=48` : "");
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [src]);
+
   const showImg = Boolean(src) && !imgErr;
 
   return (
@@ -152,14 +169,7 @@ export default function LeaderboardPage() {
   const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [playerQuery, setPlayerQuery] = useState("");
-  const [playerResults, setPlayerResults] = useState<
-    Array<{
-      username: string;
-      avatarUrl: string;
-      bestWpm: number;
-      isPrivate: boolean;
-    }>
-  >([]);
+  const [playerResults, setPlayerResults] = useState<LeaderboardPlayerResult[]>([]);
   const [searchingPlayers, setSearchingPlayers] = useState(false);
 
   useEffect(() => {
@@ -175,14 +185,7 @@ export default function LeaderboardPage() {
       fetch(`/api/players/search?q=${encodeURIComponent(q)}`, { cache: "no-store" })
         .then((r) =>
           r.ok
-            ? safeJson<{
-                players?: Array<{
-                  username: string;
-                  avatarUrl: string;
-                  bestWpm: number;
-                  isPrivate: boolean;
-                }>;
-              }>(r, {})
+            ? safeJson<{ players?: LeaderboardPlayerResult[] }>(r, {})
             : Promise.resolve({ players: [] })
         )
         .then((d) => {
@@ -500,27 +503,59 @@ export default function LeaderboardPage() {
               ) : playerResults.length === 0 ? (
                 <div className="px-2 py-2 text-[0.72rem] text-[var(--sub)]">no players found</div>
               ) : (
-                playerResults.map((p) => (
-                  <Link
-                    key={p.username}
-                    href={`/u/${encodeURIComponent(p.username)}`}
-                    className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md hover:bg-[var(--bg)] transition-colors text-[0.76rem]"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="w-5 h-5 rounded-full bg-[var(--bg)] overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
-                        {p.avatarUrl ? (
-                          <img src={p.avatarUrl} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <User size={11} />
-                        )}
-                      </span>
-                      <span className="text-[var(--text)] truncate">{p.username}</span>
-                    </span>
-                    <span className="text-[0.68rem] text-[var(--sub)] tabular-nums shrink-0">
-                      {p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "—"}
-                    </span>
-                  </Link>
-                ))
+                playerResults.map((p) => {
+                  const isCreator = isCreatorUsername(p.username);
+                  const showTier = !p.isPrivate && (p.bestWpm > 0 || Boolean(p.levelOverride));
+                  const tier = showTier ? resolveTypingTier(p.bestWpm, p.levelOverride) : null;
+                  const hasTags =
+                    isCreator || p.role === "admin" || Boolean(tier) || Boolean(p.customTag);
+                  return (
+                    <Link
+                      key={p.username}
+                      href={`/u/${encodeURIComponent(p.username)}`}
+                      className="flex flex-col gap-1 px-2 py-1.5 rounded-md hover:bg-[var(--bg)] transition-colors text-[0.76rem]"
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <AvatarCell
+                            entry={{ avatarUrl: p.avatarUrl, githubHandle: p.githubHandle }}
+                          />
+                          <span className="text-[var(--text)] truncate">{p.username}</span>
+                        </span>
+                        <span className="text-[0.68rem] text-[var(--sub)] tabular-nums shrink-0">
+                          {p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "—"}
+                        </span>
+                      </div>
+                      {hasTags && (
+                        <div className="flex flex-wrap items-center gap-1 pl-8">
+                          {isCreator ? (
+                            <UserTag icon="crown" label="Creator" size="sm" />
+                          ) : p.role === "admin" ? (
+                            <UserTag icon="shield" label="Admin" size="sm" />
+                          ) : null}
+                          {tier && (
+                            <UserTag
+                              icon={tier.icon}
+                              label={tier.label}
+                              size="sm"
+                              rgb={p.isChampion}
+                              title={
+                                p.isChampion ? `#1 on leaderboard · ${tier.label}` : tier.label
+                              }
+                            />
+                          )}
+                          {p.customTag && (
+                            <UserTag
+                              icon={inferCustomTagIcon(p.customTag)}
+                              label={p.customTag}
+                              size="sm"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </Link>
+                  );
+                })
               )}
             </div>
           )}

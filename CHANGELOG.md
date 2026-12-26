@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.10.1] — 2026-12-26
+
+### Added
+- Player avatars (uploaded PFP with GitHub avatar fallback) and role/rank/custom tags (including the `#1` RGB champion badge) now display in both Command Palette and Leaderboard player search results.
+
 ## [v2.10.0] — 2026-12-26
 
 ### Added

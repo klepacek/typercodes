@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, parsePrivacy } from "@/lib/db";
+import { getDb, getLeaderboardChampionUserId, parsePrivacy } from "@/lib/db";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const prefix = `${escaped}%`;
   const contains = `%${escaped}%`;
 
-  const db = await getDb();
+  const [db, championId] = await Promise.all([getDb(), getLeaderboardChampionUserId()]);
   const rows = await db.all<Record<string, unknown>>(
     `SELECT u.id, u.username, u.role, u.avatar_url, u.github_handle, u.custom_tag,
             u.level_override, u.privacy_json, u.streak_current, u.streak_last_day,
@@ -62,6 +62,7 @@ export async function GET(req: Request) {
       tests: hideStats ? 0 : Number(r.tests ?? 0),
       streakCurrent,
       isPrivate: privacy.isPrivate,
+      isChampion: !hideStats && Boolean(championId && championId === String(r.id)),
     };
   });
 

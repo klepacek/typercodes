@@ -18,6 +18,8 @@ import {
   Volume2,
 } from "lucide-react";
 import { useApp } from "./AppContext";
+import { UserTag } from "./UserTag";
+import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { LANGUAGES } from "@/lib/languages";
 import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { previewKeySound } from "@/lib/sound";
@@ -41,6 +43,18 @@ type PaletteView =
   | "funbox"
   | "players";
 
+interface PlayerSearchHit {
+  username: string;
+  role: "user" | "admin";
+  avatarUrl: string;
+  githubHandle: string;
+  customTag: string;
+  levelOverride: string;
+  bestWpm: number;
+  isPrivate: boolean;
+  isChampion: boolean;
+}
+
 interface PaletteItem {
   id: string;
   label: string;
@@ -49,7 +63,80 @@ interface PaletteItem {
   active?: boolean;
   swatch?: [string, string, string];
   icon?: React.ReactNode;
+  player?: PlayerSearchHit;
   action: () => void;
+}
+
+function PalettePlayerAvatar({
+  avatarUrl,
+  githubHandle,
+  selected,
+}: {
+  avatarUrl: string;
+  githubHandle: string;
+  selected: boolean;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+  const handle = githubHandle.replace(/^@/, "").trim();
+  const src =
+    avatarUrl || (handle ? `https://github.com/${encodeURIComponent(handle)}.png?size=48` : "");
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [src]);
+
+  const showImg = Boolean(src) && !imgErr;
+
+  return (
+    <span
+      className={`w-6 h-6 rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ${
+        selected
+          ? "bg-[var(--bg)]/15 text-[var(--bg)] ring-1 ring-[var(--bg)]/25"
+          : "bg-[var(--bg-alt)] text-[var(--sub)] ring-1 ring-[var(--sub-alt)]/70"
+      }`}
+    >
+      {showImg ? (
+        <img
+          src={src}
+          alt=""
+          className="w-full h-full object-cover"
+          onError={() => setImgErr(true)}
+        />
+      ) : (
+        <User size={13} strokeWidth={2.1} />
+      )}
+    </span>
+  );
+}
+
+function PalettePlayerBadges({ player }: { player: PlayerSearchHit }) {
+  const isCreator = isCreatorUsername(player.username);
+  const showTier = !player.isPrivate && (player.bestWpm > 0 || Boolean(player.levelOverride));
+  const tier = showTier ? resolveTypingTier(player.bestWpm, player.levelOverride) : null;
+  const hasAny = isCreator || player.role === "admin" || Boolean(tier) || Boolean(player.customTag);
+  if (!hasAny) return null;
+
+  return (
+    <span className="inline-flex items-center gap-1 shrink-0">
+      {isCreator ? (
+        <UserTag icon="crown" label="Creator" size="sm" />
+      ) : player.role === "admin" ? (
+        <UserTag icon="shield" label="Admin" size="sm" />
+      ) : null}
+      {tier && (
+        <UserTag
+          icon={tier.icon}
+          label={tier.label}
+          size="sm"
+          rgb={player.isChampion}
+          title={player.isChampion ? `#1 on leaderboard · ${tier.label}` : tier.label}
+        />
+      )}
+      {player.customTag && (
+        <UserTag icon={inferCustomTagIcon(player.customTag)} label={player.customTag} size="sm" />
+      )}
+    </span>
+  );
 }
 
 const SOUND_LABELS: Record<SoundPack, string> = {
@@ -100,9 +187,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [listExpanded, setListExpanded] = useState(false);
-  const [playerHits, setPlayerHits] = useState<
-    Array<{ username: string; bestWpm: number; isPrivate: boolean }>
-  >([]);
+  const [playerHits, setPlayerHits] = useState<PlayerSearchHit[]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -121,9 +206,7 @@ export function CommandPalette() {
       fetch(`/api/players/search?q=${encodeURIComponent(raw)}`, { cache: "no-store" })
         .then((r) =>
           r.ok
-            ? (r.json() as Promise<{
-                players?: Array<{ username: string; bestWpm: number; isPrivate: boolean }>;
-              }>)
+            ? (r.json() as Promise<{ players?: PlayerSearchHit[] }>)
             : Promise.resolve({ players: [] })
         )
         .then((d) => {
@@ -603,7 +686,7 @@ export function CommandPalette() {
         id: `player-${p.username}`,
         label: p.username,
         hint: p.isPrivate ? "private profile" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "profile",
-        icon: <User size={15} />,
+        player: p,
         action: () => {
           closePalette();
           router.push(`/u/${encodeURIComponent(p.username)}`);
@@ -615,9 +698,9 @@ export function CommandPalette() {
     if (q.length > 0 && q !== ">") {
       const matchedPlayers: PaletteItem[] = playerHits.map((p) => ({
         id: `player-${p.username}`,
-        label: `player: ${p.username}`,
-        hint: p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "profile",
-        icon: <User size={15} />,
+        label: p.username,
+        hint: p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "player",
+        player: p,
         action: () => {
           closePalette();
           router.push(`/u/${encodeURIComponent(p.username)}`);
@@ -764,13 +847,22 @@ export function CommandPalette() {
                           : "text-[var(--text)]/90 hover:bg-[var(--bg-alt)]"
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {item.icon && (
-                          <span className={selected ? "text-[var(--bg)]" : "text-[var(--sub)]"}>
-                            {item.icon}
-                          </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {item.player ? (
+                          <PalettePlayerAvatar
+                            avatarUrl={item.player.avatarUrl}
+                            githubHandle={item.player.githubHandle}
+                            selected={selected}
+                          />
+                        ) : (
+                          item.icon && (
+                            <span className={selected ? "text-[var(--bg)]" : "text-[var(--sub)]"}>
+                              {item.icon}
+                            </span>
+                          )
                         )}
                         <span className="truncate">{item.label}</span>
+                        {item.player && <PalettePlayerBadges player={item.player} />}
                         {item.active && (
                           <span
                             className={`text-[0.65rem] px-1.5 py-0.5 rounded font-semibold ${

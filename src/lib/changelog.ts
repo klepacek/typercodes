@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.10.1",
+    date: "Dec 26, 2026",
+    title: "player avatars & tags in search results",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added player avatars (with GitHub avatar fallback) and Creator/Admin, typing rank (with #1 RGB champion badge), and custom tags to both Command Palette and Leaderboard player search results.",
+      },
+    ],
+  },
+  {
     version: "v2.10.0",
     date: "Dec 26, 2026",
     title: "announcement categories & tags, player search & anti-bot signup",
