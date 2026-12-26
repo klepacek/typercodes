@@ -374,7 +374,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="w-full max-w-[1160px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-6 lg:gap-8 items-start">
+    <div className="w-full max-w-[1440px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-6 lg:gap-8 items-start">
       {/* Left Monkeytype-style sidebar */}
       <aside className="flex flex-col gap-3 lg:gap-4 lg:sticky lg:top-8">
         {/* Board picker */}

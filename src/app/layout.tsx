@@ -183,7 +183,7 @@ export default async function RootLayout({
         >
           <TrollOverlay />
           <AnnouncementBanner />
-          <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-4 sm:px-10">
+          <div className="flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14">
             <Header />
             <main className="flex-1 flex flex-col justify-center">
               <PageTransition>{children}</PageTransition>

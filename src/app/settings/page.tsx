@@ -432,7 +432,7 @@ function SettingsContent() {
   };
 
   return (
-    <div className="w-full max-w-[1040px] mx-auto py-8 pb-20 flex flex-col gap-10">
+    <div className="w-full max-w-[1360px] mx-auto py-8 pb-20 flex flex-col gap-10">
       {/* Quick-jump navigation bar + search */}
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.78rem] text-[var(--sub)]">

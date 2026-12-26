@@ -576,7 +576,7 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div
-      className="w-full max-w-[1040px] mx-auto py-8 flex flex-col gap-8"
+      className="w-full max-w-[1360px] mx-auto py-8 flex flex-col gap-8"
       style={{ ["--profile-accent" as string]: accent }}
     >
       {/* Header panel */}
@@ -1578,7 +1578,11 @@ export function ProfileView({ username }: { username: string }) {
               data.recentTests.map((t, idx) => (
                 <tr
                   key={t.id}
-                  className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/45 transition-colors duration-150"
+                  className={
+                    t.isFlagged
+                      ? "bg-[var(--error)]/16 hover:bg-[var(--error)]/22 border-b border-[var(--error)]/20 last:border-b-0 transition-colors duration-150"
+                      : "border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/45 transition-colors duration-150"
+                  }
                 >
                   <td
                     className={`py-3 px-6 font-medium tabular-nums ${
@@ -1591,25 +1595,51 @@ export function ProfileView({ username }: { username: string }) {
                   >
                     {Math.round(t.wpm)}
                     {t.isFlagged && (
-                      <span className="ml-2 text-xs font-normal text-[var(--error)]">Flagged</span>
+                      <span className="ml-2 text-[0.7rem] font-medium px-1.5 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)]">
+                        Flagged
+                      </span>
                     )}
                   </td>
-                  <td className="hidden sm:table-cell py-3 px-4 text-[var(--sub)] tabular-nums">
+                  <td
+                    className={`hidden sm:table-cell py-3 px-4 tabular-nums ${
+                      t.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                    }`}
+                  >
                     {Math.round(t.rawWpm)}
                   </td>
-                  <td className="py-3 px-4 text-[var(--text)] tabular-nums">
+                  <td
+                    className={`py-3 px-4 tabular-nums ${
+                      t.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                    }`}
+                  >
                     {t.accuracy.toFixed(1)}%
                   </td>
-                  <td className="hidden sm:table-cell py-3 px-4 text-[var(--sub)] tabular-nums">
+                  <td
+                    className={`hidden sm:table-cell py-3 px-4 tabular-nums ${
+                      t.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                    }`}
+                  >
                     {Math.round(t.consistency)}%
                   </td>
-                  <td className="py-3 px-4 text-[var(--text)]">
+                  <td
+                    className={`py-3 px-4 ${
+                      t.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                    }`}
+                  >
                     {LANGUAGE_MAP[t.language]?.name || t.language}
                   </td>
-                  <td className="py-3 px-4 text-[var(--sub)]">
+                  <td
+                    className={`py-3 px-4 ${
+                      t.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                    }`}
+                  >
                     {t.mode} {t.subMode}
                   </td>
-                  <td className="py-3 px-6 text-right text-[var(--sub)] tabular-nums">
+                  <td
+                    className={`py-3 px-6 text-right tabular-nums ${
+                      t.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                    }`}
+                  >
                     {new Date(t.createdAt).toLocaleDateString()}
                   </td>
                 </tr>

@@ -450,7 +450,7 @@ export function DuelTypingCanvas({
   const showOutOfFocus = active && !disabled && !focused && !waitingOverlay;
 
   return (
-    <div className="w-full max-w-[1120px] mx-auto flex flex-col gap-5">
+    <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-5">
       {/* Slim frameless progress bars above the code */}
       <div className="flex flex-col gap-2.5">
         {racers.map((r, idx) => {

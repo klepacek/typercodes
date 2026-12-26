@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.11.1] — 2026-12-26
+
+### Changed
+- Flagged runs now highlight the entire row in red across Profile recent tests and Admin overview/explorer tables, and show a full red-tinted callout bar on the results screen.
+- Widened the main site shell (`1536px`) and primary page containers (`1360px`–`1480px`) to match Monkeytype's widescreen proportions while keeping auth, modals, and legal prose narrow and readable.
+
 ## [v2.11.0] — 2026-12-26
 
 ### Added

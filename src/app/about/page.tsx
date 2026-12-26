@@ -128,7 +128,7 @@ export default async function AboutPage() {
   const timeFmt = formatTypingTime(totalSec);
 
   return (
-    <div className="w-full max-w-[1040px] mx-auto py-8 pb-16 flex flex-col gap-12 text-sm leading-relaxed">
+    <div className="w-full max-w-[1360px] mx-auto py-8 pb-16 flex flex-col gap-12 text-sm leading-relaxed">
       {/* Top centered attribution */}
       <header className="text-center text-[0.82rem] text-[var(--sub)] leading-relaxed flex flex-col gap-0.5">
         <p>Created with love by Vojtech Klepacek.</p>

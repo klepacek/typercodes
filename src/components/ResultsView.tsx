@@ -330,7 +330,7 @@ export function ResultsView({
   const canReview = Boolean(stats.targetCode && stats.typedCode && stats.mode !== "zen");
 
   return (
-    <div className="tc-page-enter w-full max-w-[980px] mx-auto py-4 flex flex-col gap-8">
+    <div className="tc-page-enter w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8">
       {/* Top row: Hero WPM/ACC + Chart */}
       <div className="grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
@@ -605,7 +605,7 @@ export function ResultsView({
       )}
 
       {stats.isFlagged && (
-        <div className="text-xs text-[var(--error)] text-center">
+        <div className="rounded-lg bg-[var(--error)]/14 border border-[var(--error)]/30 px-4 py-2.5 text-xs text-[var(--error)] text-center">
           flagged by anti-cheat ({stats.flagReason}) — excluded from public leaderboards.
         </div>
       )}

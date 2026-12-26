@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.11.1",
+    date: "Dec 26, 2026",
+    title: "full red flagged rows & wider site layout",
+    changes: [
+      {
+        kind: "feat",
+        text: "Highlighted flagged runs across entire rows in profile history, admin overview/explorer tables, and as a tinted callout bar on the results screen.",
+      },
+      {
+        kind: "feat",
+        text: "Widened the global layout shell and core pages (typing test, duels, results, leaderboard, profile, settings, about, and admin) for cleaner Monkeytype-like widescreen proportions.",
+      },
+    ],
+  },
+  {
     version: "v2.11.0",
     date: "Dec 26, 2026",
     title: "automatic personal inbox/notifications & frameless 1v1 typing UI",

@@ -999,7 +999,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const previewColors = previewBannerColors(annVariant);
 
   return (
-    <div className="w-full max-w-[1220px] mx-auto py-8 flex flex-col gap-6">
+    <div className="w-full max-w-[1480px] mx-auto py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <Shield size={20} className="text-[var(--main)]" />
@@ -1760,15 +1760,37 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         {overview.recentTests.map((r) => (
                           <tr
                             key={r.id}
-                            className="border-b border-[var(--bg)]/60 last:border-b-0"
+                            className={
+                              r.isFlagged
+                                ? "bg-[var(--error)]/14 hover:bg-[var(--error)]/20 border-b border-[var(--error)]/20 last:border-b-0 transition-colors"
+                                : "border-b border-[var(--bg)]/60 last:border-b-0"
+                            }
                           >
                             <td className="py-2 pr-3 whitespace-nowrap">
-                              <span className={r.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
+                              <span
+                                className={
+                                  r.isFlagged
+                                    ? "text-[var(--error)]"
+                                    : r.isGuest
+                                    ? "text-[var(--sub)]"
+                                    : "text-[var(--text)]"
+                                }
+                              >
                                 {r.username}
                               </span>
                             </td>
-                            <td className="py-2 pr-3 text-[var(--text)]">{r.language}</td>
-                            <td className="py-2 pr-3 text-[var(--sub)]">
+                            <td
+                              className={`py-2 pr-3 ${
+                                r.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                              }`}
+                            >
+                              {r.language}
+                            </td>
+                            <td
+                              className={`py-2 pr-3 ${
+                                r.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                              }`}
+                            >
                               {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
                             </td>
                             <td
@@ -1778,10 +1800,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             >
                               {Math.round(r.wpm)}
                             </td>
-                            <td className="py-2 pr-3 text-right text-[var(--text)] tabular-nums">
+                            <td
+                              className={`py-2 pr-3 text-right tabular-nums ${
+                                r.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                              }`}
+                            >
                               {Math.round(r.accuracy)}%
                             </td>
-                            <td className="py-2 text-right text-[0.66rem] text-[var(--sub)] whitespace-nowrap">
+                            <td
+                              className={`py-2 text-right text-[0.66rem] whitespace-nowrap ${
+                                r.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                              }`}
+                            >
                               {new Date(r.createdAt).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -2367,20 +2397,42 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       explorerResults.map((r) => (
                         <tr
                           key={r.id}
-                          className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35"
+                          className={
+                            r.isFlagged
+                              ? "bg-[var(--error)]/14 hover:bg-[var(--error)]/20 border-b border-[var(--error)]/20 last:border-b-0 transition-colors"
+                              : "border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35"
+                          }
                         >
                           <td className="py-2.5 px-4 whitespace-nowrap">
-                            <span className={r.isGuest ? "text-[var(--sub)]" : "text-[var(--text)]"}>
+                            <span
+                              className={
+                                r.isFlagged
+                                  ? "text-[var(--error)]"
+                                  : r.isGuest
+                                  ? "text-[var(--sub)]"
+                                  : "text-[var(--text)]"
+                              }
+                            >
                               {r.username}
                             </span>
                             {r.isFlagged && (
-                              <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] text-[0.62rem]">
+                              <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)] text-[0.62rem]">
                                 flagged
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-[var(--text)]">{r.language}</td>
-                          <td className="py-2.5 px-3 text-[var(--sub)]">
+                          <td
+                            className={`py-2.5 px-3 ${
+                              r.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                            }`}
+                          >
+                            {r.language}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 ${
+                              r.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                            }`}
+                          >
                             {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
                           </td>
                           <td
@@ -2390,10 +2442,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           >
                             {Math.round(r.wpm)}
                           </td>
-                          <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text)]">
+                          <td
+                            className={`py-2.5 px-3 text-right tabular-nums ${
+                              r.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
+                            }`}
+                          >
                             {Math.round(r.accuracy)}%
                           </td>
-                          <td className="hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap">
+                          <td
+                            className={`hidden sm:table-cell py-2.5 px-3 text-right text-[0.68rem] whitespace-nowrap ${
+                              r.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
+                            }`}
+                          >
                             {new Date(r.createdAt).toLocaleString([], {
                               month: "short",
                               day: "numeric",

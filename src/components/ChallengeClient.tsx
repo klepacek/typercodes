@@ -343,7 +343,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
     : [];
 
   return (
-    <div className="w-full max-w-[1120px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
+    <div className="w-full max-w-[1440px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
       {/* Minimal frameless top bar */}
       <div
         className={`flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200 ${

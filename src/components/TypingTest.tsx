@@ -1685,7 +1685,7 @@ export function TypingTest() {
       </div>
 
       {/* Typing arena — centered with generous Monkeytype breathing room */}
-      <div className="my-auto w-full max-w-[1140px] flex flex-col gap-3">
+      <div className="my-auto w-full max-w-[1440px] flex flex-col gap-3">
         {/* Optional thin top progress bar when liveProgressStyle === "bar" */}
         {prefs.liveProgressStyle === "bar" && startedAt && prefs.mode !== "zen" && (
           <div className="fixed top-0 left-0 right-0 h-[3px] z-40 pointer-events-none bg-transparent">
