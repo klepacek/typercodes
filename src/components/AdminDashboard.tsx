@@ -172,6 +172,20 @@ interface AdminUserRow {
   lastLoginAt: string | null;
 }
 
+let regionDisplayNames: Intl.DisplayNames | null = null;
+function formatCountryName(code: string): string {
+  const upper = code.trim().toUpperCase();
+  if (!upper) return "Unknown";
+  try {
+    if (!regionDisplayNames && typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+      regionDisplayNames = new Intl.DisplayNames(["en"], { type: "region" });
+    }
+    return regionDisplayNames?.of(upper) || upper;
+  } catch {
+    return upper;
+  }
+}
+
 function round1Pct(num: number, den: number): number {
   if (den <= 0) return 0;
   return Math.min(100, Math.round((num / den) * 1000) / 10);
@@ -806,7 +820,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   <option value="all">country: all</option>
                   {(overview.filterOptions?.countries ?? []).map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {formatCountryName(c)}
                     </option>
                   ))}
                 </select>
@@ -1020,59 +1034,104 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             )}
 
             {/* Traffic breakdown: top pages, referrers, countries, devices & browsers */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">top pages</h2>
+                <h2 className="text-xs text-[var(--sub)]">top pages (views)</h2>
                 {overview.topPages.length === 0 ? (
-                  <p className="text-xs text-[var(--sub)]">no page views yet.</p>
+                  <p className="text-xs text-[var(--sub)] py-4">no page views yet.</p>
                 ) : (
-                  <div className="space-y-2 text-xs">
-                    {overview.topPages.map((p) => (
-                      <div key={p.path} className="flex items-center justify-between gap-2">
-                        <span className="text-[var(--text)] truncate font-mono-code text-[0.72rem]">
-                          {p.path}
-                        </span>
-                        <span className="text-[var(--sub)] tabular-nums shrink-0">
-                          {p.visitors}u · {p.views}v
-                        </span>
-                      </div>
-                    ))}
+                  <div className="space-y-2.5">
+                    {overview.topPages.map((p) => {
+                      const maxVal = Math.max(1, ...overview.topPages.map((x) => x.visitors));
+                      const pct = Math.max(6, Math.round((p.visitors / maxVal) * 100));
+                      return (
+                        <div
+                          key={p.path}
+                          title={`${p.path}: ${p.visitors} visitors, ${p.views} views`}
+                          className="flex items-center gap-3 text-xs"
+                        >
+                          <span className="w-28 sm:w-32 text-[var(--text)] truncate font-mono-code text-[0.72rem]">
+                            {p.path}
+                          </span>
+                          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--main)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-20 text-right text-[var(--sub)] tabular-nums shrink-0">
+                            {p.visitors} ({p.views})
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">top referrers (normalized)</h2>
+                <h2 className="text-xs text-[var(--sub)]">top referrers (views)</h2>
                 {overview.topReferrers.length === 0 ? (
-                  <p className="text-xs text-[var(--sub)]">waiting for page views...</p>
+                  <p className="text-xs text-[var(--sub)] py-4">waiting for page views...</p>
                 ) : (
-                  <div className="space-y-2 text-xs">
-                    {overview.topReferrers.map((r) => (
-                      <div key={r.host} className="flex items-center justify-between gap-2">
-                        <span className="text-[var(--text)] truncate">{r.host}</span>
-                        <span className="text-[var(--sub)] tabular-nums shrink-0">
-                          {r.visitors}u · {r.views}v
-                        </span>
-                      </div>
-                    ))}
+                  <div className="space-y-2.5">
+                    {overview.topReferrers.map((r) => {
+                      const maxVal = Math.max(1, ...overview.topReferrers.map((x) => x.visitors));
+                      const pct = Math.max(6, Math.round((r.visitors / maxVal) * 100));
+                      return (
+                        <div
+                          key={r.host}
+                          title={`${r.host}: ${r.visitors} visitors, ${r.views} views`}
+                          className="flex items-center gap-3 text-xs"
+                        >
+                          <span className="w-28 sm:w-32 text-[var(--text)] truncate">{r.host}</span>
+                          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--main)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-20 text-right text-[var(--sub)] tabular-nums shrink-0">
+                            {r.visitors} ({r.views})
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">top countries</h2>
+                <h2 className="text-xs text-[var(--sub)]">top countries (views)</h2>
                 {overview.topCountries.length === 0 ? (
-                  <p className="text-xs text-[var(--sub)]">waiting for edge traffic...</p>
+                  <p className="text-xs text-[var(--sub)] py-4">waiting for edge traffic...</p>
                 ) : (
-                  <div className="space-y-2 text-xs">
-                    {overview.topCountries.map((c) => (
-                      <div key={c.country} className="flex items-center justify-between gap-2">
-                        <span className="text-[var(--text)]">{c.country}</span>
-                        <span className="text-[var(--sub)] tabular-nums shrink-0">
-                          {c.visitors}u · {c.views}v
-                        </span>
-                      </div>
-                    ))}
+                  <div className="space-y-2.5">
+                    {overview.topCountries.map((c) => {
+                      const maxVal = Math.max(1, ...overview.topCountries.map((x) => x.visitors));
+                      const pct = Math.max(6, Math.round((c.visitors / maxVal) * 100));
+                      const countryName = formatCountryName(c.country);
+                      return (
+                        <div
+                          key={c.country}
+                          title={`${countryName}: ${c.visitors} visitors, ${c.views} views`}
+                          className="flex items-center gap-3 text-xs"
+                        >
+                          <span className="w-28 sm:w-32 text-[var(--text)] truncate">
+                            {countryName}
+                          </span>
+                          <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--main)]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-20 text-right text-[var(--sub)] tabular-nums shrink-0">
+                            {c.visitors} ({c.views})
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1080,29 +1139,61 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">devices &amp; browsers</h2>
                 {overview.byDevice.length === 0 && overview.byBrowser.length === 0 ? (
-                  <p className="text-xs text-[var(--sub)]">waiting for visits...</p>
+                  <p className="text-xs text-[var(--sub)] py-4">waiting for visits...</p>
                 ) : (
-                  <div className="flex flex-col gap-3 text-xs">
-                    <div className="flex flex-wrap gap-1.5">
-                      {overview.byDevice.map((d) => (
-                        <span
-                          key={d.device}
-                          className="px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--text)] tabular-nums"
-                        >
-                          {d.device}: {d.visitors} ({Math.round((d.visitors / deviceTotal) * 100)}%)
-                        </span>
-                      ))}
-                    </div>
-                    <div className="space-y-1.5">
-                      {overview.byBrowser.map((b) => (
-                        <div key={b.browser} className="flex items-center justify-between gap-2">
-                          <span className="text-[var(--text)] truncate">{b.browser}</span>
-                          <span className="text-[var(--sub)] tabular-nums shrink-0">
-                            {b.visitors} ({Math.round((b.visitors / browserTotal) * 100)}%)
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="flex flex-col gap-4">
+                    {overview.byDevice.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="text-[0.68rem] text-[var(--sub)]">devices</div>
+                        {overview.byDevice.map((d) => {
+                          const maxVal = Math.max(1, ...overview.byDevice.map((x) => x.visitors));
+                          const barPct = Math.max(6, Math.round((d.visitors / maxVal) * 100));
+                          const sharePct = Math.round((d.visitors / deviceTotal) * 100);
+                          return (
+                            <div key={d.device} className="flex items-center gap-3 text-xs">
+                              <span className="w-28 sm:w-32 text-[var(--text)] truncate">
+                                {d.device}
+                              </span>
+                              <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[var(--main)]"
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                              <span className="w-20 text-right text-[var(--sub)] tabular-nums shrink-0">
+                                {d.visitors} ({sharePct}%)
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {overview.byBrowser.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="text-[0.68rem] text-[var(--sub)]">browsers</div>
+                        {overview.byBrowser.map((b) => {
+                          const maxVal = Math.max(1, ...overview.byBrowser.map((x) => x.visitors));
+                          const barPct = Math.max(6, Math.round((b.visitors / maxVal) * 100));
+                          const sharePct = Math.round((b.visitors / browserTotal) * 100);
+                          return (
+                            <div key={b.browser} className="flex items-center gap-3 text-xs">
+                              <span className="w-28 sm:w-32 text-[var(--text)] truncate">
+                                {b.browser}
+                              </span>
+                              <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[var(--main)]"
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                              <span className="w-20 text-right text-[var(--sub)] tabular-nums shrink-0">
+                                {b.visitors} ({sharePct}%)
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
