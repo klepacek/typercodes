@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.3",
+    date: "Dec 26, 2026",
+    title: "transparent favicon across svg, png & ico",
+    changes: [
+      {
+        kind: "fix",
+        text: "Removed the dark square background from icon.svg, favicon-32x32.png, icon-512.png, and favicon.ico, added public/icon.svg, and bumped icon cache-busting to ?v=4 (keeping apple-touch-icon.png opaque for iOS).",
+      },
+    ],
+  },
+  {
     version: "v2.13.2",
     date: "Dec 26, 2026",
     title: "exclude custom and zen modes from rank & leaderboards",

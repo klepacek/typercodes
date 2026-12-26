@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.3] — 2026-12-26
+
+### Fixed
+- Removed the `#323437` square background from `icon.svg`, `favicon-32x32.png`, `icon-512.png`, and `favicon.ico`, added `public/icon.svg` so `/icon.svg` serves directly, and added `?v=4` cache-busting in `layout.tsx` (kept `apple-touch-icon.png` opaque for iOS home screens).
+
 ## [v2.13.2] — 2026-12-26
 
 ### Fixed
