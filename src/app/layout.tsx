@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     siteName: "typer.codes",
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?v=3",
         width: 1200,
         height: 630,
         alt: "typer.codes | minimalist typing test for developers",
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
     title: "typer.codes | minimalist typing test for developers",
     description:
       "Practice real procedural and open-source GitHub code across 28 programming languages.",
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=3"],
   },
 };
 

@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.8.1] — 2026-12-26
+
+### Changed
+- Redesigned `public/og-image.png` (`1200×630`) with a live TypeScript typing preview, `{t.c}` mark, mode bar, and Serika Dark ambient glow, and added `?v=3` cache-busting in OpenGraph metadata.
+- Replaced trailing arrow icons on profile links and the `</>` code icon in the footer with the real GitHub icon (`GithubIcon.tsx`).
+
 ## [v2.8.0] — 2026-12-26
 
 ### Added

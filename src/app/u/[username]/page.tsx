@@ -30,13 +30,13 @@ export async function generateMetadata({
           openGraph: {
             title: `${row.username} · typer.codes`,
             description: `Private profile on typer.codes.`,
-            images: ["/og-image.png"],
+            images: ["/og-image.png?v=3"],
           },
           twitter: {
             card: "summary_large_image",
             title: `${row.username} · typer.codes`,
             description: `Private profile on typer.codes.`,
-            images: ["/og-image.png"],
+            images: ["/og-image.png?v=3"],
           },
         };
       }

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  Code2,
   Crown,
   FileText,
   GitBranch,
@@ -16,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "./AppContext";
+import { GithubIcon } from "./GithubIcon";
 import { THEME_MAP } from "@/lib/themes";
 import { APP_VERSION } from "@/lib/changelog";
 
@@ -66,7 +66,7 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <Code2 size={13} />
+            <GithubIcon size={13} />
             <span>github</span>
           </a>
           <Link

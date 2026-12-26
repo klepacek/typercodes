@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.8.1",
+    date: "Dec 26, 2026",
+    title: "redesigned og banner & github icons",
+    changes: [
+      {
+        kind: "fix",
+        text: "Redesigned the 1200x630 OpenGraph preview banner with a crisp live coding preview, Serika Dark palette, mode bar, and cache-busting query string (?v=3).",
+      },
+      {
+        kind: "fix",
+        text: "Replaced the trailing arrow icons on profile links and the code icon in the footer with the GitHub Octocat icon.",
+      },
+    ],
+  },
+  {
     version: "v2.8.0",
     date: "Dec 26, 2026",
     title: "custom banners, clearer profile actions & cleaner achievements",

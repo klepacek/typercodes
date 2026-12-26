@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight,
   Award,
   Camera,
   Check,
@@ -37,6 +36,7 @@ import {
   type AchievementItem,
 } from "@/lib/gamification";
 import { UserTag } from "./UserTag";
+import { GithubIcon } from "./GithubIcon";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { BannerCropperModal } from "./BannerCropperModal";
 import { useApp } from "./AppContext";
@@ -748,10 +748,10 @@ export function ProfileView({ username }: { username: string }) {
                       href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                      className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
                     >
+                      <GithubIcon size={12} className="shrink-0" />
                       <span>github.com/{data.profile.githubHandle}</span>
-                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                   {custom.twitterHandle && (
@@ -759,10 +759,9 @@ export function ProfileView({ username }: { username: string }) {
                       href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                      className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
                     >
                       <span>@{custom.twitterHandle}</span>
-                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                   {custom.website && (
@@ -774,7 +773,6 @@ export function ProfileView({ username }: { username: string }) {
                     >
                       <Globe size={12} />
                       <span>{cleanWebsiteHost}</span>
-                      <ArrowUpRight size={11} className="shrink-0 opacity-75" />
                     </a>
                   )}
                 </div>
