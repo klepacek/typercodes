@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.4.0] — 2026-12-26
+
+### Added
+- Eliminated `~2s` Cloudflare D1 cold-start DDL overhead, added `60s` isolate caches for settings/announcements (`30s` for `/about` stats), added edge cache headers on `/api/leaderboard`, and added `idx_results_created` / `idx_sessions_expires` indexes.
+- Fixed `TypingTest` tokenization memoization so non-active lines skip re-rendering on keypress, removed per-character CSS color transitions, and lazy-loaded `ResultsView` plus closed-by-default global modals (`DeferredModals`).
+- Added **Tools & System** tab in the Admin Panel with DB latency & table counts, maintenance/cleanup actions, searchable **Results Explorer** (with replay/flag/delete), **Active Sessions** manager, and sanitized JSON backups (`/api/admin/export`).
+
+## [v2.3.1] — 2026-12-26
+
+### Fixed
+- Lowered coding speed tier brackets (`0–115+ wpm` instead of `0–170+ wpm`) and achievement targets (tests: `5/25/50`, speed: `40/60/80/100 wpm`, accuracy: `97%`, languages: `5`, time: `15m`) so milestones match real code typing.
+- Refined the profile page with a single lead accent tag, true 7×12 calendar activity heatmap, hairline personal bests list, monospace weak-symbol keycaps, achievement status filters (`All`/`Unlocked`/`Locked`), and GPU `scaleX` progress bars.
+
 ## [v2.3.0] — 2026-12-26
 
 ### Added

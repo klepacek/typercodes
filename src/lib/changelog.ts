@@ -12,6 +12,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.4.0",
+    date: "Dec 26, 2026",
+    title: "performance overhaul & pro admin tools",
+    changes: [
+      {
+        kind: "feat",
+        text: "Eliminated ~2s Cloudflare D1 cold-start DDL overhead, added 60s isolate caches for settings/announcements and 30s for /about stats, added edge cache headers on /api/leaderboard, and added DB indexes for results and sessions.",
+      },
+      {
+        kind: "feat",
+        text: "Made typing snappier by fixing snippet tokenization memoization so non-active lines skip re-rendering, removing per-character CSS color transitions, and lazy-loading ResultsView and closed-by-default global modals.",
+      },
+      {
+        kind: "feat",
+        text: "Added a Tools & System tab in the admin panel with DB latency/table stats, cleanup actions (expired sessions, rate limits, reset tokens, analytics/guest run pruning, cache flush), full Results Explorer, Active Sessions manager, and sanitized JSON backups.",
+      },
+    ],
+  },
+  {
+    version: "v2.3.1",
+    date: "Dec 26, 2026",
+    title: "lower achievement thresholds & unslop profile",
+    changes: [
+      {
+        kind: "fix",
+        text: "Lowered coding speed tier brackets (0–115+ wpm instead of 0–170+ wpm) and achievement targets (tests: 5/25/50, speed: 40/60/80/100 wpm, accuracy: 97%, languages: 5, time: 15m) so milestones match real code typing.",
+      },
+      {
+        kind: "fix",
+        text: "Refined the profile page with a single lead accent tag, true 7×12 calendar activity heatmap, hairline personal bests list, monospace weak-symbol keycaps, achievement status filters, and GPU scaleX progress bars.",
+      },
+    ],
+  },
+  {
     version: "v2.3.0",
     date: "Dec 26, 2026",
     title: "run replay recordings & strict semver versioning",
