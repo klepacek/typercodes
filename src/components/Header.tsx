@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,6 +23,7 @@ import { resolveEffectiveStreak } from "@/lib/streaks";
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const lastNotifRefreshRef = useRef(0);
   const {
     user,
     setUser,
@@ -34,6 +36,21 @@ export function Header() {
     isTypingActive,
     siteSettings,
   } = useApp();
+
+  // Warm core tab routes once idle so switching tabs feels instant
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const routes = ["/", "/leaderboard", "/race", "/about", "/settings"];
+      if (user) routes.push("/profile");
+      for (const r of routes) {
+        if (r !== pathname) {
+          router.prefetch(r);
+        }
+      }
+    }, 350);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(user)]);
 
   const unreadCount =
     announcements.filter(
@@ -85,11 +102,18 @@ export function Header() {
         aria-label="Main navigation"
         className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-2 sm:gap-5 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6"
       >
-        <Link href="/" className={navIconCls(pathname === "/")} title="test" aria-label="test">
+        <Link
+          href="/"
+          onMouseEnter={() => router.prefetch("/")}
+          className={navIconCls(pathname === "/")}
+          title="test"
+          aria-label="test"
+        >
           <Keyboard size={18} strokeWidth={2.1} />
         </Link>
         <Link
           href="/leaderboard"
+          onMouseEnter={() => router.prefetch("/leaderboard")}
           className={navIconCls(pathname === "/leaderboard")}
           title="leaderboard"
           aria-label="leaderboard"
@@ -98,6 +122,7 @@ export function Header() {
         </Link>
         <Link
           href="/race"
+          onMouseEnter={() => router.prefetch("/race")}
           className={navIconCls(pathname.startsWith("/race"))}
           title="live race"
           aria-label="live race"
@@ -106,6 +131,7 @@ export function Header() {
         </Link>
         <Link
           href="/about"
+          onMouseEnter={() => router.prefetch("/about")}
           className={navIconCls(pathname === "/about")}
           title="about"
           aria-label="about"
@@ -114,6 +140,7 @@ export function Header() {
         </Link>
         <Link
           href="/settings"
+          onMouseEnter={() => router.prefetch("/settings")}
           className={navIconCls(pathname === "/settings")}
           title="settings"
           aria-label="settings"
@@ -137,7 +164,11 @@ export function Header() {
           type="button"
           onClick={() => {
             setDrawerOpen(true);
-            void refreshNotifications();
+            const now = Date.now();
+            if (user && now - lastNotifRefreshRef.current > 10_000) {
+              lastNotifRefreshRef.current = now;
+              void refreshNotifications();
+            }
           }}
           title="updates"
           aria-label="updates"
@@ -182,6 +213,7 @@ export function Header() {
             )}
             <Link
               href="/profile"
+              onMouseEnter={() => router.prefetch("/profile")}
               className={`flex items-center gap-1.5 text-xs p-1 sm:p-0 transition-colors duration-150 ${
                 pathname === "/profile"
                   ? "text-[var(--main)]"

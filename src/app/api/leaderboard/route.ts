@@ -5,6 +5,22 @@ import { isValidLanguage } from "@/lib/languages";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const PAGE_SIZE = 20;
+const LB_CACHE_TTL_MS = 20_000;
+const LB_CACHE_MAX = 40;
+
+const globalForLb = globalThis as typeof globalThis & {
+  __typercodesLeaderboardCache?: Map<
+    string,
+    { ranked: Array<Record<string, unknown> & { username: string }>; expiresAt: number }
+  >;
+};
+
+function getLbCache() {
+  if (!globalForLb.__typercodesLeaderboardCache) {
+    globalForLb.__typercodesLeaderboardCache = new Map();
+  }
+  return globalForLb.__typercodesLeaderboardCache;
+}
 
 export async function GET(req: Request) {
   try {
@@ -27,6 +43,41 @@ export async function GET(req: Request) {
   const nextUpdateAt = new Date(Math.ceil(Date.now() / intervalMs) * intervalMs).toISOString();
 
   const [db, currentUser] = await Promise.all([getDb(), getCurrentUser().catch(() => null)]);
+  const lbCache = getLbCache();
+  const lbKey = `${board}:${langParam}:${board === "weekly-xp" ? "all" : subModeParam}`;
+  const nowMs = Date.now();
+  const cachedLb = lbCache.get(lbKey);
+
+  if (cachedLb && cachedLb.expiresAt > nowMs) {
+    const totalCount = cachedLb.ranked.length;
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * PAGE_SIZE;
+    const entries = cachedLb.ranked.slice(start, start + PAGE_SIZE);
+    const myEntry = currentUser
+      ? cachedLb.ranked.find((e) => e.username === currentUser.username) ?? null
+      : null;
+
+    return NextResponse.json(
+      {
+        board,
+        page: safePage,
+        pageSize: PAGE_SIZE,
+        totalCount,
+        totalPages,
+        nextUpdateAt,
+        entries,
+        myEntry,
+      },
+      {
+        headers: {
+          "Cache-Control": currentUser
+            ? "private, max-age=10"
+            : "public, s-maxage=30, stale-while-revalidate=60",
+        },
+      }
+    );
+  }
 
   if (board === "weekly-xp") {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -93,6 +144,12 @@ export async function GET(req: Request) {
       subMode: "7d",
       createdAt: String(r.last_active),
     }));
+
+    if (lbCache.size >= LB_CACHE_MAX) {
+      const firstKey = lbCache.keys().next().value;
+      if (firstKey) lbCache.delete(firstKey);
+    }
+    lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
 
     const totalCount = ranked.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -196,6 +253,12 @@ export async function GET(req: Request) {
     durationSec: Number(r.duration_sec),
     createdAt: String(r.created_at),
   }));
+
+  if (lbCache.size >= LB_CACHE_MAX) {
+    const firstKey = lbCache.keys().next().value;
+    if (firstKey) lbCache.delete(firstKey);
+  }
+  lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
 
   const totalCount = ranked.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));

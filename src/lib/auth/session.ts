@@ -11,6 +11,36 @@ export const SESSION_COOKIE_NAME = "tc_session";
 const SHORT_TTL_MS = 1000 * 60 * 60 * 24 * 3; // 3 days
 const LONG_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const ADMIN_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days max for admin sessions
+const SESSION_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_MAX = 200;
+
+const globalForSession = globalThis as typeof globalThis & {
+  __typercodesSessionCache?: Map<string, { user: PublicUser | null; expiresAt: number }>;
+};
+
+function getSessionCache() {
+  if (!globalForSession.__typercodesSessionCache) {
+    globalForSession.__typercodesSessionCache = new Map();
+  }
+  return globalForSession.__typercodesSessionCache;
+}
+
+export function invalidateSessionCache(userId?: string, tokenHash?: string): void {
+  const cache = getSessionCache();
+  if (tokenHash) {
+    cache.delete(tokenHash);
+    return;
+  }
+  if (userId) {
+    for (const [k, v] of cache.entries()) {
+      if (v.user?.id === userId) {
+        cache.delete(k);
+      }
+    }
+    return;
+  }
+  cache.clear();
+}
 
 export async function createSession(
   userId: string,
@@ -39,6 +69,7 @@ export async function createSession(
 
   await db.run("UPDATE users SET last_login_at = ? WHERE id = ?", [now.toISOString(), userId]);
   await db.run("DELETE FROM sessions WHERE expires_at < ?", [now.toISOString()]);
+  invalidateSessionCache(userId);
 
   return { token, expiresAt };
 }
@@ -67,14 +98,22 @@ export async function destroySession(token: string | undefined): Promise<void> {
   if (!token) return;
   const db = await getDb();
   const tokenHash = await sha256(token);
+  invalidateSessionCache(undefined, tokenHash);
   await db.run("DELETE FROM sessions WHERE token_hash = ?", [tokenHash]);
 }
 
 export async function getUserBySessionToken(token: string | undefined): Promise<PublicUser | null> {
   if (!token) return null;
-  const db = await getDb();
-  const now = new Date().toISOString();
   const tokenHash = await sha256(token);
+  const cache = getSessionCache();
+  const nowMs = Date.now();
+  const cached = cache.get(tokenHash);
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.user;
+  }
+
+  const db = await getDb();
+  const now = new Date(nowMs).toISOString();
   const row = await db.first<Record<string, unknown>>(
     `SELECT u.*
      FROM sessions s
@@ -85,8 +124,13 @@ export async function getUserBySessionToken(token: string | undefined): Promise<
      LIMIT 1`,
     [tokenHash, now]
   );
-  if (!row) return null;
-  return rowToPublicUser(row);
+  const user = row ? rowToPublicUser(row) : null;
+  if (cache.size >= SESSION_CACHE_MAX) {
+    const firstKey = cache.keys().next().value;
+    if (firstKey) cache.delete(firstKey);
+  }
+  cache.set(tokenHash, { user, expiresAt: nowMs + SESSION_CACHE_TTL_MS });
+  return user;
 }
 
 export async function getCurrentUser(): Promise<PublicUser | null> {

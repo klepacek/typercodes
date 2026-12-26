@@ -218,6 +218,9 @@ function AchievementIcon({ kind }: { kind: AchievementItem["icon"] }) {
   }
 }
 
+const PROFILE_CLIENT_TTL_MS = 25_000;
+const profileCache = new Map<string, { data: ProfilePayload; ts: number }>();
+
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
   const { user, setUser } = useApp();
@@ -285,8 +288,33 @@ export function ProfileView({ username }: { username: string }) {
   };
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
+    const key = username.toLowerCase();
+    const cached = profileCache.get(key);
+    let cancelled = false;
+
+    const applyPayload = (payload: ProfilePayload) => {
+      setData(payload);
+      setBioDraft(payload.profile.bio);
+      setGhDraft(payload.profile.githubHandle);
+      setStyleDraft(payload.customization ?? DEFAULT_PROFILE_CUSTOMIZATION);
+      if (payload.privacy) setPrivacyDraft(payload.privacy);
+      else if (user?.privacy && user.username.toLowerCase() === payload.profile.username.toLowerCase()) {
+        setPrivacyDraft(user.privacy);
+      }
+    };
+
+    if (cached) {
+      applyPayload(cached.data);
+      setLoading(false);
+      setError(null);
+      if (Date.now() - cached.ts < PROFILE_CLIENT_TTL_MS) {
+        return;
+      }
+    } else {
+      setLoading(true);
+      setError(null);
+    }
+
     fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) {
@@ -298,17 +326,19 @@ export function ProfileView({ username }: { username: string }) {
         return payload;
       })
       .then((payload) => {
-        setData(payload);
-        setBioDraft(payload.profile.bio);
-        setGhDraft(payload.profile.githubHandle);
-        setStyleDraft(payload.customization ?? DEFAULT_PROFILE_CUSTOMIZATION);
-        if (payload.privacy) setPrivacyDraft(payload.privacy);
-        else if (user?.privacy && user.username.toLowerCase() === payload.profile.username.toLowerCase()) {
-          setPrivacyDraft(user.privacy);
-        }
+        profileCache.set(key, { data: payload, ts: Date.now() });
+        if (!cancelled) applyPayload(payload);
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err: Error) => {
+        if (!cancelled && !cached) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [username]);
 
   const heatmapDays = useMemo(() => {

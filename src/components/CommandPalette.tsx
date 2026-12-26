@@ -225,15 +225,18 @@ export function CommandPalette() {
     };
   }, [paletteOpen, query, view]);
 
+  if (paletteOpen && (!rendered || closing)) {
+    setRendered(true);
+    setClosing(false);
+  }
+
   useEffect(() => {
     if (paletteOpen) {
-      setRendered(true);
-      setClosing(false);
       setView(paletteInitialView);
       setQuery("");
       setSelectedIndex(0);
       setListExpanded(paletteInitialView !== "root" || prefs.singleListCommandLine === "on");
-      const id = window.setTimeout(() => inputRef.current?.focus(), 10);
+      const id = window.setTimeout(() => inputRef.current?.focus(), 0);
       return () => window.clearTimeout(id);
     } else if (rendered) {
       setClosing(true);
@@ -241,7 +244,7 @@ export function CommandPalette() {
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 160);
+      }, 120);
       return () => window.clearTimeout(id);
     }
   }, [paletteOpen, paletteInitialView, prefs.singleListCommandLine, prefs.theme, rendered]);

@@ -7,7 +7,7 @@ import {
   rowToPublicUser,
 } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
-import { clearSessionCookie, requireUser } from "@/lib/auth/session";
+import { clearSessionCookie, invalidateSessionCache, requireUser } from "@/lib/auth/session";
 import {
   validateAvatarDataUrl,
   validateBannerDataUrl,
@@ -180,6 +180,7 @@ export async function PATCH(req: Request) {
   if (privacyChanged) {
     invalidateChampionCache();
   }
+  invalidateSessionCache(auth.user.id);
 
   const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [
     auth.user.id,

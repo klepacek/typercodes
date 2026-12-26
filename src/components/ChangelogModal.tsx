@@ -8,19 +8,21 @@ import { APP_VERSION, CHANGELOG_ENTRIES } from "@/lib/changelog";
 
 export function ChangelogModal() {
   const { changelogOpen, setChangelogOpen } = useApp();
-  const [rendered, setRendered] = useState(false);
+  const [rendered, setRendered] = useState(changelogOpen);
   const [closing, setClosing] = useState(false);
 
+  if (changelogOpen && (!rendered || closing)) {
+    setRendered(true);
+    setClosing(false);
+  }
+
   useEffect(() => {
-    if (changelogOpen) {
-      setRendered(true);
-      setClosing(false);
-    } else if (rendered) {
+    if (!changelogOpen && rendered) {
       setClosing(true);
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 160);
+      }, 120);
       return () => window.clearTimeout(id);
     }
   }, [changelogOpen, rendered]);

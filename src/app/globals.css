@@ -112,7 +112,7 @@ html.tc-troll-comic .font-brand {
 @keyframes tc-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 4px, 0);
   }
   to {
     opacity: 1;
@@ -121,13 +121,13 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-page-enter {
-  animation: tc-page-enter 260ms var(--ease-out-expo) backwards;
+  animation: tc-page-enter 180ms var(--ease-out-expo) backwards;
 }
 
 @keyframes tc-rise-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
@@ -136,21 +136,21 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-stagger-1 {
-  animation: tc-rise-in 280ms var(--ease-out-expo) 0ms both;
+  animation: tc-rise-in 200ms var(--ease-out-expo) 0ms both;
 }
 
 .tc-stagger-2 {
-  animation: tc-rise-in 280ms var(--ease-out-expo) 55ms both;
+  animation: tc-rise-in 200ms var(--ease-out-expo) 35ms both;
 }
 
 .tc-stagger-3 {
-  animation: tc-rise-in 280ms var(--ease-out-expo) 110ms both;
+  animation: tc-rise-in 200ms var(--ease-out-expo) 70ms both;
 }
 
 .tc-chrome-fade {
   transition:
-    opacity 300ms var(--ease-out-smooth),
-    transform 300ms var(--ease-out-smooth);
+    opacity 220ms var(--ease-out-smooth),
+    transform 220ms var(--ease-out-smooth);
   will-change: opacity, transform;
 }
 
@@ -164,7 +164,7 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-words-enter {
-  animation: tc-words-enter 210ms var(--ease-out-smooth) both;
+  animation: tc-words-enter 160ms var(--ease-out-smooth) both;
 }
 
 @keyframes tc-backdrop-in {
@@ -186,11 +186,11 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-modal-backdrop {
-  animation: tc-backdrop-in 190ms var(--ease-out-smooth) both;
+  animation: tc-backdrop-in 150ms var(--ease-out-smooth) both;
 }
 
 .tc-modal-backdrop-out {
-  animation: tc-backdrop-out 160ms ease-in both;
+  animation: tc-backdrop-out 120ms ease-in both;
 }
 
 @keyframes tc-modal-in {
@@ -216,11 +216,11 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-modal-panel {
-  animation: tc-modal-in 220ms var(--ease-out-expo) both;
+  animation: tc-modal-in 160ms var(--ease-out-expo) both;
 }
 
 .tc-modal-panel-out {
-  animation: tc-modal-out 160ms var(--ease-in-out) both;
+  animation: tc-modal-out 120ms var(--ease-in-out) both;
 }
 
 @keyframes tc-tooltip-in {
@@ -261,11 +261,11 @@ html.tc-troll-comic .font-brand {
 }
 
 .tc-drawer-panel {
-  animation: tc-drawer-in 280ms var(--ease-out-expo) both;
+  animation: tc-drawer-in 190ms var(--ease-out-expo) both;
 }
 
 .tc-drawer-panel-out {
-  animation: tc-drawer-out 200ms var(--ease-in-out) both;
+  animation: tc-drawer-out 140ms var(--ease-in-out) both;
 }
 
 /* Smooth grid accordion (Monkeytype settings groups) */

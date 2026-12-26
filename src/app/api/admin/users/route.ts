@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, parseTroll } from "@/lib/db";
 import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
-import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { invalidateSessionCache, logAdminAction, requireAdmin } from "@/lib/auth/session";
 import {
   ALL_ACHIEVEMENT_DEFS,
   getNextTierId,
@@ -199,16 +199,20 @@ export async function PATCH(req: Request) {
         if (row.id === auth.user.id || isCreatorUsername(row.username) || row.role === "admin") continue;
         await db.run("UPDATE users SET is_banned = 1, ban_reason = 'bulk ban by admin' WHERE id = ?", [uid]);
         await db.run("DELETE FROM sessions WHERE user_id = ?", [uid]);
+        invalidateSessionCache(uid);
         affected++;
       } else if (body.bulkAction === "unban") {
         await db.run("UPDATE users SET is_banned = 0, ban_reason = '' WHERE id = ?", [uid]);
+        invalidateSessionCache(uid);
         affected++;
       } else if (body.bulkAction === "kick_sessions") {
         if (row.id === auth.user.id) continue;
         await db.run("DELETE FROM sessions WHERE user_id = ?", [uid]);
+        invalidateSessionCache(uid);
         affected++;
       } else if (body.bulkAction === "clear_trolls") {
         await db.run("UPDATE users SET troll_json = '{}' WHERE id = ?", [uid]);
+        invalidateSessionCache(uid);
         affected++;
       }
     }
@@ -228,6 +232,7 @@ export async function PATCH(req: Request) {
   // Instant moderation / progression actions
   if (body.action === "kick_sessions") {
     const res = await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
+    invalidateSessionCache(targetId);
     await logAdminAction(auth.user.id, "user.kick_sessions", "user", targetId, {
       username: targetName,
       revoked: res.changes,
@@ -237,6 +242,7 @@ export async function PATCH(req: Request) {
 
   if (body.action === "clear_profile") {
     await db.run("UPDATE users SET bio = '', avatar_url = '' WHERE id = ?", [targetId]);
+    invalidateSessionCache(targetId);
     await logAdminAction(auth.user.id, "user.clear_profile", "user", targetId, {
       username: targetName,
     });
@@ -445,6 +451,7 @@ export async function PATCH(req: Request) {
     levelOverride: nextLevelOverride || undefined,
     passwordReset: Boolean(body.newPassword),
   });
+  invalidateSessionCache(targetId);
 
   return NextResponse.json({
     ok: true,
@@ -489,6 +496,7 @@ export async function DELETE(req: Request) {
 
   await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
   await db.run("DELETE FROM users WHERE id = ?", [targetId]);
+  invalidateSessionCache(targetId);
 
   await logAdminAction(auth.user.id, "user.delete", "user", targetId, {
     username: targetName,

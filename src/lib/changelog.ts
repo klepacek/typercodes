@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.12.0",
+    date: "Dec 26, 2026",
+    title: "instant modals & drawer, prefetching & edge caching",
+    changes: [
+      {
+        kind: "feat",
+        text: "Made the Updates drawer, Command Palette, Support, and Changelog modals open synchronously with zero chunk-load delay, removed the heavy full-screen backdrop blur, and tightened transition timings for instant feel.",
+      },
+      {
+        kind: "feat",
+        text: "Added idle/hover route prefetching for core tabs and client stale-while-revalidate caches on Leaderboard and Profile so tab switching renders immediately without loading flashes.",
+      },
+      {
+        kind: "feat",
+        text: "Added bounded server-side isolate caching for sessions (15s), user notifications (15s), leaderboards (20s), and site settings/announcements (5m) with automatic invalidation on edits to cut latency and D1 reads.",
+      },
+    ],
+  },
+  {
     version: "v2.11.3",
     date: "Dec 26, 2026",
     title: "smoother motion system, drawer exit & staggered reveals",

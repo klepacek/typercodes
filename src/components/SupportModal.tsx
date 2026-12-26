@@ -6,20 +6,22 @@ import { useApp } from "./AppContext";
 
 export function SupportModal() {
   const { supportOpen, setSupportOpen, siteSettings } = useApp();
-  const [rendered, setRendered] = useState(false);
+  const [rendered, setRendered] = useState(supportOpen);
   const [closing, setClosing] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  if (supportOpen && (!rendered || closing)) {
+    setRendered(true);
+    setClosing(false);
+  }
+
   useEffect(() => {
-    if (supportOpen) {
-      setRendered(true);
-      setClosing(false);
-    } else if (rendered) {
+    if (!supportOpen && rendered) {
       setClosing(true);
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 160);
+      }, 120);
       return () => window.clearTimeout(id);
     }
   }, [supportOpen, rendered]);

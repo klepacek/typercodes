@@ -137,8 +137,8 @@ interface NodeSqliteDb {
 
 const SCHEMA_MIGRATION_VERSION = 16;
 
-const CACHE_TTL_MS = 60_000;
-const TROLL_CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 300_000;
+const TROLL_CACHE_TTL_MS = 60_000;
 const CHAMPION_CACHE_TTL_MS = 30_000;
 
 const globalForDb = globalThis as typeof globalThis & {
@@ -489,6 +489,8 @@ export function invalidateGlobalTrollCache(): void {
 
 export function invalidateChampionCache(): void {
   globalForDb.__typercodesChampionCache = undefined;
+  const g = globalThis as typeof globalThis & { __typercodesLeaderboardCache?: Map<string, unknown> };
+  g.__typercodesLeaderboardCache?.clear();
 }
 
 export async function getLeaderboardChampionUserId(): Promise<string | null> {

@@ -29,19 +29,21 @@ export function NotificationDrawer() {
     deleteNotification,
   } = useApp();
 
-  const [rendered, setRendered] = useState(false);
+  const [rendered, setRendered] = useState(drawerOpen);
   const [closing, setClosing] = useState(false);
 
+  if (drawerOpen && (!rendered || closing)) {
+    setRendered(true);
+    setClosing(false);
+  }
+
   useEffect(() => {
-    if (drawerOpen) {
-      setRendered(true);
-      setClosing(false);
-    } else if (rendered) {
+    if (!drawerOpen && rendered) {
       setClosing(true);
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 200);
+      }, 140);
       return () => window.clearTimeout(id);
     }
   }, [drawerOpen, rendered]);
@@ -201,7 +203,7 @@ export function NotificationDrawer() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${
+        className={`absolute inset-0 bg-black/60 ${
           closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
         }`}
         onClick={() => setDrawerOpen(false)}

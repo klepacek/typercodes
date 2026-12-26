@@ -156,6 +156,17 @@ function AvatarCell({ entry }: { entry: { avatarUrl?: string; githubHandle: stri
   );
 }
 
+interface LeaderboardCacheEntry {
+  entries: LeaderboardEntry[];
+  myEntry: LeaderboardEntry | null;
+  totalPages: number;
+  nextUpdateAt: string | null;
+  ts: number;
+}
+
+const LEADERBOARD_CLIENT_TTL_MS = 30_000;
+const leaderboardCache = new Map<string, LeaderboardCacheEntry>();
+
 export default function LeaderboardPage() {
   const { user } = useApp();
   const [board, setBoard] = useState<BoardType>("all-time");
@@ -204,8 +215,28 @@ export default function LeaderboardPage() {
     };
   }, [playerQuery]);
 
-  const loadLeaderboard = useCallback(async () => {
-    setLoading(true);
+  const loadLeaderboard = useCallback(async (force = false) => {
+    const cacheKey = `${board}:${lang}:${board === "weekly-xp" ? "all" : subMode}:${page}`;
+    const cached = !force ? leaderboardCache.get(cacheKey) : undefined;
+    const isFresh = Boolean(cached && Date.now() - cached.ts < LEADERBOARD_CLIENT_TTL_MS);
+
+    if (cached) {
+      setEntries(cached.entries);
+      setMyEntry(cached.myEntry);
+      setTotalPages(cached.totalPages);
+      if (cached.nextUpdateAt) {
+        setNextUpdateAt(cached.nextUpdateAt);
+        setCountdown(formatCountdown(cached.nextUpdateAt));
+      }
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    if (isFresh) {
+      return;
+    }
+
     try {
       const params = new URLSearchParams({
         board,
@@ -213,11 +244,13 @@ export default function LeaderboardPage() {
         subMode: board === "weekly-xp" ? "all" : subMode,
         page: String(page),
       });
-      const res = await fetch(`/api/leaderboard?${params.toString()}`, { cache: "no-store" });
+      const res = await fetch(`/api/leaderboard?${params.toString()}`);
       if (!res.ok) {
-        setEntries([]);
-        setMyEntry(null);
-        setTotalPages(1);
+        if (!cached) {
+          setEntries([]);
+          setMyEntry(null);
+          setTotalPages(1);
+        }
         return;
       }
       const data = await safeJson<{
@@ -227,17 +260,30 @@ export default function LeaderboardPage() {
         page?: number;
         nextUpdateAt?: string;
       }>(res, {});
-      setEntries(data.entries ?? []);
-      setMyEntry(data.myEntry ?? null);
-      setTotalPages(Math.max(1, data.totalPages ?? 1));
-      if (data.nextUpdateAt) {
-        setNextUpdateAt(data.nextUpdateAt);
-        setCountdown(formatCountdown(data.nextUpdateAt));
+      const nextEntries = data.entries ?? [];
+      const nextMyEntry = data.myEntry ?? null;
+      const nextTotalPages = Math.max(1, data.totalPages ?? 1);
+      const nextUp = data.nextUpdateAt ?? null;
+      leaderboardCache.set(cacheKey, {
+        entries: nextEntries,
+        myEntry: nextMyEntry,
+        totalPages: nextTotalPages,
+        nextUpdateAt: nextUp,
+        ts: Date.now(),
+      });
+      setEntries(nextEntries);
+      setMyEntry(nextMyEntry);
+      setTotalPages(nextTotalPages);
+      if (nextUp) {
+        setNextUpdateAt(nextUp);
+        setCountdown(formatCountdown(nextUp));
       }
     } catch {
-      setEntries([]);
-      setMyEntry(null);
-      setTotalPages(1);
+      if (!cached) {
+        setEntries([]);
+        setMyEntry(null);
+        setTotalPages(1);
+      }
     } finally {
       setLoading(false);
     }
@@ -572,7 +618,7 @@ export default function LeaderboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => void loadLeaderboard()}
+            onClick={() => void loadLeaderboard(true)}
             title="Click to refresh now"
             className="text-[0.8rem] text-[var(--sub)] hover:text-[var(--text)] transition-colors tabular-nums cursor-pointer"
           >

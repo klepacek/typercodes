@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.12.0] — 2026-12-26
+
+### Changed
+- **Instant modals & drawer**: Statically bundled `CommandPalette`, `NotificationDrawer`, `SupportModal`, and `ChangelogModal` in `DeferredModals.tsx`, switched opens to synchronous state (zero post-paint delay), dropped full-viewport backdrop blur on the drawer, and tightened animation durations.
+- **Instant tab switching**: Added idle + hover route prefetching in `Header.tsx`, throttled notification background refreshes, and added client-side stale-while-revalidate caches on `/leaderboard` (30s) and `ProfileView` (25s).
+- **Edge & D1 efficiency**: Added bounded Worker isolate caching for sessions (15s), personal notifications (15s), leaderboard rankings (20s), and raised settings/announcements TTL to 5 minutes with instant invalidation on mutations.
+
 ## [v2.11.3] — 2026-12-26
 
 ### Changed

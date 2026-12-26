@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, parsePreferences } from "@/lib/db";
-import { requireUser } from "@/lib/auth/session";
+import { invalidateSessionCache, requireUser } from "@/lib/auth/session";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/types";
 
 export async function GET(req: Request) {
@@ -25,6 +25,7 @@ export async function PUT(req: Request) {
 
   const db = await getDb();
   await db.run("UPDATE users SET preferences_json = ? WHERE id = ?", [JSON.stringify(merged), auth.user.id]);
+  invalidateSessionCache(auth.user.id);
 
   return NextResponse.json({ preferences: merged });
 }
