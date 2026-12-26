@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.1] — 2026-12-26
+
+### Added
+- **Organized Session Manager**: Grouped active sessions by user with avatars, `Creator`/`Admin` badges, parsed browser/OS/device icons, relative started/expiry timestamps, search, role/device filters, collapsible groups, a `by user` / `timeline` toggle, and safe one-click `revoke all` / `revoke other devices` per user.
+
+### Security
+- Revoking any session, user's sessions, or non-admin sessions in `/api/admin/sessions` now immediately invalidates the Worker isolate session cache.
+
 ## [v2.13.0] — 2026-12-26
 
 ### Added

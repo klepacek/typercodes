@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.1",
+    date: "Dec 26, 2026",
+    title: "grouped session manager with device parsing & per-user revoke",
+    changes: [
+      {
+        kind: "feat",
+        text: "Rebuilt the Admin Session Manager to group active sessions by user with avatars, role tags, parsed browser/OS/device labels, relative login/expiry times, search & role/device filters, collapsible user groups, a timeline toggle, and one-click per-user revoke (keeping your current device safe).",
+      },
+      {
+        kind: "security",
+        text: "Session revocations now immediately invalidate the edge isolate session cache so kicked devices lose access without delay.",
+      },
+    ],
+  },
+  {
     version: "v2.13.0",
     date: "Dec 26, 2026",
     title: "upgraded trolling toolkit & 100% custom UI controls",
