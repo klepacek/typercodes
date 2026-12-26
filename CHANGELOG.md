@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.7.0] — 2026-12-26
+
+### Added
+- Dynamic 1200×630 OpenGraph PNG card generator (`src/lib/ogPng.ts`, zero native/WASM dependencies using Web `CompressionStream("deflate")`) for profiles (`/api/og/profile/[username]`), shared results (`/r/[id]` + `/api/og/result/[id]`), and challenges (`/api/og/challenge/[slug]`).
+- Daily typing streak tracking (`users.streak_current`, `streak_longest`, `streak_last_day`, `streak_reminders`) shown in the header, leaderboards, and profile stats, plus optional Resend streak reminder emails (`POST /api/cron/streak-reminders` and Admin System button).
+- Interactive **Syntax DNA & progress** section on profiles with per-symbol filtering, dual-series SVG accuracy/latency trend chart, hover tooltips, and delta pills.
+- Head-to-head challenge links (`/challenge/[slug]`) generated from finished tests with deterministic snippet seeds, live ghost pace bar, comparison summary, and per-challenge leaderboard.
+- Custom snippet collections / playlists (`/collections`) with 3 curated starter packs (`ts-generics-drills`, `rust-borrow-checker`, `python-async-idioms`), inline pack builder, and sequential drill runner.
+
 ## [v2.6.1] — 2026-12-26
 
 ### Fixed

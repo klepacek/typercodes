@@ -133,7 +133,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 10;
+const SCHEMA_MIGRATION_VERSION = 11;
 
 const CACHE_TTL_MS = 60_000;
 const TROLL_CACHE_TTL_MS = 30_000;
@@ -206,6 +206,11 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN privacy_json TEXT NOT NULL DEFAULT '{}'",
     "ALTER TABLE users ADD COLUMN profile_style_json TEXT NOT NULL DEFAULT '{}'",
     "ALTER TABLE users ADD COLUMN troll_json TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE users ADD COLUMN streak_current INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN streak_longest INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN streak_last_day TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN streak_reminders INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN streak_reminded_day TEXT NOT NULL DEFAULT ''",
   ];
   for (const sql of statements) {
     try {
@@ -267,6 +272,64 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_email_verify_email ON email_verification_codes(email, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_results_created ON test_results(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)",
+    `CREATE TABLE IF NOT EXISTS challenges (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      creator_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      creator_name TEXT NOT NULL,
+      language TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      sub_mode TEXT NOT NULL DEFAULT '',
+      target_lines INTEGER NOT NULL DEFAULT 12,
+      seed INTEGER,
+      include_comments INTEGER NOT NULL DEFAULT 1,
+      include_types INTEGER NOT NULL DEFAULT 1,
+      symbol_boost INTEGER NOT NULL DEFAULT 0,
+      custom_code TEXT,
+      creator_wpm REAL NOT NULL,
+      creator_raw_wpm REAL NOT NULL,
+      creator_accuracy REAL NOT NULL,
+      creator_consistency REAL NOT NULL DEFAULT 0,
+      creator_duration_sec REAL NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS challenge_attempts (
+      id TEXT PRIMARY KEY,
+      challenge_id TEXT NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      player_name TEXT NOT NULL,
+      wpm REAL NOT NULL,
+      raw_wpm REAL NOT NULL,
+      accuracy REAL NOT NULL,
+      consistency REAL NOT NULL DEFAULT 0,
+      duration_sec REAL NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS snippet_collections (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL,
+      is_public INTEGER NOT NULL DEFAULT 1,
+      play_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS collection_items (
+      id TEXT PRIMARY KEY,
+      collection_id TEXT NOT NULL REFERENCES snippet_collections(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      code TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_challenges_created ON challenges(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_challenge_attempts_board ON challenge_attempts(challenge_id, wpm DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_collections_public ON snippet_collections(is_public, play_count DESC, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_collections_owner ON snippet_collections(owner_user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_collection_items_order ON collection_items(collection_id, position ASC)",
   ];
   for (const sql of securityTables) {
     try {
@@ -588,6 +651,10 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
       typeof row.profile_style_json === "string" ? row.profile_style_json : null
     ),
     troll: parseTroll(typeof row.troll_json === "string" ? row.troll_json : null),
+    streakCurrent: Math.max(0, Number(row.streak_current ?? 0)),
+    streakLongest: Math.max(0, Number(row.streak_longest ?? 0)),
+    streakLastDay: String(row.streak_last_day ?? ""),
+    streakReminders: Boolean(row.streak_reminders),
     createdAt: String(row.created_at),
   };
 }

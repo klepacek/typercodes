@@ -150,6 +150,10 @@ export interface PublicUser {
   privacy: ProfilePrivacy;
   profileStyle: ProfileCustomization;
   troll?: TrollConfig | null;
+  streakCurrent?: number;
+  streakLongest?: number;
+  streakLastDay?: string;
+  streakReminders?: boolean;
   createdAt: string;
 }
 

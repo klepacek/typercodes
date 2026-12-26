@@ -12,6 +12,7 @@ export interface D1DatabaseLike {
 export interface RuntimeEnv {
   DB?: D1DatabaseLike;
   SESSION_SECRET?: string;
+  CRON_SECRET?: string;
   ADMIN_USERNAME?: string;
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
@@ -45,6 +46,7 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
   return {
     DB: undefined,
     SESSION_SECRET: process.env.SESSION_SECRET,
+    CRON_SECRET: process.env.CRON_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,
     ADMIN_EMAIL: process.env.ADMIN_EMAIL,
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,

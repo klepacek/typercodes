@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Crown,
+  Flame,
   Globe,
   Layers,
   Sun,
@@ -33,6 +34,7 @@ interface LeaderboardEntry {
   avatarUrl?: string;
   customTag?: string;
   levelOverride?: string;
+  streakCurrent?: number;
   language: string;
   mode: string;
   subMode: string;
@@ -98,6 +100,15 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
           label={entry.customTag}
           size="sm"
         />
+      )}
+      {(entry.streakCurrent ?? 0) >= 2 && (
+        <span
+          className="inline-flex items-center gap-0.5 px-1.5 py-[3px] rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0"
+          title={`${entry.streakCurrent}-day streak`}
+        >
+          <Flame size={10} strokeWidth={2.2} />
+          <span>{entry.streakCurrent}d</span>
+        </span>
       )}
     </span>
   );

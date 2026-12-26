@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
+import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const PAGE_SIZE = 20;
 
@@ -51,6 +52,8 @@ export async function GET(req: Request) {
               u.avatar_url,
               u.custom_tag,
               u.level_override,
+              u.streak_current,
+              u.streak_last_day,
               SUM(r.chars_correct) AS xp,
               COUNT(*) AS tests,
               AVG(r.wpm) AS avg_wpm,
@@ -59,7 +62,7 @@ export async function GET(req: Request) {
        FROM test_results r
        JOIN users u ON u.id = r.user_id
        WHERE ${where.join(" AND ")}
-       GROUP BY u.id, u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override
+       GROUP BY u.id, u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override, u.streak_current, u.streak_last_day
        ORDER BY xp DESC, avg_wpm DESC
        LIMIT 500`,
       params
@@ -74,6 +77,11 @@ export async function GET(req: Request) {
       avatarUrl: String(r.avatar_url ?? ""),
       customTag: String(r.custom_tag ?? ""),
       levelOverride: String(r.level_override ?? ""),
+      streakCurrent: resolveEffectiveStreak(
+        Number(r.streak_current ?? 0),
+        Number(r.streak_current ?? 0),
+        String(r.streak_last_day ?? "")
+      ).current,
       xp: Math.round(Number(r.xp ?? 0)),
       tests: Number(r.tests ?? 0),
       wpm: Number(r.avg_wpm ?? 0),
@@ -143,7 +151,8 @@ export async function GET(req: Request) {
   const rows = await db.all<Record<string, unknown>>(
     `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
             r.accuracy, r.consistency, r.duration_sec, r.created_at,
-            u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override
+            u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override,
+            u.streak_current, u.streak_last_day
      FROM test_results r
      JOIN users u ON u.id = r.user_id
      WHERE ${where.join(" AND ")}
@@ -171,6 +180,11 @@ export async function GET(req: Request) {
     avatarUrl: String(r.avatar_url ?? ""),
     customTag: String(r.custom_tag ?? ""),
     levelOverride: String(r.level_override ?? ""),
+    streakCurrent: resolveEffectiveStreak(
+      Number(r.streak_current ?? 0),
+      Number(r.streak_current ?? 0),
+      String(r.streak_last_day ?? "")
+    ).current,
     language: String(r.language),
     mode: String(r.mode),
     subMode: String(r.sub_mode),

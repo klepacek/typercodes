@@ -44,6 +44,14 @@ import {
   type PublicUser,
 } from "@/lib/types";
 
+interface SyntaxDnaHistoryBucket {
+  label: string;
+  tests: number;
+  accuracy: number;
+  latencyMs: number;
+  symbols: Record<string, { accuracy: number; latencyMs: number; attempts: number }>;
+}
+
 interface ProfilePayload {
   privateProfile?: boolean;
   isLeaderboardChampion?: boolean;
@@ -55,6 +63,14 @@ interface ProfilePayload {
   };
   privacy?: ProfilePrivacy;
   customization?: ProfileCustomization;
+  streak?: {
+    current: number;
+    longest: number;
+    lastDay: string;
+    activeToday: boolean;
+    atRisk: boolean;
+    remindersEnabled?: boolean;
+  };
   profile: {
     username: string;
     role: string;
@@ -92,6 +108,10 @@ interface ProfilePayload {
     errors: number;
     avgLatencyMs: number;
   }>;
+  syntaxDnaHistory?: {
+    buckets: SyntaxDnaHistoryBucket[];
+    trackedSymbols: string[];
+  };
   recentTests: Array<{
     id: string;
     language: LanguageId;
@@ -233,6 +253,9 @@ export function ProfileView({ username }: { username: string }) {
   const [styleSaving, setStyleSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [shared, setShared] = useState(false);
+  const [dnaSymbol, setDnaSymbol] = useState<string>("all");
+  const [dnaHoverIdx, setDnaHoverIdx] = useState<number | null>(null);
+  const [reminderSaving, setReminderSaving] = useState(false);
 
   const handleShareProfile = async () => {
     if (!data) return;
@@ -243,6 +266,34 @@ export function ProfileView({ username }: { username: string }) {
       setTimeout(() => setShared(false), 1800);
     } catch {
       // ignore clipboard errors
+    }
+  };
+
+  const handleToggleStreakReminders = async () => {
+    if (!data?.streak) return;
+    const next = !data.streak.remindersEnabled;
+    setReminderSaving(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ streakReminders: next }),
+      });
+      const j = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
+      if (!res.ok || !j.user) {
+        setMsg({ kind: "err", text: j.error || "Could not update reminder setting" });
+        return;
+      }
+      setUser(j.user);
+      setData((prev) =>
+        prev && prev.streak
+          ? { ...prev, streak: { ...prev.streak, remindersEnabled: next } }
+          : prev
+      );
+      setMsg({ kind: "ok", text: next ? "Streak reminders enabled" : "Streak reminders disabled" });
+    } finally {
+      setReminderSaving(false);
     }
   };
 
@@ -725,6 +776,13 @@ export function ProfileView({ username }: { username: string }) {
                       Link copied
                     </span>
                   </button>
+                  <a
+                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}`}
+                    download={`typercodes-${data.profile.username}.png`}
+                    className="whitespace-nowrap hover:text-[var(--text)] transition-colors duration-150"
+                  >
+                    Card PNG
+                  </a>
                   {isOwner && (
                     <button
                       type="button"
@@ -755,7 +813,7 @@ export function ProfileView({ username }: { username: string }) {
             </div>
 
             {vis.showStats && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 shrink-0">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 shrink-0">
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-[var(--sub)]">Best wpm</span>
                   <span
@@ -775,6 +833,23 @@ export function ProfileView({ username }: { username: string }) {
                   <span className="text-xs text-[var(--sub)]">Avg acc</span>
                   <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
                     {data.stats.avgAcc.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-[var(--sub)]">Streak</span>
+                  <span
+                    className="inline-flex items-center gap-1 text-2xl font-medium tabular-nums leading-none"
+                    style={{ color: (data.streak?.current ?? 0) > 0 ? accent : "var(--text)" }}
+                    title={
+                      data.streak
+                        ? `Longest streak: ${data.streak.longest} day${data.streak.longest === 1 ? "" : "s"}${
+                            data.streak.atRisk ? " · play today to keep it alive" : ""
+                          }`
+                        : "Daily typing streak"
+                    }
+                  >
+                    <Flame size={18} strokeWidth={2} />
+                    <span>{data.streak?.current ?? 0}d</span>
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -1140,6 +1215,34 @@ export function ProfileView({ username }: { username: string }) {
                       );
                     })}
                   </div>
+                  <div className="pt-2 border-t border-[var(--bg)]">
+                    <button
+                      type="button"
+                      disabled={reminderSaving}
+                      onClick={() => void handleToggleStreakReminders()}
+                      className={`w-full sm:w-auto rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-4 border cursor-pointer transition-colors ${
+                        data.streak?.remindersEnabled
+                          ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
+                          : "bg-[var(--bg)] border-transparent text-[var(--sub)]"
+                      }`}
+                    >
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="text-xs font-medium">Daily streak reminder emails</span>
+                        <span className="text-[0.68rem] text-[var(--sub)]">
+                          Send an email if your active streak is at risk today
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
+                          data.streak?.remindersEnabled
+                            ? "bg-[var(--main)] text-[var(--bg)]"
+                            : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                        }`}
+                      >
+                        {data.streak?.remindersEnabled ? "on" : "off"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1301,29 +1404,205 @@ export function ProfileView({ username }: { username: string }) {
       </section>
       )}
 
-      {/* Signature detail: Weak code symbol keycaps */}
-      {vis.showStats && data.weakSymbols.length > 0 && (
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-sm font-medium text-[var(--text)]">Weak symbols</h2>
-            <span className="text-xs text-[var(--sub)]">Accuracy and mean latency</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {data.weakSymbols.map((s) => (
-              <div
-                key={s.symbol}
-                className="px-3 py-2 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs flex items-center gap-3 tabular-nums"
-              >
-                <span className="text-[var(--text)] font-medium">{s.symbol}</span>
-                <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                  {Math.round(s.accuracy)}%
-                </span>
-                <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
+      {/* Signature detail: Syntax DNA & progress over time */}
+      {vis.showStats && data.weakSymbols.length > 0 && (() => {
+        const history = data.syntaxDnaHistory;
+        const rawBuckets = history?.buckets ?? [];
+        const points = rawBuckets
+          .map((b) => {
+            if (dnaSymbol === "all") {
+              return { label: b.label, tests: b.tests, accuracy: b.accuracy, latencyMs: b.latencyMs };
+            }
+            const sym = b.symbols[dnaSymbol];
+            if (!sym) return null;
+            return { label: b.label, tests: b.tests, accuracy: sym.accuracy, latencyMs: sym.latencyMs };
+          })
+          .filter((p): p is { label: string; tests: number; accuracy: number; latencyMs: number } => Boolean(p));
+
+        const accDelta =
+          points.length >= 2 ? Number((points[points.length - 1]!.accuracy - points[0]!.accuracy).toFixed(1)) : 0;
+        const latDelta =
+          points.length >= 2 ? Math.round(points[points.length - 1]!.latencyMs - points[0]!.latencyMs) : 0;
+
+        const W = 680;
+        const H = 152;
+        const padL = 38;
+        const padR = 44;
+        const padT = 14;
+        const padB = 24;
+        const innerW = W - padL - padR;
+        const innerH = H - padT - padB;
+        const minAcc = points.length > 0 ? Math.max(0, Math.min(80, Math.floor(Math.min(...points.map((p) => p.accuracy)) / 10) * 10)) : 0;
+        const maxLat = points.length > 0 ? Math.max(180, Math.ceil(Math.max(...points.map((p) => p.latencyMs)) / 50) * 50) : 300;
+        const xAt = (i: number) => padL + (i / Math.max(1, points.length - 1)) * innerW;
+        const yAcc = (v: number) => padT + innerH - ((v - minAcc) / Math.max(1, 100 - minAcc)) * innerH;
+        const yLat = (v: number) => padT + innerH - (v / Math.max(1, maxLat)) * innerH;
+        const accPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAcc(p.accuracy).toFixed(1)}`).join(" ");
+        const latPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yLat(p.latencyMs).toFixed(1)}`).join(" ");
+        const hovered = dnaHoverIdx !== null && points[dnaHoverIdx] ? points[dnaHoverIdx]! : null;
+
+        return (
+          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-3">
+                <h2 className="text-sm font-medium text-[var(--text)]">Syntax DNA &amp; progress</h2>
+                <span className="text-xs text-[var(--sub)]">Accuracy and mean latency</span>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              {points.length >= 2 && (
+                <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <span
+                    className={`px-2 py-0.5 rounded bg-[var(--bg)] ${
+                      accDelta >= 0 ? "text-[var(--main)]" : "text-[var(--error)]"
+                    }`}
+                  >
+                    {accDelta >= 0 ? `+${accDelta}` : accDelta}% acc
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded bg-[var(--bg)] ${
+                      latDelta <= 0 ? "text-[var(--text)]" : "text-[var(--sub)]"
+                    }`}
+                  >
+                    {latDelta > 0 ? `+${latDelta}` : latDelta}ms
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {data.weakSymbols.map((s) => (
+                <button
+                  key={s.symbol}
+                  type="button"
+                  onClick={() => {
+                    setDnaSymbol((prev) => (prev === s.symbol ? "all" : s.symbol));
+                    setDnaHoverIdx(null);
+                  }}
+                  className={`px-3 py-2 rounded-[6px] bg-[var(--bg)] border text-xs flex items-center gap-3 tabular-nums cursor-pointer transition-colors ${
+                    dnaSymbol === s.symbol
+                      ? "border-[var(--main)]"
+                      : "border-[var(--sub-alt)]/60 hover:border-[var(--sub)]"
+                  }`}
+                >
+                  <span className="text-[var(--text)] font-medium">{s.symbol}</span>
+                  <span className={s.accuracy < 92 ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                    {Math.round(s.accuracy)}%
+                  </span>
+                  <span className="text-[var(--sub)]">{s.avgLatencyMs}ms</span>
+                </button>
+              ))}
+            </div>
+
+            {points.length >= 2 && (
+              <div className="flex flex-col gap-2 pt-3 border-t border-[var(--bg)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.7rem] text-[var(--sub)]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDnaSymbol("all");
+                        setDnaHoverIdx(null);
+                      }}
+                      className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                        dnaSymbol === "all"
+                          ? "bg-[var(--bg)] text-[var(--text)]"
+                          : "hover:text-[var(--text)]"
+                      }`}
+                    >
+                      all symbols
+                    </button>
+                    {(history?.trackedSymbols ?? []).map((sym) => (
+                      <button
+                        key={sym}
+                        type="button"
+                        onClick={() => {
+                          setDnaSymbol(sym);
+                          setDnaHoverIdx(null);
+                        }}
+                        className={`px-2 py-0.5 rounded font-mono-code cursor-pointer transition-colors ${
+                          dnaSymbol === sym
+                            ? "bg-[var(--bg)] text-[var(--main)]"
+                            : "hover:text-[var(--text)]"
+                        }`}
+                      >
+                        {sym}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-3 tabular-nums">
+                    {hovered ? (
+                      <span className="text-[var(--text)]">
+                        {hovered.label}: {hovered.accuracy.toFixed(1)}% · {hovered.latencyMs}ms
+                      </span>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-3 h-0.5 inline-block" style={{ backgroundColor: accent }} />
+                          acc %
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-3 h-0 inline-block border-t border-dashed border-[var(--sub)]" />
+                          latency ms
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <svg
+                  viewBox={`0 0 ${W} ${H}`}
+                  className="w-full h-36 overflow-visible"
+                  onMouseLeave={() => setDnaHoverIdx(null)}
+                >
+                  {[minAcc, Math.round((minAcc + 100) / 2), 100].map((tick) => (
+                    <g key={tick}>
+                      <line
+                        x1={padL}
+                        x2={W - padR}
+                        y1={yAcc(tick)}
+                        y2={yAcc(tick)}
+                        stroke="var(--bg)"
+                        strokeWidth={1}
+                      />
+                      <text x={padL - 6} y={yAcc(tick) + 3} textAnchor="end" fontSize={9} fill="var(--sub)">
+                        {tick}%
+                      </text>
+                    </g>
+                  ))}
+                  <text x={W - padR + 6} y={yLat(maxLat) + 3} fontSize={9} fill="var(--sub)">
+                    {maxLat}ms
+                  </text>
+                  <text x={W - padR + 6} y={yLat(0) + 3} fontSize={9} fill="var(--sub)">
+                    0ms
+                  </text>
+
+                  <path d={latPath} fill="none" stroke="var(--sub)" strokeWidth={1.5} strokeDasharray="4 3" />
+                  <path d={accPath} fill="none" stroke={accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+
+                  {points.map((p, i) => (
+                    <g
+                      key={`${p.label}-${i}`}
+                      onMouseEnter={() => setDnaHoverIdx(i)}
+                      className="cursor-pointer"
+                    >
+                      <circle cx={xAt(i)} cy={yAcc(p.accuracy)} r={dnaHoverIdx === i ? 4.5 : 2.8} fill={accent} />
+                      <circle cx={xAt(i)} cy={yLat(p.latencyMs)} r={dnaHoverIdx === i ? 3.5 : 2} fill="var(--sub)" />
+                      <text
+                        x={xAt(i)}
+                        y={H - 6}
+                        textAnchor="middle"
+                        fontSize={9}
+                        fill={dnaHoverIdx === i ? "var(--text)" : "var(--sub)"}
+                      >
+                        {p.label}
+                      </text>
+                    </g>
+                  ))}
+                </svg>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Achievements */}
       {vis.showAchievements && (

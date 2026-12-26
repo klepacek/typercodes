@@ -12,6 +12,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.7.0",
+    date: "Dec 26, 2026",
+    title: "og cards, streaks, syntax dna charts, challenges & collections",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added pure-TypeScript dynamic 1200x630 OpenGraph PNG cards for profiles (/api/og/profile/[username]), shared results (/r/[id] & /api/og/result/[id]), and challenges (/api/og/challenge/[slug]), plus a Card PNG download link on profiles.",
+      },
+      {
+        kind: "feat",
+        text: "Added daily typing streak tracking in the header, leaderboards, and profile stats, plus optional Resend streak reminder emails (profile toggle and POST /api/cron/streak-reminders).",
+      },
+      {
+        kind: "feat",
+        text: "Upgraded Syntax DNA into an interactive progress tracker with per-symbol accuracy/latency trend charts, hover tooltips, and improvement deltas.",
+      },
+      {
+        kind: "feat",
+        text: "Added head-to-head challenge links (/challenge/[slug]) from finished test results with deterministic snippet replay, ghost pace bar, side-by-side comparison, and challenge leaderboards.",
+      },
+      {
+        kind: "feat",
+        text: "Added custom snippet collections & playlists (/collections) with 3 featured starter packs (TypeScript generics, Rust borrow checker, Python async idioms), playlist builder, and sequential runner.",
+      },
+    ],
+  },
+  {
     version: "v2.6.1",
     date: "Dec 26, 2026",
     title: "smooth profile edit toggle",

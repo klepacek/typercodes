@@ -25,6 +25,7 @@ export async function PATCH(req: Request) {
     avatarUrl?: string;
     privacy?: Partial<ProfilePrivacy>;
     profileStyle?: Partial<ProfileCustomization>;
+    streakReminders?: boolean;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -129,15 +130,21 @@ export async function PATCH(req: Request) {
     nextStyle = parseProfileStyle(JSON.stringify({ ...auth.user.profileStyle, ...incoming }));
   }
 
+  const nextReminders =
+    typeof body.streakReminders === "boolean"
+      ? body.streakReminders
+      : Boolean(auth.user.streakReminders);
+
   const db = await getDb();
   await db.run(
-    "UPDATE users SET bio = ?, github_handle = ?, avatar_url = ?, privacy_json = ?, profile_style_json = ? WHERE id = ?",
+    "UPDATE users SET bio = ?, github_handle = ?, avatar_url = ?, privacy_json = ?, profile_style_json = ?, streak_reminders = ? WHERE id = ?",
     [
       bio,
       rawGh,
       nextAvatar,
       JSON.stringify(nextPrivacy),
       JSON.stringify(nextStyle),
+      nextReminders ? 1 : 0,
       auth.user.id,
     ]
   );

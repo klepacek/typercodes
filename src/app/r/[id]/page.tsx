@@ -1,0 +1,166 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getDb, parsePrivacy } from "@/lib/db";
+import { LANGUAGE_MAP } from "@/lib/languages";
+import type { LanguageId } from "@/lib/types";
+
+interface ResultRow {
+  id: string;
+  language: string;
+  mode: string;
+  sub_mode: string;
+  wpm: number;
+  raw_wpm: number;
+  cpm: number;
+  accuracy: number;
+  consistency: number;
+  duration_sec: number;
+  chars_correct: number;
+  chars_incorrect: number;
+  created_at: string;
+  username: string | null;
+  privacy_json: string | null;
+}
+
+async function fetchResult(id: string): Promise<ResultRow | null> {
+  const db = await getDb();
+  const row = await db.first<ResultRow>(
+    `SELECT r.id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.cpm,
+            r.accuracy, r.consistency, r.duration_sec, r.chars_correct, r.chars_incorrect,
+            r.created_at, u.username, u.privacy_json
+     FROM test_results r
+     LEFT JOIN users u ON u.id = r.user_id
+     WHERE r.id = ? AND r.is_flagged = 0
+     LIMIT 1`,
+    [id]
+  );
+  if (!row) return null;
+  if (row.username) {
+    const privacy = parsePrivacy(row.privacy_json);
+    if (privacy.isPrivate || !privacy.showStats) return null;
+  }
+  return row;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const row = await fetchResult(id);
+  if (!row) {
+    return { title: "Result not found" };
+  }
+  const langName = LANGUAGE_MAP[row.language as LanguageId]?.name || row.language;
+  const who = row.username || "guest";
+  const wpm = Math.round(Number(row.wpm));
+  const acc = Number(row.accuracy).toFixed(1);
+  const title = `${wpm} WPM in ${langName} · ${who}`;
+  const description = `${who} typed ${wpm} WPM at ${acc}% accuracy in ${langName} (${row.mode} ${row.sub_mode}) on typer.codes.`;
+  const ogImg = `/api/og/result/${encodeURIComponent(row.id)}`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} · typer.codes`,
+      description,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} · typer.codes`,
+      description,
+      images: [ogImg],
+    },
+  };
+}
+
+export default async function SharedResultPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const row = await fetchResult(id);
+  if (!row) notFound();
+
+  const langName = LANGUAGE_MAP[row.language as LanguageId]?.name || row.language;
+  const who = row.username || "guest";
+  const when = new Date(row.created_at).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  return (
+    <div className="w-full max-w-[760px] mx-auto py-12 flex flex-col gap-6">
+      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 sm:p-8 flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
+          <span>
+            {langName} · {row.mode} {row.sub_mode}
+          </span>
+          <span>
+            by{" "}
+            {row.username ? (
+              <Link
+                href={`/u/${encodeURIComponent(row.username)}`}
+                className="text-[var(--text)] hover:text-[var(--main)] transition-colors"
+              >
+                {who}
+              </Link>
+            ) : (
+              <span className="text-[var(--text)]">{who}</span>
+            )}{" "}
+            · {when}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-6">
+          <div>
+            <div className="text-xs text-[var(--sub)] mb-1">wpm</div>
+            <div className="text-5xl sm:text-6xl font-medium text-[var(--main)] tabular-nums leading-none">
+              {Math.round(Number(row.wpm))}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-[var(--sub)] mb-1">accuracy</div>
+            <div className="text-5xl sm:text-6xl font-medium text-[var(--text)] tabular-nums leading-none">
+              {Number(row.accuracy).toFixed(1)}%
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-[var(--bg)] text-xs">
+          <div>
+            <div className="text-[var(--sub)] mb-1">raw</div>
+            <div className="text-lg text-[var(--text)] tabular-nums">{Math.round(Number(row.raw_wpm))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--sub)] mb-1">cpm</div>
+            <div className="text-lg text-[var(--text)] tabular-nums">{Math.round(Number(row.cpm))}</div>
+          </div>
+          <div>
+            <div className="text-[var(--sub)] mb-1">consistency</div>
+            <div className="text-lg text-[var(--text)] tabular-nums">{Math.round(Number(row.consistency))}%</div>
+          </div>
+          <div>
+            <div className="text-[var(--sub)] mb-1">time</div>
+            <div className="text-lg text-[var(--text)] tabular-nums">{Number(row.duration_sec).toFixed(1)}s</div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <Link href="/" className="tc-btn-primary text-xs px-5 py-2.5">
+            try typer.codes
+          </Link>
+          <Link href="/leaderboard" className="tc-btn-subtle text-xs px-4 py-2.5">
+            leaderboard
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

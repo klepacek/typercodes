@@ -5,8 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   Crown,
+  Flame,
   Info,
   Keyboard,
+  Library,
   LogOut,
   Settings,
   Shield,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
+import { resolveEffectiveStreak } from "@/lib/streaks";
 
 export function Header() {
   const pathname = usePathname();
@@ -33,6 +36,14 @@ export function Header() {
   const unreadCount = announcements.filter(
     (a) => a.isActive && (a.placement === "inbox" || a.placement === "both") && !readIds.includes(a.id)
   ).length;
+
+  const userStreak = user
+    ? resolveEffectiveStreak(
+        user.streakCurrent ?? 0,
+        user.streakLongest ?? 0,
+        user.streakLastDay ?? ""
+      )
+    : null;
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -90,6 +101,14 @@ export function Header() {
           <Swords size={17} strokeWidth={2.1} />
         </Link>
         <Link
+          href="/collections"
+          className={navIconCls(pathname.startsWith("/collections"))}
+          title="collections"
+          aria-label="collections"
+        >
+          <Library size={17} strokeWidth={2.1} />
+        </Link>
+        <Link
           href="/about"
           className={navIconCls(pathname === "/about")}
           title="about"
@@ -138,6 +157,24 @@ export function Header() {
 
         {user ? (
           <div className="flex items-center gap-2 sm:gap-3">
+            {userStreak && userStreak.current >= 1 && (
+              <Link
+                href="/profile"
+                title={
+                  userStreak.atRisk
+                    ? `${userStreak.current}-day streak — complete a test today to keep it!`
+                    : `${userStreak.current}-day streak`
+                }
+                className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] tabular-nums transition-colors ${
+                  userStreak.atRisk
+                    ? "text-[var(--text)] ring-1 ring-[var(--main)]/40"
+                    : "text-[var(--main)]"
+                }`}
+              >
+                <Flame size={12} strokeWidth={2.2} />
+                <span>{userStreak.current}</span>
+              </Link>
+            )}
             <Link
               href="/profile"
               className={`flex items-center gap-1.5 text-xs p-1 sm:p-0 transition-colors duration-150 ${

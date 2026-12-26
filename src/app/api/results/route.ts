@@ -5,6 +5,7 @@ import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage } from "@/lib/languages";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
@@ -162,8 +163,43 @@ export async function POST(req: Request) {
     ]
   );
 
-  if (user && !check.isFlagged && isNewPb) {
-    invalidateChampionCache();
+  let streakInfo: { current: number; longest: number } | undefined;
+  if (user && !check.isFlagged) {
+    if (isNewPb) {
+      invalidateChampionCache();
+    }
+    const streakRow = await db.first<{
+      streak_current: number;
+      streak_longest: number;
+      streak_last_day: string;
+    }>(
+      "SELECT streak_current, streak_longest, streak_last_day FROM users WHERE id = ?",
+      [user.id]
+    );
+    let nextStreak: { current: number; longest: number; lastDay: string };
+    if (streakRow?.streak_last_day) {
+      nextStreak = nextStreakState(
+        Number(streakRow.streak_current ?? 0),
+        Number(streakRow.streak_longest ?? 0),
+        String(streakRow.streak_last_day ?? "")
+      );
+    } else {
+      const dateRows = await db.all<{ created_at: string }>(
+        "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 ORDER BY created_at DESC LIMIT 365",
+        [user.id]
+      );
+      const backfilled = computeStreaksFromDates(dateRows.map((r) => String(r.created_at)));
+      nextStreak = {
+        current: backfilled.current,
+        longest: backfilled.longest,
+        lastDay: backfilled.lastDay,
+      };
+    }
+    await db.run(
+      "UPDATE users SET streak_current = ?, streak_longest = ?, streak_last_day = ? WHERE id = ?",
+      [nextStreak.current, nextStreak.longest, nextStreak.lastDay, user.id]
+    );
+    streakInfo = { current: nextStreak.current, longest: nextStreak.longest };
   }
 
   return NextResponse.json(
@@ -174,6 +210,7 @@ export async function POST(req: Request) {
       isFlagged: check.isFlagged,
       flagReason: check.flagReason,
       isNewPb,
+      ...(streakInfo ? { streak: streakInfo } : {}),
     },
     { status: 201 }
   );

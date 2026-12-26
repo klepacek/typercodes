@@ -214,6 +214,7 @@ export function TypingTest() {
     prefs,
     updatePrefs,
     user,
+    refreshAuth,
     setTypingActive,
     openPalette,
     paletteOpen,
@@ -783,6 +784,11 @@ export function TypingTest() {
         targetCode: code,
         typedCode: finalTyped,
         isNewPb: !user ? localNewPb : false,
+        snippetSeed: meta.seed,
+        targetLines: targetLinesForMode,
+        includeComments: prefs.includeComments,
+        includeTypes: prefs.includeTypes,
+        symbolBoost: prefs.symbolBoost,
       };
 
       setCompletedStats(payload);
@@ -807,15 +813,18 @@ export function TypingTest() {
             const savedData = await safeJson<{
               saved?: boolean;
               guest?: boolean;
+              id?: string;
               isFlagged?: boolean;
               flagReason?: string | null;
               isNewPb?: boolean;
+              streak?: { current: number; longest: number };
             } | null>(res, null);
             if (savedData) {
               setCompletedStats((prev) =>
                 prev
                   ? {
                       ...prev,
+                      resultId: savedData.id,
                       saved: savedData.saved && !savedData.guest,
                       isFlagged: savedData.isFlagged,
                       flagReason: savedData.flagReason,
@@ -826,6 +835,9 @@ export function TypingTest() {
                     }
                   : prev
               );
+              if (savedData.streak && user) {
+                void refreshAuth();
+              }
             }
           }
         } catch {
@@ -833,7 +845,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.source, overrideLines, prefs, setTypingActive, startedAt, user]
+    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, overrideLines, prefs, refreshAuth, setTypingActive, startedAt, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)

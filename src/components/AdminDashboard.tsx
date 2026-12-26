@@ -579,6 +579,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     await Promise.all([loadSystemInfo(), loadOverview()]);
   };
 
+  const handleSendStreakReminders = async () => {
+    const res = await fetch("/api/cron/streak-reminders", { method: "POST" });
+    const data = await safeJson<{ ok?: boolean; checked?: number; sent?: number; error?: string }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Could not send streak reminders.");
+      return;
+    }
+    notify("ok", `Checked ${data.checked ?? 0} at-risk users · sent ${data.sent ?? 0} reminders.`);
+  };
+
   const loadSessions = useCallback(async () => {
     setSessionsLoading(true);
     try {
@@ -2230,6 +2240,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   >
                     <span>prune guest runs (&gt;{pruneDays}d)</span>
                     <span className="text-[var(--sub)]">run</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSendStreakReminders()}
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>send streak reminders</span>
+                    <span className="text-[var(--main)]">email</span>
                   </button>
                 </div>
               </div>

@@ -29,6 +29,12 @@ export interface CompletedTestStats {
   bigrams?: Array<{ bigram: string; attempts: number; errors: number; totalLatencyMs: number }>;
   targetCode?: string;
   typedCode?: string;
+  resultId?: string;
+  snippetSeed?: number;
+  targetLines?: number;
+  includeComments?: boolean;
+  includeTypes?: boolean;
+  symbolBoost?: boolean;
   saved?: boolean;
   isNewPb?: boolean;
   isFlagged?: boolean;
@@ -51,8 +57,70 @@ export function ResultsView({
   const { prefs } = useApp();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
   const [showReview, setShowReview] = useState(false);
   const mountedAtRef = useRef<number>(Date.now());
+
+  const canChallenge =
+    stats.mode !== "zen" &&
+    (typeof stats.snippetSeed === "number" || (stats.targetCode && stats.targetCode.length > 10));
+
+  const handleChallengeFriend = async () => {
+    if (!canChallenge || challengeState === "creating") return;
+    setChallengeState("creating");
+    try {
+      const res = await fetch("/api/challenges", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: stats.language,
+          mode: stats.mode,
+          subMode: stats.subMode,
+          targetLines: stats.targetLines ?? 12,
+          seed: typeof stats.snippetSeed === "number" ? stats.snippetSeed : null,
+          includeComments: stats.includeComments ?? true,
+          includeTypes: stats.includeTypes ?? true,
+          symbolBoost: stats.symbolBoost ?? false,
+          customCode: typeof stats.snippetSeed === "number" ? null : stats.targetCode,
+          wpm: stats.wpm,
+          rawWpm: stats.rawWpm,
+          accuracy: stats.accuracy,
+          consistency: stats.consistency,
+          durationSec: stats.durationSec,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string };
+      if (!res.ok || !data.url) {
+        setChallengeState("err");
+        setTimeout(() => setChallengeState("idle"), 2000);
+        return;
+      }
+      const fullUrl = `${window.location.origin}${data.url}`;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+      } catch {
+        // ignore clipboard denial
+      }
+      setChallengeState("copied");
+      setTimeout(() => setChallengeState("idle"), 2500);
+    } catch {
+      setChallengeState("err");
+      setTimeout(() => setChallengeState("idle"), 2000);
+    }
+  };
+
+  const handleShareResult = async () => {
+    if (!stats.resultId) return;
+    const url = `${window.location.origin}/r/${encodeURIComponent(stats.resultId)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
 
   const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 6), [stats.syntaxDna]);
   const weakKeysWithErrors = useMemo(
@@ -567,6 +635,31 @@ export function ResultsView({
         <button type="button" onClick={handleCopy} className="tc-btn-subtle text-xs px-3.5 py-2.5">
           {copied ? "copied" : "copy result"}
         </button>
+        {stats.resultId && !stats.isFlagged && (
+          <button
+            type="button"
+            onClick={() => void handleShareResult()}
+            className="tc-btn-subtle text-xs px-3.5 py-2.5"
+          >
+            {shareCopied ? "link copied" : "share link"}
+          </button>
+        )}
+        {canChallenge && (
+          <button
+            type="button"
+            disabled={challengeState === "creating"}
+            onClick={() => void handleChallengeFriend()}
+            className="tc-btn-subtle text-xs px-3.5 py-2.5"
+          >
+            {challengeState === "creating"
+              ? "creating..."
+              : challengeState === "copied"
+              ? "challenge link copied!"
+              : challengeState === "err"
+              ? "failed"
+              : "challenge a friend"}
+          </button>
+        )}
         <button
           type="button"
           onClick={handleDownloadPng}
