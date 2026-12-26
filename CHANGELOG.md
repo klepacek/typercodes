@@ -7,6 +7,18 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.0] — 2026-12-26
+
+### Added
+- **Upgraded Admin Trolling Toolkit**: Added searchable `PlayerPicker` (with avatars, role badges, and active troll indicators), instant session-cache invalidation when applying/clearing trolls, and 5 new high-impact pranks (`flashbang`, `dvdLogo`, `blurPulse`, `rainbowChaos`, `fakeLag`).
+- **Custom Theme-Native UI Primitives**: Built portal-rendered `CustomSelect` (with optional search and theme swatches), `CustomCheckbox`, and `PlayerPicker` under `src/components/ui/`.
+
+### Changed
+- Replaced **100%** of native `window.prompt`, `<select>`, and `<input type="checkbox">` controls across Settings (including JSON import modal), Leaderboard, Race, Profile, Login, and Admin with custom theme-native components.
+
+### Fixed
+- Fixed `all_caps` and `nospace` forced funbox trolls not applying in `TypingTest`, intensified `earthquake`, `nausea`, `tinyText` (`9px`), `giantText` (`64px`), and `runawayRestart`, and upgraded `swapKeys` to a 60% vowel scramble (`a↔e`, `i↔o`, `u↔y`).
+
 ## [v2.12.0] — 2026-12-26
 
 ### Changed

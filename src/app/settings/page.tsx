@@ -35,6 +35,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { LANGUAGES } from "@/lib/languages";
 import { previewKeySound } from "@/lib/sound";
@@ -257,6 +258,8 @@ function SettingsContent() {
   const { prefs, updatePrefs, resetPrefs, user, setUser } = useApp();
 
   const [search, setSearch] = useState("");
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importDraft, setImportDraft] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
     behavior: true,
     input: true,
@@ -416,13 +419,20 @@ function SettingsContent() {
   };
 
   const handleImportConfig = () => {
-    const raw = window.prompt("Paste exported typer.codes settings JSON:");
+    setImportDraft("");
+    setImportModalOpen(true);
+  };
+
+  const handleConfirmImport = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = importDraft.trim();
     if (!raw) return;
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       if (parsed && typeof parsed === "object") {
         updatePrefs(parsed as Partial<typeof prefs>);
         setConfigStatus("Imported settings successfully.");
+        setImportModalOpen(false);
         window.setTimeout(() => setConfigStatus(null), 2000);
       }
     } catch {
@@ -587,17 +597,19 @@ function SettingsContent() {
           description="Change which programming language you want to type."
           visible={match("language", "programming", "default", "behavior")}
         >
-          <select
+          <CustomSelect
+            ariaLabel="Default programming language"
             value={prefs.language}
-            onChange={(e) => updatePrefs({ language: e.target.value as typeof prefs.language })}
-            className="tc-input py-2 px-3 text-xs cursor-pointer"
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+            searchable
+            searchPlaceholder="search language..."
+            onChange={(val) => updatePrefs({ language: val as typeof prefs.language })}
+            options={LANGUAGES.map((l) => ({
+              value: l.id,
+              label: l.name,
+              hint: `.${l.short}`,
+            }))}
+            buttonClassName="bg-[var(--bg-alt)] py-2.5"
+          />
         </SettingRow>
 
         <SettingRow
@@ -1438,6 +1450,47 @@ function SettingsContent() {
       </AccordionGroup>
 
       <ScrollToTop />
+
+      {importModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 tc-modal-backdrop"
+          onMouseDown={() => setImportModalOpen(false)}
+        >
+          <form
+            onSubmit={handleConfirmImport}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Import settings JSON"
+            className="w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4 shadow-2xl tc-modal-panel"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-medium text-[var(--text)]">import settings</h3>
+            <p className="text-xs text-[var(--sub)]">
+              Paste your exported typer.codes settings JSON below.
+            </p>
+            <textarea
+              rows={6}
+              value={importDraft}
+              onChange={(e) => setImportDraft(e.target.value)}
+              placeholder='{"theme": "serika-dark", ...}'
+              className="tc-input bg-[var(--bg-alt)] text-xs font-mono-code resize-y"
+              autoFocus
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="tc-btn-subtle text-xs py-2 px-4"
+              >
+                cancel
+              </button>
+              <button type="submit" className="tc-btn-primary text-xs py-2 px-4">
+                import
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

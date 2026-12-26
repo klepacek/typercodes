@@ -637,6 +637,11 @@ export function parseTroll(raw: string | null | undefined): TrollConfig | null {
         t.giantText ||
         t.runawayRestart ||
         t.swapKeys ||
+        t.flashbang ||
+        t.dvdLogo ||
+        t.blurPulse ||
+        t.rainbowChaos ||
+        t.fakeLag ||
         t.bannerText ||
         t.popupMessage
     );

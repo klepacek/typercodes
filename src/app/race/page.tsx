@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Swords } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
 import { useApp } from "@/components/AppContext";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
 import type { LanguageId } from "@/lib/types";
 
@@ -85,29 +86,31 @@ export default function RaceLobbyPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">language</label>
-              <select
+              <CustomSelect
+                ariaLabel="Race language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as LanguageId)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                searchable
+                searchPlaceholder="search language..."
+                onChange={(val) => setLanguage(val as LanguageId)}
+                options={LANGUAGES.map((l) => ({
+                  value: l.id,
+                  label: l.name,
+                  hint: `.${l.short}`,
+                }))}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">length</label>
-              <select
-                value={lines}
-                onChange={(e) => setLines(Number(e.target.value))}
-                className="tc-input bg-[var(--bg)] text-xs"
-              >
-                <option value={6}>short (6)</option>
-                <option value={10}>medium (10)</option>
-                <option value={16}>long (16)</option>
-              </select>
+              <CustomSelect
+                ariaLabel="Race length"
+                value={String(lines)}
+                onChange={(val) => setLines(Number(val))}
+                options={[
+                  { value: "6", label: "short (6 lines)" },
+                  { value: "10", label: "medium (10 lines)" },
+                  { value: "16", label: "long (16 lines)" },
+                ]}
+              />
             </div>
           </div>
 

@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.0",
+    date: "Dec 26, 2026",
+    title: "upgraded trolling toolkit & 100% custom UI controls",
+    changes: [
+      {
+        kind: "feat",
+        text: "Rebuilt the Admin Trolling & Pranks panel with a searchable PlayerPicker (avatars, role tags, active troll dots), custom theme-swatched selectors, instant session-cache invalidation, and 5 new high-impact effects: flashbang, bouncing DVD logo, blur pulse, rainbow chaos, and fake lag (260ms).",
+      },
+      {
+        kind: "fix",
+        text: "Fixed forced all_caps/nospace funbox trolls in TypingTest, cranked earthquake/nausea/tiny (9px)/giant (64px)/runaway restart intensity, and upgraded key swap to a 60% vowel scramble.",
+      },
+      {
+        kind: "feat",
+        text: "Replaced every native browser prompt, <select> dropdown, and checkbox across the entire app (Settings, Leaderboard, Race, Profile, Login, and Admin) with custom theme-native CustomSelect, CustomCheckbox, PlayerPicker, and modal components.",
+      },
+    ],
+  },
+  {
     version: "v2.12.0",
     date: "Dec 26, 2026",
     title: "instant modals & drawer, prefetching & edge caching",

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, getGlobalTroll, invalidateGlobalTrollCache, parseTroll } from "@/lib/db";
-import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { invalidateSessionCache, logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { newId } from "@/lib/auth/crypto";
 import type { TrollConfig } from "@/lib/types";
 
@@ -19,6 +19,11 @@ function sanitizeTroll(raw: Partial<TrollConfig>, durationMinutes?: number | nul
   const giantText = !tinyText && Boolean(raw.giantText);
   const runawayRestart = Boolean(raw.runawayRestart);
   const swapKeys = Boolean(raw.swapKeys);
+  const flashbang = Boolean(raw.flashbang);
+  const dvdLogo = Boolean(raw.dvdLogo);
+  const blurPulse = Boolean(raw.blurPulse);
+  const rainbowChaos = Boolean(raw.rainbowChaos);
+  const fakeLag = Boolean(raw.fakeLag);
   const bannerText =
     typeof raw.bannerText === "string" ? raw.bannerText.trim().slice(0, 140) : "";
   const popupMessage =
@@ -33,6 +38,11 @@ function sanitizeTroll(raw: Partial<TrollConfig>, durationMinutes?: number | nul
       giantText ||
       runawayRestart ||
       swapKeys ||
+      flashbang ||
+      dvdLogo ||
+      blurPulse ||
+      rainbowChaos ||
+      fakeLag ||
       bannerText ||
       popupMessage
   );
@@ -52,6 +62,11 @@ function sanitizeTroll(raw: Partial<TrollConfig>, durationMinutes?: number | nul
     ...(giantText ? { giantText: true } : {}),
     ...(runawayRestart ? { runawayRestart: true } : {}),
     ...(swapKeys ? { swapKeys: true } : {}),
+    ...(flashbang ? { flashbang: true } : {}),
+    ...(dvdLogo ? { dvdLogo: true } : {}),
+    ...(blurPulse ? { blurPulse: true } : {}),
+    ...(rainbowChaos ? { rainbowChaos: true } : {}),
+    ...(fakeLag ? { fakeLag: true } : {}),
     ...(bannerText ? { bannerText } : {}),
     ...(popupMessage ? { popupMessage, popupNonce: newId().slice(0, 10) } : {}),
     expiresAt,
@@ -65,20 +80,28 @@ export async function GET(req: Request) {
   try {
     const [db, globalTroll] = await Promise.all([getDb(), getGlobalTroll()]);
     const userRows = await db.all<Record<string, unknown>>(
-      `SELECT id, username, role, troll_json
+      `SELECT id, username, role, avatar_url, github_handle, troll_json
        FROM users
        ORDER BY username ASC
        LIMIT 300`
     );
 
     const activeUserTrolls: Array<{ id: string; username: string; troll: TrollConfig }> = [];
-    const users: Array<{ id: string; username: string; role: string }> = [];
+    const users: Array<{
+      id: string;
+      username: string;
+      role: string;
+      avatarUrl: string;
+      githubHandle: string;
+    }> = [];
 
     for (const r of userRows) {
       const id = String(r.id);
       const username = String(r.username);
       const role = String(r.role);
-      users.push({ id, username, role });
+      const avatarUrl = String(r.avatar_url ?? "");
+      const githubHandle = String(r.github_handle ?? "");
+      users.push({ id, username, role, avatarUrl, githubHandle });
       const troll = parseTroll(typeof r.troll_json === "string" ? r.troll_json : null);
       if (troll) activeUserTrolls.push({ id, username, troll });
     }
@@ -136,6 +159,7 @@ export async function POST(req: Request) {
     }
 
     await db.run("UPDATE users SET troll_json = ? WHERE id = ?", [JSON.stringify(troll), target]);
+    invalidateSessionCache(target);
     await logAdminAction(auth.user.id, "troll.apply_user", "user", target, {
       username: userRow.username,
       ...troll,
@@ -162,6 +186,7 @@ export async function DELETE(req: Request) {
       await db.run("DELETE FROM site_settings WHERE key = 'global_troll'");
       const res = await db.run("UPDATE users SET troll_json = '{}' WHERE troll_json != '{}'");
       invalidateGlobalTrollCache();
+      invalidateSessionCache();
       await logAdminAction(auth.user.id, "troll.clear_all", "system", null, {
         clearedUsers: res.changes,
       });
@@ -177,6 +202,7 @@ export async function DELETE(req: Request) {
 
     if (userId) {
       await db.run("UPDATE users SET troll_json = '{}' WHERE id = ?", [userId]);
+      invalidateSessionCache(userId);
       await logAdminAction(auth.user.id, "troll.clear_user", "user", userId);
       return NextResponse.json({ ok: true });
     }

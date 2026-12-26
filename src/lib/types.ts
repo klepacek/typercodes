@@ -105,6 +105,11 @@ export interface TrollConfig {
   giantText?: boolean;
   runawayRestart?: boolean;
   swapKeys?: boolean;
+  flashbang?: boolean;
+  dvdLogo?: boolean;
+  blurPulse?: boolean;
+  rainbowChaos?: boolean;
+  fakeLag?: boolean;
   bannerText?: string;
   popupMessage?: string;
   popupNonce?: string;

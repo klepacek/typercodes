@@ -18,6 +18,7 @@ import {
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
@@ -508,22 +509,21 @@ export default function LeaderboardPage() {
 
         {/* Language selector card */}
         <div className="rounded-xl bg-[var(--bg-alt)] p-2.5">
-          <select
-            aria-label="Filter by language"
+          <CustomSelect
+            ariaLabel="Filter by language"
             value={lang}
-            onChange={(e) => {
-              setLang(e.target.value);
+            searchable
+            searchPlaceholder="search language..."
+            onChange={(nextLang) => {
+              setLang(nextLang);
               setPage(1);
             }}
-            className="w-full rounded-lg bg-[var(--bg)] text-[var(--text)] text-[0.8rem] px-3 py-2.5 cursor-pointer border border-transparent focus:border-[var(--main)] focus:outline-none"
-          >
-            <option value="all">all languages ({LANGUAGES.length})</option>
-            {LANGUAGES.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "all", label: `all languages (${LANGUAGES.length})` },
+              ...LANGUAGES.map((l) => ({ value: l.id, label: l.name, hint: `.${l.short}` })),
+            ]}
+            buttonClassName="py-2.5 text-[0.8rem]"
+          />
         </div>
 
         {/* Find player search */}

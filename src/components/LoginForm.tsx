@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, GitBranch, Loader2, LogIn, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
 
@@ -547,15 +548,11 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         </div>
 
         <div className="flex items-center justify-between gap-3 py-1 text-xs">
-          <label className="flex items-center gap-2 text-[var(--text)] cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="accent-[var(--main)] w-3.5 h-3.5 cursor-pointer"
-            />
-            <span>remember me</span>
-          </label>
+          <CustomCheckbox
+            checked={rememberMe}
+            onChange={setRememberMe}
+            label="remember me"
+          />
           <Link
             href="/forgot-password"
             className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"

@@ -36,6 +36,7 @@ import {
   type AchievementItem,
 } from "@/lib/gamification";
 import { UserTag } from "./UserTag";
+import { CustomSelect } from "./ui/CustomSelect";
 import { GithubIcon } from "./GithubIcon";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { BannerCropperModal } from "./BannerCropperModal";
@@ -1074,43 +1075,46 @@ export function ProfileView({ username }: { username: string }) {
                       />
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1">
                         <span className="text-[var(--sub)]">Favorite language</span>
-                        <select
+                        <CustomSelect
+                          ariaLabel="Favorite language"
                           value={styleDraft.favoriteLang}
-                          onChange={(e) =>
+                          searchable
+                          searchPlaceholder="search language..."
+                          onChange={(val) =>
                             setStyleDraft((s) => ({
                               ...s,
-                              favoriteLang: e.target.value as LanguageId | "",
+                              favoriteLang: val as LanguageId | "",
                             }))
                           }
-                          className="tc-input bg-[var(--bg)] text-xs py-2 cursor-pointer"
-                        >
-                          <option value="">None</option>
-                          {LANGUAGES.map((l) => (
-                            <option key={l.id} value={l.id}>
-                              {l.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="flex flex-col gap-1">
+                          options={[
+                            { value: "", label: "None" },
+                            ...LANGUAGES.map((l) => ({
+                              value: l.id,
+                              label: l.name,
+                              hint: `.${l.short}`,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
                         <span className="text-[var(--sub)]">Featured badge</span>
-                        <select
+                        <CustomSelect
+                          ariaLabel="Featured badge"
                           value={styleDraft.featuredBadgeId}
-                          onChange={(e) =>
-                            setStyleDraft((s) => ({ ...s, featuredBadgeId: e.target.value }))
+                          onChange={(val) =>
+                            setStyleDraft((s) => ({ ...s, featuredBadgeId: val }))
                           }
-                          className="tc-input bg-[var(--bg)] text-xs py-2 cursor-pointer"
-                        >
-                          <option value="">None</option>
-                          {unlockedAchievements.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.title}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                          options={[
+                            { value: "", label: "None" },
+                            ...unlockedAchievements.map((a) => ({
+                              value: a.id,
+                              label: a.title,
+                            })),
+                          ]}
+                        />
+                      </div>
                     </div>
                   </div>
 

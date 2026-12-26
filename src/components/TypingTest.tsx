@@ -382,9 +382,10 @@ export function TypingTest() {
         ].slice(-4);
       }
       let nextCode = data.code || "";
-      if (prefs.funbox === "all_caps") {
+      const activeFunbox = activeTroll?.forceFunbox || prefs.funbox;
+      if (activeFunbox === "all_caps") {
         nextCode = nextCode.toUpperCase();
-      } else if (prefs.funbox === "nospace") {
+      } else if (activeFunbox === "nospace") {
         nextCode = nextCode
           .replace(/ {2,}/g, " ")
           .replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "")
@@ -404,7 +405,7 @@ export function TypingTest() {
         inputRef.current?.focus();
       });
     },
-    [prefs.funbox, resetSessionState]
+    [activeTroll?.forceFunbox, prefs.funbox, resetSessionState]
   );
 
   const prefetchGithub = useCallback((ghKey: string, url: string) => {
@@ -1171,8 +1172,13 @@ export function TypingTest() {
     if (finished || loading) return;
     let ch = normalizeMobileChar(rawChar);
     if (!ch || ch.length !== 1) return;
-    if (activeTroll?.swapKeys && (ch === "a" || ch === "e") && Math.random() < 0.2) {
-      ch = ch === "a" ? "e" : "a";
+    if (activeTroll?.swapKeys && Math.random() < 0.6) {
+      const swapMap: Record<string, string> = {
+        a: "e", e: "a", A: "E", E: "A",
+        i: "o", o: "i", I: "O", O: "I",
+        u: "y", y: "u", U: "Y", Y: "U",
+      };
+      ch = swapMap[ch] ?? ch;
     }
     const currentTyped = typedRef.current;
 
@@ -1331,7 +1337,11 @@ export function TypingTest() {
 
     if (e.key === "Backspace") {
       e.preventDefault();
-      processBackspace();
+      if (activeTroll?.fakeLag) {
+        window.setTimeout(() => processBackspace(), 260);
+      } else {
+        processBackspace();
+      }
       return;
     }
 
@@ -1340,13 +1350,23 @@ export function TypingTest() {
       if (e.shiftKey && prefs.mode === "zen") {
         e.stopPropagation();
       }
-      processEnter(e.shiftKey);
+      const shift = e.shiftKey;
+      if (activeTroll?.fakeLag) {
+        window.setTimeout(() => processEnter(shift), 260);
+      } else {
+        processEnter(shift);
+      }
       return;
     }
 
     if (e.key.length === 1) {
       e.preventDefault();
-      processChar(e.key);
+      const key = e.key;
+      if (activeTroll?.fakeLag) {
+        window.setTimeout(() => processChar(key), 260);
+      } else {
+        processChar(key);
+      }
     }
   };
 
@@ -1356,7 +1376,11 @@ export function TypingTest() {
     if (finished || loading) return;
 
     if (val.length === 0) {
-      processBackspace();
+      if (activeTroll?.fakeLag) {
+        window.setTimeout(() => processBackspace(), 260);
+      } else {
+        processBackspace();
+      }
       return;
     }
 
@@ -1365,18 +1389,26 @@ export function TypingTest() {
       : val;
     for (const ch of inserted) {
       if (ch === "\n" || ch === "\r") {
-        processEnter(false);
+        if (activeTroll?.fakeLag) {
+          window.setTimeout(() => processEnter(false), 260);
+        } else {
+          processEnter(false);
+        }
       } else {
-        processChar(ch);
+        if (activeTroll?.fakeLag) {
+          window.setTimeout(() => processChar(ch), 260);
+        } else {
+          processChar(ch);
+        }
       }
     }
   };
 
   const baseFontSize = isCompactViewport ? Math.min(prefs.fontSize, 17) : prefs.fontSize;
   const effectiveFontSize = activeTroll?.tinyText
-    ? 12
+    ? 9
     : activeTroll?.giantText
-    ? 52
+    ? 64
     : baseFontSize;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
@@ -1507,16 +1539,25 @@ export function TypingTest() {
       : 95;
 
   const effectiveFunbox = activeTroll?.forceFunbox || prefs.funbox;
-  const funboxCanvasClass =
+  const isTrollFunbox = Boolean(activeTroll?.forceFunbox);
+  const funboxCanvasClass = [
     effectiveFunbox === "crt"
       ? "tc-funbox-crt"
       : effectiveFunbox === "earthquake"
-      ? "tc-funbox-earthquake"
+      ? isTrollFunbox
+        ? "tc-troll-earthquake"
+        : "tc-funbox-earthquake"
       : effectiveFunbox === "nausea"
-      ? "tc-funbox-nausea"
+      ? isTrollFunbox
+        ? "tc-troll-nausea"
+        : "tc-funbox-nausea"
       : effectiveFunbox === "mirror"
       ? "tc-funbox-mirror"
-      : "";
+      : "",
+    activeTroll?.blurPulse ? "tc-troll-blur-pulse" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
@@ -2022,8 +2063,8 @@ export function TypingTest() {
               type="button"
               onMouseEnter={() => {
                 if (!activeTroll?.runawayRestart) return;
-                const rx = (Math.random() > 0.5 ? 1 : -1) * (90 + Math.round(Math.random() * 110));
-                const ry = (Math.random() > 0.5 ? 1 : -1) * (25 + Math.round(Math.random() * 40));
+                const rx = (Math.random() > 0.5 ? 1 : -1) * (140 + Math.round(Math.random() * 110));
+                const ry = (Math.random() > 0.5 ? 1 : -1) * (45 + Math.round(Math.random() * 50));
                 setRunawayOffset({ x: rx, y: ry });
               }}
               onFocus={() => setRestartFocused(true)}

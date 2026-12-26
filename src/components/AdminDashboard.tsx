@@ -42,6 +42,9 @@ import {
   resolveTypingTier,
 } from "@/lib/gamification";
 import { UserTag } from "./UserTag";
+import { CustomSelect } from "./ui/CustomSelect";
+import { CustomCheckbox } from "./ui/CustomCheckbox";
+import { PlayerPicker } from "./ui/PlayerPicker";
 import type {
   AnnouncementCategory,
   AnnouncementDTO,
@@ -131,7 +134,13 @@ interface AdminResultRow {
 interface TrollOverviewData {
   globalTroll: TrollConfig | null;
   activeUserTrolls: Array<{ id: string; username: string; troll: TrollConfig }>;
-  users: Array<{ id: string; username: string; role: string }>;
+  users: Array<{
+    id: string;
+    username: string;
+    role: string;
+    avatarUrl?: string;
+    githubHandle?: string;
+  }>;
 }
 
 type AnalyticsRange = "24h" | "7d" | "14d" | "30d" | "all";
@@ -313,6 +322,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     giantText: false,
     runawayRestart: false,
     swapKeys: false,
+    flashbang: false,
+    dvdLogo: false,
+    blurPulse: false,
+    rainbowChaos: false,
+    fakeLag: false,
     bannerText: "",
     popupMessage: "",
   });
@@ -1268,56 +1282,66 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-[0.7rem]">
-                <select
-                  aria-label="Filter by device"
+                <CustomSelect
+                  ariaLabel="Filter by device"
                   value={deviceFilter}
-                  onChange={(e) => setDeviceFilter(e.target.value as DeviceFilter)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">device: all</option>
-                  <option value="desktop">desktop</option>
-                  <option value="mobile">mobile</option>
-                  <option value="tablet">tablet</option>
-                </select>
+                  onChange={(v) => setDeviceFilter(v as DeviceFilter)}
+                  className="min-w-[140px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "device: all" },
+                    { value: "desktop", label: "desktop" },
+                    { value: "mobile", label: "mobile" },
+                    { value: "tablet", label: "tablet" },
+                  ]}
+                />
 
-                <select
-                  aria-label="Filter by country"
+                <CustomSelect
+                  ariaLabel="Filter by country"
                   value={countryFilter}
-                  onChange={(e) => setCountryFilter(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">country: all</option>
-                  {(overview.filterOptions?.countries ?? []).map((c) => (
-                    <option key={c} value={c}>
-                      {formatCountryName(c)}
-                    </option>
-                  ))}
-                </select>
+                  searchable
+                  searchPlaceholder="country..."
+                  onChange={setCountryFilter}
+                  className="min-w-[155px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "country: all" },
+                    ...(overview.filterOptions?.countries ?? []).map((c) => ({
+                      value: c,
+                      label: formatCountryName(c),
+                    })),
+                  ]}
+                />
 
-                <select
-                  aria-label="Filter by language"
+                <CustomSelect
+                  ariaLabel="Filter by language"
                   value={langFilter}
-                  onChange={(e) => setLangFilter(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">language: all</option>
-                  {(overview.filterOptions?.languages ?? []).map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
+                  searchable
+                  searchPlaceholder="language..."
+                  onChange={setLangFilter}
+                  className="min-w-[150px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "language: all" },
+                    ...(overview.filterOptions?.languages ?? []).map((l) => ({
+                      value: l,
+                      label: l,
+                    })),
+                  ]}
+                />
 
-                <select
-                  aria-label="Filter by player type"
+                <CustomSelect
+                  ariaLabel="Filter by player type"
                   value={playerFilter}
-                  onChange={(e) => setPlayerFilter(e.target.value as PlayerFilter)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">players: all</option>
-                  <option value="users">signed-in users</option>
-                  <option value="guests">guests only</option>
-                </select>
+                  onChange={(v) => setPlayerFilter(v as PlayerFilter)}
+                  className="min-w-[145px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "players: all" },
+                    { value: "users", label: "signed-in users" },
+                    { value: "guests", label: "guests only" },
+                  ]}
+                />
 
                 {lastRefreshedAt && (
                   <span className="ml-auto text-[0.65rem] text-[var(--sub)] tabular-nums">
@@ -1881,34 +1905,30 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex flex-col gap-1.5">
                 <label className="text-[var(--sub)]">target</label>
-                <select
-                  aria-label="Troll target"
+                <PlayerPicker
                   value={trollTarget}
-                  onChange={(e) => setTrollTarget(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="global">everyone (non-admins)</option>
-                  {(trollData?.users ?? []).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.username} ({u.role})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTrollTarget}
+                  users={trollData?.users ?? []}
+                  hasGlobalTroll={Boolean(trollData?.globalTroll)}
+                  activeTrollUserIds={
+                    new Set((trollData?.activeUserTrolls ?? []).map((item) => item.id))
+                  }
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[var(--sub)]">duration</label>
-                <select
-                  aria-label="Troll duration"
+                <CustomSelect
+                  ariaLabel="Troll duration"
                   value={trollDuration}
-                  onChange={(e) => setTrollDuration(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="5">5 minutes</option>
-                  <option value="15">15 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="1440">24 hours</option>
-                  <option value="forever">until cleared</option>
-                </select>
+                  onChange={setTrollDuration}
+                  options={[
+                    { value: "5", label: "5 minutes" },
+                    { value: "15", label: "15 minutes" },
+                    { value: "60", label: "1 hour" },
+                    { value: "1440", label: "24 hours" },
+                    { value: "forever", label: "until cleared" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1918,12 +1938,40 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <div className="flex flex-wrap gap-2 text-xs">
                 {(
                   [
-                    { label: "flashbang", cfg: { forceTheme: "paper-light", giantText: true, popupMessage: "my eyes!!" } },
-                    { label: "australia (180°)", cfg: { upsideDown: true } },
-                    { label: "drunk coder", cfg: { forceFunbox: "nausea", comicFont: true } },
-                    { label: "earthquake + runaway", cfg: { forceFunbox: "earthquake", runawayRestart: true } },
-                    { label: "mirror + key swap", cfg: { forceFunbox: "mirror", swapKeys: true } },
-                    { label: "tiny text", cfg: { tinyText: true, comicFont: true } },
+                    {
+                      label: "flashbang",
+                      cfg: {
+                        flashbang: true,
+                        forceTheme: "paper-light",
+                        giantText: true,
+                        popupMessage: "my eyes!!",
+                      },
+                    },
+                    {
+                      label: "australia (180°)",
+                      cfg: { upsideDown: true, blurPulse: true },
+                    },
+                    {
+                      label: "drunk coder",
+                      cfg: { forceFunbox: "nausea", comicFont: true, blurPulse: true, swapKeys: true },
+                    },
+                    {
+                      label: "dial-up ssh",
+                      cfg: { fakeLag: true, forceFunbox: "crt", bannerText: "connection unstable (260ms ping)" },
+                    },
+                    {
+                      label: "sensory overload",
+                      cfg: {
+                        rainbowChaos: true,
+                        dvdLogo: true,
+                        forceFunbox: "earthquake",
+                        runawayRestart: true,
+                      },
+                    },
+                    {
+                      label: "ant mode",
+                      cfg: { tinyText: true, comicFont: true, runawayRestart: true },
+                    },
                   ] as Array<{ label: string; cfg: TrollConfig }>
                 ).map((preset) => (
                   <button
@@ -1942,52 +1990,60 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-[var(--bg)]">
               <div className="flex flex-col gap-1.5">
                 <label className="text-[var(--sub)]">force funbox</label>
-                <select
-                  aria-label="Force funbox"
+                <CustomSelect
+                  ariaLabel="Force funbox"
                   value={trollDraft.forceFunbox || ""}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setTrollDraft((prev) => ({
                       ...prev,
-                      forceFunbox: e.target.value as TrollConfig["forceFunbox"],
+                      forceFunbox: val as TrollConfig["forceFunbox"],
                     }))
                   }
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="">none</option>
-                  {["nausea", "earthquake", "mirror", "crt", "all_caps", "nospace"].map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "none" },
+                    { value: "nausea", label: "nausea", hint: "heavy sway" },
+                    { value: "earthquake", label: "earthquake", hint: "hard shake" },
+                    { value: "mirror", label: "mirror", hint: "flipped" },
+                    { value: "crt", label: "crt", hint: "scanlines" },
+                    { value: "all_caps", label: "all_caps", hint: "yelling" },
+                    { value: "nospace", label: "nospace", hint: "no spaces" },
+                  ]}
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[var(--sub)]">force theme</label>
-                <select
-                  aria-label="Force theme"
+                <CustomSelect
+                  ariaLabel="Force theme"
                   value={trollDraft.forceTheme || ""}
-                  onChange={(e) => setTrollDraft((prev) => ({ ...prev, forceTheme: e.target.value }))}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="">none</option>
-                  {THEMES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
+                  searchable
+                  searchPlaceholder="search theme..."
+                  onChange={(val) => setTrollDraft((prev) => ({ ...prev, forceTheme: val }))}
+                  options={[
+                    { value: "", label: "none" },
+                    ...THEMES.map((t) => ({
+                      value: t.id,
+                      label: t.name,
+                      swatch: [t.bg, t.main, t.text] as [string, string, string],
+                    })),
+                  ]}
+                />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
               {(
                 [
+                  { key: "flashbang", label: "flashbang" },
+                  { key: "dvdLogo", label: "bouncing dvd logo" },
+                  { key: "blurPulse", label: "blur pulse" },
+                  { key: "rainbowChaos", label: "rainbow chaos" },
+                  { key: "fakeLag", label: "fake lag (260ms)" },
                   { key: "upsideDown", label: "upside down (180°)" },
                   { key: "comicFont", label: "comic sans font" },
-                  { key: "tinyText", label: "tiny text (12px)" },
-                  { key: "giantText", label: "giant text (52px)" },
+                  { key: "tinyText", label: "tiny text (9px)" },
+                  { key: "giantText", label: "giant text (64px)" },
                   { key: "runawayRestart", label: "runaway restart btn" },
-                  { key: "swapKeys", label: "swap a/e keys (20%)" },
+                  { key: "swapKeys", label: "vowel scramble (60%)" },
                 ] as Array<{ key: keyof TrollConfig; label: string }>
               ).map((opt) => {
                 const active = Boolean(trollDraft[opt.key]);
@@ -2207,16 +2263,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-[var(--sub)]">prune window:</span>
-                    <select
-                      aria-label="Prune age in days"
-                      value={pruneDays}
-                      onChange={(e) => setPruneDays(Number(e.target.value))}
-                      className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                    >
-                      <option value={30}>30 days</option>
-                      <option value={60}>60 days</option>
-                      <option value={90}>90 days</option>
-                    </select>
+                    <CustomSelect
+                      ariaLabel="Prune age in days"
+                      value={String(pruneDays)}
+                      onChange={(v) => setPruneDays(Number(v))}
+                      className="min-w-[115px]"
+                      buttonClassName="py-1 text-[0.72rem]"
+                      options={[
+                        { value: "30", label: "30 days" },
+                        { value: "60", label: "60 days" },
+                        { value: "90", label: "90 days" },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -2309,52 +2367,57 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   placeholder="search player..."
                   className="tc-input text-xs py-1.5 px-3 w-40"
                 />
-                <select
-                  aria-label="Filter results by language"
+                <CustomSelect
+                  ariaLabel="Filter results by language"
                   value={expLang}
-                  onChange={(e) => setExpLang(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">lang: all</option>
-                  {LANGUAGES.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter results by mode"
+                  searchable
+                  searchPlaceholder="language..."
+                  onChange={setExpLang}
+                  className="min-w-[140px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "lang: all" },
+                    ...LANGUAGES.map((l) => ({ value: l.id, label: l.name })),
+                  ]}
+                />
+                <CustomSelect
+                  ariaLabel="Filter results by mode"
                   value={expMode}
-                  onChange={(e) => setExpMode(e.target.value)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">mode: all</option>
-                  {["time", "lines", "snippet", "github", "daily", "custom"].map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter results by player type"
+                  onChange={setExpMode}
+                  className="min-w-[125px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "mode: all" },
+                    ...["time", "lines", "snippet", "github", "daily", "custom"].map((m) => ({
+                      value: m,
+                      label: m,
+                    })),
+                  ]}
+                />
+                <CustomSelect
+                  ariaLabel="Filter results by player type"
                   value={expPlayer}
-                  onChange={(e) => setExpPlayer(e.target.value as PlayerFilter)}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">players: all</option>
-                  <option value="users">users</option>
-                  <option value="guests">guests</option>
-                </select>
-                <select
-                  aria-label="Filter results by status"
+                  onChange={(v) => setExpPlayer(v as PlayerFilter)}
+                  className="min-w-[130px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "players: all" },
+                    { value: "users", label: "users" },
+                    { value: "guests", label: "guests" },
+                  ]}
+                />
+                <CustomSelect
+                  ariaLabel="Filter results by status"
                   value={expFlagged}
-                  onChange={(e) => setExpFlagged(e.target.value as "all" | "flagged" | "clean")}
-                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 text-[0.72rem] border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">status: all</option>
-                  <option value="flagged">flagged</option>
-                  <option value="clean">clean</option>
-                </select>
+                  onChange={(v) => setExpFlagged(v as "all" | "flagged" | "clean")}
+                  className="min-w-[125px]"
+                  buttonClassName="py-1.5 text-[0.72rem]"
+                  options={[
+                    { value: "all", label: "status: all" },
+                    { value: "flagged", label: "flagged" },
+                    { value: "clean", label: "clean" },
+                  ]}
+                />
                 <input
                   type="number"
                   min={0}
@@ -2667,39 +2730,41 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 className="tc-input bg-[var(--bg)] text-xs"
               />
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <CustomSelect
+                  ariaLabel="Announcement placement"
                   value={annPlacement}
-                  onChange={(e) => setAnnPlacement(e.target.value as AnnouncementPlacement)}
-                  className="tc-input bg-[var(--bg)] text-xs"
-                >
-                  <option value="both">banner + drawer</option>
-                  <option value="banner">banner only</option>
-                  <option value="inbox">drawer only</option>
-                </select>
-                <select
+                  onChange={(v) => setAnnPlacement(v as AnnouncementPlacement)}
+                  options={[
+                    { value: "both", label: "banner + drawer" },
+                    { value: "banner", label: "banner only" },
+                    { value: "inbox", label: "drawer only" },
+                  ]}
+                />
+                <CustomSelect
+                  ariaLabel="Announcement variant"
                   value={annVariant}
-                  onChange={(e) => setAnnVariant(e.target.value as AnnouncementVariant)}
-                  className="tc-input bg-[var(--bg)] text-xs"
-                >
-                  <option value="accent">accent (main)</option>
-                  <option value="info">info (blue)</option>
-                  <option value="release">release (green)</option>
-                  <option value="warning">warning (red)</option>
-                </select>
+                  onChange={(v) => setAnnVariant(v as AnnouncementVariant)}
+                  options={[
+                    { value: "accent", label: "accent (main)" },
+                    { value: "info", label: "info (blue)" },
+                    { value: "release", label: "release (green)" },
+                    { value: "warning", label: "warning (red)" },
+                  ]}
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-start">
-              <select
+              <CustomSelect
+                ariaLabel="Drawer category"
                 value={annCategory}
-                onChange={(e) => setAnnCategory(e.target.value as AnnouncementCategory)}
-                className="tc-input bg-[var(--bg)] text-xs"
-                aria-label="Drawer category"
-              >
-                <option value="announcement">category: announcements</option>
-                <option value="inbox">category: inbox</option>
-                <option value="notification">category: notifications</option>
-              </select>
+                onChange={(v) => setAnnCategory(v as AnnouncementCategory)}
+                options={[
+                  { value: "announcement", label: "category: announcements" },
+                  { value: "inbox", label: "category: inbox" },
+                  { value: "notification", label: "category: notifications" },
+                ]}
+              />
               <div className="flex flex-col gap-2">
                 <input
                   type="text"
@@ -2784,24 +2849,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
               <div className="flex items-center gap-5 text-xs text-[var(--text)]">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={annActive}
-                    onChange={(e) => setAnnActive(e.target.checked)}
-                    className="accent-[var(--main)]"
-                  />
-                  active
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={annDismissible}
-                    onChange={(e) => setAnnDismissible(e.target.checked)}
-                    className="accent-[var(--main)]"
-                  />
-                  dismissible
-                </label>
+                <CustomCheckbox
+                  checked={annActive}
+                  onChange={setAnnActive}
+                  label="active"
+                />
+                <CustomCheckbox
+                  checked={annDismissible}
+                  onChange={setAnnDismissible}
+                  label="dismissible"
+                />
               </div>
 
               <button type="submit" className="tc-btn-primary text-xs py-2">
@@ -2902,17 +2959,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </button>
             </div>
             <form onSubmit={handleAddSource} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[140px_1fr_110px_1fr_auto] gap-2.5">
-              <select
+              <CustomSelect
+                ariaLabel="GitHub source language"
                 value={srcLang}
-                onChange={(e) => setSrcLang(e.target.value as LanguageId)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                searchable
+                searchPlaceholder="language..."
+                onChange={(v) => setSrcLang(v as LanguageId)}
+                options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
+              />
               <input
                 type="text"
                 placeholder="owner/repo (e.g. sindresorhus/ky)"
@@ -3068,31 +3122,29 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">default language</label>
-              <select
+              <CustomSelect
+                ariaLabel="Default site language"
                 value={settings.defaultLanguage}
-                onChange={(e) => handleSaveSettings({ defaultLanguage: e.target.value as LanguageId })}
-                className="tc-input bg-[var(--bg)] text-xs"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                searchable
+                searchPlaceholder="search language..."
+                onChange={(v) => handleSaveSettings({ defaultLanguage: v as LanguageId })}
+                options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs text-[var(--sub)]">default theme</label>
-              <select
+              <CustomSelect
+                ariaLabel="Default site theme"
                 value={settings.defaultTheme}
-                onChange={(e) => handleSaveSettings({ defaultTheme: e.target.value })}
-                className="tc-input bg-[var(--bg)] text-xs"
-              >
-                {THEMES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+                searchable
+                searchPlaceholder="search theme..."
+                onChange={(v) => handleSaveSettings({ defaultTheme: v })}
+                options={THEMES.map((t) => ({
+                  value: t.id,
+                  label: t.name,
+                  swatch: [t.bg, t.main, t.text] as [string, string, string],
+                }))}
+              />
             </div>
           </div>
 
@@ -3369,15 +3421,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 onChange={(e) => setNewUserPw(e.target.value)}
                 className="tc-input text-xs py-2"
               />
-              <select
-                aria-label="New user role"
+              <CustomSelect
+                ariaLabel="New user role"
                 value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value as "user" | "admin")}
-                className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 border border-transparent focus:border-[var(--main)] focus:outline-none"
-              >
-                <option value="user">user</option>
-                <option value="admin">admin</option>
-              </select>
+                onChange={(v) => setNewUserRole(v as "user" | "admin")}
+                options={[
+                  { value: "user", label: "user" },
+                  { value: "admin", label: "admin" },
+                ]}
+              />
               <input
                 type="text"
                 placeholder="custom tag (opt)"
@@ -3434,13 +3486,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
                   <th className="py-3 pl-4 pr-1 font-normal w-8">
-                    <input
-                      type="checkbox"
+                    <CustomCheckbox
+                      ariaLabel="Select all users"
                       checked={users.length > 0 && selectedUserIds.length === users.length}
-                      onChange={(e) =>
-                        setSelectedUserIds(e.target.checked ? users.map((u) => u.id) : [])
+                      onChange={(checked) =>
+                        setSelectedUserIds(checked ? users.map((u) => u.id) : [])
                       }
-                      className="accent-[var(--main)]"
                     />
                   </th>
                   <th className="py-3 px-3 font-normal">user</th>
@@ -3463,15 +3514,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   return (
                     <tr key={u.id} className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35">
                       <td className="py-2.5 pl-4 pr-1">
-                        <input
-                          type="checkbox"
+                        <CustomCheckbox
+                          ariaLabel={`Select ${u.username}`}
                           checked={selectedUserIds.includes(u.id)}
-                          onChange={(e) =>
+                          onChange={(checked) =>
                             setSelectedUserIds((prev) =>
-                              e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id)
+                              checked ? [...prev, u.id] : prev.filter((id) => id !== u.id)
                             )
                           }
-                          className="accent-[var(--main)]"
                         />
                       </td>
                       <td className="py-2.5 px-3">
@@ -3798,11 +3848,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            <select
-                              aria-label="Rank override"
+                            <CustomSelect
+                              ariaLabel="Rank override"
                               value={managedUser.levelOverride ?? ""}
-                              onChange={async (e) => {
-                                const next = e.target.value;
+                              className="flex-1"
+                              onChange={async (next) => {
                                 const r = await handleUpdateUser(managedUser.id, {
                                   levelOverride: next,
                                 });
@@ -3810,15 +3860,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                                   setManagedUser({ ...managedUser, levelOverride: next });
                                 }
                               }}
-                              className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 cursor-pointer"
-                            >
-                              <option value="">auto (from best wpm)</option>
-                              {TYPING_TIERS.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.label} ({t.minWpm}+ wpm)
-                                </option>
-                              ))}
-                            </select>
+                              options={[
+                                { value: "", label: "auto (from best wpm)" },
+                                ...TYPING_TIERS.map((t) => ({
+                                  value: t.id,
+                                  label: `${t.label} (${t.minWpm}+ wpm)`,
+                                })),
+                              ]}
+                            />
                           </div>
                         </div>
                       );
@@ -4075,15 +4124,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
                   <th className="py-2.5 px-4 font-normal w-8">
-                    <input
-                      type="checkbox"
+                    <CustomCheckbox
+                      ariaLabel="Select all flagged results"
                       checked={overview.flaggedResults.length > 0 && selectedFlagged.length === overview.flaggedResults.length}
-                      onChange={(e) =>
+                      onChange={(checked) =>
                         setSelectedFlagged(
-                          e.target.checked ? overview.flaggedResults.map((r) => r.id) : []
+                          checked ? overview.flaggedResults.map((r) => r.id) : []
                         )
                       }
-                      className="accent-[var(--main)]"
                     />
                   </th>
                   <th className="py-2.5 px-4 font-normal">user</th>
@@ -4104,15 +4152,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   overview.flaggedResults.map((r) => (
                     <tr key={r.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
                       <td className="py-2.5 px-4">
-                        <input
-                          type="checkbox"
+                        <CustomCheckbox
+                          ariaLabel={`Select flagged result by ${r.username}`}
                           checked={selectedFlagged.includes(r.id)}
-                          onChange={(e) =>
+                          onChange={(checked) =>
                             setSelectedFlagged((prev) =>
-                              e.target.checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                              checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
                             )
                           }
-                          className="accent-[var(--main)]"
                         />
                       </td>
                       <td className="py-2.5 px-4 text-[var(--text)]">{r.username}</td>
