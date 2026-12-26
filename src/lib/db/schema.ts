@@ -210,6 +210,33 @@ CREATE TABLE IF NOT EXISTS user_banners (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS race_rooms (
+  code TEXT PRIMARY KEY,
+  host_id TEXT NOT NULL,
+  language TEXT NOT NULL,
+  lines INTEGER NOT NULL DEFAULT 10,
+  seed INTEGER NOT NULL,
+  snippet TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'countdown', 'racing', 'finished')),
+  countdown_ends_at INTEGER,
+  started_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS race_participants (
+  room_code TEXT NOT NULL REFERENCES race_rooms(code) ON DELETE CASCADE,
+  player_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  progress_pct REAL NOT NULL DEFAULT 0,
+  wpm INTEGER NOT NULL DEFAULT 0,
+  accuracy INTEGER NOT NULL DEFAULT 100,
+  finished_at INTEGER,
+  place INTEGER,
+  last_seen_at INTEGER NOT NULL,
+  PRIMARY KEY (room_code, player_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -230,4 +257,5 @@ CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, cre
 CREATE INDEX IF NOT EXISTS idx_email_verify_email ON email_verification_codes(email, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_challenges_created ON challenges(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_challenge_attempts_board ON challenge_attempts(challenge_id, wpm DESC);
+CREATE INDEX IF NOT EXISTS idx_race_rooms_updated ON race_rooms(updated_at);
 `;

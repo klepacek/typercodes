@@ -18,16 +18,19 @@ export async function POST(req: Request) {
   const rawName = (body.username || user?.username || "host").trim().slice(0, 20);
   const hostUsername = rawName || "host";
 
-  const room = createRaceRoom({
+  const room = await createRaceRoom({
     hostId,
     hostUsername,
     language,
     lines: Number(body.lines || 10),
   });
 
-  return NextResponse.json({
-    room: serializeRoom(room),
-    playerId: hostId,
-    username: hostUsername,
-  }, { status: 201 });
+  return NextResponse.json(
+    {
+      room: serializeRoom(room),
+      playerId: hostId,
+      username: hostUsername,
+    },
+    { status: 201, headers: { "Cache-Control": "no-store" } }
+  );
 }

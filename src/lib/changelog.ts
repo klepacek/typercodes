@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.9.1",
+    date: "Dec 26, 2026",
+    title: "fix live race rooms across worker isolates",
+    changes: [
+      {
+        kind: "fix",
+        text: "Moved live race rooms and participants from per-isolate memory into Cloudflare D1 (race_rooms & race_participants) so newly created rooms are always found immediately when friends join, with adaptive polling and server-clock countdown sync.",
+      },
+    ],
+  },
+  {
     version: "v2.9.0",
     date: "Dec 26, 2026",
     title: "admin supporters editor, donation url & removed collections",

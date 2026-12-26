@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.9.1] — 2026-12-26
+
+### Fixed
+- Fixed live code race rooms returning `"Race room not found or expired."` right after creation on Cloudflare Workers by moving race rooms and participants from per-isolate memory into Cloudflare D1 (`race_rooms` and `race_participants` via `migrations/0014_race_rooms.sql`), replacing per-isolate SSE with adaptive polling (`550ms` during countdown/racing, `1400ms` otherwise), and syncing countdowns using the server clock offset.
+
 ## [v2.9.0] — 2026-12-26
 
 ### Added

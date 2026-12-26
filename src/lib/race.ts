@@ -1,3 +1,4 @@
+import { getDb } from "./db";
 import { generateProceduralSnippet } from "./generator";
 import type { LanguageId } from "./types";
 
@@ -26,76 +27,104 @@ export interface RaceRoom {
   participants: Record<string, RaceParticipant>;
 }
 
-const ROOM_TTL_MS = 1000 * 60 * 60; // 1 hour
+const ROOM_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
 
-type Listener = (room: RaceRoom) => void;
-
-const globalForRace = globalThis as typeof globalThis & {
-  __typercodesRaces?: Map<string, RaceRoom>;
-  __typercodesRaceListeners?: Map<string, Set<Listener>>;
-};
-
-const rooms = globalForRace.__typercodesRaces ?? new Map<string, RaceRoom>();
-const listeners = globalForRace.__typercodesRaceListeners ?? new Map<string, Set<Listener>>();
-globalForRace.__typercodesRaces = rooms;
-globalForRace.__typercodesRaceListeners = listeners;
-
-function pruneRooms(): void {
-  const cutoff = Date.now() - ROOM_TTL_MS;
-  for (const [code, room] of rooms.entries()) {
-    if (room.createdAt < cutoff) {
-      rooms.delete(code);
-      listeners.delete(code);
-    }
-  }
+function normalizeCode(code: string): string {
+  return (code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
 }
 
 export function generateRoomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
   let code = "";
   for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)]!;
+    code += chars[bytes[i]! % chars.length]!;
   }
   return code;
 }
 
-export function notifyRoom(code: string): void {
-  const room = rooms.get(code.toUpperCase());
-  if (!room) return;
-  const subs = listeners.get(code.toUpperCase());
-  if (!subs) return;
-  for (const fn of subs) {
-    try {
-      fn(room);
-    } catch {
-      // ignore disconnected listener
-    }
-  }
-}
+async function hydrateRoom(row: Record<string, unknown>): Promise<RaceRoom> {
+  const db = await getDb();
+  const code = String(row.code);
+  const now = Date.now();
 
-export function subscribeRoom(code: string, fn: Listener): () => void {
-  const key = code.toUpperCase();
-  const set = listeners.get(key) ?? new Set<Listener>();
-  set.add(fn);
-  listeners.set(key, set);
-  return () => {
-    const existing = listeners.get(key);
-    if (!existing) return;
-    existing.delete(fn);
-    if (existing.size === 0) listeners.delete(key);
+  let status = String(row.status) as RaceRoom["status"];
+  const countdownEndsAt =
+    row.countdown_ends_at !== null && row.countdown_ends_at !== undefined
+      ? Number(row.countdown_ends_at)
+      : null;
+  let startedAt =
+    row.started_at !== null && row.started_at !== undefined ? Number(row.started_at) : null;
+
+  if (status === "countdown" && countdownEndsAt && now >= countdownEndsAt) {
+    status = "racing";
+    startedAt = countdownEndsAt;
+    await db.run(
+      "UPDATE race_rooms SET status = 'racing', started_at = ?, updated_at = ? WHERE code = ? AND status = 'countdown'",
+      [startedAt, now, code]
+    );
+  }
+
+  const pRows = await db.all<Record<string, unknown>>(
+    "SELECT * FROM race_participants WHERE room_code = ?",
+    [code]
+  );
+
+  const participants: Record<string, RaceParticipant> = {};
+  for (const p of pRows) {
+    const pid = String(p.player_id);
+    participants[pid] = {
+      id: pid,
+      username: String(p.username),
+      progressPct: Number(p.progress_pct ?? 0),
+      wpm: Number(p.wpm ?? 0),
+      accuracy: Number(p.accuracy ?? 100),
+      finishedAt:
+        p.finished_at !== null && p.finished_at !== undefined ? Number(p.finished_at) : null,
+      place: p.place !== null && p.place !== undefined ? Number(p.place) : null,
+      lastSeenAt: Number(p.last_seen_at ?? now),
+    };
+  }
+
+  return {
+    code,
+    hostId: String(row.host_id),
+    language: String(row.language) as LanguageId,
+    lines: Number(row.lines ?? 10),
+    seed: Number(row.seed ?? 0),
+    snippet: String(row.snippet ?? ""),
+    status,
+    countdownEndsAt,
+    startedAt,
+    createdAt: Number(row.created_at ?? now),
+    participants,
   };
 }
 
-export function createRaceRoom(params: {
+export async function createRaceRoom(params: {
   hostId: string;
   hostUsername: string;
   language: LanguageId;
   lines?: number;
-}): RaceRoom {
-  pruneRooms();
+}): Promise<RaceRoom> {
+  const db = await getDb();
+  const now = Date.now();
+  const cutoff = now - ROOM_TTL_MS;
+
+  // Opportunistically prune expired rooms
+  await db.run("DELETE FROM race_rooms WHERE updated_at < ?", [cutoff]).catch(() => undefined);
+
   let code = generateRoomCode();
-  while (rooms.has(code)) code = generateRoomCode();
-  const lines = Math.max(6, Math.min(20, params.lines ?? 10));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const existing = await db.first<{ code: string }>("SELECT code FROM race_rooms WHERE code = ?", [
+      code,
+    ]);
+    if (!existing) break;
+    code = generateRoomCode();
+  }
+
+  const lines = Math.max(6, Math.min(20, Math.floor(params.lines ?? 10)));
   const seed = Math.floor(Math.random() * 0xffffffff);
   const generated = generateProceduralSnippet({
     language: params.language,
@@ -105,8 +134,21 @@ export function createRaceRoom(params: {
     seed,
   });
 
-  const now = Date.now();
-  const room: RaceRoom = {
+  await db.run(
+    `INSERT INTO race_rooms
+     (code, host_id, language, lines, seed, snippet, status, countdown_ends_at, started_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'waiting', NULL, NULL, ?, ?)`,
+    [code, params.hostId, params.language, lines, seed, generated.code, now, now]
+  );
+
+  await db.run(
+    `INSERT OR REPLACE INTO race_participants
+     (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
+     VALUES (?, ?, ?, 0, 0, 100, NULL, NULL, ?)`,
+    [code, params.hostId, params.hostUsername, now]
+  );
+
+  return {
     code,
     hostId: params.hostId,
     language: params.language,
@@ -130,19 +172,170 @@ export function createRaceRoom(params: {
       },
     },
   };
-  rooms.set(code, room);
-  return room;
 }
 
-export function getRaceRoom(code: string): RaceRoom | null {
-  pruneRooms();
-  const room = rooms.get(code.toUpperCase());
-  if (!room) return null;
-  if (room.status === "countdown" && room.countdownEndsAt && Date.now() >= room.countdownEndsAt) {
-    room.status = "racing";
-    room.startedAt = room.countdownEndsAt;
+export async function getRaceRoom(code: string): Promise<RaceRoom | null> {
+  const clean = normalizeCode(code);
+  if (!clean) return null;
+  const db = await getDb();
+  const cutoff = Date.now() - ROOM_TTL_MS;
+  const row = await db.first<Record<string, unknown>>(
+    "SELECT * FROM race_rooms WHERE code = ? AND updated_at >= ? LIMIT 1",
+    [clean, cutoff]
+  );
+  if (!row) return null;
+  return hydrateRoom(row);
+}
+
+export async function joinRaceRoom(
+  code: string,
+  playerId: string,
+  username: string
+): Promise<RaceRoom | null> {
+  const clean = normalizeCode(code);
+  if (!clean) return null;
+  const db = await getDb();
+  const now = Date.now();
+  const cutoff = now - ROOM_TTL_MS;
+
+  const row = await db.first<Record<string, unknown>>(
+    "SELECT * FROM race_rooms WHERE code = ? AND updated_at >= ? LIMIT 1",
+    [clean, cutoff]
+  );
+  if (!row) return null;
+
+  await db.run(
+    `INSERT INTO race_participants
+     (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
+     VALUES (?, ?, ?, 0, 0, 100, NULL, NULL, ?)
+     ON CONFLICT(room_code, player_id)
+     DO UPDATE SET username = excluded.username, last_seen_at = excluded.last_seen_at`,
+    [clean, playerId, username, now]
+  );
+  await db.run("UPDATE race_rooms SET updated_at = ? WHERE code = ?", [now, clean]);
+  return hydrateRoom(row);
+}
+
+export async function startRaceRoom(
+  code: string,
+  playerId: string
+): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const room = await getRaceRoom(code);
+  if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
+  if (playerId !== room.hostId) {
+    return { room: null, error: "Only the room host can start the race.", status: 403 };
   }
-  return room;
+
+  const db = await getDb();
+  const now = Date.now();
+  const countdownEndsAt = now + 3000;
+
+  await db.run(
+    "UPDATE race_rooms SET status = 'countdown', countdown_ends_at = ?, started_at = NULL, updated_at = ? WHERE code = ?",
+    [countdownEndsAt, now, room.code]
+  );
+  await db.run(
+    "UPDATE race_participants SET progress_pct = 0, wpm = 0, accuracy = 100, finished_at = NULL, place = NULL, last_seen_at = ? WHERE room_code = ?",
+    [now, room.code]
+  );
+
+  return { room: await getRaceRoom(room.code) };
+}
+
+export async function updateRaceProgress(params: {
+  code: string;
+  playerId: string;
+  progressPct: number;
+  wpm: number;
+  accuracy: number;
+  finished: boolean;
+}): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const room = await getRaceRoom(params.code);
+  if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const participant = room.participants[params.playerId];
+  if (!participant) {
+    return { room: null, error: "Player is not in this room.", status: 404 };
+  }
+
+  const db = await getDb();
+  const now = Date.now();
+  const progressPct = params.finished
+    ? 100
+    : Math.max(0, Math.min(100, Number(params.progressPct || 0)));
+  const wpm = Math.max(0, Math.min(300, Math.round(Number(params.wpm || 0))));
+  const accuracy = Math.max(0, Math.min(100, Math.round(Number(params.accuracy || 100))));
+
+  if (params.finished && participant.finishedAt === null) {
+    const doneRow = await db.first<{ c: number }>(
+      "SELECT COUNT(*) AS c FROM race_participants WHERE room_code = ? AND finished_at IS NOT NULL",
+      [room.code]
+    );
+    const place = Number(doneRow?.c ?? 0) + 1;
+    await db.run(
+      `UPDATE race_participants
+       SET progress_pct = 100, wpm = ?, accuracy = ?, finished_at = ?, place = ?, last_seen_at = ?
+       WHERE room_code = ? AND player_id = ? AND finished_at IS NULL`,
+      [wpm, accuracy, now, place, now, room.code, params.playerId]
+    );
+
+    const remainingRow = await db.first<{ c: number }>(
+      "SELECT COUNT(*) AS c FROM race_participants WHERE room_code = ? AND finished_at IS NULL",
+      [room.code]
+    );
+    if (Number(remainingRow?.c ?? 0) === 0) {
+      await db.run("UPDATE race_rooms SET status = 'finished', updated_at = ? WHERE code = ?", [
+        now,
+        room.code,
+      ]);
+    } else {
+      await db.run("UPDATE race_rooms SET updated_at = ? WHERE code = ?", [now, room.code]);
+    }
+  } else {
+    await db.run(
+      `UPDATE race_participants
+       SET progress_pct = ?, wpm = ?, accuracy = ?, last_seen_at = ?
+       WHERE room_code = ? AND player_id = ?`,
+      [progressPct, wpm, accuracy, now, room.code, params.playerId]
+    );
+    await db.run("UPDATE race_rooms SET updated_at = ? WHERE code = ?", [now, room.code]);
+  }
+
+  return { room: await getRaceRoom(room.code) };
+}
+
+export async function rematchRaceRoom(
+  code: string,
+  playerId: string
+): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const room = await getRaceRoom(code);
+  if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
+  if (playerId !== room.hostId) {
+    return { room: null, error: "Only the room host can start a rematch.", status: 403 };
+  }
+
+  const db = await getDb();
+  const now = Date.now();
+  const seed = Math.floor(Math.random() * 0xffffffff);
+  const next = generateProceduralSnippet({
+    language: room.language,
+    targetLines: room.lines,
+    includeComments: false,
+    includeTypes: true,
+    seed,
+  });
+
+  await db.run(
+    `UPDATE race_rooms
+     SET seed = ?, snippet = ?, status = 'waiting', countdown_ends_at = NULL, started_at = NULL, updated_at = ?
+     WHERE code = ?`,
+    [seed, next.code, now, room.code]
+  );
+  await db.run(
+    "UPDATE race_participants SET progress_pct = 0, wpm = 0, accuracy = 100, finished_at = NULL, place = NULL, last_seen_at = ? WHERE room_code = ?",
+    [now, room.code]
+  );
+
+  return { room: await getRaceRoom(room.code) };
 }
 
 export function serializeRoom(room: RaceRoom) {

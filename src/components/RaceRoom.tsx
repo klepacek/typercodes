@@ -56,8 +56,25 @@ export function RaceRoom({ code }: { code: string }) {
   const keystrokesRef = useRef(0);
   const errorsRef = useRef(0);
   const lastReportRef = useRef(0);
+  const serverOffsetRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   typedRef.current = typed;
+
+  const applyServerRoom = useCallback((updated: RaceRoomDTO) => {
+    if (typeof updated.serverNow === "number" && Number.isFinite(updated.serverNow)) {
+      serverOffsetRef.current = updated.serverNow - Date.now();
+    }
+    setRoom((prev) => {
+      if (prev && prev.seed !== updated.seed) {
+        setTyped("");
+        typedRef.current = "";
+        keystrokesRef.current = 0;
+        errorsRef.current = 0;
+        if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
+      }
+      return updated;
+    });
+  }, []);
 
   // Initialize stable player identity (logged-in user or session guest)
   useEffect(() => {
@@ -96,65 +113,57 @@ export function RaceRoom({ code }: { code: string }) {
       setError("Could not load race room.");
       return;
     }
-    setRoom(data.room);
-  }, [code]);
+    setError(null);
+    applyServerRoom(data.room);
+  }, [applyServerRoom, code]);
 
   useEffect(() => {
     if (!playerId) return;
     void joinRoom(playerId, playerName);
   }, [joinRoom, playerId, playerName]);
 
-  // Real-time SSE updates with lightweight polling fallback
+  // Adaptive D1-backed polling (works reliably across all Cloudflare Worker isolates)
+  const roomStatus = room?.status ?? "waiting";
   useEffect(() => {
+    if (error) return;
     let closed = false;
-    const es = new EventSource(`/api/race/${encodeURIComponent(code)}/stream`);
-    es.onmessage = (ev) => {
-      if (closed) return;
-      try {
-        const updated = JSON.parse(ev.data) as RaceRoomDTO;
-        setRoom((prev) => {
-          if (prev && prev.seed !== updated.seed) {
-            setTyped("");
-            keystrokesRef.current = 0;
-            errorsRef.current = 0;
-          }
-          return updated;
-        });
-      } catch {
-        // ignore bad chunk
-      }
-    };
+    const intervalMs = roomStatus === "countdown" || roomStatus === "racing" ? 550 : 1400;
     const poll = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       fetch(`/api/race/${encodeURIComponent(code)}`, { cache: "no-store" })
         .then((r) => (r.ok ? safeJson<{ room?: RaceRoomDTO } | null>(r, null) : null))
         .then((d) => {
-          if (d?.room && !closed) setRoom(d.room);
+          if (d?.room && !closed) applyServerRoom(d.room);
         })
         .catch(() => undefined);
-    }, 1500);
+    }, intervalMs);
     return () => {
       closed = true;
-      es.close();
       window.clearInterval(poll);
     };
-  }, [code]);
+  }, [applyServerRoom, code, error, roomStatus]);
 
-  // Countdown tick
+  // Synchronized countdown tick using server clock offset
   useEffect(() => {
     if (!room || room.status !== "countdown" || !room.countdownEndsAt) {
       setCountdownLeft(0);
       return;
     }
     const update = () => {
-      const leftMs = (room.countdownEndsAt ?? 0) - Date.now();
+      const syncedNow = Date.now() + serverOffsetRef.current;
+      const leftMs = (room.countdownEndsAt ?? 0) - syncedNow;
       setCountdownLeft(Math.max(0, Math.ceil(leftMs / 1000)));
       if (leftMs <= 0) {
-        setRoom((prev) => (prev ? { ...prev, status: "racing", startedAt: prev.countdownEndsAt } : prev));
-        inputRef.current?.focus();
+        setRoom((prev) =>
+          prev && prev.status === "countdown"
+            ? { ...prev, status: "racing", startedAt: prev.countdownEndsAt }
+            : prev
+        );
+        requestAnimationFrame(() => inputRef.current?.focus());
       }
     };
     update();
-    const id = window.setInterval(update, 120);
+    const id = window.setInterval(update, 100);
     return () => window.clearInterval(id);
   }, [room?.countdownEndsAt, room?.status]);
 
@@ -190,9 +199,14 @@ export function RaceRoom({ code }: { code: string }) {
           accuracy,
           finished,
         }),
-      }).catch(() => undefined);
+      })
+        .then((r) => (r.ok ? safeJson<{ room?: RaceRoomDTO } | null>(r, null) : null))
+        .then((d) => {
+          if (d?.room) applyServerRoom(d.room);
+        })
+        .catch(() => undefined);
     },
-    [code, playerId, room]
+    [applyServerRoom, code, playerId, room]
   );
 
   const processRaceBackspace = () => {
@@ -325,11 +339,15 @@ export function RaceRoom({ code }: { code: string }) {
             <button
               type="button"
               onClick={async () => {
-                await fetch(`/api/race/${encodeURIComponent(code)}`, {
+                const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "start", playerId }),
                 });
+                if (res.ok) {
+                  const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+                  if (d?.room) applyServerRoom(d.room);
+                }
               }}
               className="tc-btn-primary text-xs py-2"
             >
@@ -343,13 +361,19 @@ export function RaceRoom({ code }: { code: string }) {
               type="button"
               onClick={async () => {
                 setTyped("");
+                typedRef.current = "";
                 keystrokesRef.current = 0;
                 errorsRef.current = 0;
-                await fetch(`/api/race/${encodeURIComponent(code)}`, {
+                if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
+                const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "rematch", playerId }),
                 });
+                if (res.ok) {
+                  const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+                  if (d?.room) applyServerRoom(d.room);
+                }
               }}
               className="tc-btn-subtle text-xs py-2"
             >
