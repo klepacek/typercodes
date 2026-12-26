@@ -163,19 +163,21 @@ function SegmentedButtons<T extends string | number>({
   onChange: (next: T) => void;
   columns?: number;
 }) {
-  const gridClass = columns
-    ? "grid gap-2"
-    : "flex flex-wrap sm:flex-nowrap gap-2";
+  const responsiveColClass =
+    columns === 2
+      ? "grid grid-cols-2 gap-2"
+      : columns === 3
+      ? "grid grid-cols-2 sm:grid-cols-3 gap-2"
+      : columns === 4
+      ? "grid grid-cols-2 sm:grid-cols-4 gap-2"
+      : columns === 5
+      ? "grid grid-cols-2 sm:grid-cols-5 gap-2"
+      : columns && columns >= 6
+      ? "grid grid-cols-2 sm:grid-cols-6 gap-2"
+      : "flex flex-wrap sm:flex-nowrap gap-2";
 
   return (
-    <div
-      className={gridClass}
-      style={
-        columns
-          ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
-          : undefined
-      }
-    >
+    <div className={responsiveColClass}>
       {options.map((opt) => {
         const active = opt.id === value;
         return (

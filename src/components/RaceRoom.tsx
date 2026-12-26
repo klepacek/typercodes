@@ -32,6 +32,16 @@ interface RaceRoomDTO {
   participants: RaceParticipantDTO[];
 }
 
+const INPUT_SENTINEL = " ";
+
+function normalizeMobileChar(ch: string): string {
+  if (ch === "\u201C" || ch === "\u201D") return '"';
+  if (ch === "\u2018" || ch === "\u2019") return "'";
+  if (ch === "\u2014" || ch === "\u2013") return "-";
+  if (ch === "\u00A0") return " ";
+  return ch;
+}
+
 export function RaceRoom({ code }: { code: string }) {
   const { user } = useApp();
   const [room, setRoom] = useState<RaceRoomDTO | null>(null);
@@ -41,11 +51,13 @@ export function RaceRoom({ code }: { code: string }) {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [typed, setTyped] = useState("");
+  const typedRef = useRef("");
   const [countdownLeft, setCountdownLeft] = useState<number>(0);
   const keystrokesRef = useRef(0);
   const errorsRef = useRef(0);
   const lastReportRef = useRef(0);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  typedRef.current = typed;
 
   // Initialize stable player identity (logged-in user or session guest)
   useEffect(() => {
@@ -183,42 +195,92 @@ export function RaceRoom({ code }: { code: string }) {
     [code, playerId, room]
   );
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const processRaceBackspace = () => {
+    const next = typedRef.current.slice(0, -1);
+    typedRef.current = next;
+    setTyped(next);
+  };
+
+  const processRaceEnter = () => {
+    if (!room || room.status !== "racing") return;
+    const target = room.snippet;
+    const cur = typedRef.current;
+    if (cur.length >= target.length) return;
+    const isOk = target[cur.length] === "\n";
+    keystrokesRef.current += 1;
+    if (!isOk) errorsRef.current += 1;
+    let next = cur + "\n";
+    if (isOk) {
+      let i = next.length;
+      while (i < target.length && target[i] === " ") {
+        next += " ";
+        i++;
+      }
+    }
+    typedRef.current = next;
+    setTyped(next);
+    sendProgress(next, next.length >= target.length);
+  };
+
+  const processRaceChar = (rawChar: string) => {
+    if (!room || room.status !== "racing") return;
+    const ch = normalizeMobileChar(rawChar);
+    if (!ch || ch.length !== 1) return;
+    const target = room.snippet;
+    const cur = typedRef.current;
+    if (cur.length >= target.length) return;
+    const isOk = ch === target[cur.length];
+    keystrokesRef.current += 1;
+    if (!isOk) errorsRef.current += 1;
+    const next = cur + ch;
+    typedRef.current = next;
+    setTyped(next);
+    sendProgress(next, next.length >= target.length);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!room || room.status !== "racing") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const target = room.snippet;
-    if (typed.length >= target.length) return;
+    if (
+      e.key === "Unidentified" ||
+      e.key === "Process" ||
+      e.nativeEvent.isComposing ||
+      e.keyCode === 229
+    ) {
+      return;
+    }
 
     if (e.key === "Backspace") {
       e.preventDefault();
-      setTyped((prev) => prev.slice(0, -1));
+      processRaceBackspace();
       return;
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      const isOk = target[typed.length] === "\n";
-      keystrokesRef.current += 1;
-      if (!isOk) errorsRef.current += 1;
-      let next = typed + "\n";
-      if (isOk) {
-        let i = next.length;
-        while (i < target.length && target[i] === " ") {
-          next += " ";
-          i++;
-        }
-      }
-      setTyped(next);
-      sendProgress(next, next.length >= target.length);
+      processRaceEnter();
       return;
     }
     if (e.key.length === 1) {
       e.preventDefault();
-      const isOk = e.key === target[typed.length];
-      keystrokesRef.current += 1;
-      if (!isOk) errorsRef.current += 1;
-      const next = typed + e.key;
-      setTyped(next);
-      sendProgress(next, next.length >= target.length);
+      processRaceChar(e.key);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.currentTarget.value;
+    e.currentTarget.value = INPUT_SENTINEL;
+    if (!room || room.status !== "racing") return;
+    if (val.length === 0) {
+      processRaceBackspace();
+      return;
+    }
+    const inserted = val.startsWith(INPUT_SENTINEL) ? val.slice(INPUT_SENTINEL.length) : val;
+    for (const ch of inserted) {
+      if (ch === "\n" || ch === "\r") {
+        processRaceEnter();
+      } else {
+        processRaceChar(ch);
+      }
     }
   };
 
@@ -341,23 +403,31 @@ export function RaceRoom({ code }: { code: string }) {
       {/* Shared typing snippet */}
       <div
         onClick={() => inputRef.current?.focus()}
-        className={`relative rounded-xl bg-[var(--bg-alt)]/60 p-6 cursor-text transition-opacity ${
+        className={`relative rounded-xl bg-[var(--bg-alt)]/60 p-4 sm:p-6 cursor-text transition-opacity overflow-x-auto ${
           room.status === "waiting" ? "opacity-55" : "opacity-100"
         }`}
       >
-        <input
+        <textarea
           ref={inputRef}
           data-tc-typing-input="true"
-          type="text"
-          value=""
-          onChange={() => undefined}
+          rows={1}
+          defaultValue={INPUT_SENTINEL}
+          onChange={handleInputChange}
           onKeyDown={handleKeyDown}
+          onFocus={(e) => {
+            e.currentTarget.value = INPUT_SENTINEL;
+          }}
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
+          inputMode="text"
+          enterKeyHint="enter"
           aria-label="Race typing input"
-          className="absolute opacity-0 w-px h-px pointer-events-none"
+          style={{ fontSize: "16px" }}
+          className="absolute top-0 left-0 opacity-0 w-px h-px pointer-events-none resize-none overflow-hidden"
         />
-        <div className="font-mono-code text-[20px] leading-[1.65] whitespace-pre-wrap select-none">
+        <div className="font-mono-code text-[15px] sm:text-[20px] leading-[1.65] whitespace-pre-wrap select-none">
           {room.snippet.split("").map((ch, idx) => {
             const isTyped = idx < typed.length;
             const isOk = isTyped && typed[idx] === ch;

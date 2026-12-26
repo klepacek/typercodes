@@ -11,6 +11,7 @@ import type {
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyThemeToDom } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
+import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
@@ -146,19 +147,14 @@ export function AppProvider({
     applyThemeToDom(prefs.theme);
   }, [prefs.theme]);
 
-  // Lightweight privacy-friendly page view beacon (daily hashed visitor, no cookies/PII)
+  // Lightweight privacy-friendly page view beacon (hashed visitor + ephemeral tab session, no cookies/PII)
   useEffect(() => {
     if (!pathname || pathname.startsWith("/admin")) return;
-    void fetch("/api/analytics/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        eventType: "page_view",
-        path: pathname,
-        referrer: typeof document !== "undefined" ? document.referrer || "" : "",
-      }),
-      keepalive: true,
-    }).catch(() => undefined);
+    trackAnalyticsEvent({
+      eventType: "page_view",
+      path: pathname,
+      referrer: typeof document !== "undefined" ? document.referrer || "" : "",
+    });
   }, [pathname]);
 
   // Global Esc / Tab / Cmd+K shortcut for Command Palette

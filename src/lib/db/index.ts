@@ -124,7 +124,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 5;
+const SCHEMA_MIGRATION_VERSION = 6;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -185,6 +185,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN level_override TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN granted_achievements_json TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE users ADD COLUMN revoked_achievements_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE analytics_events ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE analytics_events ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
   ];
   for (const sql of statements) {
     try {
@@ -214,7 +216,9 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       id TEXT PRIMARY KEY,
       event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'test_start', 'test_complete')),
       visitor_hash TEXT NOT NULL,
+      session_id TEXT NOT NULL DEFAULT '',
       user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      is_admin INTEGER NOT NULL DEFAULT 0,
       path TEXT NOT NULL DEFAULT '/',
       referrer_host TEXT NOT NULL DEFAULT '',
       language TEXT NOT NULL DEFAULT '',
@@ -228,6 +232,9 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics_events(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_type, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics_events(visitor_hash, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_analytics_admin ON analytics_events(is_admin, created_at DESC)",
+    "UPDATE analytics_events SET is_admin = 1 WHERE is_admin = 0 AND user_id IN (SELECT id FROM users WHERE role = 'admin')",
   ];
   for (const sql of securityTables) {
     try {

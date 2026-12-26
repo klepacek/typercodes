@@ -264,24 +264,24 @@ export function ResultsView({
   return (
     <div className="tc-page-enter w-full max-w-[980px] mx-auto py-4 flex flex-col gap-8">
       {/* Top row: Hero WPM/ACC + Chart */}
-      <div className="grid grid-cols-1 md:grid-cols-[190px_1fr] gap-8 items-center">
+      <div className="grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[1.15rem] text-[var(--sub)] leading-none">wpm</span>
+              <span className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none">wpm</span>
               {stats.isNewPb && (
                 <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold">
                   new pb
                 </span>
               )}
             </div>
-            <div className="text-[3.6rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight">
+            <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
               {Math.round(stats.wpm)}
             </div>
           </div>
           <div>
-            <div className="text-[1.15rem] text-[var(--sub)] leading-none mb-1">acc</div>
-            <div className="text-[3.6rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight">
+            <div className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none mb-1">acc</div>
+            <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
               {Math.round(stats.accuracy)}%
             </div>
           </div>
@@ -548,35 +548,35 @@ export function ResultsView({
       )}
 
       {/* Action strip */}
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <button type="button" onClick={onNext} className="tc-btn-primary text-xs px-5 py-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
+        <button type="button" onClick={onNext} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
           next test
         </button>
-        <button type="button" onClick={onRepeat} className="tc-btn-subtle text-xs px-4 py-2.5">
+        <button type="button" onClick={onRepeat} className="tc-btn-subtle text-xs px-3.5 py-2.5">
           repeat
         </button>
         {canReview && (
           <button
             type="button"
             onClick={() => setShowReview((v) => !v)}
-            className="tc-btn-subtle text-xs px-4 py-2.5"
+            className="tc-btn-subtle text-xs px-3.5 py-2.5"
           >
             {showReview ? "hide mistakes" : "review mistakes"}
           </button>
         )}
-        <button type="button" onClick={handleCopy} className="tc-btn-subtle text-xs px-4 py-2.5">
+        <button type="button" onClick={handleCopy} className="tc-btn-subtle text-xs px-3.5 py-2.5">
           {copied ? "copied" : "copy result"}
         </button>
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="tc-btn-subtle text-xs px-4 py-2.5"
+          className="tc-btn-subtle text-xs px-3.5 py-2.5"
         >
           download png
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 text-[0.7rem] text-[var(--sub)] select-none">
+      <div className="hidden sm:flex flex-wrap items-center justify-center gap-3 text-[0.7rem] text-[var(--sub)] select-none">
         <span>
           <span className="tc-kbd">enter</span> next
         </span>

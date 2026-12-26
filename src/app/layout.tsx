@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -75,6 +75,13 @@ export const metadata: Metadata = {
       "Practice real procedural and open-source GitHub code across 28 programming languages.",
     images: ["/og-image.png"],
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#323437",
 };
 
 export const dynamic = "force-dynamic";
@@ -163,14 +170,14 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text)]">
+      <body className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text)] overflow-x-clip">
         <AppProvider
           initialUser={user}
           initialSettings={settings}
           initialAnnouncements={announcements}
         >
           <AnnouncementBanner />
-          <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-6 sm:px-10">
+          <div className="flex-1 flex flex-col w-full max-w-[1280px] mx-auto px-4 sm:px-10">
             <Header />
             <main className="flex-1 flex flex-col justify-center">
               <PageTransition>{children}</PageTransition>

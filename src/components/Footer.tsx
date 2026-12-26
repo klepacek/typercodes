@@ -26,12 +26,12 @@ export function Footer() {
   return (
     <footer
       aria-hidden={isTypingActive}
-      className={`mt-auto shrink-0 pt-6 pb-6 flex flex-col gap-5 transition-opacity duration-200 ${
+      className={`mt-auto shrink-0 pt-4 pb-5 sm:pt-6 sm:pb-6 flex flex-col gap-4 sm:gap-5 transition-opacity duration-200 ${
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Centered shortcut legend */}
-      <div className="flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
+      {/* Centered shortcut legend (desktop only) */}
+      <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
         <div className="flex items-center gap-2">
           <span className="tc-kbd">tab + enter</span>
           <span>- restart test</span>
@@ -43,8 +43,8 @@ export function Footer() {
       </div>
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap items-center justify-between gap-4 text-[0.74rem] text-[var(--sub)]">
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 sm:gap-4 text-[0.74rem] text-[var(--sub)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:gap-5">
           <a
             href="mailto:vojtechklep@gmail.com"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"

@@ -1,4 +1,4 @@
-export const APP_VERSION = "v2.1.0";
+export const APP_VERSION = "v2.2.0";
 
 export interface ChangelogChange {
   kind: "feat" | "fix" | "security";
@@ -13,6 +13,29 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: "v2.2.0",
+    date: "Dec 26, 2026",
+    title: "mobile optimization & analytics v2",
+    changes: [
+      {
+        kind: "fix",
+        text: "Fixed mobile typing on Android Gboard, iOS Safari, and in-app WebViews (including Reddit) by handling IME/Unidentified keystrokes via a unified textarea input, normalizing smart quotes, and preventing iOS focus zoom.",
+      },
+      {
+        kind: "feat",
+        text: "Optimized layout for mobile with a compact responsive header, scaled code font, quick-access code symbol bar, always-accessible restart button, and cleaner leaderboard/settings/results views.",
+      },
+      {
+        kind: "feat",
+        text: "Upgraded analytics with cross-day unique visitors, ephemeral tab sessions, bounce & engagement rates, conversion funnel, hourly/daily trends, top pages, in-app browser detection, and referrer normalization.",
+      },
+      {
+        kind: "feat",
+        text: "Added interactive Admin Overview filters (time range, device, country, language, player type, hide admin traffic) and CSV export.",
+      },
+    ],
+  },
   {
     version: "v2.1.0",
     date: "Dec 25, 2026",

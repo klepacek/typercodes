@@ -44,7 +44,7 @@ export function Header() {
   };
 
   const navIconCls = (active: boolean) =>
-    `p-1 transition-colors duration-150 ${
+    `p-1.5 sm:p-1 transition-colors duration-150 ${
       active
         ? "text-[var(--main)]"
         : "text-[var(--sub)] hover:text-[var(--text)]"
@@ -53,60 +53,62 @@ export function Header() {
   return (
     <header
       aria-hidden={isTypingActive}
-      className={`pt-8 pb-2 flex items-center justify-between gap-4 transition-opacity duration-200 ${
+      className={`pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 transition-opacity duration-200 ${
         isTypingActive ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Left: Brand mark + wordmark + Monkeytype-style icon links */}
-      <div className="flex items-center gap-6">
-        <Link href="/" className="flex items-center gap-2.5 group no-focus-ring">
-          <BrandLogo width={40} height={26} className="shrink-0" />
-          <span className="font-brand text-[1.75rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
-            {siteSettings.siteName || "typer.codes"}
-          </span>
-        </Link>
+      {/* Left: Brand mark + wordmark */}
+      <Link href="/" className="order-1 flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0">
+        <BrandLogo width={40} height={26} className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]" />
+        <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
+          {siteSettings.siteName || "typer.codes"}
+        </span>
+      </Link>
 
-        <nav aria-label="Main navigation" className="flex items-center gap-4 sm:gap-5">
-          <Link href="/" className={navIconCls(pathname === "/")} title="test" aria-label="test">
-            <Keyboard size={18} strokeWidth={2.1} />
-          </Link>
-          <Link
-            href="/leaderboard"
-            className={navIconCls(pathname === "/leaderboard")}
-            title="leaderboard"
-            aria-label="leaderboard"
-          >
-            <Crown size={18} strokeWidth={2.1} />
-          </Link>
-          <Link
-            href="/race"
-            className={navIconCls(pathname.startsWith("/race"))}
-            title="live race"
-            aria-label="live race"
-          >
-            <Swords size={17} strokeWidth={2.1} />
-          </Link>
-          <Link
-            href="/about"
-            className={navIconCls(pathname === "/about")}
-            title="about"
-            aria-label="about"
-          >
-            <Info size={18} strokeWidth={2.1} />
-          </Link>
-          <Link
-            href="/settings"
-            className={navIconCls(pathname === "/settings")}
-            title="settings"
-            aria-label="settings"
-          >
-            <Settings size={18} strokeWidth={2.1} />
-          </Link>
-        </nav>
-      </div>
+      {/* Main nav: full-width compact pill bar on mobile, inline beside brand on desktop */}
+      <nav
+        aria-label="Main navigation"
+        className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-2 sm:gap-5 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6"
+      >
+        <Link href="/" className={navIconCls(pathname === "/")} title="test" aria-label="test">
+          <Keyboard size={18} strokeWidth={2.1} />
+        </Link>
+        <Link
+          href="/leaderboard"
+          className={navIconCls(pathname === "/leaderboard")}
+          title="leaderboard"
+          aria-label="leaderboard"
+        >
+          <Crown size={18} strokeWidth={2.1} />
+        </Link>
+        <Link
+          href="/race"
+          className={navIconCls(pathname.startsWith("/race"))}
+          title="live race"
+          aria-label="live race"
+        >
+          <Swords size={17} strokeWidth={2.1} />
+        </Link>
+        <Link
+          href="/about"
+          className={navIconCls(pathname === "/about")}
+          title="about"
+          aria-label="about"
+        >
+          <Info size={18} strokeWidth={2.1} />
+        </Link>
+        <Link
+          href="/settings"
+          className={navIconCls(pathname === "/settings")}
+          title="settings"
+          aria-label="settings"
+        >
+          <Settings size={18} strokeWidth={2.1} />
+        </Link>
+      </nav>
 
       {/* Right: Bell + optional Admin + User */}
-      <div className="flex items-center gap-4 sm:gap-5">
+      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -115,7 +117,7 @@ export function Header() {
           }}
           title="announcements"
           aria-label="announcements"
-          className="relative p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+          className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
         >
           <Bell size={18} strokeWidth={2.1} />
           {unreadCount > 0 && (
@@ -135,10 +137,10 @@ export function Header() {
         )}
 
         {user ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/profile"
-              className={`flex items-center gap-1.5 text-xs transition-colors duration-150 ${
+              className={`flex items-center gap-1.5 text-xs p-1 sm:p-0 transition-colors duration-150 ${
                 pathname === "/profile"
                   ? "text-[var(--main)]"
                   : "text-[var(--sub)] hover:text-[var(--text)]"
@@ -161,7 +163,7 @@ export function Header() {
               onClick={handleLogout}
               title="sign out"
               aria-label="sign out"
-              className="p-1 text-[var(--sub)] hover:text-[var(--error)] transition-colors duration-150 cursor-pointer"
+              className="p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--error)] transition-colors duration-150 cursor-pointer"
             >
               <LogOut size={16} strokeWidth={2.1} />
             </button>

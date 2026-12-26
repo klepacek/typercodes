@@ -240,8 +240,8 @@ export default function LeaderboardPage() {
           )}
         </td>
 
-        <td className="py-3 px-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <td className="py-3 px-2 sm:px-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <AvatarCell entry={entry} />
             <Link
               href={`/u/${encodeURIComponent(entry.username)}`}
@@ -251,44 +251,48 @@ export default function LeaderboardPage() {
             </Link>
             <UserBadge entry={entry} />
             {lang === "all" && langTag && !isWeekly && (
-              <span className="text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
+              <span className="hidden sm:inline text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
             )}
           </div>
         </td>
 
         {isWeekly ? (
           <>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--text)]">
               {(entry.xp ?? 0).toLocaleString()}
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--sub)]">
+            <td className="hidden sm:table-cell py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--sub)]">
               {entry.tests ?? 0}
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--text)]">
               {entry.wpm.toFixed(2)}
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="py-3 px-2 sm:px-3 rounded-r-lg md:rounded-r-none text-right tabular-nums text-[var(--text)]">
               {entry.accuracy.toFixed(2)}%
             </td>
           </>
         ) : (
           <>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--text)]">
               {entry.wpm.toFixed(2)}
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="py-3 px-2 sm:px-3 rounded-r-lg sm:rounded-r-none text-right tabular-nums text-[var(--text)]">
               {entry.accuracy.toFixed(2)}%
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="hidden md:table-cell py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--text)]">
               {entry.rawWpm.toFixed(2)}
             </td>
-            <td className="py-3 px-3 text-right tabular-nums text-[var(--text)]">
+            <td className="hidden md:table-cell py-3 px-2 sm:px-3 text-right tabular-nums text-[var(--text)]">
               {entry.consistency.toFixed(2)}%
             </td>
           </>
         )}
 
-        <td className="py-3 pl-3 pr-4 rounded-r-lg text-right tabular-nums leading-tight">
+        <td
+          className={`${
+            isWeekly ? "hidden md:table-cell" : "hidden sm:table-cell"
+          } py-3 pl-2 sm:pl-3 pr-4 rounded-r-lg text-right tabular-nums leading-tight`}
+        >
           <div className="text-[0.76rem] text-[var(--text)]">{dt.date}</div>
           <div className="text-[0.68rem] text-[var(--sub)]">{dt.time}</div>
         </td>
@@ -297,18 +301,18 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="w-full max-w-[1160px] mx-auto py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-8 items-start">
+    <div className="w-full max-w-[1160px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-6 lg:gap-8 items-start">
       {/* Left Monkeytype-style sidebar */}
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-8">
+      <aside className="flex flex-col gap-3 lg:gap-4 lg:sticky lg:top-8">
         {/* Board picker */}
-        <div className="rounded-xl bg-[var(--bg-alt)] p-2.5 flex flex-col gap-1">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row flex-wrap lg:flex-col gap-1">
           <button
             type="button"
             onClick={() => {
               setBoard("all-time");
               setPage(1);
             }}
-            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "all-time"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -324,7 +328,7 @@ export default function LeaderboardPage() {
               setBoard("weekly-xp");
               setPage(1);
             }}
-            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "weekly-xp"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -340,7 +344,7 @@ export default function LeaderboardPage() {
               setBoard("daily");
               setPage(1);
             }}
-            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "daily"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -353,7 +357,7 @@ export default function LeaderboardPage() {
 
         {/* Sub-mode picker (hidden for weekly XP) */}
         {!isWeekly && (
-          <div className="rounded-xl bg-[var(--bg-alt)] p-2.5 flex flex-col gap-1">
+          <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row flex-wrap lg:flex-col gap-1">
             {(
               [
                 { id: "all", label: "all modes", icon: <Layers size={14} strokeWidth={2.2} /> },
@@ -370,7 +374,7 @@ export default function LeaderboardPage() {
                   setSubMode(opt.id);
                   setPage(1);
                 }}
-                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+                className={`flex items-center gap-1.5 lg:gap-2.5 px-2.5 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.75rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
                   subMode === opt.id
                     ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                     : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -461,23 +465,27 @@ export default function LeaderboardPage() {
             <thead>
               <tr className="text-[0.74rem] text-[var(--sub)]">
                 <th className="py-2 pl-4 pr-2 font-normal text-center w-12">#</th>
-                <th className="py-2 px-3 font-normal">name</th>
+                <th className="py-2 px-2 sm:px-3 font-normal">name</th>
                 {isWeekly ? (
                   <>
-                    <th className="py-2 px-3 font-normal text-right">xp</th>
-                    <th className="py-2 px-3 font-normal text-right">tests</th>
-                    <th className="py-2 px-3 font-normal text-right">avg wpm</th>
-                    <th className="py-2 px-3 font-normal text-right">accuracy</th>
+                    <th className="py-2 px-2 sm:px-3 font-normal text-right">xp</th>
+                    <th className="hidden sm:table-cell py-2 px-2 sm:px-3 font-normal text-right">tests</th>
+                    <th className="py-2 px-2 sm:px-3 font-normal text-right">avg wpm</th>
+                    <th className="py-2 px-2 sm:px-3 font-normal text-right">acc</th>
                   </>
                 ) : (
                   <>
-                    <th className="py-2 px-3 font-normal text-right">wpm</th>
-                    <th className="py-2 px-3 font-normal text-right">accuracy</th>
-                    <th className="py-2 px-3 font-normal text-right">raw</th>
-                    <th className="py-2 px-3 font-normal text-right">consistency</th>
+                    <th className="py-2 px-2 sm:px-3 font-normal text-right">wpm</th>
+                    <th className="py-2 px-2 sm:px-3 font-normal text-right">acc</th>
+                    <th className="hidden md:table-cell py-2 px-2 sm:px-3 font-normal text-right">raw</th>
+                    <th className="hidden md:table-cell py-2 px-2 sm:px-3 font-normal text-right">consistency</th>
                   </>
                 )}
-                <th className="py-2 pl-3 pr-4 font-normal text-right">
+                <th
+                  className={`${
+                    isWeekly ? "hidden md:table-cell" : "hidden sm:table-cell"
+                  } py-2 pl-2 sm:pl-3 pr-4 font-normal text-right`}
+                >
                   {isWeekly ? "last active" : "date"}
                 </th>
               </tr>

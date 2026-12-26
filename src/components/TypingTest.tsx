@@ -29,6 +29,7 @@ import {
 } from "@/lib/scoring";
 import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
+import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 import type {
   BigramDnaEntry,
   CodeSource,
@@ -243,12 +244,13 @@ export function TypingTest() {
   const [overrideLines, setOverrideLines] = useState<number | null>(null);
 
   // Refs for DOM-measured GPU caret & high-frequency stats
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const restartBtnRef = useRef<HTMLButtonElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const charRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
   const [restartFocused, setRestartFocused] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [caretPos, setCaretPos] = useState<{ left: number; top: number; height: number; width: number }>({
     left: 0,
     top: 0,
@@ -313,6 +315,14 @@ export function TypingTest() {
     keyingTimerRef.current = window.setTimeout(() => {
       setIsKeying(false);
     }, 500);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const sync = () => setIsCompactViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
@@ -536,18 +546,13 @@ export function TypingTest() {
   useEffect(() => {
     if (!startedAt || startTrackedRef.current) return;
     startTrackedRef.current = true;
-    void fetch("/api/analytics/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        eventType: "test_start",
-        path: "/",
-        language: prefs.language,
-        mode: prefs.mode,
-        source: prefs.mode === "custom" ? "custom" : meta.source || "procedural",
-      }),
-      keepalive: true,
-    }).catch(() => undefined);
+    trackAnalyticsEvent({
+      eventType: "test_start",
+      path: "/",
+      language: prefs.language,
+      mode: prefs.mode,
+      source: prefs.mode === "custom" ? "custom" : meta.source || "procedural",
+    });
   }, [meta.source, prefs.language, prefs.mode, startedAt]);
 
   // Restore chrome only when test ends, blurs (not when tabbing to restart), or command palette opens
@@ -776,18 +781,13 @@ export function TypingTest() {
       setCompletedStats(payload);
 
       // Fire privacy-friendly completion beacon (includes zen mode)
-      void fetch("/api/analytics/event", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: "test_complete",
-          path: "/",
-          language: prefs.language,
-          mode: prefs.mode,
-          source,
-        }),
-        keepalive: true,
-      }).catch(() => undefined);
+      trackAnalyticsEvent({
+        eventType: "test_complete",
+        path: "/",
+        language: prefs.language,
+        mode: prefs.mode,
+        source,
+      });
 
       if (prefs.mode !== "zen") {
         try {
@@ -999,7 +999,242 @@ export function TypingTest() {
     }
   }, []);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const INPUT_SENTINEL = " ";
+  const normalizeMobileChar = (ch: string): string => {
+    if (ch === "\u201C" || ch === "\u201D") return '"';
+    if (ch === "\u2018" || ch === "\u2019") return "'";
+    if (ch === "\u2014" || ch === "\u2013") return "-";
+    if (ch === "\u00A0") return " ";
+    return ch;
+  };
+
+  const currentTokenHasError = (currentTyped: string) => {
+    let start = currentTyped.length - 1;
+    while (start >= 0 && code[start] !== " " && code[start] !== "\n") {
+      if (currentTyped[start] !== code[start]) return true;
+      start--;
+    }
+    return false;
+  };
+
+  const effectiveStopOnError =
+    prefs.stopOnErrorMode !== "off"
+      ? prefs.stopOnErrorMode
+      : prefs.stopOnError
+      ? "letter"
+      : "off";
+
+  const processBackspace = () => {
+    if (finished || loading) return;
+    const currentTyped = typedRef.current;
+
+    if (prefs.mode === "zen") {
+      markKeying();
+      const next = currentTyped.slice(0, -1);
+      typedRef.current = next;
+      setTyped(next);
+      return;
+    }
+
+    if (!code || currentTyped.length === 0) return;
+    if (prefs.confidenceMode === "max") return;
+    if (prefs.confidenceMode === "on") {
+      const prevChar = currentTyped[currentTyped.length - 1];
+      if (prevChar === " " || prevChar === "\n") return;
+    }
+    markKeying();
+    const lastNewline = currentTyped.lastIndexOf("\n");
+    const next =
+      prefs.autoIndent &&
+      lastNewline !== -1 &&
+      currentTyped.slice(lastNewline + 1).trim() === "" &&
+      currentTyped.length > lastNewline + 1
+        ? currentTyped.slice(0, lastNewline)
+        : currentTyped.slice(0, -1);
+    typedRef.current = next;
+    setTyped(next);
+    lastKeyMsRef.current = performance.now();
+  };
+
+  const processEnter = (shiftKey = false) => {
+    if (finished || loading) return;
+    const currentTyped = typedRef.current;
+
+    if (prefs.mode === "zen") {
+      if (shiftKey) {
+        if (currentTyped.trim().length > 0) {
+          void finishTest(currentTyped);
+        }
+        return;
+      }
+      if (!startedAt) {
+        setStartedAt(Date.now());
+        setTypingActive(true);
+      }
+      markKeying();
+      const next = `${currentTyped}\n`;
+      typedRef.current = next;
+      setTyped(next);
+      lastKeyMsRef.current = performance.now();
+      playKeySound(prefs.soundPack, "enter", prefs.soundVolume);
+      return;
+    }
+
+    if (!code) return;
+    const expected = code[currentTyped.length];
+    if (!startedAt) {
+      setStartedAt(Date.now());
+      setTypingActive(true);
+    }
+    markKeying();
+    const isOk = expected === "\n";
+    totalKeystrokesRef.current += 1;
+
+    if (prefs.difficulty === "expert" && currentTokenHasError(currentTyped)) {
+      setErrorPulse((n) => n + 1);
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      setLoadNotice("failed: expert mode (incorrect word submitted)");
+      resetSessionState();
+      return;
+    }
+
+    if (effectiveStopOnError === "word" && currentTokenHasError(currentTyped)) {
+      setErrorPulse((n) => n + 1);
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      return;
+    }
+
+    if (!isOk) {
+      totalKeyErrorsRef.current += 1;
+      errorsInCurrentSecRef.current += 1;
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      if (prefs.difficulty === "master" || prefs.strictMode) {
+        setErrorPulse((n) => n + 1);
+        setLoadNotice("failed: master mode (incorrect key)");
+        resetSessionState();
+        return;
+      }
+      if (effectiveStopOnError === "letter") {
+        setErrorPulse((n) => n + 1);
+        return;
+      }
+    } else {
+      playKeySound(prefs.soundPack, "enter", prefs.soundVolume, prefs.soundOnError);
+    }
+
+    let nextTyped = currentTyped + "\n";
+    if (isOk && prefs.autoIndent) {
+      let cursor = nextTyped.length;
+      while (cursor < code.length && code[cursor] === " ") {
+        nextTyped += " ";
+        cursor++;
+      }
+    }
+
+    typedRef.current = nextTyped;
+    setTyped(nextTyped);
+    lastKeyMsRef.current = performance.now();
+    if (nextTyped.length >= code.length) {
+      void finishTest(nextTyped);
+    }
+  };
+
+  const processChar = (rawChar: string) => {
+    if (finished || loading) return;
+    const ch = normalizeMobileChar(rawChar);
+    if (!ch || ch.length !== 1) return;
+    const currentTyped = typedRef.current;
+
+    if (prefs.mode === "zen") {
+      if (!startedAt) {
+        setStartedAt(Date.now());
+        setTypingActive(true);
+      }
+      markKeying();
+      totalKeystrokesRef.current += 1;
+      const next = currentTyped + ch;
+      typedRef.current = next;
+      setTyped(next);
+      lastKeyMsRef.current = performance.now();
+      playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
+      return;
+    }
+
+    if (!code || currentTyped.length >= code.length) return;
+    if (!startedAt) {
+      setStartedAt(Date.now());
+      setTypingActive(true);
+    }
+    markKeying();
+
+    const expected = code[currentTyped.length]!;
+    const prevExpected = currentTyped.length > 0 ? code[currentTyped.length - 1] : undefined;
+    const isOk = ch === expected;
+    totalKeystrokesRef.current += 1;
+    recordSymbolEvent(expected, !isOk, prevExpected);
+
+    if (ch === " " && prefs.difficulty === "expert" && currentTokenHasError(currentTyped)) {
+      setErrorPulse((n) => n + 1);
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      setLoadNotice("failed: expert mode (incorrect word submitted)");
+      resetSessionState();
+      return;
+    }
+
+    if (ch === " " && effectiveStopOnError === "word" && currentTokenHasError(currentTyped)) {
+      setErrorPulse((n) => n + 1);
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      return;
+    }
+
+    if (!isOk) {
+      totalKeyErrorsRef.current += 1;
+      errorsInCurrentSecRef.current += 1;
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      if (prefs.strictMode || prefs.difficulty === "master") {
+        setErrorPulse((n) => n + 1);
+        setLoadNotice(
+          prefs.difficulty === "master"
+            ? "failed: master mode (incorrect key)"
+            : "restarted: strict mode"
+        );
+        resetSessionState();
+        return;
+      }
+      if (effectiveStopOnError === "letter") {
+        setErrorPulse((n) => n + 1);
+        return;
+      }
+    } else {
+      playKeySound(prefs.soundPack, "ok", prefs.soundVolume, prefs.soundOnError);
+    }
+
+    let nextTyped = currentTyped + ch;
+    // Optional IDE auto-close pairs for (), {}, [], "", '', ``
+    if (isOk && prefs.autoClosePairs) {
+      const pairMap: Record<string, string> = {
+        "(": ")",
+        "{": "}",
+        "[": "]",
+        '"': '"',
+        "'": "'",
+        "`": "`",
+      };
+      const closing = pairMap[ch];
+      if (closing && code[nextTyped.length] === closing) {
+        nextTyped += closing;
+      }
+    }
+    typedRef.current = nextTyped;
+    setTyped(nextTyped);
+    lastKeyMsRef.current = performance.now();
+
+    if (nextTyped.length >= code.length) {
+      void finishTest(nextTyped);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (finished || loading) return;
 
     // Tab highlights the restart icon cleanly (or restarts immediately based on quickRestart)
@@ -1022,7 +1257,7 @@ export function TypingTest() {
       return;
     }
 
-      if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
+    if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
       e.preventDefault();
       tabArmedRef.current = 0;
       if (prefs.mode === "custom") {
@@ -1037,237 +1272,76 @@ export function TypingTest() {
     // Alt/Ctrl + Backspace deletes the previous token cleanly
     if ((e.altKey || e.ctrlKey) && e.key === "Backspace") {
       e.preventDefault();
-      if (typed.length === 0 || prefs.confidenceMode !== "off") return;
+      const currentTyped = typedRef.current;
+      if (currentTyped.length === 0 || prefs.confidenceMode !== "off") return;
       markKeying();
-      let end = typed.length;
-      while (end > 0 && typed[end - 1] === " ") end--;
-      while (end > 0 && /[A-Za-z0-9_]/.test(typed[end - 1]!)) end--;
-      if (end === typed.length && end > 0) end--;
-      setTyped(typed.slice(0, end));
+      let end = currentTyped.length;
+      while (end > 0 && currentTyped[end - 1] === " ") end--;
+      while (end > 0 && /[A-Za-z0-9_]/.test(currentTyped[end - 1]!)) end--;
+      if (end === currentTyped.length && end > 0) end--;
+      const next = currentTyped.slice(0, end);
+      typedRef.current = next;
+      setTyped(next);
       lastKeyMsRef.current = performance.now();
       return;
     }
 
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-    if (prefs.mode === "zen") {
-      if (e.key === "Backspace") {
-        e.preventDefault();
-        markKeying();
-        setTyped((prev) => prev.slice(0, -1));
-        return;
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (e.shiftKey) {
-          e.stopPropagation();
-          if (typed.trim().length > 0) {
-            void finishTest(typed);
-          }
-          return;
-        }
-        if (!startedAt) {
-          setStartedAt(Date.now());
-          setTypingActive(true);
-        }
-        markKeying();
-        setTyped((prev) => `${prev}\n`);
-        lastKeyMsRef.current = performance.now();
-        playKeySound(prefs.soundPack, "enter", prefs.soundVolume);
-        return;
-      }
-      if (e.key.length === 1) {
-        e.preventDefault();
-        if (!startedAt) {
-          setStartedAt(Date.now());
-          setTypingActive(true);
-        }
-        markKeying();
-        totalKeystrokesRef.current += 1;
-        setTyped((prev) => prev + e.key);
-        lastKeyMsRef.current = performance.now();
-        playKeySound(prefs.soundPack, "ok", prefs.soundVolume);
-      }
+    // Let Android Gboard / iOS / WebView IME deliver input through onChange instead of dropping it
+    if (
+      e.key === "Unidentified" ||
+      e.key === "Process" ||
+      e.nativeEvent.isComposing ||
+      e.keyCode === 229
+    ) {
       return;
     }
-
-    if (!code) return;
 
     if (e.key === "Backspace") {
       e.preventDefault();
-      if (typed.length === 0) return;
-      if (prefs.confidenceMode === "max") return;
-      if (prefs.confidenceMode === "on") {
-        const prevChar = typed[typed.length - 1];
-        if (prevChar === " " || prevChar === "\n") return;
-      }
-      markKeying();
-      const lastNewline = typed.lastIndexOf("\n");
-      if (
-        prefs.autoIndent &&
-        lastNewline !== -1 &&
-        typed.slice(lastNewline + 1).trim() === "" &&
-        typed.length > lastNewline + 1
-      ) {
-        setTyped(typed.slice(0, lastNewline));
-      } else {
-        setTyped(typed.slice(0, -1));
-      }
-      lastKeyMsRef.current = performance.now();
+      processBackspace();
       return;
     }
 
-    const currentTokenHasError = () => {
-      let start = typed.length - 1;
-      while (start >= 0 && code[start] !== " " && code[start] !== "\n") {
-        if (typed[start] !== code[start]) return true;
-        start--;
-      }
-      return false;
-    };
-
-    const effectiveStopOnError =
-      prefs.stopOnErrorMode !== "off"
-        ? prefs.stopOnErrorMode
-        : prefs.stopOnError
-        ? "letter"
-        : "off";
-
     if (e.key === "Enter") {
       e.preventDefault();
-      const expected = code[typed.length];
-      if (!startedAt) {
-        setStartedAt(Date.now());
-        setTypingActive(true);
+      if (e.shiftKey && prefs.mode === "zen") {
+        e.stopPropagation();
       }
-      markKeying();
-      const isOk = expected === "\n";
-      totalKeystrokesRef.current += 1;
-
-      if (prefs.difficulty === "expert" && currentTokenHasError()) {
-        setErrorPulse((n) => n + 1);
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        setLoadNotice("failed: expert mode (incorrect word submitted)");
-        resetSessionState();
-        return;
-      }
-
-      if (effectiveStopOnError === "word" && currentTokenHasError()) {
-        setErrorPulse((n) => n + 1);
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        return;
-      }
-
-      if (!isOk) {
-        totalKeyErrorsRef.current += 1;
-        errorsInCurrentSecRef.current += 1;
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        if (prefs.difficulty === "master" || prefs.strictMode) {
-          setErrorPulse((n) => n + 1);
-          setLoadNotice("failed: master mode (incorrect key)");
-          resetSessionState();
-          return;
-        }
-        if (effectiveStopOnError === "letter") {
-          setErrorPulse((n) => n + 1);
-          return;
-        }
-      } else {
-        playKeySound(prefs.soundPack, "enter", prefs.soundVolume, prefs.soundOnError);
-      }
-
-      let nextTyped = typed + "\n";
-      if (isOk && prefs.autoIndent) {
-        let cursor = nextTyped.length;
-        while (cursor < code.length && code[cursor] === " ") {
-          nextTyped += " ";
-          cursor++;
-        }
-      }
-
-      setTyped(nextTyped);
-      lastKeyMsRef.current = performance.now();
-      if (nextTyped.length >= code.length) {
-        void finishTest(nextTyped);
-      }
+      processEnter(e.shiftKey);
       return;
     }
 
     if (e.key.length === 1) {
       e.preventDefault();
-      if (typed.length >= code.length) return;
-      if (!startedAt) {
-        setStartedAt(Date.now());
-        setTypingActive(true);
-      }
-      markKeying();
+      processChar(e.key);
+    }
+  };
 
-      const expected = code[typed.length]!;
-      const prevExpected = typed.length > 0 ? code[typed.length - 1] : undefined;
-      const isOk = e.key === expected;
-      totalKeystrokesRef.current += 1;
-      recordSymbolEvent(expected, !isOk, prevExpected);
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.currentTarget.value;
+    e.currentTarget.value = INPUT_SENTINEL;
+    if (finished || loading) return;
 
-      if (e.key === " " && prefs.difficulty === "expert" && currentTokenHasError()) {
-        setErrorPulse((n) => n + 1);
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        setLoadNotice("failed: expert mode (incorrect word submitted)");
-        resetSessionState();
-        return;
-      }
+    if (val.length === 0) {
+      processBackspace();
+      return;
+    }
 
-      if (e.key === " " && effectiveStopOnError === "word" && currentTokenHasError()) {
-        setErrorPulse((n) => n + 1);
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        return;
-      }
-
-      if (!isOk) {
-        totalKeyErrorsRef.current += 1;
-        errorsInCurrentSecRef.current += 1;
-        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
-        if (prefs.strictMode || prefs.difficulty === "master") {
-          setErrorPulse((n) => n + 1);
-          setLoadNotice(
-            prefs.difficulty === "master"
-              ? "failed: master mode (incorrect key)"
-              : "restarted: strict mode"
-          );
-          resetSessionState();
-          return;
-        }
-        if (effectiveStopOnError === "letter") {
-          setErrorPulse((n) => n + 1);
-          return;
-        }
+    const inserted = val.startsWith(INPUT_SENTINEL)
+      ? val.slice(INPUT_SENTINEL.length)
+      : val;
+    for (const ch of inserted) {
+      if (ch === "\n" || ch === "\r") {
+        processEnter(false);
       } else {
-        playKeySound(prefs.soundPack, "ok", prefs.soundVolume, prefs.soundOnError);
-      }
-
-      let nextTyped = typed + e.key;
-      // Optional IDE auto-close pairs for (), {}, [], "", '', ``
-      if (isOk && prefs.autoClosePairs) {
-        const pairMap: Record<string, string> = {
-          "(": ")",
-          "{": "}",
-          "[": "]",
-          '"': '"',
-          "'": "'",
-          "`": "`",
-        };
-        const closing = pairMap[e.key];
-        if (closing && code[nextTyped.length] === closing) {
-          nextTyped += closing;
-        }
-      }
-      setTyped(nextTyped);
-      lastKeyMsRef.current = performance.now();
-
-      if (nextTyped.length >= code.length) {
-        void finishTest(nextTyped);
+        processChar(ch);
       }
     }
   };
+
+  const effectiveFontSize = isCompactViewport ? Math.min(prefs.fontSize, 17) : prefs.fontSize;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -1283,17 +1357,17 @@ export function TypingTest() {
     const sRect = targetSpan.getBoundingClientRect();
     const left = sRect.left - cRect.left;
     const top = sRect.top - cRect.top;
-    const height = Math.max(20, sRect.height);
-    const width = Math.max(10, sRect.width > 4 ? sRect.width : prefs.fontSize * 0.6);
+    const height = Math.max(18, sRect.height);
+    const width = Math.max(9, sRect.width > 4 ? sRect.width : effectiveFontSize * 0.6);
 
     setCaretPos({ left, top, height, width });
 
     const lineHeight = height * 1.45;
-    const wrapHeight = scrollWrapRef.current?.clientHeight || 280;
+    const wrapHeight = scrollWrapRef.current?.clientHeight || 250;
     const desiredTop = Math.max(0, top - lineHeight * 1.6);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, prefs.fontSize, prefs.lineNumbers]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -1410,12 +1484,12 @@ export function TypingTest() {
     <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
-        className={`mt-3 flex flex-wrap items-center justify-center gap-3.5 text-[0.76rem] select-none transition-opacity duration-200 ${
+        className={`mt-1 sm:mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none transition-opacity duration-200 ${
           startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
         {/* Pill 1: Code modifiers */}
-        <div className="flex items-center gap-5 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
+        <div className="flex items-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
           <button
             type="button"
             onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
@@ -1449,7 +1523,7 @@ export function TypingTest() {
         </div>
 
         {/* Pill 2: Modes */}
-        <div className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
           {(
             [
               { id: "time", label: "time", icon: <Clock size={13} strokeWidth={2.2} /> },
@@ -1488,7 +1562,7 @@ export function TypingTest() {
 
         {/* Pill 3: Sub-mode options + quick wrench */}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <div className="flex items-center gap-4 rounded-lg bg-[var(--bg-alt)] px-4 py-2.5">
+          <div className="flex items-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
             {prefs.mode === "time" &&
               ([15, 30, 60, 120] as const).map((sec) => (
                 <button
@@ -1684,30 +1758,34 @@ export function TypingTest() {
             inputRef.current?.focus();
             setFocused(true);
           }}
-          className={`relative w-full h-[360px] cursor-text select-none ${
+          className={`relative w-full h-[250px] sm:h-[360px] cursor-text select-none ${
             errorPulse > 0 ? "tc-error-shake" : ""
           }`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
-          <input
+          <textarea
             ref={inputRef}
             data-tc-typing-input="true"
-            type="text"
+            rows={1}
+            defaultValue={INPUT_SENTINEL}
             autoComplete="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            value=""
-            onChange={() => undefined}
+            inputMode="text"
+            enterKeyHint="enter"
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            onFocus={() => {
+            onFocus={(e) => {
+              e.currentTarget.value = INPUT_SENTINEL;
               setFocused(true);
               setRestartFocused(false);
             }}
             onBlur={() => setFocused(false)}
             onPaste={(e) => e.preventDefault()}
             aria-label="Code typing input"
-            className="absolute opacity-0 w-px h-px pointer-events-none"
+            style={{ fontSize: "16px" }}
+            className="absolute top-0 left-0 opacity-0 w-px h-px pointer-events-none resize-none overflow-hidden"
           />
 
           <div
@@ -1716,7 +1794,7 @@ export function TypingTest() {
               maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
               WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
             }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-150 ease-out h-[360px] ${
+            className={`relative overflow-hidden transition-[filter,opacity] duration-150 ease-out h-[250px] sm:h-[360px] ${
               loading
                 ? "opacity-0 blur-0"
                 : showOutOfFocus
@@ -1725,14 +1803,14 @@ export function TypingTest() {
             } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
-              <div className="h-[360px] flex items-center justify-center text-sm text-[var(--sub)]">
+              <div className="h-[250px] sm:h-[360px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
               <div
                 ref={codeContainerRef}
                 style={{
-                  fontSize: `${prefs.fontSize}px`,
+                  fontSize: `${effectiveFontSize}px`,
                   lineHeight: 1.6,
                   transform: `translate3d(0, -${scrollOffset}px, 0)`,
                   transition: prefs.smoothLineScroll
@@ -1840,25 +1918,62 @@ export function TypingTest() {
 
           {showOutOfFocus && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center tc-modal-backdrop">
-              <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight">
-                <MousePointer2 size={18} className="fill-current opacity-85" />
-                <span>Click here or press any key to focus</span>
+              <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight px-4 text-center">
+                <MousePointer2 size={18} className="fill-current opacity-85 shrink-0" />
+                <span>{isCompactViewport ? "Tap here to start typing" : "Click here or press any key to focus"}</span>
               </div>
             </div>
           )}
         </div>
 
+        {/* Mobile-only code symbol helper bar — keeps phone keyboard open */}
+        <div
+          className="flex sm:hidden items-center gap-1.5 overflow-x-auto tc-no-scrollbar py-1 px-0.5 select-none"
+          aria-label="Quick code symbols"
+        >
+          {["{", "}", "(", ")", "[", "]", "=>", ";", ":", "=", '"', "'", "_", "/"].map((sym) => (
+            <button
+              key={sym}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onClick={() => {
+                inputRef.current?.focus();
+                for (const ch of sym) {
+                  processChar(ch);
+                }
+              }}
+              className="shrink-0 min-w-[36px] h-9 px-2.5 rounded-md bg-[var(--bg-alt)] text-[var(--text)] active:bg-[var(--main)] active:text-[var(--bg)] text-xs font-mono-code cursor-pointer"
+            >
+              {sym}
+            </button>
+          ))}
+          {prefs.mode === "zen" && typed.length > 0 && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onClick={() => void finishTest(typedRef.current)}
+              className="shrink-0 h-9 px-3 rounded-md bg-[var(--main)] text-[var(--bg)] text-xs font-medium cursor-pointer"
+            >
+              finish
+            </button>
+          )}
+        </div>
+
         {/* Subtle zen finish hint */}
         {prefs.mode === "zen" && typed.length > 0 && (
-          <div className="text-center text-[0.72rem] text-[var(--sub)] select-none pt-1">
+          <div className="hidden sm:block text-center text-[0.72rem] text-[var(--sub)] select-none pt-1">
             <span className="tc-kbd">shift + enter</span> to finish
           </div>
         )}
 
         {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (fixed size, no bounce) */}
         <div
-          className={`flex items-center justify-center pt-3 min-h-[68px] transition-opacity duration-200 ${
-            !startedAt || restartFocused ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          className={`flex items-center justify-center pt-2 sm:pt-3 min-h-[56px] sm:min-h-[68px] transition-opacity duration-200 ${
+            !startedAt || restartFocused || isCompactViewport
+              ? "opacity-100 pointer-events-auto"
+              : "opacity-0 pointer-events-none"
           }`}
         >
           <div className="relative inline-flex flex-col items-center">

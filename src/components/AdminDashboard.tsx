@@ -9,6 +9,7 @@ import {
   Camera,
   CheckCircle2,
   Crown,
+  Download,
   Eraser,
   GitBranch,
   LogOut,
@@ -48,40 +49,71 @@ import type {
 
 type TabId = "overview" | "announcements" | "sources" | "settings" | "users" | "moderation";
 
+type AnalyticsRange = "24h" | "7d" | "14d" | "30d" | "all";
+type DeviceFilter = "all" | "desktop" | "mobile" | "tablet";
+type PlayerFilter = "all" | "users" | "guests";
+
 interface OverviewData {
   driver?: "d1" | "sqlite";
+  filters?: {
+    range: AnalyticsRange;
+    device: DeviceFilter;
+    country: string;
+    language: string;
+    playerType: PlayerFilter;
+    excludeAdmin: boolean;
+  };
+  filterOptions?: {
+    countries: string[];
+    languages: string[];
+  };
   metrics: {
+    uniqueVisitors: number;
+    returningVisitors: number;
+    sessions: number;
+    pageViews: number;
+    pagesPerSession: number;
+    bounceRate: number;
+    engagementRate: number;
+    testsStarted: number;
+    testsCompleted: number;
+    completionRate: number;
+    signedInTests: number;
+    guestTests: number;
+    avgWpm: number;
+    avgAccuracy: number;
+    totalTypingSec: number;
     totalUsers: number;
-    newUsers24h?: number;
-    totalTests: number;
-    signedInTests?: number;
-    guestTests?: number;
-    tests24h: number;
-    avgWpm?: number;
-    avgAccuracy?: number;
-    totalTypingSec?: number;
-    visitors24h?: number;
-    visitors7d?: number;
-    visitorsAll?: number;
-    pageViews24h?: number;
-    pageViews7d?: number;
-    testsStarted24h?: number;
-    testsStartedAll?: number;
-    testsCompleted24h?: number;
-    testsCompletedAll?: number;
-    completionRate?: number;
+    newUsersInRange: number;
     activeAnnouncements: number;
     flaggedCount: number;
     cachedSnippets: number;
   };
+  funnel: {
+    visited: number;
+    started: number;
+    completed: number;
+    signedUp: number;
+  };
+  trendGranularity: "hour" | "day";
+  trend: Array<{
+    bucket: string;
+    label: string;
+    visitors: number;
+    pageViews: number;
+    started: number;
+    completed: number;
+    signups: number;
+  }>;
+  topPages: Array<{ path: string; views: number; visitors: number }>;
+  topReferrers: Array<{ host: string; views: number; visitors: number }>;
+  topCountries: Array<{ country: string; visitors: number; views: number }>;
+  byDevice: Array<{ device: string; visitors: number }>;
+  byBrowser: Array<{ browser: string; visitors: number }>;
   byLanguage: Array<{ language: string; count: number; avgWpm: number; guestCount?: number }>;
-  byMode?: Array<{ mode: string; count: number }>;
-  bySource?: Array<{ source: string; count: number }>;
-  topReferrers?: Array<{ host: string; count: number }>;
-  topCountries?: Array<{ country: string; visitors: number }>;
-  byDevice?: Array<{ device: string; count: number }>;
-  byBrowser?: Array<{ browser: string; count: number }>;
-  recentTests?: Array<{
+  byMode: Array<{ mode: string; count: number }>;
+  bySource: Array<{ source: string; count: number }>;
+  recentTests: Array<{
     id: string;
     username: string;
     isGuest: boolean;
@@ -94,14 +126,6 @@ interface OverviewData {
     durationSec: number;
     isFlagged: boolean;
     createdAt: string;
-  }>;
-  dailyTrend?: Array<{
-    date: string;
-    visitors: number;
-    pageViews: number;
-    started: number;
-    completed: number;
-    signups: number;
   }>;
   flaggedResults: Array<{
     id: string;
@@ -148,6 +172,11 @@ interface AdminUserRow {
   lastLoginAt: string | null;
 }
 
+function round1Pct(num: number, den: number): number {
+  if (den <= 0) return 0;
+  return Math.min(100, Math.round((num / den) * 1000) / 10);
+}
+
 function previewBannerColors(variant: AnnouncementVariant) {
   switch (variant) {
     case "info": return { bg: "#3b82f6", fg: "#0f172a" };
@@ -161,6 +190,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const { refreshAnnouncements, refreshAuth } = useApp();
   const [tab, setTab] = useState<TabId>("overview");
   const [trendMetric, setTrendMetric] = useState<"visitors" | "started" | "completed" | "pageViews">("visitors");
+  const [range, setRange] = useState<AnalyticsRange>("7d");
+  const [deviceFilter, setDeviceFilter] = useState<DeviceFilter>("all");
+  const [countryFilter, setCountryFilter] = useState<string>("all");
+  const [langFilter, setLangFilter] = useState<string>("all");
+  const [playerFilter, setPlayerFilter] = useState<PlayerFilter>("all");
+  const [excludeAdmin, setExcludeAdmin] = useState<boolean>(true);
+  const [overviewLoading, setOverviewLoading] = useState<boolean>(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("");
   const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -210,12 +247,28 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   }, []);
 
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview", { cache: "no-store" });
-    if (res.ok) {
-      const data = await safeJson<OverviewData | null>(res, null);
-      if (data) setOverview(data);
+    setOverviewLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        range,
+        device: deviceFilter,
+        country: countryFilter,
+        language: langFilter,
+        playerType: playerFilter,
+        excludeAdmin: excludeAdmin ? "1" : "0",
+      });
+      const res = await fetch(`/api/admin/overview?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await safeJson<OverviewData | null>(res, null);
+        if (data) {
+          setOverview(data);
+          setLastRefreshedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+        }
+      }
+    } finally {
+      setOverviewLoading(false);
     }
-  }, []);
+  }, [countryFilter, deviceFilter, excludeAdmin, langFilter, playerFilter, range]);
 
   const loadAnnouncements = useCallback(async () => {
     const res = await fetch("/api/admin/announcements", { cache: "no-store" });
@@ -254,12 +307,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   }, []);
 
   useEffect(() => {
-    void loadOverview();
     void loadAnnouncements();
     void loadSources();
     void loadSettings();
     void loadUsers();
-  }, [loadOverview, loadAnnouncements, loadSources, loadSettings, loadUsers]);
+  }, [loadAnnouncements, loadSources, loadSettings, loadUsers]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
 
   const resetAnnForm = () => {
     setEditingAnnId(null);
@@ -579,45 +635,247 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           if (sec >= 60) return `${Math.round(sec / 60)}m`;
           return `${sec}s`;
         };
-        const trend = overview.dailyTrend ?? [];
+        const trend = overview.trend ?? [];
         const trendMax = Math.max(1, ...trend.map((d) => d[trendMetric]));
         const trendTotal = trend.reduce((a, b) => a + b[trendMetric], 0);
-        const totalSignups14d = trend.reduce((a, b) => a + b.signups, 0);
+        const totalSignupsTrend = trend.reduce((a, b) => a + b.signups, 0);
+        const returningPct =
+          m.uniqueVisitors > 0 ? Math.round((m.returningVisitors / m.uniqueVisitors) * 100) : 0;
+        const deviceTotal = Math.max(
+          1,
+          (overview.byDevice ?? []).reduce((a, b) => a + b.visitors, 0)
+        );
+        const browserTotal = Math.max(
+          1,
+          (overview.byBrowser ?? []).reduce((a, b) => a + b.visitors, 0)
+        );
+        const hasNonDefaultFilter =
+          range !== "7d" ||
+          deviceFilter !== "all" ||
+          countryFilter !== "all" ||
+          langFilter !== "all" ||
+          playerFilter !== "all" ||
+          !excludeAdmin;
+
+        const exportAnalyticsCsv = () => {
+          const lines: string[] = [];
+          lines.push("section,key,value");
+          lines.push(`filter,range,${range}`);
+          lines.push(`filter,device,${deviceFilter}`);
+          lines.push(`filter,country,${countryFilter}`);
+          lines.push(`filter,language,${langFilter}`);
+          lines.push(`filter,playerType,${playerFilter}`);
+          lines.push(`filter,excludeAdmin,${excludeAdmin}`);
+          lines.push(`metric,uniqueVisitors,${m.uniqueVisitors}`);
+          lines.push(`metric,returningVisitors,${m.returningVisitors}`);
+          lines.push(`metric,sessions,${m.sessions}`);
+          lines.push(`metric,pageViews,${m.pageViews}`);
+          lines.push(`metric,pagesPerSession,${m.pagesPerSession}`);
+          lines.push(`metric,bounceRate,${m.bounceRate}`);
+          lines.push(`metric,engagementRate,${m.engagementRate}`);
+          lines.push(`metric,testsStarted,${m.testsStarted}`);
+          lines.push(`metric,testsCompleted,${m.testsCompleted}`);
+          lines.push(`metric,completionRate,${m.completionRate}`);
+          lines.push(`metric,avgWpm,${m.avgWpm}`);
+          lines.push(`metric,avgAccuracy,${m.avgAccuracy}`);
+          lines.push("");
+          lines.push("player,isGuest,language,mode,subMode,source,wpm,accuracy,durationSec,flagged,createdAt");
+          for (const r of overview.recentTests ?? []) {
+            lines.push(
+              [
+                `"${r.username.replace(/"/g, '""')}"`,
+                r.isGuest,
+                r.language,
+                r.mode,
+                r.subMode,
+                r.source,
+                r.wpm,
+                r.accuracy,
+                r.durationSec,
+                r.isFlagged,
+                r.createdAt,
+              ].join(",")
+            );
+          }
+          const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `typercodes-analytics-${range}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        const funnelSteps = [
+          { label: "visited", value: overview.funnel.visited },
+          { label: "started test", value: overview.funnel.started },
+          { label: "completed", value: overview.funnel.completed },
+          { label: "signed up", value: overview.funnel.signedUp },
+        ];
+        const funnelBase = Math.max(1, overview.funnel.visited);
 
         return (
           <div className="flex flex-col gap-5">
+            {/* Filter toolbar */}
+            <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1 bg-[var(--bg)] p-1 rounded-lg">
+                  {(["24h", "7d", "14d", "30d", "all"] as AnalyticsRange[]).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setRange(opt)}
+                      className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
+                        range === opt
+                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExcludeAdmin((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[0.7rem] cursor-pointer transition-colors ${
+                      excludeAdmin
+                        ? "bg-[var(--main)]/15 text-[var(--main)]"
+                        : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    hide admin: {excludeAdmin ? "on" : "off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void loadOverview()}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                    title="Refresh analytics"
+                  >
+                    <RefreshCw size={12} className={overviewLoading ? "animate-spin" : ""} />
+                    <span>refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportAnalyticsCsv}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
+                  >
+                    <Download size={12} />
+                    <span>csv</span>
+                  </button>
+                  {hasNonDefaultFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRange("7d");
+                        setDeviceFilter("all");
+                        setCountryFilter("all");
+                        setLangFilter("all");
+                        setPlayerFilter("all");
+                        setExcludeAdmin(true);
+                      }}
+                      className="px-2 py-1.5 text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                    >
+                      reset
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-[0.7rem]">
+                <select
+                  aria-label="Filter by device"
+                  value={deviceFilter}
+                  onChange={(e) => setDeviceFilter(e.target.value as DeviceFilter)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">device: all</option>
+                  <option value="desktop">desktop</option>
+                  <option value="mobile">mobile</option>
+                  <option value="tablet">tablet</option>
+                </select>
+
+                <select
+                  aria-label="Filter by country"
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">country: all</option>
+                  {(overview.filterOptions?.countries ?? []).map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by language"
+                  value={langFilter}
+                  onChange={(e) => setLangFilter(e.target.value)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">language: all</option>
+                  {(overview.filterOptions?.languages ?? []).map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by player type"
+                  value={playerFilter}
+                  onChange={(e) => setPlayerFilter(e.target.value as PlayerFilter)}
+                  className="rounded-lg bg-[var(--bg)] text-[var(--text)] px-2.5 py-1.5 border border-transparent focus:border-[var(--main)] focus:outline-none cursor-pointer"
+                >
+                  <option value="all">players: all</option>
+                  <option value="users">signed-in users</option>
+                  <option value="guests">guests only</option>
+                </select>
+
+                {lastRefreshedAt && (
+                  <span className="ml-auto text-[0.65rem] text-[var(--sub)] tabular-nums">
+                    updated {lastRefreshedAt}
+                  </span>
+                )}
+              </div>
+            </div>
+
             {/* Row 1: Traffic & engagement KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
                 {
-                  label: "visitors (24h)",
-                  value: m.visitors24h ?? 0,
-                  sub: `${m.visitors7d ?? 0} 7d · ${m.visitorsAll ?? 0} all`,
+                  label: "unique visitors",
+                  value: m.uniqueVisitors,
+                  sub: `${m.returningVisitors} returning (${returningPct}%)`,
                 },
                 {
-                  label: "page views (24h)",
-                  value: m.pageViews24h ?? 0,
-                  sub: `${m.pageViews7d ?? 0} in 7d`,
+                  label: "sessions",
+                  value: m.sessions,
+                  sub: `${m.pageViews} views · ${m.pagesPerSession}/sess`,
+                },
+                {
+                  label: "bounce rate",
+                  value: `${m.bounceRate}%`,
+                  sub: `${m.engagementRate}% started a test`,
                 },
                 {
                   label: "tests started",
-                  value: m.testsStartedAll ?? 0,
-                  sub: `${m.testsStarted24h ?? 0} in 24h`,
+                  value: m.testsStarted,
+                  sub: `${overview.funnel.started} unique starters`,
                 },
                 {
                   label: "tests completed",
-                  value: m.totalTests,
-                  sub: `${m.signedInTests ?? 0} user · ${m.guestTests ?? 0} guest`,
+                  value: m.testsCompleted,
+                  sub: `${m.signedInTests} user · ${m.guestTests} guest`,
                 },
                 {
                   label: "completion rate",
-                  value: `${m.completionRate ?? 0}%`,
-                  sub: `${m.testsCompleted24h ?? m.tests24h} done 24h`,
-                },
-                {
-                  label: "users",
-                  value: m.totalUsers,
-                  sub: `+${m.newUsers24h ?? 0} in 24h`,
+                  value: `${m.completionRate}%`,
+                  sub: `${m.totalUsers} users (+${m.newUsersInRange})`,
                 },
               ].map((card) => (
                 <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
@@ -633,9 +891,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             {/* Row 2: Performance & ops KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {[
-                { label: "avg wpm", value: m.avgWpm ?? 0 },
-                { label: "avg accuracy", value: `${m.avgAccuracy ?? 0}%` },
-                { label: "typing time", value: fmtTime(m.totalTypingSec ?? 0) },
+                { label: "avg wpm", value: m.avgWpm },
+                { label: "avg accuracy", value: `${m.avgAccuracy}%` },
+                { label: "typing time", value: fmtTime(m.totalTypingSec) },
                 { label: "flagged", value: m.flaggedCount, err: m.flaggedCount > 0 },
                 { label: "cached snippets", value: m.cachedSnippets },
               ].map((card) => (
@@ -652,12 +910,52 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               ))}
             </div>
 
-            {/* 14-day trend chart with metric switcher */}
+            {/* Conversion Funnel */}
+            <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[var(--sub)]">conversion funnel ({range})</span>
+                <span className="text-[var(--sub)] tabular-nums">
+                  unique visitors → started → completed → signed up
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {funnelSteps.map((step, i) => {
+                  const pctOfTop = overview.funnel.visited > 0 ? round1Pct(step.value, funnelBase) : 0;
+                  const prevVal = i > 0 ? funnelSteps[i - 1]!.value : step.value;
+                  const stepPct = i > 0 && prevVal > 0 ? round1Pct(step.value, prevVal) : 100;
+                  return (
+                    <div key={step.label} className="flex flex-col gap-1.5 bg-[var(--bg)] rounded-lg p-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[0.68rem] text-[var(--sub)]">{step.label}</span>
+                        {i > 0 && (
+                          <span className="text-[0.64rem] text-[var(--sub)] tabular-nums">
+                            {stepPct}% step
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-lg font-medium text-[var(--text)] tabular-nums">
+                        {step.value}
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-alt)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[var(--main)] transition-all"
+                          style={{ width: `${step.value > 0 ? Math.max(4, pctOfTop) : 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Trend chart (hourly for 24h, daily otherwise) */}
             {trend.length > 0 && (
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[var(--sub)]">14-day trend</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[var(--sub)]">
+                      {overview.trendGranularity === "hour" ? "24h hourly trend" : `${trend.length}-day trend`}
+                    </span>
                     <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
                       {(
                         [
@@ -683,21 +981,21 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </div>
                   </div>
                   <span className="text-[var(--main)] tabular-nums">
-                    {trendTotal} {trendMetric === "pageViews" ? "views" : trendMetric} · {totalSignups14d} signups
+                    {trendTotal} {trendMetric === "pageViews" ? "views" : trendMetric} · {totalSignupsTrend} signups
                   </span>
                 </div>
 
-                <div className="flex items-end gap-1.5 h-28 pt-3">
+                <div className="flex items-end gap-1 h-28 pt-3">
                   {trend.map((d) => {
                     const val = d[trendMetric];
                     const pct = val > 0 ? Math.max(10, Math.round((val / trendMax) * 100)) : 4;
                     return (
                       <div
-                        key={d.date}
-                        title={`${d.date} — visitors: ${d.visitors}, views: ${d.pageViews}, started: ${d.started}, completed: ${d.completed}, signups: ${d.signups}`}
-                        className="flex-1 flex flex-col items-center justify-end gap-1 h-full"
+                        key={d.bucket}
+                        title={`${d.label} — visitors: ${d.visitors}, views: ${d.pageViews}, started: ${d.started}, completed: ${d.completed}, signups: ${d.signups}`}
+                        className="flex-1 flex flex-col items-center justify-end gap-1 h-full min-w-0"
                       >
-                        {val > 0 && (
+                        {val > 0 && trend.length <= 16 && (
                           <span className="text-[0.6rem] text-[var(--sub)] tabular-nums leading-none">
                             {val}
                           </span>
@@ -713,25 +1011,48 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     );
                   })}
                 </div>
-                <div className="flex justify-between text-[0.65rem] text-[var(--sub)]">
-                  <span>{trend[0]?.date.slice(5)}</span>
-                  <span>{trend[trend.length - 1]?.date.slice(5)}</span>
+                <div className="flex justify-between text-[0.65rem] text-[var(--sub)] tabular-nums">
+                  <span>{trend[0]?.label}</span>
+                  <span>{trend[Math.floor(trend.length / 2)]?.label}</span>
+                  <span>{trend[trend.length - 1]?.label}</span>
                 </div>
               </div>
             )}
 
-            {/* Traffic breakdown: referrers, countries, devices & browsers */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Traffic breakdown: top pages, referrers, countries, devices & browsers */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">top referrers (30d)</h2>
-                {!overview.topReferrers || overview.topReferrers.length === 0 ? (
+                <h2 className="text-xs text-[var(--sub)]">top pages</h2>
+                {overview.topPages.length === 0 ? (
+                  <p className="text-xs text-[var(--sub)]">no page views yet.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {overview.topPages.map((p) => (
+                      <div key={p.path} className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text)] truncate font-mono-code text-[0.72rem]">
+                          {p.path}
+                        </span>
+                        <span className="text-[var(--sub)] tabular-nums shrink-0">
+                          {p.visitors}u · {p.views}v
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
+                <h2 className="text-xs text-[var(--sub)]">top referrers (normalized)</h2>
+                {overview.topReferrers.length === 0 ? (
                   <p className="text-xs text-[var(--sub)]">waiting for page views...</p>
                 ) : (
                   <div className="space-y-2 text-xs">
                     {overview.topReferrers.map((r) => (
                       <div key={r.host} className="flex items-center justify-between gap-2">
                         <span className="text-[var(--text)] truncate">{r.host}</span>
-                        <span className="text-[var(--sub)] tabular-nums">{r.count}</span>
+                        <span className="text-[var(--sub)] tabular-nums shrink-0">
+                          {r.visitors}u · {r.views}v
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -739,15 +1060,17 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
 
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">top countries (30d)</h2>
-                {!overview.topCountries || overview.topCountries.length === 0 ? (
+                <h2 className="text-xs text-[var(--sub)]">top countries</h2>
+                {overview.topCountries.length === 0 ? (
                   <p className="text-xs text-[var(--sub)]">waiting for edge traffic...</p>
                 ) : (
                   <div className="space-y-2 text-xs">
                     {overview.topCountries.map((c) => (
                       <div key={c.country} className="flex items-center justify-between gap-2">
                         <span className="text-[var(--text)]">{c.country}</span>
-                        <span className="text-[var(--sub)] tabular-nums">{c.visitors}</span>
+                        <span className="text-[var(--sub)] tabular-nums shrink-0">
+                          {c.visitors}u · {c.views}v
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -755,27 +1078,28 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
 
               <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
-                <h2 className="text-xs text-[var(--sub)]">devices &amp; browsers (30d)</h2>
-                {(!overview.byDevice || overview.byDevice.length === 0) &&
-                (!overview.byBrowser || overview.byBrowser.length === 0) ? (
+                <h2 className="text-xs text-[var(--sub)]">devices &amp; browsers</h2>
+                {overview.byDevice.length === 0 && overview.byBrowser.length === 0 ? (
                   <p className="text-xs text-[var(--sub)]">waiting for visits...</p>
                 ) : (
                   <div className="flex flex-col gap-3 text-xs">
-                    <div className="flex flex-wrap gap-2">
-                      {(overview.byDevice ?? []).map((d) => (
+                    <div className="flex flex-wrap gap-1.5">
+                      {overview.byDevice.map((d) => (
                         <span
                           key={d.device}
                           className="px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--text)] tabular-nums"
                         >
-                          {d.device}: {d.count}
+                          {d.device}: {d.visitors} ({Math.round((d.visitors / deviceTotal) * 100)}%)
                         </span>
                       ))}
                     </div>
                     <div className="space-y-1.5">
-                      {(overview.byBrowser ?? []).map((b) => (
-                        <div key={b.browser} className="flex items-center justify-between">
-                          <span className="text-[var(--text)]">{b.browser}</span>
-                          <span className="text-[var(--sub)] tabular-nums">{b.count}</span>
+                      {overview.byBrowser.map((b) => (
+                        <div key={b.browser} className="flex items-center justify-between gap-2">
+                          <span className="text-[var(--text)] truncate">{b.browser}</span>
+                          <span className="text-[var(--sub)] tabular-nums shrink-0">
+                            {b.visitors} ({Math.round((b.visitors / browserTotal) * 100)}%)
+                          </span>
                         </div>
                       ))}
                     </div>
