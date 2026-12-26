@@ -338,6 +338,45 @@ export async function rematchRaceRoom(
   return { room: await getRaceRoom(room.code) };
 }
 
+export async function leaveRaceRoom(
+  code: string,
+  playerId: string
+): Promise<{ ok: boolean; deleted: boolean }> {
+  const clean = normalizeCode(code);
+  if (!clean) return { ok: true, deleted: true };
+  const room = await getRaceRoom(clean);
+  if (!room) return { ok: true, deleted: true };
+
+  const db = await getDb();
+  const now = Date.now();
+  await db.run("DELETE FROM race_participants WHERE room_code = ? AND player_id = ?", [
+    room.code,
+    playerId,
+  ]);
+
+  const remaining = await db.all<{ player_id: string; finished_at: number | null }>(
+    "SELECT player_id, finished_at FROM race_participants WHERE room_code = ? ORDER BY last_seen_at ASC",
+    [room.code]
+  );
+
+  if (remaining.length === 0) {
+    await db.run("DELETE FROM race_rooms WHERE code = ?", [room.code]);
+    return { ok: true, deleted: true };
+  }
+
+  const nextHostId = room.hostId === playerId ? String(remaining[0]!.player_id) : room.hostId;
+  const allRemainingFinished =
+    room.status === "racing" && remaining.every((p) => p.finished_at !== null);
+  const nextStatus = allRemainingFinished ? "finished" : room.status;
+
+  await db.run(
+    "UPDATE race_rooms SET host_id = ?, status = ?, updated_at = ? WHERE code = ?",
+    [nextHostId, nextStatus, now, room.code]
+  );
+
+  return { ok: true, deleted: false };
+}
+
 export function serializeRoom(room: RaceRoom) {
   const sorted = Object.values(room.participants).sort((a, b) => {
     if (a.finishedAt && b.finishedAt) return a.finishedAt - b.finishedAt;

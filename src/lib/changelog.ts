@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.11.2",
+    date: "Dec 26, 2026",
+    title: "exit race action with host transfer & room cleanup",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added an Exit button to live races (/race/[code]) that cleanly removes you from the room, promotes the next player to host if you were hosting, finishes stuck races automatically, and deletes empty rooms from D1.",
+      },
+    ],
+  },
+  {
     version: "v2.11.1",
     date: "Dec 26, 2026",
     title: "full red flagged rows & wider site layout",

@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.11.2] — 2026-12-26
+
+### Added
+- Added an **exit** button inside live races (`/race/[code]`) backed by `POST /api/race/[code]` (`action: "leave"`), which removes the player cleanly, hands host controls to the next participant if needed, finishes active races when remaining racers are done, and deletes empty rooms from D1.
+
 ## [v2.11.1] — 2026-12-26
 
 ### Changed

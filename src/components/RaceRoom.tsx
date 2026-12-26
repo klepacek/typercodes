@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Crown, Play, RotateCcw, Swords } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, Copy, Crown, LogOut, Play, RotateCcw, Swords } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcWpm } from "@/lib/scoring";
@@ -42,12 +44,14 @@ interface RaceRoomDTO {
 const INPUT_SENTINEL = " ";
 
 export function RaceRoom({ code }: { code: string }) {
+  const router = useRouter();
   const { user, prefs, setTypingActive } = useApp();
   const [room, setRoom] = useState<RaceRoomDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string>("");
   const [playerName, setPlayerName] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [exiting, setExiting] = useState(false);
 
   const [typed, setTyped] = useState("");
   const typedRef = useRef("");
@@ -372,8 +376,35 @@ export function RaceRoom({ code }: { code: string }) {
     return { racers: nextRacers, ghosts: nextGhosts };
   }, [me?.accuracy, me?.wpm, myFinished, nowTick, playerId, room, typed]);
 
+  const handleExitRace = useCallback(async () => {
+    if (exiting) return;
+    setExiting(true);
+    setTypingActive(false);
+    try {
+      if (playerId) {
+        await fetch(`/api/race/${encodeURIComponent(code)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "leave", playerId }),
+          keepalive: true,
+        });
+      }
+    } catch {
+      // ignore network errors during exit
+    } finally {
+      router.push("/race");
+    }
+  }, [code, exiting, playerId, router, setTypingActive]);
+
   if (error) {
-    return <div className="py-16 text-center text-sm text-[var(--error)]">{error}</div>;
+    return (
+      <div className="py-16 text-center flex flex-col items-center gap-4">
+        <p className="text-sm text-[var(--error)]">{error}</p>
+        <Link href="/race" className="tc-btn-subtle text-xs px-4 py-2">
+          back to race lobby
+        </Link>
+      </div>
+    );
   }
   if (!room) {
     return (
@@ -478,6 +509,16 @@ export function RaceRoom({ code }: { code: string }) {
               <span>rematch</span>
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={exiting}
+            onClick={() => void handleExitRace()}
+            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--error)] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <LogOut size={13} />
+            <span>{exiting ? "exiting..." : "exit"}</span>
+          </button>
         </div>
       </div>
 
@@ -504,31 +545,42 @@ export function RaceRoom({ code }: { code: string }) {
         <div className="pt-4 border-t border-[var(--sub-alt)]/55 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
             <span>{room.status === "finished" ? "final standings" : "waiting for opponents to finish..."}</span>
-            {isHost && (
+            <div className="flex items-center gap-3">
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setTyped("");
+                    typedRef.current = "";
+                    keystrokesRef.current = 0;
+                    errorsRef.current = 0;
+                    if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
+                    const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "rematch", playerId }),
+                    });
+                    if (res.ok) {
+                      const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+                      if (d?.room) applyServerRoom(d.room);
+                    }
+                  }}
+                  className="tc-btn-primary text-xs px-4 py-1.5"
+                >
+                  <RotateCcw size={13} />
+                  rematch
+                </button>
+              )}
               <button
                 type="button"
-                onClick={async () => {
-                  setTyped("");
-                  typedRef.current = "";
-                  keystrokesRef.current = 0;
-                  errorsRef.current = 0;
-                  if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
-                  const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action: "rematch", playerId }),
-                  });
-                  if (res.ok) {
-                    const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
-                    if (d?.room) applyServerRoom(d.room);
-                  }
-                }}
-                className="tc-btn-primary text-xs px-4 py-1.5"
+                disabled={exiting}
+                onClick={() => void handleExitRace()}
+                className="tc-btn-subtle text-xs px-3.5 py-1.5 hover:text-[var(--error)]"
               >
-                <RotateCcw size={13} />
-                rematch
+                <LogOut size={13} />
+                <span>{exiting ? "exiting..." : "exit race"}</span>
               </button>
-            )}
+            </div>
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-2 text-xs tabular-nums">
             {room.participants.map((p, idx) => (

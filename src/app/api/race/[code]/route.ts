@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   getRaceRoom,
   joinRaceRoom,
+  leaveRaceRoom,
   rematchRaceRoom,
   serializeRoom,
   startRaceRoom,
@@ -32,7 +33,7 @@ export async function POST(
   const { code } = await context.params;
 
   let body: {
-    action?: "join" | "start" | "progress" | "rematch";
+    action?: "join" | "start" | "progress" | "rematch" | "leave";
     playerId?: string;
     username?: string;
     progressPct?: number;
@@ -101,6 +102,11 @@ export async function POST(
       );
     }
     return NextResponse.json({ room: serializeRoom(res.room) }, { headers: NO_STORE });
+  }
+
+  if (body.action === "leave") {
+    await leaveRaceRoom(code, playerId);
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400, headers: NO_STORE });
