@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.3] — Dec 27, 2026
+*Anchored notification preview card*
+
+### Improvements
+- impr(header): redesigned the unread notification preview from an inline pill into a compact two-layer card popover anchored beneath the bell icon, showing the source icon, label, timestamp, title, body preview, unread count, dismiss, view all, and mark read actions ([@klepacek](https://github.com/klepacek)) ([`8656e78`](https://github.com/klepacek/typercodes/commit/8656e78))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(ui): added NotificationPopover rendered via createPortal at fixed z-40 with resize/scroll repositioning and zero-rect guard so header or main transforms never clip it ([@klepacek](https://github.com/klepacek)) ([`8656e78`](https://github.com/klepacek/typercodes/commit/8656e78))
+
 ## [v2.26.2] — Dec 27, 2026
 *Remove tinted pill badges & middot status chips*
 

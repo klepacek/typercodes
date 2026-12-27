@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.3",
+    date: "Dec 27, 2026",
+    title: "Anchored notification preview card",
+    changes: [
+      { kind: "impr", prefix: "impr(header)", text: "redesigned the unread notification preview from an inline pill into a compact two-layer card popover anchored beneath the bell icon, showing the source icon, label, timestamp, title, body preview, unread count, dismiss, view all, and mark read actions", commit: "8656e78" },
+      { kind: "nerd", prefix: "feat(ui)", text: "added NotificationPopover rendered via createPortal at fixed z-40 with resize/scroll repositioning and zero-rect guard so header or main transforms never clip it", commit: "8656e78" },
+    ],
+  },
+  {
     version: "v2.26.2",
     date: "Dec 27, 2026",
     title: "Remove tinted pill badges & middot status chips",
