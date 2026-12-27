@@ -29,6 +29,7 @@ import {
   calcWpm,
   formatMetric,
   formatSpeed,
+  getIncompleteTestReason,
   isTrackedSequence,
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
@@ -931,9 +932,19 @@ export function TypingTest() {
       const syntaxDna = Array.from(dnaMapRef.current.values());
       const bigrams = Array.from(bigramMapRef.current.values());
 
+      const discardReason =
+        prefs.mode !== "zen"
+          ? getIncompleteTestReason({
+              durationSec,
+              charsCorrect: charStats.correct,
+              charsIncorrect: charStats.incorrect,
+              charsExtra: charStats.extra,
+            })
+          : null;
+
       // Local guest PB tracking (ranked modes only)
       let localNewPb = false;
-      if (prefs.mode !== "zen" && prefs.mode !== "custom") {
+      if (prefs.mode !== "zen" && prefs.mode !== "custom" && !discardReason) {
         try {
           const key = "typercodes:pbs";
           const map = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, number>;
@@ -970,7 +981,8 @@ export function TypingTest() {
         bigrams,
         targetCode: code,
         typedCode: finalTyped,
-        isNewPb: !user ? localNewPb : false,
+        isNewPb: !user && !discardReason ? localNewPb : false,
+        discardReason,
         snippetSeed: meta.seed,
         targetLines: targetLinesForMode,
         includeComments: prefs.includeComments,
@@ -989,7 +1001,7 @@ export function TypingTest() {
         source,
       });
 
-      if (prefs.mode !== "zen") {
+      if (prefs.mode !== "zen" && !discardReason) {
         try {
           const tel = telemetryRef.current;
           const samples = tel.intervals;

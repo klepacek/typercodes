@@ -14,7 +14,12 @@ import {
 } from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
 import { syncUserDiscordRoles } from "@/lib/discord";
-import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
+import {
+  evaluateAntiCheat,
+  getIncompleteTestReason,
+  mergeSyntaxDna,
+  round1,
+} from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
@@ -136,6 +141,26 @@ export async function POST(req: Request) {
         intervalMinMs: numOrUndef(rawTel.intervalMinMs),
       }
     : undefined;
+
+  const discardReason = getIncompleteTestReason({
+    durationSec,
+    charsCorrect,
+    charsIncorrect,
+    charsExtra,
+  });
+  if (discardReason) {
+    return NextResponse.json(
+      {
+        saved: false,
+        discarded: true,
+        discardReason,
+        isFlagged: false,
+        flagReason: null,
+        isNewPb: false,
+      },
+      { status: 200 }
+    );
+  }
 
   const user = await getCurrentUser();
   const db = await getDb();

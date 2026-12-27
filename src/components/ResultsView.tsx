@@ -82,6 +82,7 @@ export interface CompletedTestStats {
   symbolBoost?: boolean;
   saved?: boolean;
   isNewPb?: boolean;
+  discardReason?: string | null;
   isFlagged?: boolean;
   flagReason?: string | null;
   unlockedAchievements?: UnlockedAchievementItem[];
@@ -258,7 +259,7 @@ export function ResultsView({
 
   // Subtle palette-matched PB confetti burst
   useEffect(() => {
-    if (!stats.isNewPb || !prefs.pbConfetti || stats.mode === "custom" || stats.mode === "zen") return;
+    if (!stats.isNewPb || stats.discardReason || !prefs.pbConfetti || stats.mode === "custom" || stats.mode === "zen") return;
     if (typeof window === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -328,7 +329,7 @@ export function ResultsView({
       cancelAnimationFrame(raf);
       canvas.remove();
     };
-  }, [stats.isNewPb, stats.mode, prefs.pbConfetti, prefs.theme, siteSettings.seasonal]);
+  }, [stats.isNewPb, stats.discardReason, stats.mode, prefs.pbConfetti, prefs.theme, siteSettings.seasonal]);
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 
@@ -598,7 +599,7 @@ export function ResultsView({
               <span className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none">
                 {prefs.typingSpeedUnit}
               </span>
-              {stats.isNewPb && stats.mode !== "custom" && stats.mode !== "zen" && (
+              {stats.isNewPb && !stats.discardReason && stats.mode !== "custom" && stats.mode !== "zen" && (
                 <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold">
                   new pb
                 </span>
@@ -1024,6 +1025,11 @@ export function ResultsView({
         </div>
       )}
 
+      {stats.discardReason && !stats.isFlagged && (
+        <div className="text-xs text-[var(--sub)] text-center">
+          test not saved ({stats.discardReason}) — excluded from history and leaderboards.
+        </div>
+      )}
       {stats.isFlagged && (
         <div className="rounded-lg bg-[var(--error)]/14 border border-[var(--error)]/30 px-4 py-2.5 text-xs text-[var(--error)] text-center">
           flagged for review ({parseFlagReason(stats.flagReason).summary}) — excluded from public leaderboards.

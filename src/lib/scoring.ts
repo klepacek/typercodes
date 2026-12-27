@@ -342,6 +342,18 @@ export interface ParsedFlagReason {
   summary: string;
 }
 
+export function getIncompleteTestReason(input: {
+  durationSec: number;
+  charsCorrect: number;
+  charsIncorrect: number;
+  charsExtra: number;
+}): string | null {
+  const totalChars = input.charsCorrect + input.charsIncorrect + input.charsExtra;
+  if (totalChars < 5) return "too few characters typed";
+  if (input.durationSec < 2) return "test too short";
+  return null;
+}
+
 export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
   let score = 0;
   const reasons: string[] = [];
@@ -354,9 +366,6 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
   };
 
   // Hard integrity & physics checks
-  if (input.durationSec < 2) {
-    addSignal(60, "duration too short", true);
-  }
   if (input.wpm > 260 || input.rawWpm > 320) {
     addSignal(90, "speed exceeds human threshold", true);
   }
@@ -373,9 +382,6 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
     addSignal(80, "invalid accuracy range", true);
   }
   const totalChars = input.charsCorrect + input.charsIncorrect + input.charsExtra;
-  if (totalChars < 5) {
-    addSignal(50, "insufficient character sample", true);
-  }
   if (input.charsCorrect > totalChars) {
     addSignal(85, "character count inconsistency", true);
   }

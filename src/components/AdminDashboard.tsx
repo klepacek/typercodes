@@ -5654,7 +5654,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     <div className="rounded-lg bg-[var(--error)]/10 ring-1 ring-[var(--error)]/25 p-4 flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[var(--error)] font-medium">
-                          {parsed.severity} risk
+                          {parsed.severity === "manual" ? "manual flag" : `${parsed.severity} risk`}
                           {parsed.score !== null ? ` · score ${parsed.score}` : ""}
                         </span>
                         <span className="text-[var(--sub)] tabular-nums">
