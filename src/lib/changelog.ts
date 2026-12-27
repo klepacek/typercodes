@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.27.2",
+    date: "Dec 27, 2026",
+    title: "Consistent supporter settings across workers",
+    changes: [
+      { kind: "fix", prefix: "fix(settings)", text: "read site settings directly from shared D1 on every request instead of serving stale isolate-local supporter lists", commit: "bc2780a" },
+      { kind: "nerd", prefix: "fix(api)", text: "marked admin settings GET and PATCH responses no-store to prevent intermediary caching of supporter configuration", commit: "bc2780a" },
+    ],
+  },
+  {
     version: "v2.27.1",
     date: "Dec 27, 2026",
     title: "Declutter results action bar with compact share menu",

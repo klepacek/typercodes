@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.27.2] — Dec 27, 2026
+*Consistent supporter settings across workers*
+
+### Fixes
+- fix(settings): read site settings directly from shared D1 on every request instead of serving stale isolate-local supporter lists ([@klepacek](https://github.com/klepacek)) ([`bc2780a`](https://github.com/klepacek/typercodes/commit/bc2780a))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(api): marked admin settings GET and PATCH responses no-store to prevent intermediary caching of supporter configuration ([@klepacek](https://github.com/klepacek)) ([`bc2780a`](https://github.com/klepacek/typercodes/commit/bc2780a))
+
 ## [v2.27.1] — Dec 27, 2026
 *Declutter results action bar with compact share menu*
 
