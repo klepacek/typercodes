@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.20.1] — Dec 27, 2026
+*Profile Share button padding & OG card spacing*
+
+### Fixes
+- fix(profile): removed the extra trailing space inside the Share button so padding matches Card PNG and Edit profile ([@klepacek](https://github.com/klepacek)) ([`c50b3bd`](https://github.com/klepacek/typercodes/commit/c50b3bd))
+- fix(og): prevented AVG ACC and TESTS values from colliding on profile share cards ([@klepacek](https://github.com/klepacek)) ([`c215a51`](https://github.com/klepacek/typercodes/commit/c215a51))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(og): switched renderProfileOgPng to scale 6 stat values with measured dynamic column spacing and bumped profile OG cache key to ?v=2 ([@klepacek](https://github.com/klepacek)) ([`c215a51`](https://github.com/klepacek/typercodes/commit/c215a51))
+- chore(meta): updated private profile fallback OG image URLs to /og-image.png?v=4 ([@klepacek](https://github.com/klepacek)) ([`c215a51`](https://github.com/klepacek/typercodes/commit/c215a51))
+
 ## [v2.20.0] — Dec 27, 2026
 *Monkeytype-style changelogs with Nerd stuff & commit links*
 

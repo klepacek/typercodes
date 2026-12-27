@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.20.1",
+    date: "Dec 27, 2026",
+    title: "Profile Share button padding & OG card spacing",
+    changes: [
+      { kind: "fix", prefix: "fix(profile)", text: "removed the extra trailing space inside the Share button so padding matches Card PNG and Edit profile", commit: "c50b3bd" },
+      { kind: "fix", prefix: "fix(og)", text: "prevented AVG ACC and TESTS values from colliding on profile share cards", commit: "c215a51" },
+      { kind: "nerd", prefix: "refactor(og)", text: "switched renderProfileOgPng to scale 6 stat values with measured dynamic column spacing and bumped profile OG cache key to ?v=2", commit: "c215a51" },
+      { kind: "nerd", prefix: "chore(meta)", text: "updated private profile fallback OG image URLs to /og-image.png?v=4", commit: "c215a51" },
+    ],
+  },
+  {
     version: "v2.20.0",
     date: "Dec 27, 2026",
     title: "Monkeytype-style changelogs with Nerd stuff & commit links",
