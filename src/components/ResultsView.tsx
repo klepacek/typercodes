@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
-import { getSlowestSequences, getSymbolCategoryStats, getWeakSymbols } from "@/lib/scoring";
+import {
+  formatMetric,
+  formatSpeed,
+  getSlowestSequences,
+  getSymbolCategoryStats,
+  getWeakSymbols,
+} from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
@@ -158,21 +164,96 @@ export function ResultsView({
             { sec: Math.max(2, Math.round(stats.durationSec)), wpm: stats.wpm, raw: stats.rawWpm, errors: 0 },
           ];
 
-    const maxVal = Math.max(
-      40,
+    const minVal = prefs.startGraphsAtZero
+      ? 0
+      : Math.max(0, Math.floor(Math.min(...pts.map((p) => Math.min(p.wpm, p.raw))) / 10) * 10 - 10);
+    const rawMax = Math.max(
+      minVal + 20,
       Math.ceil(Math.max(...pts.map((p) => Math.max(p.wpm, p.raw))) / 20) * 20
     );
+    const maxVal = Math.max(minVal + 20, rawMax);
+    const span = Math.max(1, maxVal - minVal);
 
     const x = (i: number) => padL + (i / Math.max(1, pts.length - 1)) * innerW;
-    const y = (val: number) => padT + innerH - (val / maxVal) * innerH;
+    const y = (val: number) => padT + innerH - ((val - minVal) / span) * innerH;
 
     const wpmLine = pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.wpm).toFixed(1)}`).join(" ");
     const rawLine = pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.raw).toFixed(1)}`).join(" ");
     const areaPath = `${wpmLine} L${x(pts.length - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
 
-    const yTicks = [0, Math.round(maxVal / 2), maxVal];
+    const yTicks = [minVal, Math.round(minVal + span / 2), maxVal];
     return { W, H, padL, padR, padT, padB, innerW, innerH, pts, maxVal, x, y, wpmLine, rawLine, areaPath, yTicks };
-  }, [stats]);
+  }, [stats, prefs.startGraphsAtZero]);
+
+  // Subtle palette-matched PB confetti burst
+  useEffect(() => {
+    if (!stats.isNewPb || !prefs.pbConfetti || stats.mode === "custom" || stats.mode === "zen") return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
+    const canvas = document.createElement("canvas");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.cssText =
+      "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80;";
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      canvas.remove();
+      return;
+    }
+
+    const palette = [theme.main, theme.text, theme.synFn, theme.synType];
+    const originX = canvas.width * 0.5;
+    const originY = Math.min(260, canvas.height * 0.34);
+    const pieces = Array.from({ length: 42 }, () => {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+      const speed = 5 + Math.random() * 8;
+      return {
+        x: originX,
+        y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        w: 5 + Math.random() * 5,
+        h: 3 + Math.random() * 3,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.28,
+        color: palette[Math.floor(Math.random() * palette.length)]!,
+      };
+    });
+
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fade = Math.max(0, 1 - elapsed / 1700);
+      for (const p of pieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.24;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (elapsed < 1700) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        canvas.remove();
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      canvas.remove();
+    };
+  }, [stats.isNewPb, stats.mode, prefs.pbConfetti, prefs.theme]);
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 
@@ -348,7 +429,9 @@ export function ResultsView({
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none">wpm</span>
+              <span className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none">
+                {prefs.typingSpeedUnit}
+              </span>
               {stats.isNewPb && stats.mode !== "custom" && stats.mode !== "zen" && (
                 <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold">
                   new pb
@@ -356,13 +439,13 @@ export function ResultsView({
               )}
             </div>
             <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {Math.round(stats.wpm)}
+              {formatSpeed(stats.wpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
             </div>
           </div>
           <div>
             <div className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none mb-1">acc</div>
             <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {Math.round(stats.accuracy)}%
+              {formatMetric(stats.accuracy, prefs.alwaysShowDecimal)}%
             </div>
           </div>
         </div>
@@ -514,7 +597,7 @@ export function ResultsView({
         <div>
           <div className="text-xs text-[var(--sub)] mb-1">raw</div>
           <div className="text-[1.65rem] text-[var(--main)] leading-none">
-            {Math.round(stats.rawWpm)}
+            {formatSpeed(stats.rawWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
           </div>
         </div>
 
@@ -533,7 +616,7 @@ export function ResultsView({
         <div>
           <div className="text-xs text-[var(--sub)] mb-1">consistency</div>
           <div className="text-[1.65rem] text-[var(--main)] leading-none">
-            {Math.round(stats.consistency)}%
+            {formatMetric(stats.consistency, prefs.alwaysShowDecimal)}%
           </div>
         </div>
 

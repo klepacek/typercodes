@@ -1,4 +1,4 @@
-import type { BigramDnaEntry, SyntaxDnaEntry } from "./types";
+import type { BigramDnaEntry, SyntaxDnaEntry, TypingSpeedUnit } from "./types";
 
 export const TRACKED_BIGRAMS = new Set([
   "=>", "->", "<=", ">=", "!=", "==", "::", "&&", "||", "??",
@@ -115,6 +115,35 @@ export function calcConsistency(perSecondRaw: number[]): number {
 
 export function round1(n: number): number {
   return Math.round(n * 10) / 10;
+}
+
+export function convertSpeedFromWpm(wpm: number, unit: TypingSpeedUnit): number {
+  switch (unit) {
+    case "cpm":
+      return wpm * 5;
+    case "wps":
+      return wpm / 60;
+    case "cps":
+      return (wpm * 5) / 60;
+    default:
+      return wpm;
+  }
+}
+
+export function formatSpeed(
+  wpm: number,
+  unit: TypingSpeedUnit,
+  alwaysShowDecimal: boolean
+): string {
+  const val = convertSpeedFromWpm(wpm, unit);
+  if (alwaysShowDecimal || unit === "wps" || unit === "cps") {
+    return val.toFixed(1);
+  }
+  return String(Math.round(val));
+}
+
+export function formatMetric(val: number, alwaysShowDecimal: boolean): string {
+  return alwaysShowDecimal ? val.toFixed(1) : String(Math.round(val));
 }
 
 export function mergeSyntaxDna(

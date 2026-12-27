@@ -36,26 +36,35 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { THEMES, applyThemeToDom } from "@/lib/themes";
+import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, sanitizeHexColor } from "@/lib/themes";
+import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
-import { previewKeySound } from "@/lib/sound";
+import { playTimeWarningTick, previewKeySound } from "@/lib/sound";
 import { ScrollToTop } from "@/components/ScrollToTop";
-import type {
-  CaretStyle,
-  ConfidenceMode,
-  DifficultyMode,
-  FunboxMode,
-  HighlightMode,
-  IndicateTyposMode,
-  LiveMetricStyle,
-  LiveProgressColor,
-  LiveProgressStyle,
-  PublicUser,
-  QuickRestartMode,
-  SmoothCaretSpeed,
-  SoundOnErrorMode,
-  SoundPack,
-  StopOnErrorMode,
+import {
+  DEFAULT_CUSTOM_THEME,
+  type CanvasWidthMode,
+  type CaretStyle,
+  type ConfidenceMode,
+  type CustomThemeColors,
+  type DifficultyMode,
+  type FontFamilyId,
+  type FunboxMode,
+  type HighlightMode,
+  type IndicateTyposMode,
+  type LiveMetricStyle,
+  type LiveProgressColor,
+  type LiveProgressStyle,
+  type PublicUser,
+  type QuickRestartMode,
+  type RandomThemeMode,
+  type SmoothCaretSpeed,
+  type SoundOnErrorMode,
+  type SoundPack,
+  type StopOnErrorMode,
+  type TimeWarningSeconds,
+  type TypedEffectMode,
+  type TypingSpeedUnit,
 } from "@/lib/types";
 
 type GroupId =
@@ -65,6 +74,7 @@ type GroupId =
   | "caret"
   | "appearance"
   | "theme"
+  | "hide"
   | "account"
   | "danger";
 
@@ -75,8 +85,20 @@ const GROUPS: Array<{ id: GroupId; label: string }> = [
   { id: "caret", label: "caret" },
   { id: "appearance", label: "appearance" },
   { id: "theme", label: "theme" },
+  { id: "hide", label: "hide elements" },
   { id: "account", label: "account" },
   { id: "danger", label: "danger zone" },
+];
+
+const CUSTOM_THEME_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }> = [
+  { key: "bg", label: "background" },
+  { key: "bgAlt", label: "surface" },
+  { key: "main", label: "main" },
+  { key: "caret", label: "caret" },
+  { key: "sub", label: "sub" },
+  { key: "subAlt", label: "sub alt" },
+  { key: "text", label: "text" },
+  { key: "error", label: "error" },
 ];
 
 const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
@@ -267,9 +289,60 @@ function SettingsContent() {
     caret: true,
     appearance: true,
     theme: true,
+    hide: true,
     account: true,
     danger: true,
   });
+
+  const [customHexDraft, setCustomHexDraft] = useState<CustomThemeColors>(
+    prefs.customTheme ?? DEFAULT_CUSTOM_THEME
+  );
+
+  useEffect(() => {
+    setCustomHexDraft(prefs.customTheme ?? DEFAULT_CUSTOM_THEME);
+  }, [prefs.customTheme]);
+
+  // Preload preset fonts cleanly when browsing Settings
+  useEffect(() => {
+    for (const f of CODE_FONTS) {
+      ensureFontLoaded(f.id);
+    }
+  }, []);
+
+  const toggleFavoriteTheme = (themeId: string) => {
+    const current = prefs.favoriteThemes ?? [];
+    const next = current.includes(themeId)
+      ? current.filter((id) => id !== themeId)
+      : [...current, themeId];
+    updatePrefs({ favoriteThemes: next });
+  };
+
+  const updateCustomThemeColor = (key: keyof CustomThemeColors, value: string) => {
+    setCustomHexDraft((prev) => ({ ...prev, [key]: value }));
+    if (/^#[0-9a-fA-F]{6}$/.test(value.trim())) {
+      const next: CustomThemeColors = {
+        ...prefs.customTheme,
+        [key]: sanitizeHexColor(value, DEFAULT_CUSTOM_THEME[key]),
+      };
+      updatePrefs({ themeMode: "custom", customTheme: next });
+    }
+  };
+
+  const loadPresetIntoCustom = () => {
+    const preset = THEME_MAP[prefs.theme] ?? THEMES[0]!;
+    const next: CustomThemeColors = {
+      bg: preset.bg,
+      bgAlt: preset.bgAlt,
+      main: preset.main,
+      caret: preset.caret,
+      sub: preset.sub,
+      subAlt: preset.subAlt,
+      text: preset.text,
+      error: preset.error,
+    };
+    setCustomHexDraft(next);
+    updatePrefs({ themeMode: "custom", customTheme: next });
+  };
 
   // Profile state
   const [bio, setBio] = useState(user?.bio ?? "");
@@ -697,6 +770,30 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<Indent size={13} />}
+          title="code unindent on backspace"
+          description="Deletes a whole blank indentation line back to the previous line when pressing backspace."
+          visible={match("unindent", "backspace", "indent", "input")}
+        >
+          <ToggleButtons
+            value={prefs.codeUnindentOnBackspace}
+            onChange={(codeUnindentOnBackspace) => updatePrefs({ codeUnindentOnBackspace })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Square size={12} />}
+          title="strict space"
+          description="Blocks advancing with space when a non-space character is expected and counts it as an error."
+          visible={match("strict space", "space", "error", "input")}
+        >
+          <ToggleButtons
+            value={prefs.strictSpace}
+            onChange={(strictSpace) => updatePrefs({ strictSpace })}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<Code2 size={13} />}
           title="ide auto-close pairs"
           description="Auto-complete matching (), {}, [], and quotes, and let you type past editor-closed delimiters without error or hesitation penalty."
@@ -830,6 +927,30 @@ function SettingsContent() {
               { id: "damage", label: "damage" },
               { id: "beep", label: "beep" },
               { id: "square", label: "square" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Volume2 size={13} />}
+          title="play time warning"
+          description="Plays a subtle countdown tick during the final seconds of timed tests."
+          visible={match("play time warning", "countdown", "timer", "warning", "sound")}
+        >
+          <SegmentedButtons<TimeWarningSeconds>
+            value={prefs.playTimeWarning}
+            onChange={(playTimeWarning) => {
+              updatePrefs({ playTimeWarning });
+              if (playTimeWarning > 0) {
+                playTimeWarningTick(prefs.soundVolume, false);
+              }
+            }}
+            options={[
+              { id: 0, label: "off" },
+              { id: 1, label: "1s" },
+              { id: 3, label: "3s" },
+              { id: 5, label: "5s" },
+              { id: 10, label: "10s" },
             ]}
           />
         </SettingRow>
@@ -1116,6 +1237,138 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<Type size={13} />}
+          title="font family"
+          description="Switch the coding typeface used across the typing canvas and interface."
+          stack
+          visible={match("font family", "font", "jetbrains", "fira", "ibm", "roboto", "source", "inconsolata", "space", "ubuntu", "appearance")}
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {CODE_FONTS.map((font) => {
+              const active = prefs.fontFamily === font.id;
+              return (
+                <button
+                  key={font.id}
+                  type="button"
+                  onClick={() => updatePrefs({ fontFamily: font.id as FontFamilyId })}
+                  className={`${
+                    active ? "tc-mt-btn-active" : "tc-mt-btn"
+                  } flex flex-col items-start justify-center gap-0.5 py-2.5 px-3.5 text-left`}
+                  style={{ fontFamily: font.cssStack }}
+                >
+                  <span className="text-[0.82rem] leading-tight">{font.label}</span>
+                  <span className="text-[0.68rem] opacity-65 leading-tight">
+                    const fn = () =&gt; 42;
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          icon={<Code2 size={13} />}
+          title="code ligatures"
+          description="Enable programming ligatures (=>, !=, ===) for fonts that support them such as JetBrains Mono or Fira Code."
+          visible={match("ligatures", "arrows", "font", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.codeLigatures}
+            onChange={(codeLigatures) => updatePrefs({ codeLigatures })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Eye size={13} />}
+          title="typed effect"
+          description="Customize how already-typed correct characters appear during a test."
+          visible={match("typed effect", "fade", "hide", "dots", "keep", "appearance")}
+        >
+          <SegmentedButtons<TypedEffectMode>
+            value={prefs.typedEffect}
+            onChange={(typedEffect) => updatePrefs({ typedEffect })}
+            options={[
+              { id: "keep", label: "keep" },
+              { id: "fade", label: "fade" },
+              { id: "hide", label: "hide" },
+              { id: "dots", label: "dots" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<AlignLeft size={13} />}
+          title="show all lines"
+          description="Show the entire snippet at once instead of scrolling inside a fixed-height viewport."
+          visible={match("show all lines", "lines", "scroll", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.showAllLines}
+            onChange={(showAllLines) => updatePrefs({ showAllLines })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<AlignLeft size={13} />}
+          title="canvas width"
+          description="Control the maximum width of the typing canvas on larger screens."
+          visible={match("canvas width", "max line width", "wide", "compact", "full", "appearance")}
+        >
+          <SegmentedButtons<CanvasWidthMode>
+            value={prefs.maxLineWidth}
+            onChange={(maxLineWidth) => updatePrefs({ maxLineWidth })}
+            options={[
+              { id: "compact", label: "compact" },
+              { id: "default", label: "default" },
+              { id: "wide", label: "wide" },
+              { id: "full", label: "full" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="typing speed unit"
+          description="Display live and result typing speed in WPM, CPM, WPS, or CPS."
+          visible={match("typing speed unit", "unit", "wpm", "cpm", "wps", "cps", "appearance")}
+        >
+          <SegmentedButtons<TypingSpeedUnit>
+            value={prefs.typingSpeedUnit}
+            onChange={(typingSpeedUnit) => updatePrefs({ typingSpeedUnit })}
+            options={[
+              { id: "wpm", label: "wpm" },
+              { id: "cpm", label: "cpm" },
+              { id: "wps", label: "wps" },
+              { id: "cps", label: "cps" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Hash size={13} />}
+          title="always show decimal places"
+          description="Always display one decimal place on speed, accuracy, and consistency readouts."
+          visible={match("decimal", "precision", "always show decimal", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.alwaysShowDecimal}
+            onChange={(alwaysShowDecimal) => updatePrefs({ alwaysShowDecimal })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Activity size={13} />}
+          title="start graphs at zero"
+          description="Start the results speed chart Y-axis at 0. Turn off to zoom into speed variations."
+          visible={match("start graphs at zero", "graph", "chart", "zero", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.startGraphsAtZero}
+            onChange={(startGraphsAtZero) => updatePrefs({ startGraphsAtZero })}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<Palette size={13} />}
           title="colorful mode"
           description="Boost vivid syntax coloring across the entire typing canvas."
@@ -1135,50 +1388,280 @@ function SettingsContent() {
         open={Boolean(q) || openGroups.theme}
         onToggle={() => toggleGroup("theme")}
       >
-        <p className="text-[0.8rem] text-[var(--sub)]">
-          Hover any theme to preview it live. Click to save.
-        </p>
-        <div
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
-          onMouseLeave={() => applyThemeToDom(prefs.theme)}
+        <SettingRow
+          icon={<Palette size={13} />}
+          title="theme mode"
+          description="Choose from curated presets or build your own custom color palette."
+          visible={match("theme mode", "preset", "custom", "theme")}
         >
-          {THEMES.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
-            (theme) => {
-              const active = prefs.theme === theme.id;
-              return (
+          <SegmentedButtons<"preset" | "custom">
+            value={prefs.themeMode}
+            onChange={(themeMode) => updatePrefs({ themeMode })}
+            options={[
+              { id: "preset", label: "preset" },
+              { id: "custom", label: "custom" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gamepad2 size={13} />}
+          title="random theme"
+          description="Automatically switch to a random preset theme on each new snippet or restart."
+          visible={match("random theme", "shuffle", "favorite", "dark", "light", "theme")}
+        >
+          <SegmentedButtons<RandomThemeMode>
+            value={prefs.randomTheme}
+            onChange={(randomTheme) => updatePrefs({ randomTheme })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "on", label: "on" },
+              { id: "dark", label: "dark" },
+              { id: "light", label: "light" },
+              { id: "favorite", label: "favorite" },
+            ]}
+          />
+        </SettingRow>
+
+        {prefs.themeMode === "custom" ? (
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-[var(--sub)]">
+                Custom palette colors (saved automatically in your browser and account).
+              </div>
+              <div className="flex items-center gap-2">
                 <button
-                  key={theme.id}
                   type="button"
-                  onMouseEnter={() => applyThemeToDom(theme.id)}
-                  onClick={() => updatePrefs({ theme: theme.id })}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg text-xs cursor-pointer transition-colors duration-125 ${
-                    active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
-                  }`}
-                  style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                  onClick={loadPresetIntoCustom}
+                  className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
                 >
-                  <span className="truncate">{theme.name}</span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    <span
-                      style={{ backgroundColor: theme.main }}
-                      className="w-2.5 h-2.5 rounded-full"
-                    />
-                    <span
-                      style={{ backgroundColor: theme.sub }}
-                      className="w-2.5 h-2.5 rounded-full"
-                    />
-                    <span
-                      style={{ backgroundColor: theme.text }}
-                      className="w-2.5 h-2.5 rounded-full"
-                    />
-                  </span>
+                  load from preset
                 </button>
-              );
-            }
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomHexDraft(DEFAULT_CUSTOM_THEME);
+                    updatePrefs({ customTheme: DEFAULT_CUSTOM_THEME });
+                  }}
+                  className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
+                >
+                  reset colors
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {CUSTOM_THEME_FIELDS.map((field) => {
+                const hexVal = sanitizeHexColor(
+                  prefs.customTheme?.[field.key],
+                  DEFAULT_CUSTOM_THEME[field.key]
+                );
+                return (
+                  <label key={field.key} className="flex flex-col gap-1.5 text-xs">
+                    <span className="text-[var(--sub)]">{field.label}</span>
+                    <div className="flex items-center gap-2 bg-[var(--bg)] rounded-lg px-2 py-1.5 border border-[var(--sub-alt)]">
+                      <input
+                        type="color"
+                        value={hexVal}
+                        onChange={(e) => updateCustomThemeColor(field.key, e.target.value)}
+                        aria-label={`${field.label} color`}
+                        className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer shrink-0 p-0"
+                      />
+                      <input
+                        type="text"
+                        maxLength={7}
+                        value={customHexDraft[field.key] ?? hexVal}
+                        onChange={(e) => updateCustomThemeColor(field.key, e.target.value)}
+                        className="bg-transparent text-[var(--text)] font-mono-code text-xs w-full outline-none"
+                      />
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="text-[0.8rem] text-[var(--sub)]">
+              Hover any theme to preview it live. Click to save, or star your favorites.
+            </p>
+
+            {prefs.favoriteThemes.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="text-[0.72rem] text-[var(--sub)] uppercase tracking-wider">
+                  favorites
+                </div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+                  onMouseLeave={() =>
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+                  }
+                >
+                  {THEMES.filter((t) => prefs.favoriteThemes.includes(t.id)).map((theme) => {
+                    const active = prefs.theme === theme.id;
+                    return (
+                      <div
+                        key={`fav-${theme.id}`}
+                        onMouseEnter={() => applyThemeToDom(theme.id)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs transition-colors duration-125 ${
+                          active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
+                        }`}
+                        style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
+                          className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
+                        >
+                          <span className="truncate">{theme.name}</span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <span style={{ backgroundColor: theme.main }} className="w-2.5 h-2.5 rounded-full" />
+                            <span style={{ backgroundColor: theme.sub }} className="w-2.5 h-2.5 rounded-full" />
+                            <span style={{ backgroundColor: theme.text }} className="w-2.5 h-2.5 rounded-full" />
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavoriteTheme(theme.id)}
+                          aria-label={`Unfavorite ${theme.name}`}
+                          className="shrink-0 cursor-pointer opacity-90 hover:opacity-100"
+                          style={{ color: theme.main }}
+                        >
+                          <Star size={13} className="fill-current" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div
+              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+              onMouseLeave={() =>
+                applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+              }
+            >
+              {THEMES.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
+                (theme) => {
+                  const active = prefs.theme === theme.id;
+                  const isFav = prefs.favoriteThemes.includes(theme.id);
+                  return (
+                    <div
+                      key={theme.id}
+                      onMouseEnter={() => applyThemeToDom(theme.id)}
+                      className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
+                        active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
+                      }`}
+                      style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
+                        className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
+                      >
+                        <span className="truncate">{theme.name}</span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span
+                            style={{ backgroundColor: theme.main }}
+                            className="w-2.5 h-2.5 rounded-full"
+                          />
+                          <span
+                            style={{ backgroundColor: theme.sub }}
+                            className="w-2.5 h-2.5 rounded-full"
+                          />
+                          <span
+                            style={{ backgroundColor: theme.text }}
+                            className="w-2.5 h-2.5 rounded-full"
+                          />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteTheme(theme.id)}
+                        aria-label={isFav ? `Unfavorite ${theme.name}` : `Favorite ${theme.name}`}
+                        className="shrink-0 cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
+                        style={{ color: isFav ? theme.main : theme.sub }}
+                      >
+                        <Star size={13} className={isFav ? "fill-current" : ""} />
+                      </button>
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          </>
+        )}
       </AccordionGroup>
 
-      {/* 7. ACCOUNT & DATA */}
+      {/* 7. HIDE ELEMENTS */}
+      <AccordionGroup
+        id="hide"
+        label="hide elements"
+        open={Boolean(q) || openGroups.hide}
+        onToggle={() => toggleGroup("hide")}
+      >
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="show key tips"
+          description="Display the tab + enter and esc keyboard shortcut hints in the footer."
+          visible={match("show key tips", "key tips", "shortcuts", "footer", "hide")}
+        >
+          <SegmentedButtons<"hide" | "show">
+            value={prefs.showKeyTips ? "show" : "hide"}
+            onChange={(v) => updatePrefs({ showKeyTips: v === "show" })}
+            options={[
+              { id: "hide", label: "hide" },
+              { id: "show", label: "show" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<EyeOff size={13} />}
+          title="show out of focus warning"
+          description="Blur the canvas and show the click-to-focus prompt when the typing area loses focus."
+          visible={match("out of focus", "blur", "warning", "hide")}
+        >
+          <SegmentedButtons<"hide" | "show">
+            value={prefs.showOutOfFocusWarning ? "show" : "hide"}
+            onChange={(v) => updatePrefs({ showOutOfFocusWarning: v === "show" })}
+            options={[
+              { id: "hide", label: "hide" },
+              { id: "show", label: "show" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="caps lock warning"
+          description="Show a warning pill above the typing canvas while Caps Lock is enabled."
+          visible={match("caps lock", "warning", "hide")}
+        >
+          <SegmentedButtons<"hide" | "show">
+            value={prefs.capsLockWarning ? "show" : "hide"}
+            onChange={(v) => updatePrefs({ capsLockWarning: v === "show" })}
+            options={[
+              { id: "hide", label: "hide" },
+              { id: "show", label: "show" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Flame size={13} />}
+          title="pb confetti"
+          description="Play a subtle theme-matched confetti burst whenever you set a new personal best."
+          visible={match("pb confetti", "confetti", "celebration", "personal best", "hide")}
+        >
+          <ToggleButtons
+            value={prefs.pbConfetti}
+            onChange={(pbConfetti) => updatePrefs({ pbConfetti })}
+          />
+        </SettingRow>
+      </AccordionGroup>
+
+      {/* 8. ACCOUNT & DATA */}
       <AccordionGroup
         id="account"
         label="account"

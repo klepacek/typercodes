@@ -1,3 +1,23 @@
+import type { CustomThemeColors } from "./types";
+import { DEFAULT_CUSTOM_THEME } from "./types";
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function sanitizeHexColor(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  return HEX_COLOR_RE.test(trimmed) ? trimmed.toLowerCase() : fallback;
+}
+
+export function isLightHex(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58;
+}
+
 export interface ThemeDefinition {
   id: string;
   name: string;
@@ -303,6 +323,168 @@ export const THEMES: ThemeDefinition[] = [
     synCmt: "#4a4843",
     synOp: "#595650",
   },
+  {
+    id: "one-dark",
+    name: "one dark",
+    bg: "#282c34",
+    bgAlt: "#21252b",
+    main: "#61afef",
+    caret: "#61afef",
+    sub: "#5c6370",
+    subAlt: "#3b4048",
+    text: "#abb2bf",
+    error: "#e06c75",
+    errorExtra: "#823840",
+    synKw: "#c678dd",
+    synType: "#e5c07b",
+    synFn: "#61afef",
+    synStr: "#98c379",
+    synNum: "#d19a66",
+    synCmt: "#7f848e",
+    synOp: "#56b6c2",
+  },
+  {
+    id: "kanagawa",
+    name: "kanagawa",
+    bg: "#1f1f28",
+    bgAlt: "#16161d",
+    main: "#e6c384",
+    caret: "#e6c384",
+    sub: "#727169",
+    subAlt: "#2a2a37",
+    text: "#dcd7ba",
+    error: "#e82424",
+    errorExtra: "#7a1f24",
+    synKw: "#957fb8",
+    synType: "#7aa89f",
+    synFn: "#7e9cd8",
+    synStr: "#98bb6c",
+    synNum: "#d27e99",
+    synCmt: "#938aa9",
+    synOp: "#c0a36e",
+  },
+  {
+    id: "ayu-dark",
+    name: "ayu dark",
+    bg: "#0b0e14",
+    bgAlt: "#11151c",
+    main: "#e6b450",
+    caret: "#e6b450",
+    sub: "#565b66",
+    subAlt: "#1c222d",
+    text: "#bfbdb6",
+    error: "#d95757",
+    errorExtra: "#6e2729",
+    synKw: "#ff8f40",
+    synType: "#59c2ff",
+    synFn: "#ffb454",
+    synStr: "#aad94c",
+    synNum: "#d2a6ff",
+    synCmt: "#7c838f",
+    synOp: "#f29668",
+  },
+  {
+    id: "everforest",
+    name: "everforest",
+    bg: "#2d353b",
+    bgAlt: "#232a2e",
+    main: "#a7c080",
+    caret: "#a7c080",
+    sub: "#7a8478",
+    subAlt: "#3d484d",
+    text: "#d3c6aa",
+    error: "#e67e80",
+    errorExtra: "#7f3f41",
+    synKw: "#e67e80",
+    synType: "#dbbc7f",
+    synFn: "#a7c080",
+    synStr: "#83c092",
+    synNum: "#d699b6",
+    synCmt: "#859289",
+    synOp: "#e69875",
+  },
+  {
+    id: "matrix",
+    name: "matrix",
+    bg: "#000000",
+    bgAlt: "#071108",
+    main: "#15ff00",
+    caret: "#15ff00",
+    sub: "#006500",
+    subAlt: "#0c220c",
+    text: "#d1ffcd",
+    error: "#ff3b5c",
+    errorExtra: "#6b1524",
+    synKw: "#15ff00",
+    synType: "#4cff80",
+    synFn: "#9effb5",
+    synStr: "#58d675",
+    synNum: "#a3ff7a",
+    synCmt: "#3c8c4a",
+    synOp: "#28d451",
+  },
+  {
+    id: "stealth",
+    name: "stealth",
+    bg: "#010203",
+    bgAlt: "#0a0c0f",
+    main: "#383e42",
+    caret: "#5c676e",
+    sub: "#2c3135",
+    subAlt: "#171a1f",
+    text: "#5e676e",
+    error: "#992f2f",
+    errorExtra: "#4f1919",
+    synKw: "#8b949e",
+    synType: "#7a838c",
+    synFn: "#9aa2ab",
+    synStr: "#6c757d",
+    synNum: "#7a8289",
+    synCmt: "#484f56",
+    synOp: "#687078",
+  },
+  {
+    id: "nord-light",
+    name: "nord light",
+    isLight: true,
+    bg: "#eceff4",
+    bgAlt: "#e5e9f0",
+    main: "#5e81ac",
+    caret: "#5e81ac",
+    sub: "#8f9bb0",
+    subAlt: "#d8dee9",
+    text: "#2e3440",
+    error: "#bf616a",
+    errorExtra: "#e6b8bc",
+    synKw: "#5e81ac",
+    synType: "#81a1c1",
+    synFn: "#4c6d94",
+    synStr: "#6c8f5e",
+    synNum: "#94618e",
+    synCmt: "#6d788c",
+    synOp: "#4c566a",
+  },
+  {
+    id: "catppuccin-latte",
+    name: "catppuccin latte",
+    isLight: true,
+    bg: "#eff1f5",
+    bgAlt: "#e6e9ef",
+    main: "#8839ef",
+    caret: "#8839ef",
+    sub: "#9ca0b0",
+    subAlt: "#ccd0da",
+    text: "#4c4f69",
+    error: "#d20f39",
+    errorExtra: "#f0b4c0",
+    synKw: "#8839ef",
+    synType: "#df8e1d",
+    synFn: "#1e66f5",
+    synStr: "#40a02b",
+    synNum: "#fe640b",
+    synCmt: "#6c6f85",
+    synOp: "#179299",
+  },
 ];
 
 export const THEME_MAP: Record<string, ThemeDefinition> = Object.fromEntries(
@@ -332,6 +514,51 @@ export function applyThemeToDom(themeId: string): ThemeDefinition {
   root.dataset.theme = theme.id;
   root.dataset.scheme = theme.isLight ? "light" : "dark";
   return theme;
+}
+
+export function applyCustomThemeToDom(colors: Partial<CustomThemeColors> | undefined): void {
+  if (typeof document === "undefined") return;
+  const c: CustomThemeColors = {
+    bg: sanitizeHexColor(colors?.bg, DEFAULT_CUSTOM_THEME.bg),
+    bgAlt: sanitizeHexColor(colors?.bgAlt, DEFAULT_CUSTOM_THEME.bgAlt),
+    main: sanitizeHexColor(colors?.main, DEFAULT_CUSTOM_THEME.main),
+    caret: sanitizeHexColor(colors?.caret, DEFAULT_CUSTOM_THEME.caret),
+    sub: sanitizeHexColor(colors?.sub, DEFAULT_CUSTOM_THEME.sub),
+    subAlt: sanitizeHexColor(colors?.subAlt, DEFAULT_CUSTOM_THEME.subAlt),
+    text: sanitizeHexColor(colors?.text, DEFAULT_CUSTOM_THEME.text),
+    error: sanitizeHexColor(colors?.error, DEFAULT_CUSTOM_THEME.error),
+  };
+  const root = document.documentElement;
+  root.style.setProperty("--bg", c.bg);
+  root.style.setProperty("--bg-alt", c.bgAlt);
+  root.style.setProperty("--main", c.main);
+  root.style.setProperty("--caret", c.caret);
+  root.style.setProperty("--sub", c.sub);
+  root.style.setProperty("--sub-alt", c.subAlt);
+  root.style.setProperty("--text", c.text);
+  root.style.setProperty("--error", c.error);
+  root.style.setProperty("--error-extra", c.error);
+  root.style.setProperty("--syn-kw", c.main);
+  root.style.setProperty("--syn-type", c.text);
+  root.style.setProperty("--syn-fn", c.main);
+  root.style.setProperty("--syn-str", c.text);
+  root.style.setProperty("--syn-num", c.main);
+  root.style.setProperty("--syn-cmt", c.sub);
+  root.style.setProperty("--syn-op", c.sub);
+  root.dataset.theme = "custom";
+  root.dataset.scheme = isLightHex(c.bg) ? "light" : "dark";
+}
+
+export function applyUserThemeToDom(
+  themeId: string,
+  themeMode?: "preset" | "custom",
+  customTheme?: Partial<CustomThemeColors>
+): void {
+  if (themeMode === "custom" && customTheme) {
+    applyCustomThemeToDom(customTheme);
+    return;
+  }
+  applyThemeToDom(themeId);
 }
 
 export function getThemeCssVars(themeId: string): Record<string, string> {

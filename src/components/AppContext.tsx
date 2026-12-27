@@ -11,7 +11,8 @@ import type {
   UserPreferences,
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
-import { applyThemeToDom } from "@/lib/themes";
+import { applyFontFamilyToDom } from "@/lib/fonts";
+import { applyUserThemeToDom } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
@@ -145,7 +146,8 @@ export function AppProvider({
             : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
         };
         setPrefs(merged);
-        applyThemeToDom(merged.theme);
+        applyUserThemeToDom(merged.theme, merged.themeMode, merged.customTheme);
+        applyFontFamilyToDom(merged.fontFamily, merged.codeLigatures);
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
         if (!sizeMigrated) localStorage.setItem(SIZE_MIGRATION_KEY, "1");
@@ -154,7 +156,15 @@ export function AppProvider({
           !serikaMigrated
             ? "serika-dark"
             : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
-        applyThemeToDom(fallbackTheme);
+        applyUserThemeToDom(
+          fallbackTheme,
+          initialUser?.preferences?.themeMode,
+          initialUser?.preferences?.customTheme
+        );
+        applyFontFamilyToDom(
+          initialUser?.preferences?.fontFamily ?? DEFAULT_PREFERENCES.fontFamily,
+          initialUser?.preferences?.codeLigatures ?? DEFAULT_PREFERENCES.codeLigatures
+        );
       }
 
       const savedDismissed = localStorage.getItem(DISMISSED_KEY);
@@ -163,15 +173,19 @@ export function AppProvider({
       const savedRead = localStorage.getItem(READ_KEY);
       if (savedRead) setReadIds(JSON.parse(savedRead));
     } catch {
-      applyThemeToDom("serika-dark");
+      applyUserThemeToDom("serika-dark", "preset");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep DOM theme variables in sync whenever theme changes
+  // Keep DOM theme variables & font family in sync whenever preferences change
   useEffect(() => {
-    applyThemeToDom(prefs.theme);
-  }, [prefs.theme]);
+    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme);
+  }, [prefs.theme, prefs.themeMode, prefs.customTheme]);
+
+  useEffect(() => {
+    applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
+  }, [prefs.fontFamily, prefs.codeLigatures]);
 
   // Lightweight privacy-friendly page view beacon (hashed visitor + ephemeral tab session, no cookies/PII)
   useEffect(() => {

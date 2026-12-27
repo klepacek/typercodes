@@ -185,3 +185,12 @@ export function previewKeySound(pack: SoundPack, volume = 0.4): void {
   if (pack === "off") return;
   playKeySound(pack, "ok", volume);
 }
+
+export function playTimeWarningTick(volume = 0.4, isFinal = false): void {
+  if (volume <= 0) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const vol = Math.min(0.24, Math.max(0.01, volume * 0.22));
+  playOsc(ctx, now, "sine", isFinal ? 880 : 620, isFinal ? 660 : 520, isFinal ? 0.09 : 0.055, vol);
+}

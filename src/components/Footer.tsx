@@ -29,16 +29,18 @@ export function Footer() {
       }`}
     >
       {/* Centered shortcut legend (desktop only) */}
-      <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
-        <div className="flex items-center gap-2">
-          <span className="tc-kbd">tab + enter</span>
-          <span>- restart test</span>
+      {prefs.showKeyTips !== false && (
+        <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
+          <div className="flex items-center gap-2">
+            <span className="tc-kbd">tab + enter</span>
+            <span>- restart test</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="tc-kbd">esc</span>
+            <span>- command line</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="tc-kbd">esc</span>
-          <span>- command line</span>
-        </div>
-      </div>
+      )}
 
       {/* Bottom icon + label row */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 sm:gap-4 text-[0.74rem] text-[var(--sub)]">
@@ -133,7 +135,7 @@ export function Footer() {
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
             <Palette size={13} />
-            <span>{activeTheme?.name || "serika dark"}</span>
+            <span>{prefs.themeMode === "custom" ? "custom" : (activeTheme?.name || "serika dark")}</span>
           </button>
           <button
             type="button"

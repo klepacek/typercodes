@@ -64,6 +64,43 @@ export type LiveMetricStyle = "off" | "mini" | "text";
 export type LiveProgressStyle = "off" | "bar" | "text" | "mini";
 export type LiveProgressColor = "main" | "sub" | "text" | "black";
 export type SoundOnErrorMode = "off" | "damage" | "beep" | "square";
+export type FontFamilyId =
+  | "jetbrains-mono"
+  | "fira-code"
+  | "ibm-plex-mono"
+  | "roboto-mono"
+  | "source-code-pro"
+  | "inconsolata"
+  | "space-mono"
+  | "ubuntu-mono"
+  | "system-mono";
+export type TypedEffectMode = "keep" | "fade" | "hide" | "dots";
+export type TypingSpeedUnit = "wpm" | "cpm" | "wps" | "cps";
+export type CanvasWidthMode = "compact" | "default" | "wide" | "full";
+export type RandomThemeMode = "off" | "on" | "dark" | "light" | "favorite";
+export type TimeWarningSeconds = 0 | 1 | 3 | 5 | 10;
+
+export interface CustomThemeColors {
+  bg: string;
+  bgAlt: string;
+  main: string;
+  caret: string;
+  sub: string;
+  subAlt: string;
+  text: string;
+  error: string;
+}
+
+export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
+  bg: "#323437",
+  bgAlt: "#2c2e31",
+  main: "#e2b714",
+  caret: "#e2b714",
+  sub: "#646669",
+  subAlt: "#45474a",
+  text: "#d1d0c5",
+  error: "#ca4754",
+};
 export type FunboxMode =
   | "none"
   | "all_caps"
@@ -222,6 +259,26 @@ export interface UserPreferences {
   flipTestColors: boolean;
   colorfulMode: boolean;
   highContrast: boolean;
+  // v2.17 Monkeytype-inspired customization & hide elements
+  fontFamily: FontFamilyId;
+  codeLigatures: boolean;
+  typedEffect: TypedEffectMode;
+  showAllLines: boolean;
+  maxLineWidth: CanvasWidthMode;
+  typingSpeedUnit: TypingSpeedUnit;
+  alwaysShowDecimal: boolean;
+  startGraphsAtZero: boolean;
+  playTimeWarning: TimeWarningSeconds;
+  strictSpace: boolean;
+  codeUnindentOnBackspace: boolean;
+  themeMode: "preset" | "custom";
+  customTheme: CustomThemeColors;
+  randomTheme: RandomThemeMode;
+  favoriteThemes: string[];
+  showKeyTips: boolean;
+  showOutOfFocusWarning: boolean;
+  capsLockWarning: boolean;
+  pbConfetti: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -277,6 +334,25 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   flipTestColors: false,
   colorfulMode: false,
   highContrast: false,
+  fontFamily: "jetbrains-mono",
+  codeLigatures: false,
+  typedEffect: "keep",
+  showAllLines: false,
+  maxLineWidth: "wide",
+  typingSpeedUnit: "wpm",
+  alwaysShowDecimal: false,
+  startGraphsAtZero: true,
+  playTimeWarning: 0,
+  strictSpace: false,
+  codeUnindentOnBackspace: true,
+  themeMode: "preset",
+  customTheme: DEFAULT_CUSTOM_THEME,
+  randomTheme: "off",
+  favoriteThemes: [],
+  showKeyTips: true,
+  showOutOfFocusWarning: true,
+  capsLockWarning: true,
+  pbConfetti: true,
 };
 
 export interface AnnouncementDTO {

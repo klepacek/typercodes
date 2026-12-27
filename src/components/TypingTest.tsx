@@ -26,10 +26,13 @@ import {
   calcCpm,
   calcRawWpm,
   calcWpm,
+  formatMetric,
+  formatSpeed,
   isTrackedSequence,
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
-import { playKeySound } from "@/lib/sound";
+import { playKeySound, playTimeWarningTick } from "@/lib/sound";
+import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 import type {
@@ -39,6 +42,7 @@ import type {
   SnippetResponse,
   SyntaxDnaEntry,
   TestMode,
+  TypedEffectMode,
 } from "@/lib/types";
 import type { CompletedTestStats } from "./ResultsView";
 
@@ -85,6 +89,7 @@ interface CodeLineProps {
   highlightMode: HighlightMode;
   blindMode: boolean;
   indicateTypos: "off" | "replace";
+  typedEffect: TypedEffectMode;
   flipTestColors: boolean;
   colorfulMode: boolean;
   highContrast: boolean;
@@ -102,6 +107,7 @@ const CodeLine = React.memo(function CodeLine({
   highlightMode,
   blindMode,
   indicateTypos,
+  typedEffect,
   flipTestColors,
   colorfulMode,
   highContrast,
@@ -150,11 +156,28 @@ const CodeLine = React.memo(function CodeLine({
             const displayChar =
               isError && indicateTypos === "replace" && typedChar
                 ? typedChar
+                : isTyped && !isError && typedEffect === "dots"
+                ? ch === " "
+                  ? "·"
+                  : "•"
                 : ch === " " && showWhitespaces
                 ? "·"
                 : isError && ch === " "
                 ? typedChar
                 : ch;
+
+            const charOpacity =
+              isTyped && !isError && typedEffect === "hide"
+                ? 0
+                : isTyped && !isError && typedEffect === "fade"
+                ? 0.35
+                : !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
+                ? highContrast
+                  ? 0.84
+                  : colorfulMode
+                  ? 0.58
+                  : 0.48
+                : 1;
 
             return (
               <span
@@ -162,14 +185,7 @@ const CodeLine = React.memo(function CodeLine({
                 ref={(el) => registerCharRef(absIdx, el)}
                 style={{
                   color,
-                  opacity:
-                    !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
-                      ? highContrast
-                        ? 0.84
-                        : colorfulMode
-                        ? 0.58
-                        : 0.48
-                      : 1,
+                  opacity: charOpacity,
                   textDecoration: isError && highContrast ? "underline" : undefined,
                   backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
                   borderRadius: isError && ch === " " ? "2px" : undefined,
@@ -271,10 +287,13 @@ export function TypingTest() {
   const [scrollOffset, setScrollOffset] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
   const [isKeying, setIsKeying] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [pacePos, setPacePos] = useState<{ left: number; top: number; height: number } | null>(null);
   const [pbWpm, setPbWpm] = useState<number>(75);
 
   const tabArmedRef = useRef<number>(0);
+  const lastWarnedSecRef = useRef<number | null>(null);
+  const hasLoadedInitialSnippetRef = useRef<boolean>(false);
   const lastKeyMsRef = useRef<number>(0);
   const keyingTimerRef = useRef<number | null>(null);
   const typedRef = useRef<string>("");
@@ -367,7 +386,23 @@ export function TypingTest() {
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
     startTrackedRef.current = false;
+    lastWarnedSecRef.current = null;
   }, [setTypingActive]);
+
+  // Caps Lock indicator listener
+  useEffect(() => {
+    const syncCaps = (e: KeyboardEvent) => {
+      if (typeof e.getModifierState === "function") {
+        setCapsLockOn(e.getModifierState("CapsLock"));
+      }
+    };
+    window.addEventListener("keydown", syncCaps);
+    window.addEventListener("keyup", syncCaps);
+    return () => {
+      window.removeEventListener("keydown", syncCaps);
+      window.removeEventListener("keyup", syncCaps);
+    };
+  }, []);
 
   const applySnippetData = useCallback(
     (data: SnippetResponse) => {
@@ -398,6 +433,25 @@ export function TypingTest() {
       setCode(nextCode);
       setSnippetKey((k) => k + 1);
       setMeta(data.meta || { source: "procedural" });
+      if (
+        hasLoadedInitialSnippetRef.current &&
+        prefs.randomTheme !== "off" &&
+        prefs.themeMode !== "custom"
+      ) {
+        const pool =
+          prefs.randomTheme === "dark"
+            ? THEMES.filter((t) => !t.isLight)
+            : prefs.randomTheme === "light"
+            ? THEMES.filter((t) => Boolean(t.isLight))
+            : prefs.randomTheme === "favorite"
+            ? THEMES.filter((t) => prefs.favoriteThemes.includes(t.id))
+            : THEMES;
+        if (pool.length > 0) {
+          const picked = pool[Math.floor(Math.random() * pool.length)]!;
+          applyThemeToDom(picked.id);
+        }
+      }
+      hasLoadedInitialSnippetRef.current = true;
       if (data.meta?.fallbackReason) {
         setLoadNotice(data.meta.fallbackReason);
       }
@@ -408,7 +462,7 @@ export function TypingTest() {
         inputRef.current?.focus();
       });
     },
-    [activeTroll?.forceFunbox, prefs.funbox, resetSessionState]
+    [activeTroll?.forceFunbox, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState]
   );
 
   const prefetchGithub = useCallback((ghKey: string, url: string) => {
@@ -916,13 +970,25 @@ export function TypingTest() {
         }
       }
 
-      if (prefs.mode === "time" && wholeSec >= activeTimeLimit) {
-        window.clearInterval(id);
-        void finishTest(typedRef.current, activeTimeLimit);
+      if (prefs.mode === "time") {
+        const remaining = activeTimeLimit - wholeSec;
+        if (
+          prefs.playTimeWarning > 0 &&
+          remaining >= 1 &&
+          remaining <= prefs.playTimeWarning &&
+          lastWarnedSecRef.current !== remaining
+        ) {
+          lastWarnedSecRef.current = remaining;
+          playTimeWarningTick(prefs.soundVolume, remaining === 1);
+        }
+        if (wholeSec >= activeTimeLimit) {
+          window.clearInterval(id);
+          void finishTest(typedRef.current, activeTimeLimit);
+        }
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, resetSessionState, startedAt]);
+  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, prefs.playTimeWarning, prefs.soundVolume, resetSessionState, startedAt]);
 
   // In time mode, seamlessly append another snippet when nearing the end
   useEffect(() => {
@@ -1113,6 +1179,7 @@ export function TypingTest() {
     const lastNewline = currentTyped.lastIndexOf("\n");
     const next =
       prefs.autoIndent &&
+      prefs.codeUnindentOnBackspace &&
       lastNewline !== -1 &&
       currentTyped.slice(lastNewline + 1).trim() === "" &&
       currentTyped.length > lastNewline + 1
@@ -1283,6 +1350,14 @@ export function TypingTest() {
     }
 
     if (ch === " " && effectiveStopOnError === "word" && currentTokenHasError(workingTyped)) {
+      setErrorPulse((n) => n + 1);
+      playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      return;
+    }
+
+    if (ch === " " && prefs.strictSpace && expected !== " ") {
+      totalKeyErrorsRef.current += 1;
+      errorsInCurrentSecRef.current += 1;
       setErrorPulse((n) => n + 1);
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
       return;
@@ -1496,12 +1571,16 @@ export function TypingTest() {
 
     setCaretPos({ left, top, height, width });
 
+    if (prefs.showAllLines) {
+      setScrollOffset(0);
+      return;
+    }
     const lineHeight = height * 1.45;
     const wrapHeight = scrollWrapRef.current?.clientHeight || 250;
     const desiredTop = Math.max(0, top - lineHeight * 1.6);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -1624,6 +1703,17 @@ export function TypingTest() {
   ]
     .filter(Boolean)
     .join(" ");
+
+  const canvasMaxWidthClass =
+    prefs.maxLineWidth === "compact"
+      ? "max-w-[920px]"
+      : prefs.maxLineWidth === "default"
+      ? "max-w-[1200px]"
+      : prefs.maxLineWidth === "full"
+      ? "max-w-full"
+      : "max-w-[1440px]";
+
+  const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning;
 
   return (
     <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
@@ -1806,7 +1896,7 @@ export function TypingTest() {
       </div>
 
       {/* Typing arena — centered with generous Monkeytype breathing room */}
-      <div className="my-auto w-full max-w-[1440px] flex flex-col gap-3">
+      <div className={`my-auto w-full ${canvasMaxWidthClass} flex flex-col gap-3`}>
         {/* Optional thin top progress bar when liveProgressStyle === "bar" */}
         {prefs.liveProgressStyle === "bar" && startedAt && prefs.mode !== "zen" && (
           <div className="fixed top-0 left-0 right-0 h-[3px] z-40 pointer-events-none bg-transparent">
@@ -1845,9 +1935,9 @@ export function TypingTest() {
                   prefs.liveSpeedStyle === "text" ? "text-[1.4rem]" : "text-[1.1rem] opacity-80"
                 }
               >
-                {liveWpmVal}
+                {formatSpeed(liveWpmVal, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
                 {prefs.liveSpeedStyle === "text" && (
-                  <span className="text-[0.75rem] ml-1 opacity-70">wpm</span>
+                  <span className="text-[0.75rem] ml-1 opacity-70">{prefs.typingSpeedUnit}</span>
                 )}
               </span>
             )}
@@ -1857,7 +1947,7 @@ export function TypingTest() {
                   prefs.liveAccStyle === "text" ? "text-[1.4rem]" : "text-[1.1rem] opacity-80"
                 }
               >
-                {liveAccVal}%
+                {formatMetric(liveAccVal, prefs.alwaysShowDecimal)}%
               </span>
             )}
           </div>
@@ -1919,6 +2009,14 @@ export function TypingTest() {
           </div>
         )}
 
+        {capsLockOn && prefs.capsLockWarning && (
+          <div className="flex justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--main)]/15 text-[var(--main)] border border-[var(--main)]/40 px-2.5 py-1 text-[0.72rem] font-medium">
+              Caps Lock is on
+            </span>
+          </div>
+        )}
+
         {/* Code Typing Canvas — fixed height so restart icon & footer never move */}
         <div
           onClick={() => {
@@ -1927,9 +2025,9 @@ export function TypingTest() {
             inputRef.current?.focus();
             setFocused(true);
           }}
-          className={`relative w-full h-[250px] sm:h-[360px] cursor-text select-none ${
-            errorPulse > 0 ? "tc-error-shake" : ""
-          }`}
+          className={`relative w-full ${
+            prefs.showAllLines ? "min-h-[250px] sm:min-h-[360px]" : "h-[250px] sm:h-[360px]"
+          } cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
           <textarea
@@ -1959,14 +2057,21 @@ export function TypingTest() {
 
           <div
             ref={scrollWrapRef}
-            style={{
-              maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
-            }}
-            className={`relative overflow-hidden transition-[filter,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] h-[250px] sm:h-[360px] ${
+            style={
+              prefs.showAllLines
+                ? undefined
+                : {
+                    maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
+                  }
+            }
+            className={`relative overflow-hidden transition-[filter,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              prefs.showAllLines ? "min-h-[250px] sm:min-h-[360px]" : "h-[250px] sm:h-[360px]"
+            } ${
               loading
                 ? "opacity-0 blur-0"
-                : showOutOfFocus
+                : showFocusOverlay
                 ? "blur-[4px] opacity-35"
                 : "blur-0 opacity-100"
             } ${funboxCanvasClass}`}
@@ -2075,6 +2180,7 @@ export function TypingTest() {
                         highlightMode={prefs.highlightMode}
                         blindMode={prefs.blindMode}
                         indicateTypos={prefs.indicateTypos}
+                        typedEffect={prefs.typedEffect}
                         flipTestColors={prefs.flipTestColors}
                         colorfulMode={prefs.colorfulMode}
                         highContrast={prefs.highContrast}
@@ -2087,7 +2193,7 @@ export function TypingTest() {
             )}
           </div>
 
-          {showOutOfFocus && (
+          {showFocusOverlay && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center tc-modal-backdrop">
               <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight px-4 text-center">
                 <MousePointer2 size={18} className="fill-current opacity-85 shrink-0" />

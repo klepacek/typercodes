@@ -69,6 +69,12 @@
   font-feature-settings: "liga" 0, "calt" 0;
 }
 
+html.tc-ligatures body,
+html.tc-ligatures .font-mono-code {
+  font-variant-ligatures: contextual;
+  font-feature-settings: "liga" 1, "calt" 1;
+}
+
 /* Custom subtle scrollbars */
 .tc-no-scrollbar {
   scrollbar-width: none;

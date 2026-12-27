@@ -12,6 +12,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.17.0",
+    date: "Dec 27, 2026",
+    title: "fonts, custom theme builder, 22 themes & deep customization settings",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added 9 switchable coding font families (JetBrains Mono, Fira Code, IBM Plex Mono, Roboto Mono, Source Code Pro, Inconsolata, Space Mono, Ubuntu Mono, System Mono) plus a code ligatures toggle.",
+      },
+      {
+        kind: "feat",
+        text: "Added 8 new developer themes (One Dark, Kanagawa, Ayu Dark, Everforest, Matrix, Stealth, Nord Light, Catppuccin Latte), a live 8-color custom theme builder, favorite themes, and random theme shuffling.",
+      },
+      {
+        kind: "feat",
+        text: "Added typed effect modes (keep, fade, hide, dots), show all lines, canvas width presets, speed units (wpm/cpm/wps/cps), decimal precision, graph Y-axis zoom, strict space, code unindent toggle, and timed countdown audio warnings.",
+      },
+      {
+        kind: "feat",
+        text: "Added a new 'hide elements' section for key tips, out-of-focus blur warning, Caps Lock warning pill, and subtle theme-matched PB confetti.",
+      },
+    ],
+  },
+  {
     version: "v2.16.0",
     date: "Dec 27, 2026",
     title: "admin 2fa, turnstile, waf, zero trust & csp nonces",

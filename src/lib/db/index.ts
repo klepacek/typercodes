@@ -15,10 +15,12 @@ import type {
   UserPreferences,
 } from "../types";
 import {
+  DEFAULT_CUSTOM_THEME,
   DEFAULT_PREFERENCES,
   DEFAULT_PROFILE_CUSTOMIZATION,
   DEFAULT_PROFILE_PRIVACY,
 } from "../types";
+import { sanitizeHexColor } from "../themes";
 import { LANGUAGES, isValidLanguage } from "../languages";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
@@ -548,7 +550,28 @@ export function parsePreferences(raw: string | null | undefined): UserPreference
   if (!raw) return { ...DEFAULT_PREFERENCES };
   try {
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    return { ...DEFAULT_PREFERENCES, ...parsed };
+    const rawCustom = parsed.customTheme;
+    const customTheme = {
+      bg: sanitizeHexColor(rawCustom?.bg, DEFAULT_CUSTOM_THEME.bg),
+      bgAlt: sanitizeHexColor(rawCustom?.bgAlt, DEFAULT_CUSTOM_THEME.bgAlt),
+      main: sanitizeHexColor(rawCustom?.main, DEFAULT_CUSTOM_THEME.main),
+      caret: sanitizeHexColor(rawCustom?.caret, DEFAULT_CUSTOM_THEME.caret),
+      sub: sanitizeHexColor(rawCustom?.sub, DEFAULT_CUSTOM_THEME.sub),
+      subAlt: sanitizeHexColor(rawCustom?.subAlt, DEFAULT_CUSTOM_THEME.subAlt),
+      text: sanitizeHexColor(rawCustom?.text, DEFAULT_CUSTOM_THEME.text),
+      error: sanitizeHexColor(rawCustom?.error, DEFAULT_CUSTOM_THEME.error),
+    };
+    const favoriteThemes = Array.isArray(parsed.favoriteThemes)
+      ? parsed.favoriteThemes
+          .filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x))
+          .slice(0, 30)
+      : [];
+    return {
+      ...DEFAULT_PREFERENCES,
+      ...parsed,
+      customTheme,
+      favoriteThemes,
+    };
   } catch {
     return { ...DEFAULT_PREFERENCES };
   }
