@@ -5,6 +5,15 @@ import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
 import { fetchFromSource } from "@/lib/generator/github";
 
+function trimSlashes(input: string, maxLen = 200): string {
+  const s = input.trim().slice(0, maxLen);
+  let start = 0;
+  let end = s.length;
+  while (start < end && s.charCodeAt(start) === 47) start++;
+  while (end > start && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(start, end);
+}
+
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
@@ -74,7 +83,7 @@ export async function POST(req: Request) {
   const language = typeof body.language === "string" && isValidLanguage(body.language) ? body.language : null;
   const repo = typeof body.repo === "string" ? body.repo.trim() : "";
   const branch = typeof body.branch === "string" && body.branch.trim() ? body.branch.trim() : "main";
-  const pathPrefix = typeof body.pathPrefix === "string" ? body.pathPrefix.trim().replace(/^\/+|\/+$/g, "") : "";
+  const pathPrefix = typeof body.pathPrefix === "string" ? trimSlashes(body.pathPrefix) : "";
 
   if (!language || !/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(repo)) {
     return NextResponse.json(
@@ -116,7 +125,7 @@ export async function PATCH(req: Request) {
 
   const isActive = typeof body.isActive === "boolean" ? (body.isActive ? 1 : 0) : Number(existing.is_active);
   const branch = typeof body.branch === "string" && body.branch.trim() ? body.branch.trim() : String(existing.branch);
-  const pathPrefix = typeof body.pathPrefix === "string" ? body.pathPrefix.trim().replace(/^\/+|\/+$/g, "") : String(existing.path_prefix);
+  const pathPrefix = typeof body.pathPrefix === "string" ? trimSlashes(body.pathPrefix) : String(existing.path_prefix);
 
   await db.run("UPDATE github_sources SET is_active = ?, branch = ?, path_prefix = ? WHERE id = ?", [
     isActive,

@@ -12,6 +12,7 @@ import {
   resolveTypingTier,
 } from "@/lib/gamification";
 import {
+  isValidEmail,
   validateAvatarDataUrl,
   validateBio,
   validateUsername,
@@ -121,7 +122,7 @@ export async function POST(req: Request) {
   if (!nameCheck.ok) {
     return NextResponse.json({ error: nameCheck.error }, { status: 400 });
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
+  if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
   if (password.length < 8 || password.length > 128) {

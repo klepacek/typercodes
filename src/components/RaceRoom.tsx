@@ -112,7 +112,10 @@ export function RaceRoom({ code }: { code: string }) {
         id = savedId;
         name = savedName || `dev-${savedId.slice(-4)}`;
       } else {
-        id = `guest_${Math.random().toString(36).slice(2, 10)}`;
+        const bytes = new Uint8Array(6);
+        crypto.getRandomValues(bytes);
+        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        id = `guest_${hex}`;
         name = `dev-${id.slice(-4)}`;
         sessionStorage.setItem("tc:race_pid", id);
         sessionStorage.setItem("tc:race_pname", name);

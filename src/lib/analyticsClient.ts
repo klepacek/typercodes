@@ -5,16 +5,25 @@ const SESSION_KEY = "typercodes:sid";
 let memorySessionId = "";
 let lastPageViewPath = "";
 let lastPageViewAt = 0;
+let fallbackCounter = 0;
 
 function generateId(): string {
   try {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-      return crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+    if (typeof crypto !== "undefined") {
+      if (typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+      }
+      if (typeof crypto.getRandomValues === "function") {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
     }
   } catch {
     // fall through
   }
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`.slice(0, 24);
+  fallbackCounter += 1;
+  return `s${Date.now().toString(36)}${fallbackCounter.toString(36)}`.slice(0, 24);
 }
 
 export function getAnalyticsSessionId(): string {

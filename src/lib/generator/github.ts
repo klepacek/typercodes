@@ -12,6 +12,15 @@ const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 const BRANCH_RE = /^[A-Za-z0-9._/-]{1,120}$/;
 const MAX_FETCH_BYTES = 200_000;
 
+function trimSlashes(input: string, maxLen = 200): string {
+  const s = input.trim().slice(0, maxLen);
+  let start = 0;
+  let end = s.length;
+  while (start < end && s.charCodeAt(start) === 47) start++;
+  while (end > start && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(start, end);
+}
+
 function isSafeRepoSegment(owner: string, repo: string): boolean {
   return OWNER_RE.test(owner) && REPO_RE.test(repo) && repo !== "." && repo !== "..";
 }
@@ -100,10 +109,12 @@ export function parseCustomGithubUrl(rawUrl: string): {
   if (/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
     const [owner, repo] = trimmed.split("/") as [string, string];
     if (!isSafeRepoSegment(owner, repo)) return null;
+    const encOwner = encodeURIComponent(owner);
+    const encRepo = encodeURIComponent(repo);
     return {
       kind: "repo",
-      repo: `${owner}/${repo}`,
-      htmlUrl: `https://github.com/${owner}/${repo}`,
+      repo: `${encOwner}/${encRepo}`,
+      htmlUrl: `https://github.com/${encOwner}/${encRepo}`,
     };
   }
 
@@ -130,14 +141,21 @@ export function parseCustomGithubUrl(rawUrl: string): {
     if (!isSafeRepoSegment(owner, repo) || !isSafeBranch(branch) || !isSafeFilePath(rest)) {
       return null;
     }
-    const encodedPath = rest.map(encodeURIComponent).join("/");
+    const encOwner = encodeURIComponent(owner);
+    const encRepo = encodeURIComponent(repo);
+    const encBranch = branch.split("/").map((seg) => encodeURIComponent(seg)).join("/");
+    const encPath = rest.map((seg) => encodeURIComponent(seg)).join("/");
+    const rawFetchUrl = `https://raw.githubusercontent.com/${encOwner}/${encRepo}/${encBranch}/${encPath}`;
+    if (new URL(rawFetchUrl).origin !== "https://raw.githubusercontent.com") {
+      return null;
+    }
     const filePath = rest.join("/");
     return {
       kind: "file",
-      rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${encodedPath}`,
-      repo: `${owner}/${repo}`,
+      rawFetchUrl,
+      repo: `${encOwner}/${encRepo}`,
       filePath,
-      htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${encodedPath}`,
+      htmlUrl: `https://github.com/${encOwner}/${encRepo}/blob/${encBranch}/${encPath}`,
     };
   }
 
@@ -148,23 +166,32 @@ export function parseCustomGithubUrl(rawUrl: string): {
       if (!isSafeRepoSegment(owner, repo) || !isSafeBranch(branch) || !isSafeFilePath(rest)) {
         return null;
       }
-      const encodedPath = rest.map(encodeURIComponent).join("/");
+      const encOwner = encodeURIComponent(owner);
+      const encRepo = encodeURIComponent(repo);
+      const encBranch = branch.split("/").map((seg) => encodeURIComponent(seg)).join("/");
+      const encPath = rest.map((seg) => encodeURIComponent(seg)).join("/");
+      const rawFetchUrl = `https://raw.githubusercontent.com/${encOwner}/${encRepo}/${encBranch}/${encPath}`;
+      if (new URL(rawFetchUrl).origin !== "https://raw.githubusercontent.com") {
+        return null;
+      }
       const filePath = rest.join("/");
       return {
         kind: "file",
-        rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${encodedPath}`,
-        repo: `${owner}/${repo}`,
+        rawFetchUrl,
+        repo: `${encOwner}/${encRepo}`,
         filePath,
-        htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${encodedPath}`,
+        htmlUrl: `https://github.com/${encOwner}/${encRepo}/blob/${encBranch}/${encPath}`,
       };
     }
     if (segs.length === 2) {
       const [owner, repo] = segs as [string, string];
       if (!isSafeRepoSegment(owner, repo)) return null;
+      const encOwner = encodeURIComponent(owner);
+      const encRepo = encodeURIComponent(repo);
       return {
         kind: "repo",
-        repo: `${owner}/${repo}`,
-        htmlUrl: `https://github.com/${owner}/${repo}`,
+        repo: `${encOwner}/${encRepo}`,
+        htmlUrl: `https://github.com/${encOwner}/${encRepo}`,
       };
     }
   }
@@ -652,7 +679,7 @@ export async function fetchFromSource(
   const treeData = (await treeRes.json()) as {
     tree?: Array<{ path?: string; type?: string; size?: number; sha?: string }>;
   };
-  const prefix = source.pathPrefix.replace(/^\/+|\/+$/g, "");
+  const prefix = trimSlashes(source.pathPrefix);
   const files = (treeData.tree ?? []).filter((entry) => {
     if (entry.type !== "blob" || !entry.path) return false;
     if (prefix && !entry.path.startsWith(prefix)) return false;
@@ -775,7 +802,14 @@ export async function fetchGithubSnippet(params: {
         };
       }
 
-      const res = await fetch(parsed.rawFetchUrl!, {
+      const safeFetchUrl = new URL(parsed.rawFetchUrl!);
+      if (
+        safeFetchUrl.protocol !== "https:" ||
+        safeFetchUrl.hostname !== "raw.githubusercontent.com"
+      ) {
+        throw new Error("Blocked host");
+      }
+      const res = await fetch(safeFetchUrl.toString(), {
         headers: { "User-Agent": "typer.codes/1.0" },
         redirect: "error",
         signal: AbortSignal.timeout(8000),

@@ -191,6 +191,29 @@ function hasBlockedContent(raw: string): boolean {
   return false;
 }
 
+export function isValidEmail(email: string): boolean {
+  if (!email || email.length < 3 || email.length > 120) return false;
+  for (let i = 0; i < email.length; i++) {
+    const code = email.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f || /\s/.test(email[i]!)) {
+      return false;
+    }
+  }
+  const at = email.indexOf("@");
+  if (at <= 0 || at !== email.lastIndexOf("@")) return false;
+  const domain = email.slice(at + 1);
+  if (
+    domain.length < 3 ||
+    !domain.includes(".") ||
+    domain.startsWith(".") ||
+    domain.endsWith(".") ||
+    domain.includes("..")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function validateUsername(
   username: string,
   opts?: { allowReserved?: boolean }

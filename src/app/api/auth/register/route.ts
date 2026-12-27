@@ -3,7 +3,7 @@ import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
 import { hashPassword, newId, sha256, timingSafeEqualStr } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
-import { validateUsername } from "@/lib/moderation/contentFilter";
+import { isValidEmail, validateUsername } from "@/lib/moderation/contentFilter";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 export async function POST(req: Request) {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   if (!usernameCheck.ok) {
     return NextResponse.json({ error: usernameCheck.error }, { status: 400 });
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
+  if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
   if (password.length < 8 || password.length > 128) {

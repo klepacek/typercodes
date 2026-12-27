@@ -54,6 +54,16 @@ function isDirectiveLine(trimmed: string, language: LanguageId): boolean {
   return false;
 }
 
+function stripRepeatedly(input: string, pattern: RegExp): string {
+  let cur = input;
+  let prev: string;
+  do {
+    prev = cur;
+    cur = cur.replace(pattern, "");
+  } while (cur !== prev);
+  return cur;
+}
+
 export function stripComments(code: string, language: LanguageId): string {
   const syn = commentSyntax(language);
   if (syn.kind === "none") return code;
@@ -61,13 +71,13 @@ export function stripComments(code: string, language: LanguageId): string {
   // Strip JSX comments {/* ... */} and HTML comments <!-- ... -->
   let src = code;
   if (syn.kind === "html") {
-    src = src.replace(/<!--[\s\S]*?-->/g, "");
+    src = stripRepeatedly(src, /<!--[\s\S]*?-->/g);
   } else if (syn.kind === "ocaml") {
-    src = src.replace(/\(\*[\s\S]*?\*\)/g, "");
+    src = stripRepeatedly(src, /\(\*[\s\S]*?\*\)/g);
   } else if (syn.kind === "css") {
-    src = src.replace(/\/\*[\s\S]*?\*\//g, "");
+    src = stripRepeatedly(src, /\/\*[\s\S]*?\*\//g);
   } else if (syn.kind === "slash") {
-    src = src.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
+    src = stripRepeatedly(src, /\{\s*\/\*[\s\S]*?\*\/\s*\}/g);
   }
 
   const outLines: string[] = [];

@@ -5,6 +5,7 @@ import { generateToken, newId, sha256 } from "@/lib/auth/crypto";
 import { verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { isValidEmail } from "@/lib/moderation/contentFilter";
 
 const GENERIC_MSG = "If an account exists for that email, a password reset link has been sent.";
 
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
   }
 
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
+  if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
