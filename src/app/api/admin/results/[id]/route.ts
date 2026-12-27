@@ -4,6 +4,8 @@ import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { createUserNotification } from "@/lib/notifications";
+import { pruneReplayAfterModeration } from "@/lib/replayDb";
+import type { ReplayFrame } from "@/lib/replay";
 import type { LanguageId, SyntaxDnaEntry } from "@/lib/types";
 
 function parseSyntaxDna(raw: unknown): SyntaxDnaEntry[] {
@@ -123,6 +125,25 @@ export async function GET(
     };
   }
 
+  const replayRow = await db.first<{ target_code: string; frames_json: string }>(
+    "SELECT target_code, frames_json FROM result_replays WHERE result_id = ? LIMIT 1",
+    [id]
+  );
+  let replay: { targetCode: string; frames: ReplayFrame[] } | null = null;
+  if (replayRow) {
+    try {
+      const parsedFrames = JSON.parse(String(replayRow.frames_json));
+      if (Array.isArray(parsedFrames)) {
+        replay = {
+          targetCode: String(replayRow.target_code),
+          frames: parsedFrames as ReplayFrame[],
+        };
+      }
+    } catch {
+      replay = null;
+    }
+  }
+
   return NextResponse.json({
     result: {
       id: String(row.id),
@@ -150,6 +171,7 @@ export async function GET(
       createdAt: String(row.created_at),
     },
     player,
+    replay,
   });
 }
 
@@ -197,6 +219,9 @@ export async function PATCH(
     flagReason,
     id,
   ]);
+  if (!isFlagged) {
+    await pruneReplayAfterModeration(id).catch(() => undefined);
+  }
   invalidateChampionCache();
 
   const wasFlagged = Boolean(existing.is_flagged);

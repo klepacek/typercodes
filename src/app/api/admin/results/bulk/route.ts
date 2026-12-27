@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, invalidateChampionCache } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { pruneReplayAfterModeration } from "@/lib/replayDb";
 
 export async function POST(req: Request) {
   const auth = await requireAdmin(req);
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
       `UPDATE test_results SET is_flagged = 0, flag_reason = NULL WHERE id IN (${placeholders})`,
       ids
     );
+    await Promise.all(ids.map((id) => pruneReplayAfterModeration(id).catch(() => undefined)));
     invalidateChampionCache();
     await logAdminAction(auth.user.id, "result.bulk_approve", "test_result", null, {
       count: res.changes,

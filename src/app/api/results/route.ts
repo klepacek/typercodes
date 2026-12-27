@@ -13,6 +13,7 @@ import {
   type TypingTierIconKind,
 } from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
+import { saveBoundedReplay } from "@/lib/replayDb";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { runInBackground } from "@/lib/env";
 import {
@@ -377,6 +378,26 @@ export async function POST(req: Request) {
     ]
   );
 
+  let replaySaved = false;
+  if (check.isFlagged || (user && isRankedMode && !check.isFlagged && isNewPb)) {
+    const rawTarget = typeof body.targetCode === "string" ? body.targetCode : "";
+    const typedLen =
+      typeof body.typedCode === "string" ? body.typedCode.length : charsCorrect + charsIncorrect;
+    const trimmedTarget = rawTarget.slice(0, Math.min(6000, Math.max(typedLen + 140, 400)));
+    replaySaved = await saveBoundedReplay({
+      resultId: id,
+      userId: user ? user.id : null,
+      language,
+      mode,
+      subMode,
+      isFlagged: check.isFlagged,
+      isNewPb,
+      targetCode: trimmedTarget,
+      frames: body.replayFrames,
+      createdAt: now,
+    }).catch(() => false);
+  }
+
   let streakInfo: { current: number; longest: number } | undefined;
   let notificationsCreated = 0;
   let unlockedAchievements: Array<{
@@ -615,6 +636,7 @@ export async function POST(req: Request) {
       flagReason: check.flagReason,
       isRanked: isRankedMode,
       isNewPb: isRankedMode ? isNewPb : false,
+      hasReplay: replaySaved,
       notificationsCreated,
       ...(unlockedAchievements.length > 0 ? { unlockedAchievements } : {}),
       ...(rankUp ? { rankUp } : {}),
