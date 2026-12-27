@@ -226,6 +226,10 @@ export function ResultsView({
     () => getSlowestSequences(stats.bigrams ?? [], 10),
     [stats.bigrams]
   );
+  const maxSequenceLatency = useMemo(
+    () => Math.max(1, ...slowestSequences.map((s) => s.avgLatencyMs)),
+    [slowestSequences]
+  );
 
   const chart = useMemo(() => {
     const W = 720;
@@ -808,67 +812,80 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Syntax DNA: Compact expandable strip (hidden if disabled in settings) */}
+      {/* Syntax DNA: Minimalist expandable breakdown with smooth animation */}
       {prefs.showSyntaxDna !== false &&
         (slowestSequences.length > 0 || weakSymbols.length > 0) && (
-          <div className="tc-stagger-2 rounded-lg bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/40 transition-colors">
-            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <div className="tc-stagger-2 rounded-xl bg-[var(--bg-alt)] overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <button
                 type="button"
                 aria-expanded={dnaExpanded}
                 onClick={() => setDnaExpanded((v) => !v)}
-                className="flex-1 min-w-0 flex items-center gap-2.5 text-left text-xs cursor-pointer group"
+                className="flex-1 min-w-0 flex items-center gap-3 text-left text-xs cursor-pointer group"
               >
                 <ChevronRight
-                  size={13}
-                  className={`shrink-0 text-[var(--sub)] group-hover:text-[var(--text)] transition-transform duration-150 ${
-                    dnaExpanded ? "rotate-90 text-[var(--main)]" : ""
+                  size={14}
+                  className={`shrink-0 transition-transform duration-200 ease-[var(--ease-out-expo)] ${
+                    dnaExpanded
+                      ? "rotate-90 text-[var(--main)]"
+                      : "text-[var(--sub)] group-hover:text-[var(--text)]"
                   }`}
                 />
-                <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors shrink-0">
+                <span className="font-medium text-[var(--text)] group-hover:text-[var(--main)] transition-colors shrink-0">
                   syntax dna
                 </span>
-                {!dnaExpanded && (
-                  <>
-                    <span className="hidden sm:inline-flex items-center gap-2 text-[0.72rem] text-[var(--sub)] truncate tabular-nums">
-                      <span>slowest:</span>
-                      {(slowestSequences.length > 0
-                        ? slowestSequences.slice(0, 3).map((entry) => ({
-                            key: entry.sequence,
-                            label: entry.sequence.replace(/ /g, "·"),
-                            accuracy: entry.accuracy,
-                            latencyMs: entry.avgLatencyMs,
-                          }))
-                        : weakSymbols.slice(0, 3).map((entry) => ({
-                            key: entry.symbol,
-                            label: entry.symbol,
-                            accuracy: entry.accuracy,
-                            latencyMs: entry.avgLatencyMs,
-                          }))
-                      ).map((item, idx) => {
-                        const accRounded = Math.round(item.accuracy);
-                        return (
-                          <span key={item.key} className="inline-flex items-center gap-1.5 shrink-0">
-                            {idx > 0 && <span className="opacity-45">·</span>}
-                            <span
-                              className={`font-mono-code ${
-                                accRounded < 100 ? "text-[var(--error)]" : "text-[var(--text)]/85"
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                            <span className={accRounded < 100 ? "text-[var(--error)]/85" : ""}>
-                              {accRounded < 100 ? `${accRounded}%` : `${item.latencyMs}ms`}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </span>
-                    <span className="sm:hidden text-[0.72rem] text-[var(--sub)] tabular-nums">
-                      {slowestSequences.length || weakSymbols.length} tracked
-                    </span>
-                  </>
-                )}
+                <span
+                  className={`hidden sm:flex items-center gap-2.5 text-xs text-[var(--sub)] truncate tabular-nums transition-opacity duration-150 ${
+                    dnaExpanded ? "opacity-0 pointer-events-none" : "opacity-100"
+                  }`}
+                >
+                  {(slowestSequences.length > 0
+                    ? slowestSequences.slice(0, 3).map((entry) => ({
+                        key: entry.sequence,
+                        raw: entry.sequence,
+                        accuracy: entry.accuracy,
+                        latencyMs: entry.avgLatencyMs,
+                      }))
+                    : weakSymbols.slice(0, 3).map((entry) => ({
+                        key: entry.symbol,
+                        raw: entry.symbol,
+                        accuracy: entry.accuracy,
+                        latencyMs: entry.avgLatencyMs,
+                      }))
+                  ).map((item) => {
+                    const accRounded = Math.round(item.accuracy);
+                    const isErr = accRounded < 100;
+                    return (
+                      <span key={item.key} className="inline-flex items-center gap-1.5 shrink-0">
+                        <code
+                          className={`px-1.5 py-0.5 rounded bg-[var(--bg)] font-mono-code text-[0.74rem] leading-none ${
+                            isErr ? "text-[var(--error)]" : "text-[var(--text)]"
+                          }`}
+                        >
+                          {item.raw.split("").map((ch, ci) =>
+                            ch === " " ? (
+                              <span key={ci} className="opacity-40">
+                                ·
+                              </span>
+                            ) : (
+                              <span key={ci}>{ch}</span>
+                            )
+                          )}
+                        </code>
+                        <span className={isErr ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                          {isErr ? `${accRounded}%` : `${item.latencyMs}ms`}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </span>
+                <span
+                  className={`sm:hidden text-[0.72rem] text-[var(--sub)] tabular-nums transition-opacity duration-150 ${
+                    dnaExpanded ? "opacity-0 pointer-events-none" : "opacity-100"
+                  }`}
+                >
+                  {slowestSequences.length || weakSymbols.length} tracked
+                </span>
               </button>
 
               {(slowestSequences.length > 0 || weakKeysWithErrors.length > 0) && (
@@ -881,7 +898,7 @@ export function ResultsView({
                         : weakKeysWithErrors.map((w) => w.symbol)
                     )
                   }
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
                 >
                   <Target size={12} />
                   <span>{slowestSequences.length > 0 ? "drill slowest" : "drill weak"}</span>
@@ -889,122 +906,158 @@ export function ResultsView({
               )}
             </div>
 
-            {dnaExpanded && (
-              <div className="px-3.5 pb-3.5 pt-3 border-t border-[var(--sub-alt)]/35 flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.72rem] text-[var(--sub)]">
-                  <span>slowest key transitions &amp; symbols — click any to drill</span>
-                  {categoryStats.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
-                      {categoryStats.map((cat) => (
-                        <span key={cat.label} className="inline-flex items-center gap-1 text-[var(--sub)]/80">
-                          <span>{cat.label}</span>
-                          <span className="text-[var(--text)]/80">{cat.avgLatencyMs}ms</span>
-                        </span>
-                      ))}
+            <div
+              className="tc-accordion-content"
+              data-open={dnaExpanded ? "true" : "false"}
+              aria-hidden={!dnaExpanded}
+            >
+              <div className="tc-accordion-inner">
+                <div className="tc-dna-body px-4 pb-4 pt-3 border-t border-[var(--bg)] flex flex-col gap-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[0.72rem] text-[var(--sub)]">
+                    {categoryStats.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                        {categoryStats.map((cat) => (
+                          <span key={cat.label} className="inline-flex items-center gap-1.5">
+                            <span>{cat.label}</span>
+                            <span className="text-[var(--text)]">{cat.avgLatencyMs}ms</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span>slowest key transitions</span>
+                    )}
+                    <div className="flex items-center gap-3">
+                      <span className="hidden sm:inline">click any token to drill</span>
+                      <Link
+                        href="/settings#hide"
+                        tabIndex={dnaExpanded ? 0 : -1}
+                        className="text-[var(--sub)] hover:text-[var(--text)] transition-colors"
+                      >
+                        hide
+                      </Link>
+                    </div>
+                  </div>
+
+                  {slowestSequences.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                      {slowestSequences.map((entry, idx) => {
+                        const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                        const displaySeq = entry.sequence.replace(/ /g, "·");
+                        const accRounded = Math.round(entry.accuracy);
+                        const barWidth = Math.max(
+                          14,
+                          Math.round((entry.avgLatencyMs / maxSequenceLatency) * 100)
+                        );
+                        return (
+                          <CustomTooltip
+                            key={entry.sequence}
+                            heading={displaySeq}
+                            detail={`${entry.avgLatencyMs}ms (${accRounded}% acc) — click to drill`}
+                          >
+                            <button
+                              type="button"
+                              tabIndex={dnaExpanded ? 0 : -1}
+                              onClick={() => onDrillWeak([entry.sequence])}
+                              className="w-full rounded-lg bg-[var(--bg)] px-3 py-2.5 flex flex-col gap-2 text-left cursor-pointer transition-colors duration-150 hover:ring-1 hover:ring-[var(--sub-alt)] tabular-nums group"
+                            >
+                              <div className="flex items-baseline justify-between gap-2 w-full">
+                                <span
+                                  className={`font-mono-code text-[0.92rem] font-medium leading-none transition-colors ${
+                                    isWeak
+                                      ? "text-[var(--error)]"
+                                      : idx === 0
+                                      ? "text-[var(--main)]"
+                                      : "text-[var(--text)] group-hover:text-[var(--main)]"
+                                  }`}
+                                >
+                                  {entry.sequence.split("").map((ch, ci) =>
+                                    ch === " " ? (
+                                      <span key={ci} className="opacity-40">
+                                        ·
+                                      </span>
+                                    ) : (
+                                      <span key={ci}>{ch}</span>
+                                    )
+                                  )}
+                                </span>
+                                <span className="flex items-baseline gap-1.5 text-[0.68rem] leading-none shrink-0">
+                                  {accRounded < 100 && (
+                                    <span className="text-[var(--error)]">{accRounded}%</span>
+                                  )}
+                                  <span
+                                    className={
+                                      idx === 0 && !isWeak
+                                        ? "text-[var(--main)]"
+                                        : "text-[var(--sub)]"
+                                    }
+                                  >
+                                    {entry.avgLatencyMs}ms
+                                  </span>
+                                </span>
+                              </div>
+                              <div className="h-[2px] w-full rounded-full bg-[var(--bg-alt)] overflow-hidden">
+                                <div
+                                  className="tc-dna-bar-fill h-full rounded-full"
+                                  style={{
+                                    width: `${barWidth}%`,
+                                    backgroundColor: isWeak
+                                      ? "var(--error)"
+                                      : idx === 0
+                                      ? "var(--main)"
+                                      : "var(--sub)",
+                                    transitionDelay: dnaExpanded ? `${35 + idx * 20}ms` : "0ms",
+                                  }}
+                                />
+                              </div>
+                            </button>
+                          </CustomTooltip>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {weakSymbols.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs tabular-nums">
+                      <span className="text-[0.72rem] text-[var(--sub)] mr-1">symbols</span>
+                      {weakSymbols.map((entry) => {
+                        const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                        const accRounded = Math.round(entry.accuracy);
+                        return (
+                          <CustomTooltip
+                            key={entry.symbol}
+                            heading={entry.symbol}
+                            detail={`${entry.avgLatencyMs}ms (${accRounded}% acc) — click to drill`}
+                          >
+                            <button
+                              type="button"
+                              tabIndex={dnaExpanded ? 0 : -1}
+                              onClick={() => onDrillWeak([entry.symbol])}
+                              className="inline-flex items-baseline gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] hover:ring-1 hover:ring-[var(--sub-alt)] transition-colors cursor-pointer"
+                            >
+                              <span
+                                className={`font-mono-code font-medium ${
+                                  isWeak ? "text-[var(--error)]" : "text-[var(--text)]"
+                                }`}
+                              >
+                                {entry.symbol}
+                              </span>
+                              {accRounded < 100 && (
+                                <span className="text-[0.68rem] text-[var(--error)]">
+                                  {accRounded}%
+                                </span>
+                              )}
+                              <span className="text-[0.68rem] text-[var(--sub)]">
+                                {entry.avgLatencyMs}ms
+                              </span>
+                            </button>
+                          </CustomTooltip>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
-
-                {slowestSequences.length > 0 && (
-                  <div className="flex flex-wrap items-stretch gap-1.5">
-                    {slowestSequences.map((entry, idx) => {
-                      const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                      const displaySeq = entry.sequence.replace(/ /g, "·");
-                      const accRounded = Math.round(entry.accuracy);
-                      return (
-                        <CustomTooltip
-                          key={entry.sequence}
-                          heading={displaySeq}
-                          detail={`${entry.avgLatencyMs}ms · ${accRounded}% acc · click to drill`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onDrillWeak([entry.sequence])}
-                            className={`min-w-[58px] px-2.5 py-1.5 rounded-md bg-[var(--bg)]/80 hover:bg-[var(--sub-alt)]/45 border border-[var(--sub-alt)]/50 border-b-2 transition-[background-color,border-color,transform] duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
-                              isWeak
-                                ? "border-b-[var(--error)]/60"
-                                : idx === 0
-                                ? "border-b-[var(--main)]/65"
-                                : "border-b-[var(--sub-alt)]"
-                            }`}
-                          >
-                            <span
-                              className={`text-[0.88rem] font-mono-code font-medium leading-none ${
-                                isWeak
-                                  ? "text-[var(--error)]"
-                                  : idx === 0
-                                  ? "text-[var(--main)]"
-                                  : "text-[var(--text)]"
-                              }`}
-                            >
-                              {displaySeq}
-                            </span>
-                            <span className="text-[0.64rem] leading-none text-[var(--sub)] whitespace-nowrap">
-                              {accRounded < 100 ? (
-                                <>
-                                  <span className="text-[var(--error)]">{accRounded}%</span>
-                                  <span className="opacity-45"> · </span>
-                                  {entry.avgLatencyMs}ms
-                                </>
-                              ) : (
-                                `${entry.avgLatencyMs}ms`
-                              )}
-                            </span>
-                          </button>
-                        </CustomTooltip>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {weakSymbols.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
-                    <span className="text-[0.72rem] text-[var(--sub)]/70">symbols</span>
-                    {weakSymbols.map((entry) => {
-                      const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                      const accRounded = Math.round(entry.accuracy);
-                      return (
-                        <CustomTooltip
-                          key={entry.symbol}
-                          heading={entry.symbol}
-                          detail={`${accRounded}% acc · ${entry.avgLatencyMs}ms · click to drill`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onDrillWeak([entry.symbol])}
-                            className="inline-flex items-baseline gap-1.5 hover:text-[var(--main)] transition-colors cursor-pointer"
-                          >
-                            <span
-                              className={`font-mono-code font-medium ${
-                                isWeak ? "text-[var(--error)]" : "text-[var(--text)]"
-                              }`}
-                            >
-                              {entry.symbol}
-                            </span>
-                            <span
-                              className={`text-[0.68rem] ${
-                                accRounded < 100 ? "text-[var(--error)]/85" : "text-[var(--sub)]/75"
-                              }`}
-                            >
-                              {accRounded < 100 ? `${accRounded}%` : `${entry.avgLatencyMs}ms`}
-                            </span>
-                          </button>
-                        </CustomTooltip>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="flex justify-end">
-                  <Link
-                    href="/settings#hide"
-                    className="text-[0.68rem] text-[var(--sub)]/70 hover:text-[var(--text)] transition-colors"
-                  >
-                    hide in settings
-                  </Link>
-                </div>
               </div>
-            )}
+            </div>
           </div>
         )}
 

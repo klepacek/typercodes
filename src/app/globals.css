@@ -348,6 +348,29 @@ html.tc-troll-rainbow body {
   overflow: hidden;
 }
 
+.tc-dna-body {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  transition:
+    opacity 200ms ease,
+    transform 260ms var(--ease-out-expo);
+}
+
+.tc-accordion-content[data-open="true"] .tc-dna-body {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.tc-dna-bar-fill {
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 420ms var(--ease-out-expo);
+}
+
+.tc-accordion-content[data-open="true"] .tc-dna-bar-fill {
+  transform: scaleX(1);
+}
+
 /* About histogram bar grow animation */
 @keyframes tc-bar-grow {
   from {
@@ -519,7 +542,9 @@ html.tc-troll-rainbow body {
   .tc-rgb-tag {
     animation: none !important;
   }
-  .tc-accordion-content {
+  .tc-accordion-content,
+  .tc-dna-body,
+  .tc-dna-bar-fill {
     transition: none !important;
   }
   *,
