@@ -293,40 +293,238 @@ export function getWeakBigrams(dna: BigramDnaEntry[], limit = 6): Array<{
     .slice(0, limit);
 }
 
+export type FlagSeverity = "high" | "medium" | "low" | "manual";
+
+export interface AntiCheatTelemetry {
+  untrustedEvents?: number;
+  pasteAttempts?: number;
+  maxBurstChars?: number;
+  intervalSampleCount?: number;
+  intervalMeanMs?: number;
+  intervalStdDevMs?: number;
+  intervalMinMs?: number;
+}
+
 export interface AntiCheatInput {
   wpm: number;
   rawWpm: number;
+  cpm?: number;
   accuracy: number;
+  consistency?: number;
   charsCorrect: number;
   charsIncorrect: number;
   charsExtra: number;
   charsMissed: number;
   durationSec: number;
+  mode?: string;
+  subMode?: string;
+  timeline?: Array<{ sec: number; wpm: number; raw: number; errors: number }>;
+  telemetry?: AntiCheatTelemetry;
+  playerBaseline?: {
+    cleanTests: number;
+    avgWpm: number;
+    bestWpm: number;
+  } | null;
 }
 
-export function evaluateAntiCheat(input: AntiCheatInput): {
+export interface AntiCheatReport {
   isFlagged: boolean;
+  severity: FlagSeverity | null;
+  score: number;
+  reasons: string[];
   flagReason: string | null;
-} {
+}
+
+export interface ParsedFlagReason {
+  severity: FlagSeverity;
+  score: number | null;
+  reasons: string[];
+  summary: string;
+}
+
+export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
+  let score = 0;
+  const reasons: string[] = [];
+  let hardFail = false;
+
+  const addSignal = (pts: number, reason: string, isHard = false) => {
+    score += pts;
+    reasons.push(reason);
+    if (isHard) hardFail = true;
+  };
+
+  // Hard integrity & physics checks
   if (input.durationSec < 2) {
-    return { isFlagged: true, flagReason: "duration too short" };
+    addSignal(60, "duration too short", true);
   }
   if (input.wpm > 260 || input.rawWpm > 320) {
-    return { isFlagged: true, flagReason: "speed exceeds human threshold" };
+    addSignal(90, "speed exceeds human threshold", true);
   }
-  const expectedWpm = calcWpm(input.charsCorrect, input.durationSec);
-  if (Math.abs(expectedWpm - input.wpm) > Math.max(8, expectedWpm * 0.25)) {
-    return { isFlagged: true, flagReason: "wpm mismatch with character count" };
+  if (input.durationSec > 0) {
+    const expectedWpm = calcWpm(input.charsCorrect, input.durationSec);
+    if (Math.abs(expectedWpm - input.wpm) > Math.max(8, expectedWpm * 0.25)) {
+      addSignal(85, "wpm mismatch with character count", true);
+    }
+  }
+  if (input.rawWpm + 2 < input.wpm) {
+    addSignal(80, "raw wpm lower than net wpm", true);
   }
   if (input.accuracy < 0 || input.accuracy > 100) {
-    return { isFlagged: true, flagReason: "invalid accuracy range" };
+    addSignal(80, "invalid accuracy range", true);
   }
   const totalChars = input.charsCorrect + input.charsIncorrect + input.charsExtra;
   if (totalChars < 5) {
-    return { isFlagged: true, flagReason: "insufficient character sample" };
+    addSignal(50, "insufficient character sample", true);
   }
   if (input.charsCorrect > totalChars) {
-    return { isFlagged: true, flagReason: "character count inconsistency" };
+    addSignal(85, "character count inconsistency", true);
   }
-  return { isFlagged: false, flagReason: null };
+  if (typeof input.cpm === "number" && input.cpm > 0 && input.durationSec >= 3) {
+    const expectedCpm = (input.charsCorrect / input.durationSec) * 60;
+    if (Math.abs(expectedCpm - input.cpm) > Math.max(45, expectedCpm * 0.3)) {
+      addSignal(75, "cpm mismatch", true);
+    }
+  }
+  if (input.mode === "time") {
+    const subSec = Number(input.subMode);
+    if (Number.isFinite(subSec) && subSec >= 15 && input.durationSec < subSec * 0.6 && input.wpm >= 60) {
+      addSignal(70, "timed duration shorter than mode", true);
+    }
+  }
+
+  // Behavioral telemetry checks (low false positives)
+  const tel = input.telemetry;
+  if (tel) {
+    if ((tel.untrustedEvents ?? 0) >= 3) {
+      addSignal(85, `untrusted synthetic keystrokes (${Math.round(tel.untrustedEvents!)})`);
+    }
+    if ((tel.maxBurstChars ?? 0) >= 12) {
+      addSignal(75, `multi-char paste/burst (${Math.round(tel.maxBurstChars!)} chars)`);
+    }
+    if ((tel.pasteAttempts ?? 0) >= 3 && input.wpm >= 90) {
+      addSignal(45, `repeated paste attempts (${Math.round(tel.pasteAttempts!)})`);
+    }
+    const sampleCount = tel.intervalSampleCount ?? 0;
+    if (
+      sampleCount >= 40 &&
+      input.wpm >= 90 &&
+      typeof tel.intervalStdDevMs === "number" &&
+      tel.intervalStdDevMs < 6
+    ) {
+      addSignal(70, `robotic keystroke cadence (std ${round1(tel.intervalStdDevMs)}ms)`);
+    }
+    if (
+      sampleCount >= 40 &&
+      typeof tel.intervalMeanMs === "number" &&
+      tel.intervalMeanMs > 0 &&
+      tel.intervalMeanMs < 28 &&
+      input.wpm >= 140
+    ) {
+      addSignal(65, `impossible avg key interval (${Math.round(tel.intervalMeanMs)}ms)`);
+    }
+  }
+
+  // Timeline & consistency anomaly checks
+  if (
+    typeof input.consistency === "number" &&
+    input.consistency >= 98.5 &&
+    input.durationSec >= 10 &&
+    input.charsCorrect >= 80 &&
+    input.wpm >= 110
+  ) {
+    addSignal(45, `robotic consistency (${round1(input.consistency)}%)`);
+  }
+  if (Array.isArray(input.timeline) && input.timeline.length > 0) {
+    let maxPointWpm = 0;
+    for (const p of input.timeline) {
+      if (Number.isFinite(p?.wpm) && p.wpm > maxPointWpm) maxPointWpm = p.wpm;
+    }
+    if (maxPointWpm > 340) {
+      addSignal(70, `impossible 1s speed spike (${Math.round(maxPointWpm)} wpm)`);
+    }
+    if (input.timeline.length >= 8 && input.wpm >= 110) {
+      const vals = input.timeline.map((p) => Number(p.wpm) || 0);
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const variance = vals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / vals.length;
+      const std = Math.sqrt(variance);
+      if (std < 1.5) {
+        addSignal(50, "flatline timeline variance");
+      }
+    }
+  }
+
+  // Historical baseline outlier detection (only with >= 5 clean ranked runs)
+  const base = input.playerBaseline;
+  if (
+    base &&
+    base.cleanTests >= 5 &&
+    base.avgWpm > 0 &&
+    input.wpm >= Math.max(115, base.avgWpm * 2.2) &&
+    input.wpm - base.bestWpm >= 45
+  ) {
+    addSignal(45, `outlier jump (${Math.round(input.wpm)} vs ${Math.round(base.avgWpm)} avg)`);
+  }
+
+  const isFlagged = hardFail || score >= 40;
+  if (!isFlagged) {
+    return { isFlagged: false, severity: null, score, reasons: [], flagReason: null };
+  }
+
+  const cappedScore = Math.min(100, score);
+  const severity: FlagSeverity =
+    cappedScore >= 75 ? "high" : cappedScore >= 45 ? "medium" : "low";
+  const flagReason = `[${severity} · ${cappedScore}] ${reasons.join("; ")}`.slice(0, 220);
+
+  return {
+    isFlagged: true,
+    severity,
+    score: cappedScore,
+    reasons,
+    flagReason,
+  };
+}
+
+export function parseFlagReason(raw: string | null | undefined): ParsedFlagReason {
+  const clean = (raw || "").trim();
+  if (!clean) {
+    return {
+      severity: "medium",
+      score: null,
+      reasons: ["flagged for review"],
+      summary: "flagged for review",
+    };
+  }
+
+  const tagged = clean.match(/^\[(high|medium|low|admin|manual)(?:\s*[·•-]\s*(\d+))?\]\s*(.*)$/i);
+  if (tagged) {
+    const rawSev = tagged[1]!.toLowerCase();
+    const severity: FlagSeverity =
+      rawSev === "admin" ? "manual" : (rawSev as FlagSeverity);
+    const score = tagged[2] ? Number(tagged[2]) : null;
+    const summary = tagged[3]?.trim() || "flagged by admin";
+    const reasons = summary
+      .split(/\s*;\s*/)
+      .map((r) => r.trim())
+      .filter(Boolean);
+    return { severity, score, reasons: reasons.length > 0 ? reasons : [summary], summary };
+  }
+
+  const lower = clean.toLowerCase();
+  const severity: FlagSeverity =
+    lower.includes("flagged by admin") || lower.includes("manual")
+      ? "manual"
+      : lower.includes("speed exceeds") ||
+        lower.includes("mismatch") ||
+        lower.includes("inconsistency") ||
+        lower.includes("untrusted") ||
+        lower.includes("burst")
+      ? "high"
+      : lower.includes("duration too short") || lower.includes("insufficient")
+      ? "low"
+      : "medium";
+  const reasons = clean
+    .split(/\s*;\s*/)
+    .map((r) => r.trim())
+    .filter(Boolean);
+  return { severity, score: null, reasons: reasons.length > 0 ? reasons : [clean], summary: clean };
 }

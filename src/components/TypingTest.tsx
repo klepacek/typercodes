@@ -306,6 +306,19 @@ export function TypingTest() {
   const bigramMapRef = useRef<Map<string, BigramDnaEntry>>(new Map());
   const autoCloseStackRef = useRef<string[]>([]);
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
+  const telemetryRef = useRef<{
+    untrustedEvents: number;
+    pasteAttempts: number;
+    maxBurstChars: number;
+    lastKeyTs: number;
+    intervals: number[];
+  }>({
+    untrustedEvents: 0,
+    pasteAttempts: 0,
+    maxBurstChars: 0,
+    lastKeyTs: 0,
+    intervals: [],
+  });
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
   const startTrackedRef = useRef<boolean>(false);
@@ -448,6 +461,13 @@ export function TypingTest() {
     bigramMapRef.current = new Map();
     autoCloseStackRef.current = [];
     timelineRef.current = [];
+    telemetryRef.current = {
+      untrustedEvents: 0,
+      pasteAttempts: 0,
+      maxBurstChars: 0,
+      lastKeyTs: 0,
+      intervals: [],
+    };
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
     startTrackedRef.current = false;
@@ -971,10 +991,33 @@ export function TypingTest() {
 
       if (prefs.mode !== "zen") {
         try {
+          const tel = telemetryRef.current;
+          const samples = tel.intervals;
+          let intervalMeanMs: number | undefined;
+          let intervalStdDevMs: number | undefined;
+          let intervalMinMs: number | undefined;
+          if (samples.length > 0) {
+            const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+            const variance = samples.reduce((a, v) => a + (v - mean) ** 2, 0) / samples.length;
+            intervalMeanMs = Math.round(mean);
+            intervalStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
+            intervalMinMs = Math.round(Math.min(...samples));
+          }
           const res = await fetch("/api/results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({
+              ...payload,
+              telemetry: {
+                untrustedEvents: tel.untrustedEvents,
+                pasteAttempts: tel.pasteAttempts,
+                maxBurstChars: tel.maxBurstChars,
+                intervalSampleCount: samples.length,
+                ...(intervalMeanMs !== undefined ? { intervalMeanMs } : {}),
+                ...(intervalStdDevMs !== undefined ? { intervalStdDevMs } : {}),
+                ...(intervalMinMs !== undefined ? { intervalMinMs } : {}),
+              },
+            }),
           });
           if (res.ok) {
             const savedData = await safeJson<{
@@ -1365,6 +1408,15 @@ export function TypingTest() {
       setTypingActive(true);
     }
     markKeying();
+    const nowTs = performance.now();
+    const tel = telemetryRef.current;
+    if (tel.lastKeyTs > 0 && tel.intervals.length < 400) {
+      const dt = nowTs - tel.lastKeyTs;
+      if (dt >= 1 && dt <= 2000) {
+        tel.intervals.push(dt);
+      }
+    }
+    tel.lastKeyTs = nowTs;
     const isOk = expected === "\n";
     totalKeystrokesRef.current += 1;
 
@@ -1452,6 +1504,15 @@ export function TypingTest() {
       setTypingActive(true);
     }
     markKeying();
+    const nowTs = performance.now();
+    const tel = telemetryRef.current;
+    if (tel.lastKeyTs > 0 && tel.intervals.length < 400) {
+      const dt = nowTs - tel.lastKeyTs;
+      if (dt >= 1 && dt <= 2000) {
+        tel.intervals.push(dt);
+      }
+    }
+    tel.lastKeyTs = nowTs;
 
     let workingTyped = currentTyped;
     let expected = code[workingTyped.length]!;
@@ -1541,6 +1602,9 @@ export function TypingTest() {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (finished || loading) return;
+    if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
+      telemetryRef.current.untrustedEvents += 1;
+    }
 
     // Tab highlights the restart icon cleanly (or restarts immediately based on quickRestart)
     if (e.key === "Tab") {
@@ -1642,6 +1706,9 @@ export function TypingTest() {
     const val = e.currentTarget.value;
     e.currentTarget.value = INPUT_SENTINEL;
     if (finished || loading) return;
+    if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
+      telemetryRef.current.untrustedEvents += 1;
+    }
 
     if (val.length === 0) {
       if (activeTroll?.fakeLag) {
@@ -1655,6 +1722,9 @@ export function TypingTest() {
     const inserted = val.startsWith(INPUT_SENTINEL)
       ? val.slice(INPUT_SENTINEL.length)
       : val;
+    if (inserted.length > telemetryRef.current.maxBurstChars) {
+      telemetryRef.current.maxBurstChars = inserted.length;
+    }
     for (const ch of inserted) {
       if (ch === "\n" || ch === "\r") {
         if (activeTroll?.fakeLag) {
@@ -2195,7 +2265,10 @@ export function TypingTest() {
               setRestartFocused(false);
             }}
             onBlur={() => setFocused(false)}
-            onPaste={(e) => e.preventDefault()}
+            onPaste={(e) => {
+              telemetryRef.current.pasteAttempts += 1;
+              e.preventDefault();
+            }}
             aria-label="Code typing input"
             style={{ fontSize: "16px" }}
             className="absolute top-0 left-0 opacity-0 w-px h-px pointer-events-none resize-none overflow-hidden"

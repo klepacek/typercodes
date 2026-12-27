@@ -105,21 +105,79 @@ export async function POST(req: Request) {
   const syntaxDna = Array.isArray(body.syntaxDna)
     ? mergeSyntaxDna((body.syntaxDna as SyntaxDnaEntry[]).slice(0, 100))
     : [];
+  const rawTimeline = Array.isArray(body.timeline) ? body.timeline.slice(0, 180) : [];
+  const timeline = rawTimeline
+    .map((pt) => {
+      const p = pt && typeof pt === "object" ? (pt as Record<string, unknown>) : {};
+      return {
+        sec: Math.max(0, Number(p.sec || 0)),
+        wpm: Math.max(0, Number(p.wpm || 0)),
+        raw: Math.max(0, Number(p.raw || 0)),
+        errors: Math.max(0, Math.floor(Number(p.errors || 0))),
+      };
+    })
+    .filter((p) => Number.isFinite(p.wpm) && Number.isFinite(p.raw));
+  const rawTel =
+    body.telemetry && typeof body.telemetry === "object"
+      ? (body.telemetry as Record<string, unknown>)
+      : null;
+  const numOrUndef = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const telemetry = rawTel
+    ? {
+        untrustedEvents: numOrUndef(rawTel.untrustedEvents),
+        pasteAttempts: numOrUndef(rawTel.pasteAttempts),
+        maxBurstChars: numOrUndef(rawTel.maxBurstChars),
+        intervalSampleCount: numOrUndef(rawTel.intervalSampleCount),
+        intervalMeanMs: numOrUndef(rawTel.intervalMeanMs),
+        intervalStdDevMs: numOrUndef(rawTel.intervalStdDevMs),
+        intervalMinMs: numOrUndef(rawTel.intervalMinMs),
+      }
+    : undefined;
 
   const user = await getCurrentUser();
+  const db = await getDb();
+  const isRankedMode = mode !== "custom" && mode !== "zen";
+
+  let playerBaseline: { cleanTests: number; avgWpm: number; bestWpm: number } | null = null;
+  if (user && isRankedMode) {
+    const baseRow = await db.first<{ clean_tests: number; avg_wpm: number; best_wpm: number }>(
+      `SELECT COUNT(*) AS clean_tests,
+              COALESCE(AVG(wpm), 0) AS avg_wpm,
+              COALESCE(MAX(wpm), 0) AS best_wpm
+       FROM test_results
+       WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+      [user.id]
+    );
+    if (baseRow && Number(baseRow.clean_tests) > 0) {
+      playerBaseline = {
+        cleanTests: Number(baseRow.clean_tests),
+        avgWpm: Number(baseRow.avg_wpm),
+        bestWpm: Number(baseRow.best_wpm),
+      };
+    }
+  }
+
   const check = evaluateAntiCheat({
     wpm,
     rawWpm,
+    cpm,
     accuracy,
+    consistency,
     charsCorrect,
     charsIncorrect,
     charsExtra,
     charsMissed,
     durationSec,
+    mode,
+    subMode,
+    timeline,
+    telemetry,
+    playerBaseline,
   });
 
-  const db = await getDb();
-  const isRankedMode = mode !== "custom" && mode !== "zen";
   let isNewPb = false;
   let prevOverallChamp: { user_id: string; wpm: number } | null = null;
   let prevLangChamp: { user_id: string; wpm: number } | null = null;

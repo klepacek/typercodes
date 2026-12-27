@@ -31,6 +31,7 @@ import {
   getSlowestSequences,
   getSymbolCategoryStats,
   getWeakSymbols,
+  parseFlagReason,
 } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
@@ -1025,7 +1026,7 @@ export function ResultsView({
 
       {stats.isFlagged && (
         <div className="rounded-lg bg-[var(--error)]/14 border border-[var(--error)]/30 px-4 py-2.5 text-xs text-[var(--error)] text-center">
-          flagged by anti-cheat ({stats.flagReason}) — excluded from public leaderboards.
+          flagged for review ({parseFlagReason(stats.flagReason).summary}) — excluded from public leaderboards.
         </div>
       )}
       {(stats.mode === "custom" || stats.mode === "zen") && !stats.isFlagged && (
