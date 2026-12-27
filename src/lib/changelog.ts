@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.4",
+    date: "Dec 27, 2026",
+    title: "Security hardening & CodeQL alert fixes",
+    changes: [
+      { kind: "security", prefix: "security(github)", text: "hardened custom GitHub snippet URL fetching by encoding every path segment and validating raw.githubusercontent.com origin before fetch to resolve the SSRF alert", commit: "16e61e4" },
+      { kind: "security", prefix: "security(validation)", text: "replaced backtracking email and slash-trimming regular expressions with linear O(n) helpers across registration, password reset, admin users, and GitHub source routes", commit: "16e61e4" },
+      { kind: "security", prefix: "security(crypto)", text: "switched analytics session ID and guest race player ID generation to crypto.getRandomValues instead of Math.random()", commit: "16e61e4" },
+      { kind: "nerd", prefix: "fix(generator)", text: "stripped block comments repeatedly until stable in stripComments() to resolve incomplete multi-character sanitization findings", commit: "16e61e4" },
+    ],
+  },
+  {
     version: "v2.26.3",
     date: "Dec 27, 2026",
     title: "Anchored notification preview card",

@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.4] — Dec 27, 2026
+*Security hardening & CodeQL alert fixes*
+
+### Security
+- security(github): hardened custom GitHub snippet URL fetching by encoding every path segment and validating raw.githubusercontent.com origin before fetch to resolve the SSRF alert ([@klepacek](https://github.com/klepacek)) ([`16e61e4`](https://github.com/klepacek/typercodes/commit/16e61e4))
+- security(validation): replaced backtracking email and slash-trimming regular expressions with linear O(n) helpers across registration, password reset, admin users, and GitHub source routes ([@klepacek](https://github.com/klepacek)) ([`16e61e4`](https://github.com/klepacek/typercodes/commit/16e61e4))
+- security(crypto): switched analytics session ID and guest race player ID generation to crypto.getRandomValues instead of Math.random() ([@klepacek](https://github.com/klepacek)) ([`16e61e4`](https://github.com/klepacek/typercodes/commit/16e61e4))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(generator): stripped block comments repeatedly until stable in stripComments() to resolve incomplete multi-character sanitization findings ([@klepacek](https://github.com/klepacek)) ([`16e61e4`](https://github.com/klepacek/typercodes/commit/16e61e4))
+
 ## [v2.26.3] — Dec 27, 2026
 *Anchored notification preview card*
 
