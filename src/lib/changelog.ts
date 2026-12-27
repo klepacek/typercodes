@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.2",
+    date: "Dec 27, 2026",
+    title: "Remove tinted pill badges & middot status chips",
+    changes: [
+      { kind: "impr", prefix: "impr(ui)", text: "replaced tinted, ringed pill badges and middot status chips across Admin, Header, Results, Settings, and Notifications with quiet flat typography and borderless surfaces", commit: "e0efacd" },
+      { kind: "impr", prefix: "impr(header)", text: "removed the ring and leading dot inside the unread notification preview and the ring on the at-risk streak pill for a calmer top bar", commit: "e0efacd" },
+      { kind: "nerd", prefix: "impr(admin)", text: "switched sidebar counts, seasonal status, schedule active indicator, moderation severity labels, repeat-flag counts, and the Result Review Modal risk banner from ringed pills to plain tabular text and a left accent border", commit: "e0efacd" },
+      { kind: "nerd", prefix: "impr(settings)", text: "matched unselected seasonal theme cards to the standard flat hover ring and replaced middot labels in Results, Settings, and NotificationDrawer", commit: "e0efacd" },
+    ],
+  },
+  {
     version: "v2.26.1",
     date: "Dec 27, 2026",
     title: "Discard incomplete AFK tests instead of flagging them",

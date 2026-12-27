@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.2] — Dec 27, 2026
+*Remove tinted pill badges & middot status chips*
+
+### Improvements
+- impr(ui): replaced tinted, ringed pill badges and middot status chips across Admin, Header, Results, Settings, and Notifications with quiet flat typography and borderless surfaces ([@klepacek](https://github.com/klepacek)) ([`e0efacd`](https://github.com/klepacek/typercodes/commit/e0efacd))
+- impr(header): removed the ring and leading dot inside the unread notification preview and the ring on the at-risk streak pill for a calmer top bar ([@klepacek](https://github.com/klepacek)) ([`e0efacd`](https://github.com/klepacek/typercodes/commit/e0efacd))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- impr(admin): switched sidebar counts, seasonal status, schedule active indicator, moderation severity labels, repeat-flag counts, and the Result Review Modal risk banner from ringed pills to plain tabular text and a left accent border ([@klepacek](https://github.com/klepacek)) ([`e0efacd`](https://github.com/klepacek/typercodes/commit/e0efacd))
+- impr(settings): matched unselected seasonal theme cards to the standard flat hover ring and replaced middot labels in Results, Settings, and NotificationDrawer ([@klepacek](https://github.com/klepacek)) ([`e0efacd`](https://github.com/klepacek/typercodes/commit/e0efacd))
+
 ## [v2.26.1] — Dec 27, 2026
 *Discard incomplete AFK tests instead of flagging them*
 
