@@ -107,7 +107,7 @@ export default async function SharedResultPage({
 
   return (
     <div className="w-full max-w-[760px] mx-auto py-12 flex flex-col gap-6">
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 sm:p-8 flex flex-col gap-6">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-6 sm:p-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
           <span className="inline-flex items-center gap-1.5">
             <LanguageIcon language={row.language} size={13} className="shrink-0" />
@@ -146,7 +146,7 @@ export default async function SharedResultPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-[var(--bg)] text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-[var(--sub-alt)]/30 text-xs">
           <div>
             <div className="text-[var(--sub)] mb-1">raw</div>
             <div className="text-lg text-[var(--text)] tabular-nums">{Math.round(Number(row.raw_wpm))}</div>

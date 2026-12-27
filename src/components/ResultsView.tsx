@@ -1078,7 +1078,7 @@ export function ResultsView({
             {challengeState === "creating"
               ? "creating..."
               : challengeState === "copied"
-              ? "challenge link copied!"
+              ? "challenge link copied"
               : challengeState === "err"
               ? "failed"
               : "challenge a friend"}

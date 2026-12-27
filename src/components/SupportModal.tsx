@@ -55,30 +55,29 @@ export function SupportModal() {
         role="dialog"
         aria-modal="true"
         aria-label="Support typer.codes"
-        className={`w-full max-w-[780px] rounded-2xl bg-[var(--bg)] border-[3px] border-[var(--bg-alt)] shadow-[0_24px_70px_rgba(0,0,0,0.55)] p-7 sm:p-9 flex flex-col gap-6 ${
+        className={`w-full max-w-[780px] rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-7 sm:p-8 flex flex-col gap-6 ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col gap-2.5">
-          <h2 className="text-[1.65rem] font-normal text-[var(--sub)] leading-tight">
-            Support typer.codes
+        <div className="flex flex-col gap-2">
+          <h2 className="text-[1.5rem] font-normal text-[var(--text)] leading-tight">
+            support typer.codes
           </h2>
-          <p className="text-[0.94rem] text-[var(--text)] leading-relaxed">
-            Thank you so much for thinking about supporting this project. It would not be possible
-            without you and your continued support. <span aria-hidden="true">♥</span>
+          <p className="text-sm text-[var(--sub)] leading-relaxed">
+            Thank you for considering supporting this project. It helps keep typer.codes fast, ad-free, and open source.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <a
             href="https://github.com/klepacek/typercodes"
             target="_blank"
             rel="noreferrer"
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
-            <Star size={28} strokeWidth={2.1} />
-            <span>Star on GitHub</span>
+            <Star size={24} strokeWidth={1.75} />
+            <span>star on github</span>
           </a>
 
           <a
@@ -87,8 +86,8 @@ export function SupportModal() {
             rel={isExternalDonate ? "noopener noreferrer" : undefined}
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
-            <HandCoins size={28} strokeWidth={2.1} />
-            <span>Donate</span>
+            <HandCoins size={24} strokeWidth={1.75} />
+            <span>donate</span>
           </a>
 
           <button
@@ -97,19 +96,19 @@ export function SupportModal() {
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
             {copied ? (
-              <Check size={28} strokeWidth={2.2} />
+              <Check size={24} strokeWidth={1.75} />
             ) : (
-              <Share2 size={28} strokeWidth={2.1} />
+              <Share2 size={24} strokeWidth={1.75} />
             )}
-            <span>{copied ? "Copied" : "Share Link"}</span>
+            <span>{copied ? "copied" : "share link"}</span>
           </button>
 
           <a
             href="mailto:vojtechklep@gmail.com"
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
-            <Mail size={28} strokeWidth={2.1} />
-            <span>Contact</span>
+            <Mail size={24} strokeWidth={1.75} />
+            <span>contact</span>
           </a>
         </div>
       </div>

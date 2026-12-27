@@ -2063,7 +2063,7 @@ function SettingsContent() {
             role="dialog"
             aria-modal="true"
             aria-label="Import settings JSON"
-            className="w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4 shadow-2xl tc-modal-panel"
+            className="w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-4 shadow-lg tc-modal-panel"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-medium text-[var(--text)]">import settings</h3>

@@ -132,8 +132,8 @@ export default async function AboutPage() {
   return (
     <div className="w-full max-w-[1360px] mx-auto py-8 pb-16 flex flex-col gap-12 text-sm leading-relaxed">
       {/* Top centered attribution */}
-      <header className="text-center text-[0.82rem] text-[var(--sub)] leading-relaxed flex flex-col gap-0.5">
-        <p>Created with love by Vojtech Klepacek.</p>
+      <header className="text-center text-[0.82rem] text-[var(--sub)] leading-relaxed flex flex-col gap-1">
+        <p>Created by Vojtech Klepacek</p>
         <p>
           Inspired by{" "}
           <a
@@ -144,9 +144,9 @@ export default async function AboutPage() {
           >
             Monkeytype
           </a>{" "}
-          (Miodec) and built for developers.
+          (Miodec), built for developers
         </p>
-        <p>Launched on 25th of December, 2026.</p>
+        <p>Launched 25 December 2026</p>
       </header>
 
       {/* 3 big KPI counters */}
@@ -186,7 +186,7 @@ export default async function AboutPage() {
       {/* About */}
       <section className="flex flex-col gap-3.5">
         <div className="flex items-center gap-2.5 text-[var(--sub)]">
-          <Info size={24} strokeWidth={2} />
+          <Info size={22} strokeWidth={1.75} />
           <h1 className="text-[1.9rem] font-normal tracking-tight">about</h1>
         </div>
         <p className="text-[var(--text)]/92">
@@ -225,7 +225,7 @@ export default async function AboutPage() {
       {/* Code set */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-[var(--sub)]">
-          <Code2 size={15} strokeWidth={2} />
+          <Code2 size={15} strokeWidth={1.75} />
           <h2 className="text-[0.95rem] font-normal">code set</h2>
         </div>
         <p className="text-[var(--text)]/90">
@@ -251,7 +251,7 @@ export default async function AboutPage() {
       {/* Keybinds */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-[var(--sub)]">
-          <Keyboard size={15} strokeWidth={2} />
+          <Keyboard size={15} strokeWidth={1.75} />
           <h2 className="text-[0.95rem] font-normal">keybinds</h2>
         </div>
         <p className="text-[var(--text)]/90">
@@ -265,7 +265,7 @@ export default async function AboutPage() {
       {/* Stats */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-[var(--sub)]">
-          <List size={15} strokeWidth={2} />
+          <List size={15} strokeWidth={1.75} />
           <h2 className="text-[0.95rem] font-normal">stats</h2>
         </div>
         <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 gap-x-4 text-[0.82rem] text-[var(--text)]/90">
@@ -287,7 +287,7 @@ export default async function AboutPage() {
       {/* Results screen */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-[var(--sub)]">
-          <LineChart size={15} strokeWidth={2} />
+          <LineChart size={15} strokeWidth={1.75} />
           <h2 className="text-[0.95rem] font-normal">results screen</h2>
         </div>
         <p className="text-[var(--text)]/90">
@@ -301,7 +301,7 @@ export default async function AboutPage() {
       {/* Bug report or feature request */}
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2 text-[var(--sub)]">
-          <Bug size={15} strokeWidth={2} />
+          <Bug size={15} strokeWidth={1.75} />
           <h2 className="text-[0.95rem] font-normal">bug report or feature request</h2>
         </div>
         <p className="text-[var(--text)]/90">
@@ -331,7 +331,7 @@ export default async function AboutPage() {
       {/* Contact */}
       <section id="contact" className="flex flex-col gap-4 scroll-mt-10">
         <div className="flex items-center gap-2.5 text-[var(--sub)]">
-          <Mail size={22} strokeWidth={2} />
+          <Mail size={20} strokeWidth={1.75} />
           <h2 className="text-[1.75rem] font-normal tracking-tight">contact</h2>
         </div>
         <p className="text-[var(--text)]/90">
@@ -415,7 +415,7 @@ export default async function AboutPage() {
       {/* Credits */}
       <section id="credits" className="flex flex-col gap-3.5 scroll-mt-10">
         <div className="flex items-center gap-2.5 text-[var(--sub)]">
-          <Users size={22} strokeWidth={2} />
+          <Users size={20} strokeWidth={1.75} />
           <h2 className="text-[1.75rem] font-normal tracking-tight">credits</h2>
         </div>
         <ul className="flex flex-col gap-2 text-[0.86rem]">
@@ -449,7 +449,7 @@ export default async function AboutPage() {
       {/* Supporters */}
       <section id="supporters" className="flex flex-col gap-3.5 scroll-mt-10">
         <div className="flex items-center gap-2.5 text-[var(--sub)]">
-          <Heart size={20} strokeWidth={2} />
+          <Heart size={20} strokeWidth={1.75} />
           <h2 className="text-[1.75rem] font-normal tracking-tight">supporters</h2>
         </div>
         {supporters.length > 0 ? (

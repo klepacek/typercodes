@@ -37,7 +37,7 @@ export default function RaceLobbyPage() {
         error?: string;
       }>(res, {});
       if (!res.ok || !data.room) {
-        setError(data.error || "Could not create room.");
+        setError(data.error || "Could not create room");
         return;
       }
       if (!user && data.playerId) {
@@ -46,7 +46,7 @@ export default function RaceLobbyPage() {
       }
       router.push(`/race/${data.room.code}`);
     } catch {
-      setError("Network error while creating race room.");
+      setError("Network error while creating race room");
     } finally {
       setCreating(false);
     }
@@ -56,20 +56,20 @@ export default function RaceLobbyPage() {
     e.preventDefault();
     const clean = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (clean.length < 4) {
-      setError("Enter a valid 6-character room code.");
+      setError("Enter a valid 6-character room code");
       return;
     }
     router.push(`/race/${clean}`);
   };
 
   return (
-    <div className="w-full max-w-[780px] mx-auto py-10 flex flex-col gap-8">
+    <div className="w-full max-w-[780px] mx-auto py-12 flex flex-col gap-6">
       <div className="flex items-center gap-2.5">
-        <Swords size={22} className="text-[var(--main)]" />
+        <Swords size={20} strokeWidth={1.75} className="text-[var(--main)]" />
         <h1 className="text-xl font-medium text-[var(--text)]">live code race</h1>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <form onSubmit={handleCreate} className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-4">
           <h2 className="text-sm font-medium text-[var(--main)]">create room</h2>
 

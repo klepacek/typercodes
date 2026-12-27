@@ -16,12 +16,12 @@ export function CookieNotice() {
   return (
     <aside
       aria-label="Cookie notice"
-      className="tc-page-enter fixed bottom-14 right-5 z-40 w-[300px] max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-4 shadow-2xl"
+      className="tc-page-enter fixed bottom-14 right-5 z-40 w-[300px] max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-4 shadow-md"
     >
       <div className="text-sm font-medium text-[var(--text)] mb-1.5">
         cookies &amp; storage
       </div>
-      <p className="text-xs text-[var(--sub)] leading-relaxed mb-3.5">
+      <p className="text-xs text-[var(--sub)] leading-relaxed mb-3">
         Local storage saves your theme and typing settings. Session cookies are only set when you sign in.
       </p>
       <div className="flex items-center gap-2">

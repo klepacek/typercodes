@@ -260,10 +260,10 @@ export function ProfileView({ username }: { username: string }) {
     const status = sp.get("discord");
     if (!status) return;
     const messages: Record<string, { kind: "ok" | "err"; text: string }> = {
-      connected: { kind: "ok", text: "Discord connected & roles synced!" },
+      connected: { kind: "ok", text: "Discord connected and roles synced" },
       not_in_guild: {
         kind: "ok",
-        text: "Discord connected! Join discord.gg/tvscv9AXXz then click Sync roles.",
+        text: "Discord connected — join discord.gg/tvscv9AXXz then click sync roles",
       },
       already_linked: {
         kind: "err",

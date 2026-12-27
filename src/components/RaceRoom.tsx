@@ -451,7 +451,7 @@ export function RaceRoom({ code }: { code: string }) {
   const waitingOverlay =
     room.status === "countdown" ? (
       <div className="text-center text-6xl font-semibold text-[var(--main)] tabular-nums">
-        {countdownLeft > 0 ? countdownLeft : "go!"}
+        {countdownLeft > 0 ? countdownLeft : "go"}
       </div>
     ) : room.status === "waiting" ? (
       <div className="text-center text-xs text-[var(--text)]/85 tracking-wide">
