@@ -4,7 +4,14 @@ import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
-import { computeAchievements, getTypingTier, parseIdList } from "@/lib/gamification";
+import {
+  computeAchievements,
+  getTypingTier,
+  parseIdList,
+  type AchievementIconKind,
+  type AchievementRarity,
+  type TypingTierIconKind,
+} from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
@@ -265,6 +272,15 @@ export async function POST(req: Request) {
 
   let streakInfo: { current: number; longest: number } | undefined;
   let notificationsCreated = 0;
+  let unlockedAchievements: Array<{
+    id: string;
+    title: string;
+    description: string;
+    icon: AchievementIconKind;
+    rarity: AchievementRarity;
+  }> = [];
+  let rankUp: { from: string; to: string; icon: TypingTierIconKind } | null = null;
+  let streakMilestone: number | null = null;
   if (user && isRankedMode && !check.isFlagged) {
     if (isNewPb) {
       invalidateChampionCache();
@@ -351,6 +367,7 @@ export async function POST(req: Request) {
         const prevTier = getTypingTier(prevBestWpm);
         const nextTier = getTypingTier(Math.max(prevBestWpm, wpm));
         if (nextTier.id !== prevTier.id) {
+          rankUp = { from: prevTier.label, to: nextTier.label, icon: nextTier.icon };
           await createUserNotification({
             userId: user.id,
             category: "notification",
@@ -401,6 +418,13 @@ export async function POST(req: Request) {
       const newlyUnlocked = nextAch.filter((a) => a.unlocked && !prevUnlockedIds.has(a.id));
 
       if (newlyUnlocked.length > 0) {
+        unlockedAchievements = newlyUnlocked.map((a) => ({
+          id: a.id,
+          title: a.title,
+          description: a.description,
+          icon: a.icon,
+          rarity: a.rarity,
+        }));
         const direct = newlyUnlocked.length > 3 ? newlyUnlocked.slice(0, 2) : newlyUnlocked;
         for (const ach of direct) {
           await createUserNotification({
@@ -438,6 +462,7 @@ export async function POST(req: Request) {
         nextStreak.current > prevStreakCurrent &&
         [7, 14, 30, 60, 100, 365].includes(nextStreak.current)
       ) {
+        streakMilestone = nextStreak.current;
         await createUserNotification({
           userId: user.id,
           category: "notification",
@@ -487,6 +512,9 @@ export async function POST(req: Request) {
       isRanked: isRankedMode,
       isNewPb: isRankedMode ? isNewPb : false,
       notificationsCreated,
+      ...(unlockedAchievements.length > 0 ? { unlockedAchievements } : {}),
+      ...(rankUp ? { rankUp } : {}),
+      ...(streakMilestone ? { streakMilestone } : {}),
       ...(streakInfo ? { streak: streakInfo } : {}),
     },
     { status: 201 }
