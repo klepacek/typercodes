@@ -15,11 +15,10 @@ import {
   Shield,
   Swords,
   User,
-  X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
-import { CustomTooltip } from "./ui/CustomTooltip";
+import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
 import { resolveEffectiveSeason } from "@/lib/seasons";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
@@ -29,6 +28,7 @@ export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const lastNotifRefreshRef = useRef(0);
+  const bellButtonRef = useRef<HTMLButtonElement | null>(null);
   const {
     user,
     setUser,
@@ -36,6 +36,7 @@ export function Header() {
     userNotifications,
     refreshNotifications,
     readIds,
+    markAllRead,
     drawerOpen,
     setDrawerOpen,
     openPalette,
@@ -88,17 +89,21 @@ export function Header() {
 
   const unreadCount = unreadAnnouncements.length + unreadPersonal.length;
 
-  const latestUnread = useMemo(() => {
-    const items = [
+  const latestUnread = useMemo<NotificationPeekItem | null>(() => {
+    const items: NotificationPeekItem[] = [
       ...unreadPersonal.map((n) => ({
         key: `u:${n.id}`,
+        source: "personal" as const,
+        category: n.category || "inbox",
         title: n.title,
         message: n.message,
-        tag: n.tag || n.category,
+        tag: n.tag || n.category || "",
         createdAt: n.createdAt,
       })),
       ...unreadAnnouncements.map((a) => ({
         key: `g:${a.id}`,
+        source: "announcement" as const,
+        category: a.category || "announcement",
         title: a.title,
         message: a.message,
         tag: a.tag || a.category || "update",
@@ -133,6 +138,11 @@ export function Header() {
     if (latestUnread) {
       persistDismissedPeek(latestUnread.key);
     }
+  };
+
+  const handleMarkAllReadFromPeek = () => {
+    markAllRead();
+    handleDismissPeek();
   };
 
   const handleOpenUpdates = () => {
@@ -277,55 +287,19 @@ export function Header() {
         >
           <Search size={17} strokeWidth={2.1} />
         </button>
-        <div className="flex items-center gap-2">
-          {showUnreadPeek && latestUnread && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] pl-2.5 pr-1.5 py-1 text-[0.72rem] leading-none tc-stagger-1"
-            >
-              <CustomTooltip
-                heading={latestUnread.title.toLowerCase()}
-                detail={latestUnread.message}
-              >
-                <button
-                  type="button"
-                  onClick={handleOpenUpdates}
-                  className="group inline-flex items-center gap-1.5 text-left cursor-pointer"
-                >
-                  <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate max-w-[175px] xl:max-w-[235px]">
-                    {latestUnread.title.toLowerCase()}
-                  </span>
-                  {unreadCount > 1 && (
-                    <span className="text-[0.66rem] text-[var(--sub)] tabular-nums shrink-0">
-                      +{unreadCount - 1}
-                    </span>
-                  )}
-                </button>
-              </CustomTooltip>
-              <button
-                type="button"
-                onClick={handleDismissPeek}
-                aria-label="dismiss notification preview"
-                className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-              >
-                <X size={12} />
-              </button>
-            </div>
+        <button
+          ref={bellButtonRef}
+          type="button"
+          onClick={handleOpenUpdates}
+          title="updates"
+          aria-label="updates"
+          className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+        >
+          <Bell size={18} strokeWidth={2.1} />
+          {unreadCount > 0 && (
+            <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
           )}
-          <button
-            type="button"
-            onClick={handleOpenUpdates}
-            title="updates"
-            aria-label="updates"
-            className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
-          >
-            <Bell size={18} strokeWidth={2.1} />
-            {unreadCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
-            )}
-          </button>
-        </div>
+        </button>
 
         {user?.role === "admin" && (
           <Link
@@ -399,36 +373,15 @@ export function Header() {
         )}
       </div>
 
-      {showUnreadPeek && latestUnread && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex lg:hidden order-4 w-full items-center justify-between gap-2 rounded-lg bg-[var(--bg-alt)]/80 px-2.5 py-1.5 text-[0.72rem] leading-none tc-stagger-1"
-        >
-          <button
-            type="button"
-            onClick={handleOpenUpdates}
-            className="group flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-          >
-            <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate">
-              {latestUnread.title.toLowerCase()}
-            </span>
-            {unreadCount > 1 && (
-              <span className="text-[0.66rem] text-[var(--sub)] tabular-nums shrink-0">
-                +{unreadCount - 1}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleDismissPeek}
-            aria-label="dismiss notification preview"
-            className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
+      <NotificationPopover
+        open={showUnreadPeek}
+        anchorRef={bellButtonRef}
+        item={latestUnread}
+        unreadCount={unreadCount}
+        onOpenDrawer={handleOpenUpdates}
+        onDismiss={handleDismissPeek}
+        onMarkAllRead={handleMarkAllReadFromPeek}
+      />
     </header>
   );
 }
