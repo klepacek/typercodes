@@ -7,6 +7,21 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.21.2] — Dec 27, 2026
+*Theme-native inline unread notification pill & header z-index fix*
+
+### Fixes
+- fix(header): replaced the overlapping floating bell dropdown with a flat, lowercase inline notification pill beside the bell icon (and below the nav bar on mobile) with full preview on hover ([@klepacek](https://github.com/klepacek)) ([`375b7a4`](https://github.com/klepacek/typercodes/commit/375b7a4))
+
+### Improvements
+- style(results): aligned the result-screen unlock banner with the site's flat, lowercase, borderless pill aesthetic ([@klepacek](https://github.com/klepacek)) ([`f683c8d`](https://github.com/klepacek/typercodes/commit/f683c8d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(layout): added relative z-30 to `<header>` so its transform stacking context can never paint behind `<main>` chrome ([@klepacek](https://github.com/klepacek)) ([`375b7a4`](https://github.com/klepacek/typercodes/commit/375b7a4))
+- refactor(header): removed the rotated caret and fixed-width floating popover in favor of CustomTooltip hover previews and responsive normal-flow mobile placement ([@klepacek](https://github.com/klepacek)) ([`375b7a4`](https://github.com/klepacek/typercodes/commit/375b7a4))
+
 ## [v2.21.1] — Dec 27, 2026
 *Compact expandable Syntax DNA & settings toggle*
 

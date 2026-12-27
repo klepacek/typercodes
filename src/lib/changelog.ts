@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.21.2",
+    date: "Dec 27, 2026",
+    title: "Theme-native inline unread notification pill & header z-index fix",
+    changes: [
+      { kind: "fix", prefix: "fix(header)", text: "replaced the overlapping floating bell dropdown with a flat, lowercase inline notification pill beside the bell icon (and below the nav bar on mobile) with full preview on hover", commit: "375b7a4" },
+      { kind: "impr", prefix: "style(results)", text: "aligned the result-screen unlock banner with the site's flat, lowercase, borderless pill aesthetic", commit: "f683c8d" },
+      { kind: "nerd", prefix: "fix(layout)", text: "added relative z-30 to <header> so its transform stacking context can never paint behind <main> chrome", commit: "375b7a4" },
+      { kind: "nerd", prefix: "refactor(header)", text: "removed the rotated caret and fixed-width floating popover in favor of CustomTooltip hover previews and responsive normal-flow mobile placement", commit: "375b7a4" },
+    ],
+  },
+  {
     version: "v2.21.1",
     date: "Dec 27, 2026",
     title: "Compact expandable Syntax DNA & settings toggle",
