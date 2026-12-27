@@ -7,6 +7,22 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.20.0] — Dec 27, 2026
+*Monkeytype-style changelogs with Nerd stuff & commit links*
+
+### Features
+- feat(changelog): grouped every release into Features, Improvements, Fixes, Security, and Nerd stuff with clickable GitHub commit links and @klepacek attribution ([@klepacek](https://github.com/klepacek)) ([`d937bb6`](https://github.com/klepacek/typercodes/commit/d937bb6))
+- feat(discord): added Improvements, Nerd stuff, and clickable commit SHAs to Discord changelog embeds with safe 1024-char field packing ([@klepacek](https://github.com/klepacek)) ([`b2a4eb5`](https://github.com/klepacek/typercodes/commit/b2a4eb5))
+
+### Improvements
+- impr(changelog): backfilled real git commit SHAs and detailed developer notes across all 50 releases from v1.0.0 onward ([@klepacek](https://github.com/klepacek)) ([`d937bb6`](https://github.com/klepacek/typercodes/commit/d937bb6))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- docs(changelog): regenerated root CHANGELOG.md to mirror the live changelog format with full commit links ([@klepacek](https://github.com/klepacek)) ([`3edcaa0`](https://github.com/klepacek/typercodes/commit/3edcaa0))
+- chore(git): switched release workflow to granular atomic commits (one per logical unit) ([@klepacek](https://github.com/klepacek)) ([`d937bb6`](https://github.com/klepacek/typercodes/commit/d937bb6))
+
 ## [v2.19.5] — Dec 27, 2026
 *Minimalist Syntax DNA results strip*
 

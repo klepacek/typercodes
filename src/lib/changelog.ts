@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.20.0",
+    date: "Dec 27, 2026",
+    title: "Monkeytype-style changelogs with Nerd stuff & commit links",
+    changes: [
+      { kind: "feat", prefix: "feat(changelog)", text: "grouped every release into Features, Improvements, Fixes, Security, and Nerd stuff with clickable GitHub commit links and @klepacek attribution", commit: "d937bb6" },
+      { kind: "impr", prefix: "impr(changelog)", text: "backfilled real git commit SHAs and detailed developer notes across all 50 releases from v1.0.0 onward", commit: "d937bb6" },
+      { kind: "feat", prefix: "feat(discord)", text: "added Improvements, Nerd stuff, and clickable commit SHAs to Discord changelog embeds with safe 1024-char field packing", commit: "b2a4eb5" },
+      { kind: "nerd", prefix: "docs(changelog)", text: "regenerated root CHANGELOG.md to mirror the live changelog format with full commit links", commit: "3edcaa0" },
+      { kind: "nerd", prefix: "chore(git)", text: "switched release workflow to granular atomic commits (one per logical unit)", commit: "d937bb6" },
+    ],
+  },
+  {
     version: "v2.19.5",
     date: "Dec 27, 2026",
     title: "Minimalist Syntax DNA results strip",
