@@ -938,20 +938,7 @@ export function ProfileView({ username }: { username: string }) {
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
                   >
                     {shared ? <Check size={12} className="text-[var(--main)]" /> : <Share2 size={12} />}
-                    <span className="inline-grid">
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${shared ? "invisible" : ""}`}
-                        aria-hidden={shared}
-                      >
-                        Share
-                      </span>
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${shared ? "" : "invisible"}`}
-                        aria-hidden={!shared}
-                      >
-                        Copied
-                      </span>
-                    </span>
+                    <span>{shared ? "Copied" : "Share"}</span>
                   </button>
                   <a
                     href={`/api/og/profile/${encodeURIComponent(data.profile.username)}`}
