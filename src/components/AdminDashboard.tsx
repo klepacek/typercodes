@@ -44,7 +44,15 @@ import { AvatarCropperModal } from "./AvatarCropperModal";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
-import { SEASONS, SEASON_MAP } from "@/lib/seasons";
+import {
+  formatMonthDay,
+  getScheduledSeason,
+  getUtcMonthDay,
+  isValidMonthDay,
+  resolveEffectiveSeason,
+  SEASONS,
+  SEASON_MAP,
+} from "@/lib/seasons";
 import { getSeasonalThemesFor, getVisibleThemes, THEMES } from "@/lib/themes";
 import {
   ALL_ACHIEVEMENT_DEFS,
@@ -58,16 +66,18 @@ import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
 import { PlayerPicker } from "./ui/PlayerPicker";
-import type {
-  AnnouncementCategory,
-  AnnouncementDTO,
-  AnnouncementPlacement,
-  AnnouncementVariant,
-  GithubSourceDTO,
-  LanguageId,
-  SeasonId,
-  SiteSettingsDTO,
-  TrollConfig,
+import {
+  DEFAULT_SEASONAL_SCHEDULE,
+  type AnnouncementCategory,
+  type AnnouncementDTO,
+  type AnnouncementPlacement,
+  type AnnouncementVariant,
+  type GithubSourceDTO,
+  type LanguageId,
+  type SeasonalSchedule,
+  type SeasonId,
+  type SiteSettingsDTO,
+  type TrollConfig,
 } from "@/lib/types";
 
 type TabId =
@@ -393,6 +403,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [pruneDays, setPruneDays] = useState(60);
   const [supporterDraft, setSupporterDraft] = useState("");
   const [donationUrlDraft, setDonationUrlDraft] = useState("");
+  const [scheduleDraft, setScheduleDraft] = useState<SeasonalSchedule>(DEFAULT_SEASONAL_SCHEDULE);
   const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
@@ -502,7 +513,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     const res = await fetch("/api/admin/settings", { cache: "no-store" });
     if (res.ok) {
       const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
-      if (data.settings) setSettings(data.settings);
+      if (data.settings) {
+        setSettings(data.settings);
+        if (data.settings.seasonal?.schedule) {
+          setScheduleDraft(data.settings.seasonal.schedule);
+        }
+      }
     }
   }, []);
 
@@ -915,6 +931,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     if (data.settings) {
       setSettings(data.settings);
       setDonationUrlDraft(data.settings.donationUrl ?? "");
+      if (data.settings.seasonal?.schedule) {
+        setScheduleDraft(data.settings.seasonal.schedule);
+      }
     }
     notify("ok", "Site settings saved.");
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
@@ -3570,9 +3589,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           {/* Seasonal Events */}
           {(() => {
             const seasonal = settings.seasonal;
-            const activeSeasonId = seasonal.activeSeason;
-            const activeDef = activeSeasonId !== "none" ? SEASON_MAP[activeSeasonId] : null;
-            const activeThemes = getSeasonalThemesFor(activeSeasonId);
+            const effectiveSeason = resolveEffectiveSeason(seasonal);
+            const effectiveDef = effectiveSeason !== "none" ? SEASON_MAP[effectiveSeason] : null;
+            const activeThemes = getSeasonalThemesFor(effectiveSeason);
+            const scheduledOrder: Array<Exclude<SeasonId, "none">> = [
+              "valentines",
+              "spring",
+              "summer",
+              "halloween",
+              "christmas",
+              "new-year",
+            ];
+            const scheduledNow = getScheduledSeason(seasonal.schedule ?? DEFAULT_SEASONAL_SCHEDULE);
 
             const seasonIcon = (id: SeasonId) => {
               const p = { size: 15, strokeWidth: 2 };
@@ -3604,6 +3632,30 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               });
             };
 
+            const handleSaveSchedule = () => {
+              for (const sId of scheduledOrder) {
+                const win = scheduleDraft[sId];
+                if (!win || !isValidMonthDay(win.start) || !isValidMonthDay(win.end)) {
+                  notify("err", `Use MM-DD format (e.g. 12-15) for ${SEASON_MAP[sId].name}.`);
+                  return;
+                }
+              }
+              setSeasonField({ schedule: scheduleDraft });
+            };
+
+            const handleResetSchedule = () => {
+              const fresh: SeasonalSchedule = {
+                valentines: { ...DEFAULT_SEASONAL_SCHEDULE.valentines },
+                spring: { ...DEFAULT_SEASONAL_SCHEDULE.spring },
+                summer: { ...DEFAULT_SEASONAL_SCHEDULE.summer },
+                halloween: { ...DEFAULT_SEASONAL_SCHEDULE.halloween },
+                christmas: { ...DEFAULT_SEASONAL_SCHEDULE.christmas },
+                "new-year": { ...DEFAULT_SEASONAL_SCHEDULE["new-year"] },
+              };
+              setScheduleDraft(fresh);
+              setSeasonField({ schedule: fresh });
+            };
+
             const featureToggles: Array<{
               key: keyof Pick<
                 SiteSettingsDTO["seasonal"],
@@ -3624,9 +3676,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               {
                 key: "ambientEffects",
                 label: "ambient background effects",
-                desc: activeDef
-                  ? `subtle ${activeDef.ambientLabel} (auto-pauses while typing)`
-                  : "subtle seasonal particles that pause while typing",
+                desc: effectiveDef
+                  ? `subtle ${effectiveDef.ambientLabel} (auto-pauses while typing)`
+                  : "subtle seasonal artwork that pauses while typing",
               },
               {
                 key: "festiveConfetti",
@@ -3653,36 +3705,53 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       <span className="text-sm text-[var(--text)]">seasonal events</span>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[0.68rem] leading-none ${
-                          activeDef
+                          effectiveDef
                             ? "bg-[var(--main)]/15 text-[var(--main)] ring-1 ring-[var(--main)]/25"
                             : "bg-[var(--bg)] text-[var(--sub)]"
                         }`}
                       >
-                        {activeDef ? `live · ${activeDef.name}` : "off"}
+                        {seasonal.autoSchedule
+                          ? `auto · ${effectiveDef ? effectiveDef.name : "none today"}`
+                          : effectiveDef
+                          ? `live · ${effectiveDef.name}`
+                          : "off"}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--sub)] mt-0.5">
                       enable limited themes, ambient effects, festive confetti, and seasonal code snippets.
                     </p>
                   </div>
-                  {activeDef && (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setSeasonField({ activeSeason: "none" })}
-                      className="tc-btn-subtle text-xs px-3 py-1.5"
+                      onClick={() => setSeasonField({ autoSchedule: !seasonal.autoSchedule })}
+                      className={`px-3 py-1.5 rounded text-xs cursor-pointer transition-colors ${
+                        seasonal.autoSchedule
+                          ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
                     >
-                      turn off
+                      auto-schedule: {seasonal.autoSchedule ? "on" : "off"}
                     </button>
-                  )}
+                    {!seasonal.autoSchedule && effectiveDef && (
+                      <button
+                        type="button"
+                        onClick={() => setSeasonField({ activeSeason: "none", autoSchedule: false })}
+                        className="tc-btn-subtle text-xs px-3 py-1.5"
+                      >
+                        turn off
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Season selector */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                   <button
                     type="button"
-                    onClick={() => setSeasonField({ activeSeason: "none" })}
+                    onClick={() => setSeasonField({ activeSeason: "none", autoSchedule: false })}
                     className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
-                      activeSeasonId === "none"
+                      !seasonal.autoSchedule && effectiveSeason === "none"
                         ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
                         : "bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
@@ -3697,13 +3766,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
 
                   {SEASONS.map((s) => {
-                    const selected = activeSeasonId === s.id;
+                    const selected = effectiveSeason === s.id;
                     const sThemes = getSeasonalThemesFor(s.id);
                     return (
                       <button
                         key={s.id}
                         type="button"
-                        onClick={() => setSeasonField({ activeSeason: s.id })}
+                        onClick={() => setSeasonField({ activeSeason: s.id, autoSchedule: false })}
                         className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
                           selected
                             ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
@@ -3724,7 +3793,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             ))}
                           </span>
                         </div>
-                        <div className="text-xs font-medium leading-tight truncate">{s.name}</div>
+                        <div className="text-xs font-medium leading-tight truncate flex items-center gap-1">
+                          <span className="truncate">{s.name}</span>
+                          {selected && seasonal.autoSchedule && (
+                            <span className="text-[0.6rem] text-[var(--main)] shrink-0">auto</span>
+                          )}
+                        </div>
                         <div className="text-[0.66rem] text-[var(--sub)] leading-tight tabular-nums">
                           {sThemes.length} themes
                         </div>
@@ -3733,8 +3807,124 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   })}
                 </div>
 
-                {/* Active season controls */}
-                {activeDef && (
+                {/* Recurring Auto-Schedule editor */}
+                {seasonal.autoSchedule && (
+                  <div className="rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-medium text-[var(--text)]">
+                          automatic schedule (utc · today {formatMonthDay(getUtcMonthDay())})
+                        </div>
+                        <div className="text-[0.68rem] text-[var(--sub)] mt-0.5">
+                          recurs every year using MM-DD dates. year-wrap windows like 12-30 to 01-04 are supported.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResetSchedule}
+                        className="tc-btn-subtle text-[0.7rem] px-2.5 py-1"
+                      >
+                        reset to recommended
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      {scheduledOrder.map((sId) => {
+                        const def = SEASON_MAP[sId];
+                        const draftWin = scheduleDraft[sId] ?? DEFAULT_SEASONAL_SCHEDULE[sId];
+                        const savedWin = seasonal.schedule?.[sId] ?? DEFAULT_SEASONAL_SCHEDULE[sId];
+                        const isToday = scheduledNow === sId;
+                        const rangeLabel =
+                          isValidMonthDay(draftWin.start) && isValidMonthDay(draftWin.end)
+                            ? `${formatMonthDay(draftWin.start)} – ${formatMonthDay(draftWin.end)}`
+                            : "invalid date";
+                        return (
+                          <div
+                            key={sId}
+                            className="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-[var(--bg-alt)] last:border-b-0"
+                          >
+                            <div className="flex items-center gap-2 min-w-[140px]">
+                              <span style={{ color: def.accent }}>{seasonIcon(sId)}</span>
+                              <span className="text-xs text-[var(--text)]">{def.name}</span>
+                              {isToday && (
+                                <span className="text-[0.62rem] px-1.5 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] leading-none">
+                                  active now
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                maxLength={5}
+                                aria-label={`${def.name} start MM-DD`}
+                                value={draftWin.start}
+                                onChange={(e) =>
+                                  setScheduleDraft((prev) => ({
+                                    ...prev,
+                                    [sId]: { ...draftWin, start: e.target.value },
+                                  }))
+                                }
+                                placeholder="MM-DD"
+                                className="tc-input bg-[var(--bg-alt)] text-xs py-1 px-2 w-[74px] text-center tabular-nums"
+                              />
+                              <span className="text-xs text-[var(--sub)]">to</span>
+                              <input
+                                type="text"
+                                maxLength={5}
+                                aria-label={`${def.name} end MM-DD`}
+                                value={draftWin.end}
+                                onChange={(e) =>
+                                  setScheduleDraft((prev) => ({
+                                    ...prev,
+                                    [sId]: { ...draftWin, end: e.target.value },
+                                  }))
+                                }
+                                placeholder="MM-DD"
+                                className="tc-input bg-[var(--bg-alt)] text-xs py-1 px-2 w-[74px] text-center tabular-nums"
+                              />
+                              <span className="text-[0.68rem] text-[var(--sub)] w-[108px] tabular-nums">
+                                {rangeLabel}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextEnabled = !savedWin.enabled;
+                                  const nextSchedule: SeasonalSchedule = {
+                                    ...scheduleDraft,
+                                    [sId]: { ...draftWin, enabled: nextEnabled },
+                                  };
+                                  setScheduleDraft(nextSchedule);
+                                  setSeasonField({ schedule: nextSchedule });
+                                }}
+                                className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer shrink-0 ${
+                                  savedWin.enabled
+                                    ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                                    : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                                }`}
+                              >
+                                {savedWin.enabled ? "on" : "off"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleSaveSchedule}
+                        className="tc-btn-primary text-xs py-1.5 px-4"
+                      >
+                        save schedule
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Active season / auto-schedule feature toggles */}
+                {(seasonal.autoSchedule || effectiveDef) && (
                   <div className="flex flex-col gap-4 pt-1">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       {featureToggles.map((item) => {
@@ -3769,61 +3959,63 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </div>
 
                     {/* Limited themes preview + quick set default */}
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs text-[var(--sub)]">
-                          limited themes for {activeDef.name}
-                        </span>
-                        <span className="text-[0.68rem] text-[var(--sub)]">
-                          {seasonal.limitedThemes ? "visible to all players" : "hidden (toggle on above)"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {activeThemes.map((t) => {
-                          const isDefault = settings.defaultTheme === t.id;
-                          return (
-                            <div
-                              key={t.id}
-                              className={`rounded-lg p-3 flex items-center justify-between gap-2 ${
-                                isDefault ? "ring-2 ring-[var(--main)]" : "ring-1 ring-[var(--sub-alt)]/60"
-                              }`}
-                              style={{ backgroundColor: t.bgAlt, color: t.text }}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="flex items-center gap-1 shrink-0">
-                                  <span
-                                    style={{ backgroundColor: t.main }}
-                                    className="w-2.5 h-2.5 rounded-full"
-                                  />
-                                  <span
-                                    style={{ backgroundColor: t.sub }}
-                                    className="w-2.5 h-2.5 rounded-full"
-                                  />
-                                  <span
-                                    style={{ backgroundColor: t.text }}
-                                    className="w-2.5 h-2.5 rounded-full"
-                                  />
-                                </span>
-                                <span className="text-xs truncate">{t.name}</span>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={!seasonal.limitedThemes || isDefault}
-                                onClick={() => void handleSaveSettings({ defaultTheme: t.id })}
-                                className={`px-2 py-1 rounded text-[0.66rem] shrink-0 transition-opacity ${
-                                  isDefault
-                                    ? "bg-black/25 font-medium cursor-default"
-                                    : "bg-black/20 hover:bg-black/35 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    {effectiveDef && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs text-[var(--sub)]">
+                            limited themes for {effectiveDef.name}
+                          </span>
+                          <span className="text-[0.68rem] text-[var(--sub)]">
+                            {seasonal.limitedThemes ? "visible to all players" : "hidden (toggle on above)"}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {activeThemes.map((t) => {
+                            const isDefault = settings.defaultTheme === t.id;
+                            return (
+                              <div
+                                key={t.id}
+                                className={`rounded-lg p-3 flex items-center justify-between gap-2 ${
+                                  isDefault ? "ring-2 ring-[var(--main)]" : "ring-1 ring-[var(--sub-alt)]/60"
                                 }`}
-                                style={{ color: t.main }}
+                                style={{ backgroundColor: t.bgAlt, color: t.text }}
                               >
-                                {isDefault ? "site default" : "set default"}
-                              </button>
-                            </div>
-                          );
-                        })}
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="flex items-center gap-1 shrink-0">
+                                    <span
+                                      style={{ backgroundColor: t.main }}
+                                      className="w-2.5 h-2.5 rounded-full"
+                                    />
+                                    <span
+                                      style={{ backgroundColor: t.sub }}
+                                      className="w-2.5 h-2.5 rounded-full"
+                                    />
+                                    <span
+                                      style={{ backgroundColor: t.text }}
+                                      className="w-2.5 h-2.5 rounded-full"
+                                    />
+                                  </span>
+                                  <span className="text-xs truncate">{t.name}</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={!seasonal.limitedThemes || isDefault}
+                                  onClick={() => void handleSaveSettings({ defaultTheme: t.id })}
+                                  className={`px-2 py-1 rounded text-[0.66rem] shrink-0 transition-opacity ${
+                                    isDefault
+                                      ? "bg-black/25 font-medium cursor-default"
+                                      : "bg-black/20 hover:bg-black/35 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  }`}
+                                  style={{ color: t.main }}
+                                >
+                                  {isDefault ? "site default" : "set default"}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
               </div>
