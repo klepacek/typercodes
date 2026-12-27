@@ -861,7 +861,7 @@ export function ProfileView({ username }: { username: string }) {
                 ) : null}
 
                 {custom.pinnedQuote && (
-                  <p className="text-xs italic text-[var(--sub)] flex items-center gap-1.5 max-w-md">
+                  <p className="text-xs text-[var(--sub)] flex items-center gap-1.5 max-w-md">
                     <Quote size={11} className="shrink-0 opacity-75" />
                     <span className="truncate">{custom.pinnedQuote}</span>
                   </p>

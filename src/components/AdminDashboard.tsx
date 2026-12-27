@@ -1120,7 +1120,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           <div className="flex flex-row lg:flex-col gap-2 lg:gap-4 overflow-x-auto tc-no-scrollbar pb-1 lg:pb-0">
             {navGroups.map((group) => (
               <div key={group.title} className="flex flex-row lg:flex-col gap-1 shrink-0">
-                <div className="hidden lg:block px-2.5 pb-0.5 text-[0.64rem] uppercase tracking-wider text-[var(--sub)]/80">
+                <div className="hidden lg:block px-2.5 pb-0.5 text-[0.68rem] text-[var(--sub)]/80">
                   {group.title}
                 </div>
                 {group.items.map((t) => (
@@ -1157,7 +1157,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
           {/* Quick switches */}
           <div className="hidden lg:flex flex-col gap-1.5 pt-3 border-t border-[var(--bg)] text-[0.72rem]">
-            <div className="px-2.5 text-[0.64rem] uppercase tracking-wider text-[var(--sub)]/80">
+            <div className="px-2.5 text-[0.68rem] text-[var(--sub)]/80">
               quick controls
             </div>
             {settings && (
@@ -1519,7 +1519,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-[var(--bg-alt)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[var(--main)] transition-all"
+                          className="h-full rounded-full bg-[var(--main)] transition-[opacity,background-color] duration-150"
                           style={{ width: `${step.value > 0 ? Math.max(4, pctOfTop) : 0}%` }}
                         />
                       </div>
@@ -1582,7 +1582,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           </span>
                         )}
                         <div
-                          className="w-full rounded-sm transition-all"
+                          className="w-full rounded-sm transition-[opacity,background-color] duration-150"
                           style={{
                             height: `${pct}%`,
                             backgroundColor: val > 0 ? "var(--main)" : "var(--bg)",

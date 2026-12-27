@@ -905,7 +905,7 @@ export function ResultsView({
                           <button
                             type="button"
                             onClick={() => onDrillWeak([entry.sequence])}
-                            className={`min-w-[58px] px-2.5 py-1.5 rounded-md bg-[var(--bg)]/80 hover:bg-[var(--sub-alt)]/45 border border-[var(--sub-alt)]/50 border-b-2 transition-all duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
+                            className={`min-w-[58px] px-2.5 py-1.5 rounded-md bg-[var(--bg)]/80 hover:bg-[var(--sub-alt)]/45 border border-[var(--sub-alt)]/50 border-b-2 transition-[background-color,border-color,transform] duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
                               isWeak
                                 ? "border-b-[var(--error)]/60"
                                 : idx === 0

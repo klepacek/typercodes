@@ -104,8 +104,8 @@ export function CustomSlider({
           style={{ width: `${pct}%` }}
         />
         <span
-          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[var(--main)] ring-2 ring-[var(--bg)] shadow-sm transition-transform duration-100 ${
-            dragging ? "scale-125" : "group-hover:scale-110"
+          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[var(--main)] ring-2 ring-[var(--bg)] shadow-sm transition-shadow duration-100 ${
+            dragging ? "ring-2 ring-[var(--main)]/40" : "group-hover:ring-2 group-hover:ring-[var(--main)]/25"
           }`}
           style={{ left: `${pct}%` }}
         />

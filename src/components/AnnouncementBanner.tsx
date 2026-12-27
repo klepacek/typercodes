@@ -47,7 +47,7 @@ export function AnnouncementBanner() {
     >
       <div className="max-w-[1536px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
         {active.tag && (
-          <span className="text-[0.66rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/15 font-semibold leading-none">
+          <span className="text-[0.68rem] px-1.5 py-0.5 rounded bg-black/15 font-medium leading-none">
             {active.tag}
           </span>
         )}

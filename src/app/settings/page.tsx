@@ -1507,7 +1507,7 @@ function SettingsContent() {
 
             {prefs.favoriteThemes.length > 0 && (
               <div className="flex flex-col gap-2">
-                <div className="text-[0.72rem] text-[var(--sub)] uppercase tracking-wider">
+                <div className="text-xs text-[var(--sub)]">
                   favorites
                 </div>
                 <div
@@ -1557,7 +1557,7 @@ function SettingsContent() {
 
             {seasonalThemes.length > 0 && siteSettings.seasonal.activeSeason !== "none" && (
               <div className="flex flex-col gap-2">
-                <div className="text-[0.72rem] text-[var(--main)] uppercase tracking-wider">
+                <div className="text-xs text-[var(--main)]">
                   limited · {SEASON_MAP[siteSettings.seasonal.activeSeason].name}
                 </div>
                 <div

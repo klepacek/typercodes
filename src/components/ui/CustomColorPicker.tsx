@@ -138,7 +138,7 @@ export function CustomColorPicker({
         <div
           role="dialog"
           aria-label={`${label} color picker`}
-          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[212px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-3 shadow-2xl flex flex-col gap-3"
+          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[212px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 p-3 shadow-md flex flex-col gap-3"
         >
           {/* Saturation / Value square */}
           <div
@@ -213,7 +213,7 @@ export function CustomColorPicker({
                 onClick={() => onChange(sw)}
                 aria-label={`Select ${sw}`}
                 style={{ backgroundColor: sw }}
-                className="w-5 h-5 rounded border border-white/15 cursor-pointer hover:scale-110 transition-transform"
+                className="w-5 h-5 rounded border border-white/15 cursor-pointer hover:ring-1 hover:ring-[var(--main)] transition-shadow"
               />
             ))}
           </div>
