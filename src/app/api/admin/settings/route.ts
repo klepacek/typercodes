@@ -3,7 +3,8 @@ import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings, invalidateSiteSettingsCa
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { syncAllLinkedDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
-import { THEMES } from "@/lib/themes";
+import { sanitizeSeasonalSettings } from "@/lib/seasons";
+import { isThemeAccessible, THEMES } from "@/lib/themes";
 import type { SiteSettingsDTO } from "@/lib/types";
 
 const VALID_THEME_IDS = new Set(THEMES.map((t) => t.id));
@@ -74,11 +75,18 @@ export async function PATCH(req: Request) {
     }
   }
 
+  const seasonal =
+    body.seasonal !== undefined
+      ? sanitizeSeasonalSettings({ ...current.seasonal, ...body.seasonal }, current.seasonal)
+      : current.seasonal;
+
   const candidateTheme = typeof body.defaultTheme === "string" ? body.defaultTheme.trim() : "";
   const defaultTheme =
-    candidateTheme && VALID_THEME_IDS.has(candidateTheme)
+    candidateTheme && VALID_THEME_IDS.has(candidateTheme) && isThemeAccessible(candidateTheme, seasonal)
       ? candidateTheme
-      : current.defaultTheme;
+      : isThemeAccessible(current.defaultTheme, seasonal)
+      ? current.defaultTheme
+      : "serika-dark";
 
   const next: SiteSettingsDTO = {
     siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,
@@ -110,6 +118,7 @@ export async function PATCH(req: Request) {
           ? Math.max(6, Math.min(40, Math.floor(Number(body.generatorDefaults.defaultLines))))
           : current.generatorDefaults.defaultLines,
     },
+    seasonal,
   };
 
   const db = await getDb();
@@ -140,6 +149,7 @@ export async function PATCH(req: Request) {
     githubFetcherEnabled: next.githubFetcherEnabled,
     supportersCount: next.supporters.length,
     hasDonationUrl: Boolean(next.donationUrl),
+    activeSeason: next.seasonal.activeSeason,
   });
 
   return NextResponse.json({ settings: next });

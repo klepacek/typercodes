@@ -19,8 +19,10 @@ import {
   DEFAULT_PREFERENCES,
   DEFAULT_PROFILE_CUSTOMIZATION,
   DEFAULT_PROFILE_PRIVACY,
+  DEFAULT_SEASONAL_SETTINGS,
 } from "../types";
 import { sanitizeHexColor } from "../themes";
+import { sanitizeSeasonalSettings } from "../seasons";
 import { LANGUAGES, isValidLanguage } from "../languages";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
@@ -41,6 +43,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
     symbolBoost: false,
     defaultLines: 12,
   },
+  seasonal: { ...DEFAULT_SEASONAL_SETTINGS },
 };
 
 const INITIAL_GITHUB_SOURCES: Array<{
@@ -825,6 +828,7 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
         ...DEFAULT_SITE_SETTINGS.generatorDefaults,
         ...(parsed.generatorDefaults ?? {}),
       },
+      seasonal: sanitizeSeasonalSettings(parsed.seasonal, DEFAULT_SEASONAL_SETTINGS),
     };
     globalForDb.__typercodesSettingsCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
     return result;
