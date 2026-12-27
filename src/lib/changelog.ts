@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.22.0",
+    date: "Dec 27, 2026",
+    title: "Seasonal site events, 16 limited themes & admin controls",
+    changes: [
+      { kind: "feat", prefix: "feat(admin)", text: "added a Seasonal Events control panel in Site Settings with one-click switches for Christmas, New Year's, Halloween, Summer, Spring, and Valentine's, plus per-feature toggles, limited theme previews, and custom header pill labels", commit: "9cbb97b" },
+      { kind: "feat", prefix: "feat(seasons)", text: "added 16 exclusive limited seasonal themes (dark & light) unlocked across Settings, Command Palette, and random theme rotation only while their season is active", commit: "cdd7949" },
+      { kind: "feat", prefix: "feat(seasonal)", text: "added subtle seasonal ambient background effects (snow, stardust, embers, fireflies, sakura petals, rose hearts) that auto-pause while typing and honor prefers-reduced-motion", commit: "a58c6b3" },
+      { kind: "feat", prefix: "feat(seasonal)", text: "added a clickable header seasonal pill, festive PB confetti palettes, and optional seasonal procedural code vocabulary across all 40 languages", commit: "a58c6b3" },
+      { kind: "nerd", prefix: "feat(api)", text: "added sanitizeSeasonalSettings validation, D1 persistence inside site_settings, and automatic fallback to serika-dark when disabling an active season's default theme", commit: "cf73131" },
+      { kind: "nerd", prefix: "refactor(layout)", text: "generated the pre-hydration theme script dynamically from getVisibleThemes(settings.seasonal) with CSP nonce preserved to eliminate flash of disabled or seasonal themes", commit: "a58c6b3" },
+    ],
+  },
+  {
     version: "v2.21.2",
     date: "Dec 27, 2026",
     title: "Theme-native inline unread notification pill & header z-index fix",
