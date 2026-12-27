@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.1",
+    date: "Dec 27, 2026",
+    title: "Discard incomplete AFK tests instead of flagging them",
+    changes: [
+      { kind: "fix", prefix: "fix(anticheat)", text: "stopped flagging incomplete/AFK runs (fewer than 5 typed characters or under 2s) as cheats — they are now cleanly discarded without entering your history or the admin moderation queue", commit: "f1d1354" },
+      { kind: "impr", prefix: "impr(results)", text: "replaced the red anti-cheat warning on incomplete runs with a quiet muted 'test not saved' notice and suppressed PB badges/confetti", commit: "f1d1354" },
+      { kind: "nerd", prefix: "fix(admin)", text: "fixed the Result Review Modal badge to read 'manual flag' instead of 'manual risk'", commit: "f1d1354" },
+      { kind: "nerd", prefix: "refactor(scoring)", text: "extracted getIncompleteTestReason() shared between TypingTest and POST /api/results so incomplete tests are short-circuited before persistence or anti-cheat scoring", commit: "f1d1354" },
+    ],
+  },
+  {
     version: "v2.26.0",
     date: "Dec 27, 2026",
     title: "Multi-signal anti-cheat flagging & interactive admin review modal",

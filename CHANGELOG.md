@@ -7,6 +7,21 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.1] — Dec 27, 2026
+*Discard incomplete AFK tests instead of flagging them*
+
+### Fixes
+- fix(anticheat): stopped flagging incomplete/AFK runs (fewer than 5 typed characters or under 2s) as cheats — they are now cleanly discarded without entering your history or the admin moderation queue ([@klepacek](https://github.com/klepacek)) ([`f1d1354`](https://github.com/klepacek/typercodes/commit/f1d1354))
+
+### Improvements
+- impr(results): replaced the red anti-cheat warning on incomplete runs with a quiet muted 'test not saved' notice and suppressed PB badges/confetti ([@klepacek](https://github.com/klepacek)) ([`f1d1354`](https://github.com/klepacek/typercodes/commit/f1d1354))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(admin): fixed the Result Review Modal badge to read 'manual flag' instead of 'manual risk' ([@klepacek](https://github.com/klepacek)) ([`f1d1354`](https://github.com/klepacek/typercodes/commit/f1d1354))
+- refactor(scoring): extracted getIncompleteTestReason() shared between TypingTest and POST /api/results so incomplete tests are short-circuited before persistence or anti-cheat scoring ([@klepacek](https://github.com/klepacek)) ([`f1d1354`](https://github.com/klepacek/typercodes/commit/f1d1354))
+
 ## [v2.26.0] — Dec 27, 2026
 *Multi-signal anti-cheat flagging & interactive admin review modal*
 
