@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.25.0",
+    date: "Dec 27, 2026",
+    title: "Automatic seasonal schedule in Admin settings",
+    changes: [
+      { kind: "feat", prefix: "feat(admin)", text: "added an optional Auto-Schedule toggle in Admin → Site Settings → Seasonal Events with recurring MM-DD date windows per season, per-season on/off switches, and a one-click reset to recommended calendar", commit: "0725404" },
+      { kind: "feat", prefix: "feat(seasons)", text: "added year-wrapping date-window resolution (e.g. 12-30 to 01-04 for New Year's) with holiday priority rules and a pre-populated annual schedule", commit: "2e96b17" },
+      { kind: "nerd", prefix: "refactor(seasons)", text: "wired resolveEffectiveSeason() across themes, ambient overlay, logo topper, PB confetti, snippet generator, Settings, and Command Palette so scheduled transitions update seamlessly", commit: "2e96b17" },
+      { kind: "nerd", prefix: "feat(api)", text: "deep-merged seasonal schedule patches and sanitized MM-DD bounds in PATCH /api/admin/settings", commit: "2e96b17" },
+    ],
+  },
+  {
     version: "v2.24.1",
     date: "Dec 27, 2026",
     title: "Calmer sparse seasonal effects with center-safe masking",

@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.25.0] — Dec 27, 2026
+*Automatic seasonal schedule in Admin settings*
+
+### Features
+- feat(admin): added an optional Auto-Schedule toggle in Admin → Site Settings → Seasonal Events with recurring MM-DD date windows per season, per-season on/off switches, and a one-click reset to recommended calendar ([@klepacek](https://github.com/klepacek)) ([`0725404`](https://github.com/klepacek/typercodes/commit/0725404))
+- feat(seasons): added year-wrapping date-window resolution (e.g. 12-30 to 01-04 for New Year's) with holiday priority rules and a pre-populated annual schedule ([@klepacek](https://github.com/klepacek)) ([`2e96b17`](https://github.com/klepacek/typercodes/commit/2e96b17))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(seasons): wired resolveEffectiveSeason() across themes, ambient overlay, logo topper, PB confetti, snippet generator, Settings, and Command Palette so scheduled transitions update seamlessly ([@klepacek](https://github.com/klepacek)) ([`2e96b17`](https://github.com/klepacek/typercodes/commit/2e96b17))
+- feat(api): deep-merged seasonal schedule patches and sanitized MM-DD bounds in PATCH /api/admin/settings ([@klepacek](https://github.com/klepacek)) ([`2e96b17`](https://github.com/klepacek/typercodes/commit/2e96b17))
+
 ## [v2.24.1] — Dec 27, 2026
 *Calmer sparse seasonal effects with center-safe masking*
 
