@@ -4,11 +4,31 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Trash2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
 
-const VIEWPORT_W = 480;
-const VIEWPORT_H = 120;
-const EXPORT_W = 960;
-const EXPORT_H = 240;
-const MAX_DATA_URL_LEN = 150_000;
+const VIEWPORT_W = 1000;
+const VIEWPORT_H = 200;
+const EXPORT_W = 1500;
+const EXPORT_H = 300;
+const MAX_DATA_URL_LEN = 300_000;
+
+function clampOffset(
+  x: number,
+  y: number,
+  zoomVal: number,
+  img: HTMLImageElement | null
+): { x: number; y: number } {
+  if (!img || !img.naturalWidth || !img.naturalHeight) {
+    return { x: 0, y: 0 };
+  }
+  const baseScale = Math.max(VIEWPORT_W / img.naturalWidth, VIEWPORT_H / img.naturalHeight);
+  const drawnW = img.naturalWidth * baseScale * zoomVal;
+  const drawnH = img.naturalHeight * baseScale * zoomVal;
+  const maxX = Math.max(0, (drawnW - VIEWPORT_W) / 2);
+  const maxY = Math.max(0, (drawnH - VIEWPORT_H) / 2);
+  return {
+    x: Math.max(-maxX, Math.min(maxX, x)),
+    y: Math.max(-maxY, Math.min(maxY, y)),
+  };
+}
 
 export function BannerCropperModal({
   open,
@@ -57,11 +77,14 @@ export function BannerCropperModal({
 
     if (!img || !imgLoaded) return;
 
+    const clamped = clampOffset(offset.x, offset.y, zoom, img);
     const baseScale = Math.max(VIEWPORT_W / img.naturalWidth, VIEWPORT_H / img.naturalHeight);
     const scale = baseScale * zoom;
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.save();
-    ctx.translate(VIEWPORT_W / 2 + offset.x, VIEWPORT_H / 2 + offset.y);
+    ctx.translate(VIEWPORT_W / 2 + clamped.x, VIEWPORT_H / 2 + clamped.y);
     ctx.scale(scale, scale);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     ctx.restore();
@@ -104,26 +127,30 @@ export function BannerCropperModal({
     const ctx = outCanvas.getContext("2d");
     if (!ctx) return null;
 
+    const clamped = clampOffset(offset.x, offset.y, zoom, img);
     const ratio = EXPORT_W / VIEWPORT_W;
     const baseScale = Math.max(VIEWPORT_W / img.naturalWidth, VIEWPORT_H / img.naturalHeight);
     const scale = baseScale * zoom * ratio;
 
     ctx.fillStyle = "#1f2022";
     ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.save();
-    ctx.translate(EXPORT_W / 2 + offset.x * ratio, EXPORT_H / 2 + offset.y * ratio);
+    ctx.translate(EXPORT_W / 2 + clamped.x * ratio, EXPORT_H / 2 + clamped.y * ratio);
     ctx.scale(scale, scale);
     ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     ctx.restore();
 
-    const qualities = [0.78, 0.68, 0.56, 0.45];
-    for (const q of qualities) {
+    const webpQualities = [0.92, 0.86, 0.8, 0.72, 0.62];
+    for (const q of webpQualities) {
       const url = outCanvas.toDataURL("image/webp", q);
       if (url.startsWith("data:image/webp;") && url.length <= MAX_DATA_URL_LEN) {
         return url;
       }
     }
-    for (const q of qualities) {
+    const jpegQualities = [0.9, 0.82, 0.74, 0.64];
+    for (const q of jpegQualities) {
       const url = outCanvas.toDataURL("image/jpeg", q);
       if (url.length <= MAX_DATA_URL_LEN) {
         return url;
@@ -175,12 +202,12 @@ export function BannerCropperModal({
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="w-full max-w-[540px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-5 tc-modal-panel">
+      <div className="w-full max-w-[660px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-5 tc-modal-panel">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-medium text-[var(--text)]">Custom banner</h2>
             <p className="text-xs text-[var(--sub)] mt-0.5">
-              Cropped to 960×240 (4:1) · automatically compressed under ~100 KB
+              Cropped to 1500×300 (5:1) · exact preview · high-quality WebP
             </p>
           </div>
           <button
@@ -206,13 +233,23 @@ export function BannerCropperModal({
           }}
         />
 
-        {/* Preview viewport */}
+        {/* Preview viewport (exact 5:1 match with profile header) */}
         <div
-          className={`relative w-full aspect-[4/1] rounded-lg overflow-hidden bg-[var(--bg)] border border-[var(--sub-alt)]/70 ${
+          className={`relative w-full aspect-[5/1] rounded-lg overflow-hidden bg-[var(--bg)] border border-[var(--sub-alt)]/70 ${
             imgLoaded ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
           }`}
           onClick={() => {
             if (!imgLoaded) fileInputRef.current?.click();
+          }}
+          onWheel={(e) => {
+            if (!imgLoaded) return;
+            e.preventDefault();
+            const delta = -e.deltaY * 0.002;
+            setZoom((prevZoom) => {
+              const nextZoom = Math.max(1, Math.min(3, Number((prevZoom + delta).toFixed(3))));
+              setOffset((prevOff) => clampOffset(prevOff.x, prevOff.y, nextZoom, imgRef.current));
+              return nextZoom;
+            });
           }}
           onPointerDown={(e) => {
             if (!imgLoaded) return;
@@ -228,10 +265,9 @@ export function BannerCropperModal({
             if (!dragRef.current) return;
             const rect = e.currentTarget.getBoundingClientRect();
             const scaleX = VIEWPORT_W / Math.max(1, rect.width);
-            setOffset({
-              x: dragRef.current.origX + (e.clientX - dragRef.current.startX) * scaleX,
-              y: dragRef.current.origY + (e.clientY - dragRef.current.startY) * scaleX,
-            });
+            const rawX = dragRef.current.origX + (e.clientX - dragRef.current.startX) * scaleX;
+            const rawY = dragRef.current.origY + (e.clientY - dragRef.current.startY) * scaleX;
+            setOffset(clampOffset(rawX, rawY, zoom, imgRef.current));
           }}
           onPointerUp={() => {
             dragRef.current = null;
@@ -274,7 +310,11 @@ export function BannerCropperModal({
               step={0.02}
               value={zoom}
               disabled={!imgLoaded}
-              onChange={(e) => setZoom(Number(e.target.value))}
+              onChange={(e) => {
+                const nextZoom = Number(e.target.value);
+                setZoom(nextZoom);
+                setOffset((prev) => clampOffset(prev.x, prev.y, nextZoom, imgRef.current));
+              }}
               className="w-28 accent-[var(--main)] cursor-pointer"
               aria-label="Zoom banner"
             />

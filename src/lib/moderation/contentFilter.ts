@@ -243,6 +243,6 @@ export function validateAvatarDataUrl(dataUrl: string): boolean {
 
 export function validateBannerDataUrl(dataUrl: string): boolean {
   if (dataUrl === "") return true;
-  if (dataUrl.length > 160_000) return false;
+  if (dataUrl.length > 320_000) return false;
   return /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
 }

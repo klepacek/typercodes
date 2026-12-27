@@ -7,6 +7,7 @@ import {
   rowToPublicUser,
 } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/crypto";
+import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 import { clearSessionCookie, invalidateSessionCache, requireUser } from "@/lib/auth/session";
 import {
   validateAvatarDataUrl,
@@ -141,6 +142,15 @@ export async function PATCH(req: Request) {
         { error: "Invalid banner image. Upload a smaller PNG, JPEG, or WebP." },
         { status: 400 }
       );
+    }
+    if (body.bannerUrl.length > 0) {
+      const rl = await checkPersistentRateLimit(`banner_upload:${auth.user.id}`, 10, 60 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: "Too many banner uploads. Please wait a bit and try again." },
+          { status: 429 }
+        );
+      }
     }
   }
 

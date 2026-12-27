@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.14.4",
+    date: "Dec 27, 2026",
+    title: "crisper 1500×300 banners, exact 5:1 crop & edge clamping",
+    changes: [
+      {
+        kind: "fix",
+        text: "Matched the profile banner header and cropper preview to the exact same 5:1 aspect ratio so what you crop is pixel-accurate to what displays.",
+      },
+      {
+        kind: "fix",
+        text: "Added strict pan/zoom edge clamping (including scroll-wheel zoom) so you can no longer crop outside the image bounds.",
+      },
+      {
+        kind: "feat",
+        text: "Upgraded custom banner exports to crisp 1500×300 high-quality WebP (up to ~225 KB) with a persistent 10 uploads/hour per-user rate limit to protect D1 storage.",
+      },
+    ],
+  },
+  {
     version: "v2.14.3",
     date: "Dec 27, 2026",
     title: "silent background discord role auto-sync for everyone",

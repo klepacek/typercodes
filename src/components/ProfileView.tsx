@@ -719,7 +719,7 @@ export function ProfileView({ username }: { username: string }) {
       {/* Header panel */}
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
         {data.profile.bannerUrl ? (
-          <div className="h-28 sm:h-36 w-full relative border-b border-[var(--bg)]/70 group overflow-hidden">
+          <div className="w-full aspect-[5/1] relative border-b border-[var(--bg)]/70 group overflow-hidden">
             <img
               src={data.profile.bannerUrl}
               alt={`${data.profile.username} banner`}
@@ -1306,7 +1306,7 @@ export function ProfileView({ username }: { username: string }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[var(--sub)]">Custom banner image</span>
                       <span className="text-[0.68rem] text-[var(--sub)]">
-                        Cropped to 960×240 · compressed automatically
+                        Cropped to 1500×300 (5:1) · sharp WebP under ~225 KB
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

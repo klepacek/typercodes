@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.14.4] — 2026-12-27
+
+### Added
+- **Sharper Profile Banners**: Upgraded banner exports to `1500×300` high-quality WebP (max ~225 KB) with a persistent `10 uploads/hour` per-user rate limit in `/api/profile/me` to prevent DB flooding.
+
+### Fixed
+- **Exact 5:1 Preview Match**: Matched the banner cropper and profile header to `aspect-[5/1]` so displayed banners match the crop preview identically across screen sizes.
+- **Crop Edge Clamping**: Added strict edge bounds when panning, dragging, or zooming so you can never drag outside the image.
+
 ## [v2.14.3] — 2026-12-27
 
 ### Added
