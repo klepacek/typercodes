@@ -1,28 +1,49 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  ChevronRight,
+  ArrowLeft,
+  Check,
+  Clock,
   Code2,
   Crown,
+  Eye,
   Flame,
   Gamepad2,
   GitBranch,
+  Hash,
   Info,
+  Keyboard,
+  Loader2,
   Palette,
+  RotateCw,
   Search,
   Settings,
   Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Swords,
+  Terminal,
+  Type,
   User,
   Volume2,
+  X,
+  Zap,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
+import { CODE_FONTS, applyFontFamilyToDom, ensureFontLoaded } from "@/lib/fonts";
+import { scorePaletteItem } from "@/lib/fuzzy";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
-import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
+import {
+  applyThemeToDom,
+  applyUserThemeToDom,
+  getVisibleThemes,
+  resolveAccessibleThemeId,
+} from "@/lib/themes";
 import { previewKeySound } from "@/lib/sound";
 import type {
   CaretStyle,
@@ -34,8 +55,10 @@ import type {
 
 type PaletteView =
   | "root"
+  | "mode"
   | "language"
   | "theme"
+  | "font"
   | "caret"
   | "pace"
   | "sound"
@@ -43,6 +66,20 @@ type PaletteView =
   | "difficulty"
   | "funbox"
   | "players";
+
+type FilterTab = "all" | "modes" | "languages" | "themes" | "fonts" | "players";
+
+const FILTER_TABS: Array<{ id: FilterTab; label: string; view: PaletteView }> = [
+  { id: "all", label: "all", view: "root" },
+  { id: "modes", label: "modes", view: "mode" },
+  { id: "languages", label: "languages", view: "language" },
+  { id: "themes", label: "themes", view: "theme" },
+  { id: "fonts", label: "fonts", view: "font" },
+  { id: "players", label: "players", view: "players" },
+];
+
+const RECENT_STORAGE_KEY = "typercodes:palette_recent";
+const MAX_RECENT = 4;
 
 interface PlayerSearchHit {
   username: string;
@@ -61,21 +98,63 @@ interface PaletteItem {
   label: string;
   group?: string;
   hint?: string;
+  keywords?: string[];
   active?: boolean;
+  recordRecent?: boolean;
   swatch?: [string, string, string];
   icon?: React.ReactNode;
   player?: PlayerSearchHit;
+  labelIndices?: number[];
   action: () => void;
+}
+
+function HighlightedLabel({
+  text,
+  indices,
+}: {
+  text: string;
+  indices?: number[];
+}) {
+  if (!indices || indices.length === 0) {
+    return <span className="truncate">{text}</span>;
+  }
+  const hitSet = new Set(indices);
+  const parts: Array<{ str: string; hit: boolean }> = [];
+  let buf = "";
+  let curHit = hitSet.has(0);
+
+  for (let i = 0; i < text.length; i++) {
+    const h = hitSet.has(i);
+    if (h !== curHit && buf) {
+      parts.push({ str: buf, hit: curHit });
+      buf = "";
+    }
+    curHit = h;
+    buf += text[i];
+  }
+  if (buf) parts.push({ str: buf, hit: curHit });
+
+  return (
+    <span className="truncate">
+      {parts.map((part, idx) =>
+        part.hit ? (
+          <span key={idx} className="text-[var(--main)] font-medium">
+            {part.str}
+          </span>
+        ) : (
+          <span key={idx}>{part.str}</span>
+        )
+      )}
+    </span>
+  );
 }
 
 function PalettePlayerAvatar({
   avatarUrl,
   githubHandle,
-  selected,
 }: {
   avatarUrl: string;
   githubHandle: string;
-  selected: boolean;
 }) {
   const [imgErr, setImgErr] = useState(false);
   const handle = githubHandle.replace(/^@/, "").trim();
@@ -89,13 +168,7 @@ function PalettePlayerAvatar({
   const showImg = Boolean(src) && !imgErr;
 
   return (
-    <span
-      className={`w-6 h-6 rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ${
-        selected
-          ? "bg-[var(--bg)]/15 text-[var(--bg)] ring-1 ring-[var(--bg)]/25"
-          : "bg-[var(--bg-alt)] text-[var(--sub)] ring-1 ring-[var(--sub-alt)]/70"
-      }`}
-    >
+    <span className="w-6 h-6 rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 bg-[var(--bg)] text-[var(--sub)] ring-1 ring-[var(--sub-alt)]/70">
       {showImg ? (
         <img
           src={src}
@@ -104,7 +177,7 @@ function PalettePlayerAvatar({
           onError={() => setImgErr(true)}
         />
       ) : (
-        <User size={13} strokeWidth={2.1} />
+        <User size={13} strokeWidth={1.75} />
       )}
     </span>
   );
@@ -170,8 +243,28 @@ const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [
   { id: "mirror", label: "mirror", hint: "horizontally flipped" },
 ];
 
+const ICON_PROPS = { size: 15, strokeWidth: 1.75 };
+
+function parsePrefix(raw: string): { scope: PaletteView | null; term: string } {
+  const trimmed = raw.trimStart();
+  if (trimmed.startsWith("@")) {
+    return { scope: "players", term: trimmed.slice(1).trim() };
+  }
+  const m = trimmed.match(/^(lang|l|theme|t|mode|m|font|f):\s*(.*)$/i);
+  if (m) {
+    const key = m[1]!.toLowerCase();
+    const term = m[2]!;
+    if (key === "l" || key === "lang") return { scope: "language", term };
+    if (key === "t" || key === "theme") return { scope: "theme", term };
+    if (key === "m" || key === "mode") return { scope: "mode", term };
+    if (key === "f" || key === "font") return { scope: "font", term };
+  }
+  return { scope: null, term: trimmed };
+}
+
 export function CommandPalette() {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     paletteOpen,
     setPaletteOpen,
@@ -187,15 +280,45 @@ export function CommandPalette() {
   const [view, setView] = useState<PaletteView>("root");
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [listExpanded, setListExpanded] = useState(false);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [playerHits, setPlayerHits] = useState<PlayerSearchHit[]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lastNavSourceRef = useRef<"keyboard" | "mouse">("keyboard");
 
+  const restoreThemeAndFont = useCallback(() => {
+    const resolvedTheme = resolveAccessibleThemeId(
+      prefs.theme,
+      siteSettings.seasonal,
+      siteSettings.defaultTheme
+    );
+    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
+    applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
+  }, [
+    prefs.codeLigatures,
+    prefs.customTheme,
+    prefs.fontFamily,
+    prefs.theme,
+    prefs.themeMode,
+    siteSettings.defaultTheme,
+    siteSettings.seasonal,
+  ]);
+
+  const parsedPrefix = useMemo(() => parsePrefix(query), [query]);
+  const effectiveView: PaletteView =
+    view === "root" && parsedPrefix.scope ? parsedPrefix.scope : view;
+  const effectiveQuery =
+    view === "root" && parsedPrefix.scope ? parsedPrefix.term : query;
+
+  // Player search
   useEffect(() => {
     if (!paletteOpen) return;
-    const raw = query.trim();
-    const shouldSearch = view === "players" ? raw.length >= 1 : view === "root" && raw.length >= 2 && !raw.startsWith(">");
+    const raw = effectiveQuery.trim();
+    const shouldSearch =
+      effectiveView === "players"
+        ? raw.length >= 1
+        : effectiveView === "root" && raw.length >= 2 && !raw.startsWith(">");
     if (!shouldSearch) {
       setPlayerHits([]);
       setPlayersLoading(false);
@@ -219,12 +342,12 @@ export function CommandPalette() {
         .finally(() => {
           if (!cancelled) setPlayersLoading(false);
         });
-    }, 200);
+    }, 180);
     return () => {
       cancelled = true;
       window.clearTimeout(id);
     };
-  }, [paletteOpen, query, view]);
+  }, [effectiveQuery, effectiveView, paletteOpen]);
 
   if (paletteOpen && (!rendered || closing)) {
     setRendered(true);
@@ -236,130 +359,394 @@ export function CommandPalette() {
       setView(paletteInitialView);
       setQuery("");
       setSelectedIndex(0);
-      setListExpanded(paletteInitialView !== "root" || prefs.singleListCommandLine === "on");
+      lastNavSourceRef.current = "keyboard";
+      try {
+        const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            setRecentIds(
+              parsed.filter((x): x is string => typeof x === "string").slice(0, MAX_RECENT)
+            );
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       const id = window.setTimeout(() => inputRef.current?.focus(), 0);
       return () => window.clearTimeout(id);
     } else if (rendered) {
       setClosing(true);
-      applyThemeToDom(prefs.theme);
+      restoreThemeAndFont();
       const id = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
       }, 120);
       return () => window.clearTimeout(id);
     }
-  }, [paletteOpen, paletteInitialView, prefs.singleListCommandLine, prefs.theme, rendered]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteOpen, paletteInitialView, rendered]);
 
-  const closePalette = () => setPaletteOpen(false);
+  const closePalette = useCallback(() => setPaletteOpen(false), [setPaletteOpen]);
+
+  const recordRecent = useCallback((id: string) => {
+    setRecentIds((prev) => {
+      const next = [id, ...prev.filter((x) => x !== id)].slice(0, MAX_RECENT);
+      try {
+        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const runItem = useCallback(
+    (item: PaletteItem) => {
+      if (item.recordRecent !== false && !item.id.startsWith("open-") && !item.id.startsWith("player-")) {
+        recordRecent(item.id);
+      }
+      item.action();
+    },
+    [recordRecent]
+  );
+
+  const goToTypingAndReset = useCallback(() => {
+    if (typeof window !== "undefined") {
+      if (pathname === "/" || pathname.startsWith("/r/")) {
+        if (window.location.pathname.startsWith("/r/") && pathname === "/") {
+          window.history.replaceState(null, "", "/");
+        }
+        window.dispatchEvent(new CustomEvent("typercodes:home-reset"));
+      } else {
+        router.push("/");
+      }
+    }
+  }, [pathname, router]);
+
+  const jumpToView = useCallback((nextView: PaletteView) => {
+    setView(nextView);
+    setQuery("");
+    setSelectedIndex(0);
+    lastNavSourceRef.current = "keyboard";
+    inputRef.current?.focus();
+  }, []);
+
+  const modeItems: PaletteItem[] = useMemo(() => {
+    const pickMode = (patch: Partial<typeof prefs>) => {
+      updatePrefs(patch);
+      closePalette();
+      if (pathname !== "/" && !pathname.startsWith("/r/")) {
+        router.push("/");
+      }
+    };
+    return [
+      ...([15, 30, 60, 120] as const).map((sec) => ({
+        id: `mode-time-${sec}`,
+        label: `time ${sec}s`,
+        group: "modes",
+        hint: "timed",
+        keywords: ["time", "timed", `${sec}s`, String(sec), "seconds"],
+        icon: <Clock {...ICON_PROPS} />,
+        active: prefs.mode === "time" && prefs.timeSubMode === sec,
+        action: () => pickMode({ mode: "time", timeSubMode: sec }),
+      })),
+      ...([6, 12, 24, 40] as const).map((lines) => ({
+        id: `mode-lines-${lines}`,
+        label: `lines ${lines}`,
+        group: "modes",
+        hint: "lines",
+        keywords: ["lines", `${lines} lines`, String(lines)],
+        icon: <Hash {...ICON_PROPS} />,
+        active: prefs.mode === "lines" && prefs.linesSubMode === lines,
+        action: () => pickMode({ mode: "lines", linesSubMode: lines }),
+      })),
+      ...(["short", "medium", "long"] as const).map((len) => ({
+        id: `mode-snippet-${len}`,
+        label: `snippet ${len}`,
+        group: "modes",
+        hint: "snippet",
+        keywords: ["snippet", len, "procedural"],
+        icon: <Code2 {...ICON_PROPS} />,
+        active: prefs.mode === "snippet" && prefs.snippetSubMode === len,
+        action: () => pickMode({ mode: "snippet", snippetSubMode: len }),
+      })),
+      {
+        id: "mode-github",
+        label: "github mode",
+        group: "modes",
+        hint: "real repo files",
+        keywords: ["github", "git", "repo", "open source"],
+        icon: <GitBranch {...ICON_PROPS} />,
+        active: prefs.mode === "github",
+        action: () => pickMode({ mode: "github" }),
+      },
+      {
+        id: "mode-daily",
+        label: "daily challenge",
+        group: "modes",
+        hint: "today's seed",
+        keywords: ["daily", "challenge", "today"],
+        icon: <Flame {...ICON_PROPS} />,
+        active: prefs.mode === "daily",
+        action: () => pickMode({ mode: "daily" }),
+      },
+      {
+        id: "mode-zen",
+        label: "zen mode",
+        group: "modes",
+        hint: "unranked",
+        keywords: ["zen", "free", "relax", "practice"],
+        icon: <Sparkles {...ICON_PROPS} />,
+        active: prefs.mode === "zen",
+        action: () => pickMode({ mode: "zen" }),
+      },
+      {
+        id: "mode-custom",
+        label: "custom code",
+        group: "modes",
+        hint: "paste snippet",
+        keywords: ["custom", "paste", "url"],
+        icon: <Terminal {...ICON_PROPS} />,
+        active: prefs.mode === "custom",
+        action: () => pickMode({ mode: "custom" }),
+      },
+    ];
+  }, [closePalette, pathname, prefs.linesSubMode, prefs.mode, prefs.snippetSubMode, prefs.timeSubMode, router, updatePrefs]);
+
+  const langItems: PaletteItem[] = useMemo(() => {
+    const enabled = new Set(siteSettings.enabledLanguages);
+    return LANGUAGES.filter((l) => enabled.has(l.id)).map((lang) => ({
+      id: `lang-${lang.id}`,
+      label: lang.name,
+      group: "languages",
+      hint: `.${lang.short}`,
+      keywords: [lang.id, lang.name, lang.short, ...lang.extensions],
+      icon: <LanguageIcon language={lang.id} size={14} />,
+      active: prefs.language === lang.id,
+      action: () => {
+        updatePrefs({ language: lang.id });
+        closePalette();
+      },
+    }));
+  }, [closePalette, prefs.language, siteSettings.enabledLanguages, updatePrefs]);
+
+  const themeItems: PaletteItem[] = useMemo(() => {
+    const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
+      (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
+    );
+    return orderedThemes.map((theme) => ({
+      id: `theme-${theme.id}`,
+      label: theme.name,
+      group: "themes",
+      hint: theme.season ? "limited" : theme.isLight ? "light" : "dark",
+      keywords: [
+        theme.id,
+        theme.name,
+        theme.isLight ? "light" : "dark",
+        theme.season ?? "",
+        theme.season ? "limited seasonal" : "",
+      ],
+      active: prefs.theme === theme.id,
+      swatch: [theme.bg, theme.main, theme.text],
+      action: () => {
+        updatePrefs({ theme: theme.id, themeMode: "preset" });
+        closePalette();
+      },
+    }));
+  }, [closePalette, prefs.theme, siteSettings.seasonal, updatePrefs]);
+
+  const fontItems: PaletteItem[] = useMemo(
+    () =>
+      CODE_FONTS.map((f) => ({
+        id: `font-${f.id}`,
+        label: f.label.toLowerCase(),
+        group: "fonts",
+        keywords: [f.id, f.label, "font", "typeface", "mono"],
+        icon: <Type {...ICON_PROPS} />,
+        active: prefs.fontFamily === f.id,
+        action: () => {
+          ensureFontLoaded(f.id);
+          updatePrefs({ fontFamily: f.id });
+          closePalette();
+        },
+      })),
+    [closePalette, prefs.fontFamily, updatePrefs]
+  );
 
   const rootItems: PaletteItem[] = useMemo(() => {
+    const activeSeasonal =
+      siteSettings.seasonal?.activeSeason !== "none" &&
+      Boolean(siteSettings.seasonal?.ambientEffects);
+
     const base: PaletteItem[] = [
+      // Test & modes
       {
-        id: "open-lang",
-        label: "language...",
-        hint: prefs.language,
-        icon: <LanguageIcon language={prefs.language} size={14} />,
+        id: "action-restart",
+        label: "restart test",
+        group: "test & modes",
+        hint: "tab + enter",
+        keywords: ["restart", "reset", "new test", "retry"],
+        icon: <RotateCw {...ICON_PROPS} />,
         action: () => {
-          setView("language");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
+          closePalette();
+          goToTypingAndReset();
         },
       },
       {
-        id: "open-theme",
-        label: "theme...",
-        hint: prefs.theme.replace(/-/g, " "),
-        icon: <Palette size={15} />,
-        action: () => {
-          setView("theme");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
+        id: "open-mode",
+        label: "test mode...",
+        group: "test & modes",
+        hint: `${prefs.mode}`,
+        keywords: ["mode", "time", "lines", "snippet", "github", "daily", "zen", "custom"],
+        icon: <Clock {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("mode"),
+      },
+      {
+        id: "open-lang",
+        label: "language...",
+        group: "test & modes",
+        hint: prefs.language,
+        keywords: ["lang", "language", "programming", "code"],
+        icon: <LanguageIcon language={prefs.language} size={14} />,
+        recordRecent: false,
+        action: () => jumpToView("language"),
       },
       {
         id: "open-difficulty",
         label: "difficulty...",
+        group: "test & modes",
         hint: prefs.difficulty,
-        icon: <Flame size={15} />,
-        action: () => {
-          setView("difficulty");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
+        keywords: ["difficulty", "normal", "expert", "master"],
+        icon: <Flame {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("difficulty"),
       },
       {
         id: "open-funbox",
         label: "funbox...",
+        group: "test & modes",
         hint: prefs.funbox,
-        icon: <Gamepad2 size={15} />,
-        action: () => {
-          setView("funbox");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
+        keywords: ["funbox", "crt", "mirror", "earthquake", "caps"],
+        icon: <Gamepad2 {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("funbox"),
+      },
+
+      // Appearance
+      {
+        id: "open-theme",
+        label: "theme...",
+        group: "appearance",
+        hint: prefs.theme.replace(/-/g, " "),
+        keywords: ["theme", "color", "palette", "dark", "light"],
+        icon: <Palette {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("theme"),
+      },
+      {
+        id: "open-font",
+        label: "font family...",
+        group: "appearance",
+        hint: prefs.fontFamily.replace(/-/g, " "),
+        keywords: ["font", "typeface", "monospace", "jetbrains", "fira"],
+        icon: <Type {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("font"),
       },
       {
         id: "open-highlight",
         label: "syntax highlighting...",
+        group: "appearance",
         hint: prefs.highlightMode,
-        icon: <Code2 size={15} />,
-        action: () => {
-          setView("highlight");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
+        keywords: ["syntax", "highlight", "mono", "color"],
+        icon: <Code2 {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("highlight"),
       },
       {
         id: "open-caret",
         label: "caret style...",
+        group: "appearance",
         hint: prefs.caretStyle,
-        icon: <ChevronRight size={15} />,
-        action: () => {
-          setView("caret");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
-      },
-      {
-        id: "open-sound",
-        label: "play sound on click...",
-        hint: SOUND_LABELS[prefs.soundPack],
-        icon: <Volume2 size={15} />,
-        action: () => {
-          setView("sound");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
-        },
+        keywords: ["caret", "cursor", "block", "line", "underline"],
+        icon: <SlidersHorizontal {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("caret"),
       },
       {
         id: "open-pace",
         label: "pace caret...",
+        group: "appearance",
         hint: prefs.paceCaret,
+        keywords: ["pace", "ghost", "pb"],
+        icon: <Zap {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("pace"),
+      },
+      {
+        id: "open-sound",
+        label: "play sound on click...",
+        group: "appearance",
+        hint: SOUND_LABELS[prefs.soundPack],
+        keywords: ["sound", "audio", "click", "mechanical", "cherry", "typewriter"],
+        icon: <Volume2 {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("sound"),
+      },
+
+      // Toggles
+      {
+        id: "toggle-comments",
+        label: `comments in code: ${prefs.includeComments ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["comments", "@", "toggle"],
+        active: prefs.includeComments,
         action: () => {
-          setView("pace");
-          setQuery("");
-          setSelectedIndex(0);
-          setListExpanded(true);
+          updatePrefs({ includeComments: !prefs.includeComments });
+          closePalette();
         },
       },
       {
-        id: "toggle-blind",
-        label: `blind mode: ${prefs.blindMode ? "on" : "off"}`,
+        id: "toggle-types",
+        label: `types in code: ${prefs.includeTypes ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["types", "annotations", "#", "toggle"],
+        active: prefs.includeTypes,
         action: () => {
-          updatePrefs({ blindMode: !prefs.blindMode });
+          updatePrefs({ includeTypes: !prefs.includeTypes });
+          closePalette();
+        },
+      },
+      {
+        id: "toggle-symbols",
+        label: `symbol boost: ${prefs.symbolBoost ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["symbols", "brackets", "{}", "toggle"],
+        active: prefs.symbolBoost,
+        action: () => {
+          updatePrefs({ symbolBoost: !prefs.symbolBoost });
+          closePalette();
+        },
+      },
+      {
+        id: "toggle-autoclose",
+        label: `auto-close pairs: ${prefs.autoClosePairs ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["auto close", "pairs", "brackets", "quotes"],
+        active: prefs.autoClosePairs,
+        action: () => {
+          updatePrefs({ autoClosePairs: !prefs.autoClosePairs });
           closePalette();
         },
       },
       {
         id: "toggle-indent",
         label: `auto indent: ${prefs.autoIndent ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["indent", "whitespace", "tabs"],
+        active: prefs.autoIndent,
         action: () => {
           updatePrefs({ autoIndent: !prefs.autoIndent });
           closePalette();
@@ -368,30 +755,64 @@ export function CommandPalette() {
       {
         id: "toggle-line-numbers",
         label: `line numbers: ${prefs.lineNumbers ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["line numbers", "gutter"],
+        active: prefs.lineNumbers,
         action: () => {
           updatePrefs({ lineNumbers: !prefs.lineNumbers });
           closePalette();
         },
       },
       {
-        id: "toggle-comments",
-        label: `comments in code: ${prefs.includeComments ? "on" : "off"}`,
+        id: "toggle-live-wpm",
+        label: `live wpm: ${prefs.showLiveWpm ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["live", "wpm", "speed", "hud"],
+        active: prefs.showLiveWpm,
         action: () => {
-          updatePrefs({ includeComments: !prefs.includeComments });
+          updatePrefs({ showLiveWpm: !prefs.showLiveWpm });
           closePalette();
         },
       },
       {
-        id: "toggle-autoclose",
-        label: `auto-close pairs: ${prefs.autoClosePairs ? "on" : "off"}`,
+        id: "toggle-live-acc",
+        label: `live accuracy: ${prefs.showLiveAcc ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["live", "acc", "accuracy", "hud"],
+        active: prefs.showLiveAcc,
         action: () => {
-          updatePrefs({ autoClosePairs: !prefs.autoClosePairs });
+          updatePrefs({ showLiveAcc: !prefs.showLiveAcc });
+          closePalette();
+        },
+      },
+      {
+        id: "toggle-smooth-caret",
+        label: `smooth caret: ${prefs.smoothCaret ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["smooth", "caret", "cursor"],
+        active: prefs.smoothCaret,
+        action: () => {
+          updatePrefs({ smoothCaret: !prefs.smoothCaret });
+          closePalette();
+        },
+      },
+      {
+        id: "toggle-blind",
+        label: `blind mode: ${prefs.blindMode ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["blind", "hide errors"],
+        active: prefs.blindMode,
+        action: () => {
+          updatePrefs({ blindMode: !prefs.blindMode });
           closePalette();
         },
       },
       {
         id: "toggle-high-contrast",
         label: `high contrast: ${prefs.highContrast ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["contrast", "accessibility", "readable"],
+        active: prefs.highContrast,
         action: () => {
           updatePrefs({ highContrast: !prefs.highContrast });
           closePalette();
@@ -400,15 +821,60 @@ export function CommandPalette() {
       {
         id: "toggle-flip",
         label: `flip test colors: ${prefs.flipTestColors ? "on" : "off"}`,
+        group: "toggles",
+        keywords: ["flip", "invert", "colors"],
+        active: prefs.flipTestColors,
         action: () => {
           updatePrefs({ flipTestColors: !prefs.flipTestColors });
           closePalette();
         },
       },
       {
+        id: "toggle-syntax-dna",
+        label: `show syntax dna: ${prefs.showSyntaxDna !== false ? "on" : "off"}`,
+        group: "toggles",
+        icon: <Eye {...ICON_PROPS} />,
+        keywords: ["syntax dna", "dna", "results", "slowest"],
+        active: prefs.showSyntaxDna !== false,
+        action: () => {
+          updatePrefs({ showSyntaxDna: prefs.showSyntaxDna === false });
+          closePalette();
+        },
+      },
+      ...(activeSeasonal
+        ? [
+            {
+              id: "toggle-seasonal-effects",
+              label: `seasonal effects: ${prefs.seasonalEffects !== false ? "on" : "off"}`,
+              group: "toggles",
+              icon: <Sparkles {...ICON_PROPS} />,
+              keywords: ["seasonal", "effects", "snow", "fireworks", "halloween", "particles"],
+              active: prefs.seasonalEffects !== false,
+              action: () => {
+                updatePrefs({ seasonalEffects: prefs.seasonalEffects === false });
+                closePalette();
+              },
+            },
+          ]
+        : []),
+
+      // Navigate
+      {
+        id: "view-players",
+        label: "find player",
+        group: "navigate",
+        hint: "or type @name",
+        keywords: ["player", "user", "profile", "search", "@"],
+        icon: <Search {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("players"),
+      },
+      {
         id: "nav-leaderboard",
         label: "go to leaderboard",
-        icon: <Crown size={15} />,
+        group: "navigate",
+        keywords: ["leaderboard", "rank", "top", "scores"],
+        icon: <Crown {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/leaderboard");
@@ -416,8 +882,11 @@ export function CommandPalette() {
       },
       {
         id: "nav-race",
-        label: "go to live race room",
-        hint: "multiplayer",
+        label: "go to live race",
+        group: "navigate",
+        hint: "1v1 multiplayer",
+        keywords: ["race", "1v1", "duel", "multiplayer"],
+        icon: <Swords {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/race");
@@ -426,7 +895,9 @@ export function CommandPalette() {
       {
         id: "nav-settings",
         label: "go to settings",
-        icon: <Settings size={15} />,
+        group: "navigate",
+        keywords: ["settings", "preferences", "config"],
+        icon: <Settings {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/settings");
@@ -435,7 +906,9 @@ export function CommandPalette() {
       {
         id: "nav-about",
         label: "go to about",
-        icon: <Info size={15} />,
+        group: "navigate",
+        keywords: ["about", "credits", "supporters", "stats"],
+        icon: <Info {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/about");
@@ -444,7 +917,9 @@ export function CommandPalette() {
       {
         id: "nav-changelog",
         label: "open changelog",
-        icon: <GitBranch size={15} />,
+        group: "navigate",
+        keywords: ["changelog", "updates", "releases", "version"],
+        icon: <GitBranch {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/changelog");
@@ -453,21 +928,12 @@ export function CommandPalette() {
       {
         id: "nav-profile",
         label: user ? `go to profile (${user.username})` : "sign in / register",
-        icon: <User size={15} />,
+        group: "navigate",
+        keywords: ["profile", "account", "login", "sign in", "register"],
+        icon: <User {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push(user ? "/profile" : "/login");
-        },
-      },
-      {
-        id: "view-players",
-        label: "find player",
-        hint: "search usernames",
-        icon: <Search size={15} />,
-        action: () => {
-          setView("players");
-          setQuery("");
-          setListExpanded(true);
         },
       },
     ];
@@ -476,7 +942,9 @@ export function CommandPalette() {
       base.push({
         id: "nav-admin",
         label: "open admin panel",
-        icon: <Shield size={15} />,
+        group: "navigate",
+        keywords: ["admin", "moderation", "dashboard"],
+        icon: <Shield {...ICON_PROPS} />,
         action: () => {
           closePalette();
           router.push("/admin");
@@ -485,39 +953,36 @@ export function CommandPalette() {
     }
 
     return base;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs, router, updatePrefs, user]);
+  }, [
+    closePalette,
+    goToTypingAndReset,
+    jumpToView,
+    prefs,
+    router,
+    siteSettings.seasonal,
+    updatePrefs,
+    user,
+  ]);
 
   const flatSearchItems: PaletteItem[] = useMemo(() => {
-    const enabled = new Set(siteSettings.enabledLanguages);
-    const langs: PaletteItem[] = LANGUAGES.filter((l) => enabled.has(l.id)).map((lang) => ({
-      id: `flat-lang-${lang.id}`,
-      label: `language: ${lang.name}`,
-      hint: `.${lang.short}`,
-      icon: <LanguageIcon language={lang.id} size={14} />,
-      active: prefs.language === lang.id,
-      action: () => {
-        updatePrefs({ language: lang.id });
-        closePalette();
-      },
+    const langs = langItems.map((l) => ({
+      ...l,
+      label: `language: ${l.label}`,
     }));
-    const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
-      (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
-    );
-    const themes: PaletteItem[] = orderedThemes.map((theme) => ({
-      id: `theme-${theme.id}`,
-      label: `theme: ${theme.name}`,
-      hint: theme.season ? "limited" : undefined,
-      active: prefs.theme === theme.id,
-      swatch: [theme.bg, theme.main, theme.text],
-      action: () => {
-        updatePrefs({ theme: theme.id });
-        closePalette();
-      },
+    const themes = themeItems.map((t) => ({
+      ...t,
+      label: `theme: ${t.label}`,
+    }));
+    const fonts = fontItems.map((f) => ({
+      ...f,
+      label: `font: ${f.label}`,
     }));
     const sounds: PaletteItem[] = (Object.keys(SOUND_LABELS) as SoundPack[]).map((p) => ({
-      id: `flat-sound-${p}`,
+      id: `sound-${p}`,
       label: `sound: ${SOUND_LABELS[p]}`,
+      group: "sounds",
+      keywords: ["sound", p, SOUND_LABELS[p]],
+      icon: <Volume2 {...ICON_PROPS} />,
       active: prefs.soundPack === p,
       action: () => {
         updatePrefs({ soundPack: p });
@@ -526,53 +991,41 @@ export function CommandPalette() {
       },
     }));
     const funboxes: PaletteItem[] = FUNBOX_OPTIONS.map((f) => ({
-      id: `flat-funbox-${f.id}`,
+      id: `funbox-${f.id}`,
       label: `funbox: ${f.label}`,
+      group: "funbox",
       hint: f.hint,
+      keywords: ["funbox", f.id, f.label],
+      icon: <Gamepad2 {...ICON_PROPS} />,
       active: prefs.funbox === f.id,
       action: () => {
         updatePrefs({ funbox: f.id });
         closePalette();
       },
     }));
-    return [...rootItems, ...langs, ...themes, ...sounds, ...funboxes];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs.funbox, prefs.language, prefs.soundPack, prefs.soundVolume, prefs.theme, rootItems, siteSettings.enabledLanguages, siteSettings.seasonal, updatePrefs]);
+    return [...rootItems, ...modeItems, ...langs, ...themes, ...fonts, ...sounds, ...funboxes];
+  }, [closePalette, fontItems, langItems, modeItems, prefs.funbox, prefs.soundPack, prefs.soundVolume, rootItems, themeItems, updatePrefs]);
 
-  const items: PaletteItem[] = useMemo(() => {
-    if (view === "language") {
-      const enabled = new Set(siteSettings.enabledLanguages);
-      return LANGUAGES.filter((l) => enabled.has(l.id)).map((lang) => ({
-        id: `lang-${lang.id}`,
-        label: lang.name,
-        hint: `.${lang.short}`,
-        icon: <LanguageIcon language={lang.id} size={14} />,
-        active: prefs.language === lang.id,
-        action: () => {
-          updatePrefs({ language: lang.id });
-          closePalette();
-        },
-      }));
+  const recentItems: PaletteItem[] = useMemo(() => {
+    if (recentIds.length === 0) return [];
+    const byId = new Map(flatSearchItems.map((it) => [it.id, it]));
+    const out: PaletteItem[] = [];
+    for (const id of recentIds) {
+      const found = byId.get(id);
+      if (found) {
+        out.push({ ...found, id: `recent-${found.id}`, group: "recent" });
+      }
     }
+    return out;
+  }, [flatSearchItems, recentIds]);
 
-    if (view === "theme") {
-      const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
-        (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
-      );
-      return orderedThemes.map((theme) => ({
-        id: `theme-${theme.id}`,
-        label: theme.name,
-        hint: theme.season ? "limited" : undefined,
-        active: prefs.theme === theme.id,
-        swatch: [theme.bg, theme.main, theme.text],
-        action: () => {
-          updatePrefs({ theme: theme.id });
-          closePalette();
-        },
-      }));
-    }
+  const viewItems: PaletteItem[] = useMemo(() => {
+    if (effectiveView === "mode") return modeItems;
+    if (effectiveView === "language") return langItems;
+    if (effectiveView === "theme") return themeItems;
+    if (effectiveView === "font") return fontItems;
 
-    if (view === "difficulty") {
+    if (effectiveView === "difficulty") {
       const modes: Array<{ id: DifficultyMode; hint: string }> = [
         { id: "normal", hint: "classic experience" },
         { id: "expert", hint: "fails on incorrect word" },
@@ -590,7 +1043,7 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "funbox") {
+    if (effectiveView === "funbox") {
       return FUNBOX_OPTIONS.map((f) => ({
         id: `funbox-${f.id}`,
         label: f.label,
@@ -603,7 +1056,7 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "caret") {
+    if (effectiveView === "caret") {
       const styles: CaretStyle[] = ["off", "line", "block", "underline", "outline"];
       return styles.map((s) => ({
         id: `caret-${s}`,
@@ -616,7 +1069,7 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "highlight") {
+    if (effectiveView === "highlight") {
       const modes: Array<{ id: HighlightMode; label: string; hint: string }> = [
         { id: "typed", label: "typed only", hint: "syntax color appears as you type" },
         { id: "full", label: "full syntax", hint: "subtle highlighting from start" },
@@ -634,11 +1087,15 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "pace") {
+    if (effectiveView === "pace") {
       const modes: Array<{ id: "off" | "pb" | "custom"; label: string; hint: string }> = [
         { id: "off", label: "off", hint: "hide ghost pace caret" },
         { id: "pb", label: "personal best", hint: "race your PB for this language" },
-        { id: "custom", label: `custom (${prefs.paceCaretWpm} wpm)`, hint: "adjust target WPM in settings" },
+        {
+          id: "custom",
+          label: `custom (${prefs.paceCaretWpm} wpm)`,
+          hint: "adjust target WPM in settings",
+        },
       ];
       return modes.map((m) => ({
         id: `pace-${m.id}`,
@@ -652,7 +1109,7 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "sound") {
+    if (effectiveView === "sound") {
       return (Object.keys(SOUND_LABELS) as SoundPack[]).map((p) => ({
         id: `sound-${p}`,
         label: SOUND_LABELS[p],
@@ -665,13 +1122,14 @@ export function CommandPalette() {
       }));
     }
 
-    if (view === "players") {
-      if (!query.trim()) {
+    if (effectiveView === "players") {
+      if (!effectiveQuery.trim()) {
         return [
           {
             id: "player-hint",
-            label: "type a username to search...",
-            icon: <Search size={15} />,
+            label: "type a username to search",
+            icon: <Search {...ICON_PROPS} />,
+            recordRecent: false,
             action: () => inputRef.current?.focus(),
           },
         ];
@@ -681,7 +1139,8 @@ export function CommandPalette() {
           {
             id: "player-loading",
             label: "searching players...",
-            icon: <Search size={15} />,
+            icon: <Loader2 size={15} className="animate-spin" />,
+            recordRecent: false,
             action: () => undefined,
           },
         ];
@@ -690,8 +1149,9 @@ export function CommandPalette() {
         return [
           {
             id: "player-none",
-            label: `no players matching "${query.trim()}"`,
-            icon: <User size={15} />,
+            label: `no players matching "${effectiveQuery.trim()}"`,
+            icon: <User {...ICON_PROPS} />,
+            recordRecent: false,
             action: () => undefined,
           },
         ];
@@ -701,6 +1161,7 @@ export function CommandPalette() {
         label: p.username,
         hint: p.isPrivate ? "private profile" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "profile",
         player: p,
+        recordRecent: false,
         action: () => {
           closePalette();
           router.push(`/u/${encodeURIComponent(p.username)}`);
@@ -708,89 +1169,190 @@ export function CommandPalette() {
       }));
     }
 
-    const q = query.trim();
-    if (q.length > 0 && q !== ">") {
+    return [...recentItems, ...rootItems];
+  }, [
+    closePalette,
+    effectiveQuery,
+    effectiveView,
+    fontItems,
+    langItems,
+    modeItems,
+    playerHits,
+    playersLoading,
+    prefs.caretStyle,
+    prefs.difficulty,
+    prefs.funbox,
+    prefs.highlightMode,
+    prefs.paceCaret,
+    prefs.paceCaretWpm,
+    prefs.soundPack,
+    prefs.soundVolume,
+    recentItems,
+    rootItems,
+    router,
+    themeItems,
+    updatePrefs,
+  ]);
+
+  const filtered: PaletteItem[] = useMemo(() => {
+    if (effectiveView === "players") return viewItems;
+    const raw = effectiveQuery.trim();
+    const q = raw.startsWith(">") ? raw.slice(1).trim() : raw;
+    if (!q) return viewItems;
+
+    const pool = effectiveView === "root" ? flatSearchItems : viewItems;
+    const scored: Array<{ item: PaletteItem; score: number }> = [];
+
+    for (const item of pool) {
+      const res = scorePaletteItem(q, item);
+      if (res) {
+        scored.push({
+          item: { ...item, labelIndices: res.labelIndices },
+          score: res.score + (item.active ? 8 : 0),
+        });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const results = scored.map((s) => s.item);
+
+    if (effectiveView === "root" && playerHits.length > 0 && !raw.startsWith(">")) {
       const matchedPlayers: PaletteItem[] = playerHits.map((p) => ({
         id: `player-${p.username}`,
         label: p.username,
+        group: "players",
         hint: p.isPrivate ? "private" : p.bestWpm > 0 ? `${p.bestWpm} wpm` : "player",
         player: p,
+        recordRecent: false,
         action: () => {
           closePalette();
           router.push(`/u/${encodeURIComponent(p.username)}`);
         },
       }));
-      return [...matchedPlayers, ...flatSearchItems];
+      return [...matchedPlayers, ...results];
     }
-    return rootItems;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flatSearchItems, playerHits, playersLoading, prefs, query, rootItems, siteSettings.enabledLanguages, siteSettings.seasonal, updatePrefs, view]);
 
-  const filtered = useMemo(() => {
-    if (view === "players") return items;
-    const raw = query.trim().toLowerCase();
-    const q = raw.startsWith(">") ? raw.slice(1).trim() : raw;
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.id.startsWith("player-") ||
-        item.label.toLowerCase().includes(q) ||
-        (item.hint?.toLowerCase().includes(q) ?? false)
-    );
-  }, [items, query, view]);
+    return results;
+  }, [closePalette, effectiveQuery, effectiveView, flatSearchItems, playerHits, router, viewItems]);
+
+  const showGroupHeaders = effectiveView === "root" && !effectiveQuery.trim();
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query, view]);
+    rowRefs.current = [];
+  }, [effectiveQuery, effectiveView]);
 
-  // Live theme preview while hovering or arrowing through theme list
+  // Auto-scroll highlighted row into view during keyboard navigation
+  useEffect(() => {
+    if (!rendered || closing) return;
+    if (lastNavSourceRef.current !== "keyboard") return;
+    rowRefs.current[selectedIndex]?.scrollIntoView({ block: "nearest" });
+  }, [closing, rendered, selectedIndex]);
+
+  // Live theme and font preview on selection
   useEffect(() => {
     if (!rendered || closing) return;
     const hovered = filtered[selectedIndex];
-    if (hovered?.id.startsWith("theme-") && (view === "theme" || query.trim().length > 0)) {
-      applyThemeToDom(hovered.id.replace("theme-", ""));
+    const themeId = hovered?.id.startsWith("recent-theme-")
+      ? hovered.id.replace("recent-theme-", "")
+      : hovered?.id.startsWith("theme-")
+      ? hovered.id.replace("theme-", "")
+      : null;
+    const fontId = hovered?.id.startsWith("recent-font-")
+      ? hovered.id.replace("recent-font-", "")
+      : hovered?.id.startsWith("font-")
+      ? hovered.id.replace("font-", "")
+      : null;
+
+    if (themeId && (effectiveView === "theme" || effectiveQuery.trim().length > 0)) {
+      applyThemeToDom(themeId);
     } else {
-      applyThemeToDom(prefs.theme);
+      const resolvedTheme = resolveAccessibleThemeId(
+        prefs.theme,
+        siteSettings.seasonal,
+        siteSettings.defaultTheme
+      );
+      applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
     }
-  }, [closing, filtered, prefs.theme, query, rendered, selectedIndex, view]);
+
+    if (fontId && (effectiveView === "font" || effectiveQuery.trim().length > 0)) {
+      ensureFontLoaded(fontId as typeof prefs.fontFamily);
+      applyFontFamilyToDom(fontId as typeof prefs.fontFamily, prefs.codeLigatures);
+    } else {
+      applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
+    }
+  }, [
+    closing,
+    effectiveQuery,
+    effectiveView,
+    filtered,
+    prefs.codeLigatures,
+    prefs.customTheme,
+    prefs.fontFamily,
+    prefs.theme,
+    prefs.themeMode,
+    rendered,
+    selectedIndex,
+    siteSettings.defaultTheme,
+    siteSettings.seasonal,
+  ]);
 
   if (!rendered) return null;
 
-  const showList =
-    view !== "root" ||
-    prefs.singleListCommandLine === "on" ||
-    query.trim().length > 0 ||
-    listExpanded;
+  const isTopFilterView = FILTER_TABS.some((t) => t.view === effectiveView);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const count = Math.max(1, filtered.length);
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      if (!showList) {
-        setListExpanded(true);
-        setSelectedIndex(0);
-        return;
-      }
-      setSelectedIndex((prev) => (prev + 1) % Math.max(1, filtered.length));
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex((prev) => (prev + 1) % count);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (!showList) return;
-      setSelectedIndex((prev) => (prev - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length));
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex((prev) => (prev - 1 + count) % count);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex(count - 1);
+    } else if (e.key === "PageDown") {
+      e.preventDefault();
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex((prev) => Math.min(count - 1, prev + 6));
+    } else if (e.key === "PageUp") {
+      e.preventDefault();
+      lastNavSourceRef.current = "keyboard";
+      setSelectedIndex((prev) => Math.max(0, prev - 6));
+    } else if (e.key === "Tab" && query === "" && isTopFilterView) {
+      e.preventDefault();
+      const idx = FILTER_TABS.findIndex((t) => t.view === effectiveView);
+      const nextIdx = (idx + (e.shiftKey ? -1 : 1) + FILTER_TABS.length) % FILTER_TABS.length;
+      jumpToView(FILTER_TABS[nextIdx]!.view);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (!showList) {
-        setListExpanded(true);
-        return;
-      }
-      filtered[selectedIndex]?.action();
+      const target = filtered[selectedIndex];
+      if (target) runItem(target);
     } else if (e.key === "Backspace" && query === "" && view !== "root") {
-      setView("root");
-      if (prefs.singleListCommandLine === "manual") setListExpanded(false);
+      jumpToView("root");
     }
   };
 
+  const placeholderText =
+    effectiveView === "players"
+      ? "search username..."
+      : effectiveView === "root"
+      ? "search commands, @player, l:lang, t:theme, m:mode..."
+      : `search ${effectiveView}...`;
+
+  let lastGroup: string | undefined;
+
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/65 ${
+      className={`fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-black/65 ${
         closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
       }`}
       onMouseDown={closePalette}
@@ -799,124 +1361,189 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command menu"
-        className={`w-full max-w-[600px] rounded-2xl bg-[var(--bg)] shadow-[0_22px_64px_rgba(0,0,0,0.52)] overflow-hidden ${
+        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg overflow-hidden ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div
-          className={`flex items-center gap-3.5 px-5 py-4 ${
-            showList ? "border-b border-[var(--sub-alt)]/55" : ""
-          }`}
-        >
-          <Search size={18} strokeWidth={2.2} className="text-[var(--sub)] shrink-0" />
+        {/* Search input bar */}
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--sub-alt)]/55">
+          {view !== "root" ? (
+            <button
+              type="button"
+              onClick={() => jumpToView("root")}
+              aria-label="Back to all commands"
+              className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft size={16} strokeWidth={1.75} />
+            </button>
+          ) : (
+            <Search size={16} strokeWidth={1.75} className="text-[var(--sub)] shrink-0" />
+          )}
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (e.target.value.length > 0) setListExpanded(true);
-            }}
+            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={view === "root" ? "Search..." : `Search ${view}...`}
-            className="w-full bg-transparent text-[1rem] text-[var(--text)] placeholder:text-[var(--sub)] caret-[var(--main)] focus:outline-none no-focus-ring"
+            placeholder={placeholderText}
+            className="w-full bg-transparent text-[0.95rem] text-[var(--text)] placeholder:text-[var(--sub)] caret-[var(--main)] focus:outline-none no-focus-ring"
           />
-          {view !== "root" && (
+          {playersLoading && (
+            <Loader2 size={14} className="text-[var(--sub)] animate-spin shrink-0" />
+          )}
+          {query.length > 0 && (
             <button
               type="button"
               onClick={() => {
-                setView("root");
                 setQuery("");
-                if (prefs.singleListCommandLine === "manual") setListExpanded(false);
+                inputRef.current?.focus();
               }}
-              className="text-[0.72rem] text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+              aria-label="Clear search"
+              className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
             >
-              back
+              <X size={14} />
             </button>
           )}
         </div>
 
-        <div
-          className="tc-accordion-content"
-          data-open={showList ? "true" : "false"}
-        >
-          <div className="tc-accordion-inner">
-            <div className="max-h-[360px] overflow-y-auto py-1.5">
-              {filtered.length === 0 ? (
-                <div className="px-5 py-8 text-center text-xs text-[var(--sub)]">
-                  nothing matched &quot;{query}&quot;
-                </div>
-              ) : (
-                filtered.map((item, idx) => {
-                  const selected = idx === selectedIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onMouseEnter={() => setSelectedIndex(idx)}
-                      onClick={item.action}
-                      className={`w-full px-5 py-2.5 flex items-center justify-between text-left text-[0.86rem] cursor-pointer transition-colors duration-150 ease-out ${
-                        selected
-                          ? "bg-[var(--text)] text-[var(--bg)]"
-                          : "text-[var(--text)]/90 hover:bg-[var(--bg-alt)]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {item.player ? (
-                          <PalettePlayerAvatar
-                            avatarUrl={item.player.avatarUrl}
-                            githubHandle={item.player.githubHandle}
-                            selected={selected}
-                          />
-                        ) : (
-                          item.icon && (
-                            <span className={selected ? "text-[var(--bg)]" : "text-[var(--sub)]"}>
-                              {item.icon}
-                            </span>
-                          )
-                        )}
-                        <span className="truncate">{item.label}</span>
-                        {item.player && <PalettePlayerBadges player={item.player} />}
-                        {item.active && (
-                          <span
-                            className={`text-[0.65rem] px-1.5 py-0.5 rounded font-semibold ${
-                              selected
-                                ? "bg-[var(--bg)] text-[var(--main)]"
-                                : "text-[var(--main)]"
-                            }`}
-                          >
-                            active
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0 ml-3">
-                        {item.swatch && (
-                          <span className="flex items-center gap-1 px-1.5 py-1 rounded bg-black/25">
-                            {item.swatch.map((hex, sIdx) => (
-                              <span
-                                key={sIdx}
-                                style={{ backgroundColor: hex }}
-                                className="w-2.5 h-2.5 rounded-full"
-                              />
-                            ))}
-                          </span>
-                        )}
-                        {item.hint && (
-                          <span
-                            className={`text-xs ${
-                              selected ? "text-[var(--bg)]/75" : "text-[var(--sub)]"
-                            }`}
-                          >
-                            {item.hint}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
+        {/* Filter tabs */}
+        {isTopFilterView && (
+          <div className="flex items-center gap-1 px-3 py-2 border-b border-[var(--sub-alt)]/40 overflow-x-auto tc-no-scrollbar">
+            {FILTER_TABS.map((tab) => {
+              const active = effectiveView === tab.view;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => jumpToView(tab.view)}
+                  className={`px-2 py-1 rounded-md text-[0.72rem] whitespace-nowrap cursor-pointer transition-colors ${
+                    active
+                      ? "bg-[var(--bg-alt)] text-[var(--main)] font-medium"
+                      : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)]/50"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
+        )}
+
+        {/* Results list */}
+        <div className="max-h-[380px] overflow-y-auto py-1.5">
+          {filtered.length === 0 ? (
+            <div className="px-5 py-10 text-center text-xs text-[var(--sub)] flex flex-col items-center gap-1.5">
+              <span>nothing matched &quot;{effectiveQuery.trim()}&quot;</span>
+              <span className="text-[0.68rem] opacity-75">
+                try @username, l:python, t:tokyo, m:30, or f:fira
+              </span>
+            </div>
+          ) : (
+            filtered.map((item, idx) => {
+              const selected = idx === selectedIndex;
+              const renderHeader =
+                showGroupHeaders && item.group && item.group !== lastGroup;
+              if (item.group) lastGroup = item.group;
+
+              return (
+                <div key={item.id}>
+                  {renderHeader && (
+                    <div className="px-4 pt-2.5 pb-1 text-[0.68rem] text-[var(--sub)]">
+                      {item.group}
+                    </div>
+                  )}
+                  <button
+                    ref={(el) => {
+                      rowRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    onMouseMove={() => {
+                      if (selectedIndex !== idx) {
+                        lastNavSourceRef.current = "mouse";
+                        setSelectedIndex(idx);
+                      }
+                    }}
+                    onClick={() => runItem(item)}
+                    className={`w-full px-4 py-2 flex items-center justify-between text-left text-[0.84rem] cursor-pointer transition-colors duration-100 border-l-2 ${
+                      selected
+                        ? "bg-[var(--bg-alt)] border-[var(--main)] text-[var(--text)]"
+                        : "border-transparent text-[var(--text)]/85 hover:bg-[var(--bg-alt)]/55"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {item.player ? (
+                        <PalettePlayerAvatar
+                          avatarUrl={item.player.avatarUrl}
+                          githubHandle={item.player.githubHandle}
+                        />
+                      ) : (
+                        <span
+                          className={`w-5 flex items-center justify-center shrink-0 ${
+                            selected ? "text-[var(--main)]" : "text-[var(--sub)]"
+                          }`}
+                        >
+                          {item.icon}
+                        </span>
+                      )}
+                      <HighlightedLabel text={item.label} indices={item.labelIndices} />
+                      {item.player && <PalettePlayerBadges player={item.player} />}
+                      {item.active && (
+                        <Check
+                          size={13}
+                          strokeWidth={2}
+                          className="text-[var(--main)] shrink-0"
+                          aria-label="active"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 ml-3">
+                      {item.swatch && (
+                        <span className="flex items-center gap-1 px-1.5 py-1 rounded bg-black/20">
+                          {item.swatch.map((hex, sIdx) => (
+                            <span
+                              key={sIdx}
+                              style={{ backgroundColor: hex }}
+                              className="w-2.5 h-2.5 rounded-full"
+                            />
+                          ))}
+                        </span>
+                      )}
+                      {item.hint && (
+                        <span className="text-[0.72rem] text-[var(--sub)] tabular-nums">
+                          {item.hint}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer keyboard hints */}
+        <div className="border-t border-[var(--sub-alt)]/50 px-4 py-2 flex items-center justify-between gap-3 text-[0.68rem] text-[var(--sub)] select-none">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <span className="tc-kbd">↑↓</span>
+              <span>move</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="tc-kbd">↵</span>
+              <span>select</span>
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1">
+              <span className="tc-kbd">tab</span>
+              <span>category</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="tc-kbd">esc</span>
+              <span>close</span>
+            </span>
+          </div>
+          <span className="tabular-nums shrink-0">
+            {filtered.length} {filtered.length === 1 ? "result" : "results"}
+          </span>
         </div>
       </div>
     </div>
