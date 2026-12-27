@@ -10,421 +10,708 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 ## [v2.19.5] — Dec 27, 2026
 *Minimalist Syntax DNA results strip*
 
-### New
-- **Frameless Syntax DNA** — Replaced the heavy progress-bar box with a clean hairline-divided grid of clickable sequence tokens and a quiet inline symbol strip.
+### Features
+- feat(results): made every Syntax DNA sequence token and symbol directly clickable to launch a targeted drill ([@klepacek](https://github.com/klepacek)) ([`a3e0678`](https://github.com/klepacek/typercodes/commit/a3e0678))
+
+### Improvements
+- impr(results): replaced boxed Syntax DNA progress bars with a frameless hairline-divided 5-column token grid and quiet inline symbol strip ([@klepacek](https://github.com/klepacek)) ([`a3e0678`](https://github.com/klepacek/typercodes/commit/a3e0678))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): removed redundant 100% accuracy labels, reused CustomTooltip portals on sequence tokens, and swapped the filled drill pill for a ghost link ([@klepacek](https://github.com/klepacek)) ([`a3e0678`](https://github.com/klepacek/typercodes/commit/a3e0678))
+- docs: regenerated CHANGELOG.md and bumped package.json/README badge to v2.19.5 ([@klepacek](https://github.com/klepacek)) ([`a3e0678`](https://github.com/klepacek/typercodes/commit/a3e0678))
 
 ## [v2.19.4] — Dec 27, 2026
 *Zero repeating snippets & fixed result screen flash*
 
-### New
-- **24 new archetypes** — Expanded all 12 newer languages with 2 extra idiomatic patterns each.
-- **Per-language memory** — Remembers your last 18 archetypes per language so switching back stays fresh.
+### Features
+- feat(languages): added 24 new idiomatic archetypes (2 each) across all 12 newer languages in packs/extended.ts ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
+
+### Improvements
+- impr(generator): balanced composer share to ~25% so curated language packs carry ~75% of runs with zero consecutive archetype repeats ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
 
 ### Fixes
-- **Result screen flash** — Fixed the page remounting when finishing a test updates the URL to /r/<id>.
-- **No repeated skeletons** — Replaced identical composed templates with distinct shapes mixed evenly across all 257+ curated archetypes.
+- fix(router): stopped the results screen from flashing back to the homepage 1 second after finishing a test ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
+- fix(generator): rewrote composer.ts into 3 genuinely distinct shapes (sliding window, kv parser, retry runner) and prevented identical back-to-back fallthrough ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): keyed PageTransition on pathname.startsWith('/r/') ? '/' : pathname so vinext replaceState never remounts TypingTest ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
+- perf(generator): keyed recentArchetypes in sessionStorage per language (18-item window), raised API excludeArch cap to 24, and hardened pickArchetype wrap-around ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
+- test(generator): verified 0 consecutive archetype repeats and 0 comment leaks across 600 runs covering all 40 languages ([@klepacek](https://github.com/klepacek)) ([`916bde8`](https://github.com/klepacek/typercodes/commit/916bde8))
 
 ## [v2.19.3] — Dec 27, 2026
-*Cleaner changelogs, Discord embeds & input polish*
+*Rewritten changelogs, full-width Discord embeds & input focus fix*
 
-### New
-- **Readable changelogs** — Rewrote every release note into short, scannable summaries with color-coded badges.
-- **Full-width Discord embeds** — Removed cramped thumbnails and reorganized welcome, announcement, guide, and changelog embeds.
+### Improvements
+- impr(changelog): rewrote all 48 releases with clearer headings and color-coded badges on /changelog and the footer modal ([@klepacek](https://github.com/klepacek)) ([`668b4ad`](https://github.com/klepacek/typercodes/commit/668b4ad))
+- impr(discord): removed squishing right-side thumbnails and reorganized #welcome, #announcements, #bugs-and-issues, and #changelog into full-width embeds ([@klepacek](https://github.com/klepacek)) ([`668b4ad`](https://github.com/klepacek/typercodes/commit/668b4ad))
 
 ### Fixes
-- **Input focus outline** — Fixed the clipped focus ring cutting across the duration input and custom controls.
+- fix(ui): fixed the clipped inner focus outline cutting across the custom duration input suffix and sibling controls ([@klepacek](https://github.com/klepacek)) ([`668b4ad`](https://github.com/klepacek/typercodes/commit/668b4ad))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(css): applied no-focus-ring to inner inputs/buttons inside overflow-hidden wrappers and added outer focus-within:ring-1 ([@klepacek](https://github.com/klepacek)) ([`668b4ad`](https://github.com/klepacek/typercodes/commit/668b4ad))
+- chore(discord): updated post-discord-changelog.mjs to emit Discord embed fields instead of squeezed description blocks ([@klepacek](https://github.com/klepacek)) ([`668b4ad`](https://github.com/klepacek/typercodes/commit/668b4ad))
 
 ## [v2.19.2] — Dec 27, 2026
-*Shareable result URLs on finish*
+*Result ID in URL on test completion*
 
-### New
-- **Result ID in URL** — Finishing a saved test updates the address bar to /r/<id> and resets cleanly on restart.
-- **Language icons on results** — Added monochrome language icons to shared result pages.
+### Features
+- feat(results): updated the address bar to /r/<resultId> automatically when finishing a saved, unflagged test and restored / on restart ([@klepacek](https://github.com/klepacek)) ([`2d8336b`](https://github.com/klepacek/typercodes/commit/2d8336b))
+
+### Improvements
+- impr(results): added monochrome language icons to shared /r/[id] pages ([@klepacek](https://github.com/klepacek)) ([`2d8336b`](https://github.com/klepacek/typercodes/commit/2d8336b))
 
 ### Fixes
-- **Private result refresh** — Owners can refresh their own private result link without exposing it publicly.
+- fix(results): allowed signed-in owners with private profiles to refresh their own /r/<resultId> URL without exposing it publicly ([@klepacek](https://github.com/klepacek)) ([`2d8336b`](https://github.com/klepacek/typercodes/commit/2d8336b))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(race): added monotonic runSeqRef guard so immediate restarts ignore stale in-flight POST /api/results responses ([@klepacek](https://github.com/klepacek)) ([`2d8336b`](https://github.com/klepacek/typercodes/commit/2d8336b))
+- refactor(header): updated handleGoHome to restore / and emit typercodes:home-reset from /r/<id> result views ([@klepacek](https://github.com/klepacek)) ([`2d8336b`](https://github.com/klepacek/typercodes/commit/2d8336b))
 
 ## [v2.19.1] — Dec 27, 2026
-*Google favicons, preview card & docs sync*
+*Google Search favicons, 40-language OG card & metadata sync*
 
 ### Fixes
-- **Transparent favicons** — Generated crisp multi-size favicons (up to 512px) and a 3-size favicon.ico for Google Search.
-- **OG preview & metadata** — Updated the social preview card, search descriptions, and canonical URL for 40 languages.
-- **Zero-flash themes** — Added all newer themes to the pre-load script so colors never flash on reload.
+- fix(seo): generated transparent multi-size favicons (32, 48, 96, 180, 192, 512px) and a 3-size favicon.ico (16/32/48) for Google Search ([@klepacek](https://github.com/klepacek)) ([`eeffa00`](https://github.com/klepacek/typercodes/commit/eeffa00))
+- fix(og): re-rendered the 1200x630 OpenGraph card to display 40 languages and live 1v1 races ([@klepacek](https://github.com/klepacek)) ([`eeffa00`](https://github.com/klepacek/typercodes/commit/eeffa00))
+- fix(theme): added all 8 v2.17 themes to the inline pre-hydration script so colors never flash on reload ([@klepacek](https://github.com/klepacek)) ([`eeffa00`](https://github.com/klepacek/typercodes/commit/eeffa00))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(seo): added alternates.canonical, bumped icon (?v=6) and OG (?v=4) cache keys, and updated manifest.ts icons ([@klepacek](https://github.com/klepacek)) ([`eeffa00`](https://github.com/klepacek/typercodes/commit/eeffa00))
+- docs: synced README.md (proxy.ts, 22 themes, security hardening) and root CHANGELOG.md ([@klepacek](https://github.com/klepacek)) ([`eeffa00`](https://github.com/klepacek/typercodes/commit/eeffa00))
 
 ## [v2.19.0] — Dec 27, 2026
-*Compositional code generator & working toggles*
+*Compositional code generator, working modifiers & tooltips*
 
-### New
-- **Truly varied code** — Added a crypto-seeded compositional generator across 30 languages with 8 dynamic shapes.
-- **Stronger anti-repeat** — Expanded history memory and snippet fingerprinting so consecutive runs stay fresh.
-- **Modifier tooltips** — Added instant hover tooltips explaining @ comments, # types, {} symbols, and () auto-close.
+### Features
+- feat(generator): added compositional procedural synthesis across 30 languages with crypto-seeded PRNG and expanded parameter/threshold entropy ([@klepacek](https://github.com/klepacek)) ([`cb97e0e`](https://github.com/klepacek/typercodes/commit/cb97e0e))
+- feat(ui): added instant CustomTooltip hover explanations to @ comments, # types, {} symbols, and () auto-close ([@klepacek](https://github.com/klepacek)) ([`cb97e0e`](https://github.com/klepacek/typercodes/commit/cb97e0e))
 
 ### Fixes
-- **Working modifiers** — Comments, types, and symbols toggles now visibly reshape every generated snippet.
+- fix(modifiers): made @ comments, # types, and {} symbols strictly functional via string-aware comment stripping, type omission, and symbol boosting ([@klepacek](https://github.com/klepacek)) ([`cb97e0e`](https://github.com/klepacek/typercodes/commit/cb97e0e))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- perf(generator): added cryptoSeed() using globalThis.crypto.getRandomValues and fingerprint de-duplication with up to 4 automatic re-rolls ([@klepacek](https://github.com/klepacek)) ([`cb97e0e`](https://github.com/klepacek/typercodes/commit/cb97e0e))
+- fix(packs): replaced hardcoded comments[0] in packs/python.ts with randomized fn.comment and fixed TS return object type-stripping edge case ([@klepacek](https://github.com/klepacek)) ([`cb97e0e`](https://github.com/klepacek/typercodes/commit/cb97e0e))
 
 ## [v2.18.0] — Dec 27, 2026
-*Language icons & 40 languages*
+*Official monochrome language icons & 40 languages*
 
-### New
-- **Official language icons** — Replaced generic </> badges with monochrome SVG language logos across the entire site.
-- **12 new languages** — Added R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform, TOML, and PowerShell.
+### Features
+- feat(ui): replaced generic </> and globe badges with official monochrome SVG language icons across profiles, canvas, palette, settings, leaderboard, race lobby, and about ([@klepacek](https://github.com/klepacek)) ([`6934a7c`](https://github.com/klepacek/typercodes/commit/6934a7c))
+- feat(languages): expanded from 28 to 40 languages adding R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform, TOML, and PowerShell ([@klepacek](https://github.com/klepacek)) ([`6934a7c`](https://github.com/klepacek/typercodes/commit/6934a7c))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(icons): added LanguageIcon.tsx with 35 simple-icons silhouettes + 5 geometric marks (zero runtime npm dependency) ([@klepacek](https://github.com/klepacek)) ([`6934a7c`](https://github.com/klepacek/typercodes/commit/6934a7c))
+- feat(generator): added packs/extended.ts, tokenizer comment rules (#, ;, (* *)), drill prefixes, GitHub source seeds, and MobileSymbolBar presets ([@klepacek](https://github.com/klepacek)) ([`6934a7c`](https://github.com/klepacek/typercodes/commit/6934a7c))
+- impr(ui): extended CustomSelectOption with optional icon nodes for searchable language dropdowns ([@klepacek](https://github.com/klepacek)) ([`6934a7c`](https://github.com/klepacek/typercodes/commit/6934a7c))
 
 ## [v2.17.0] — Dec 27, 2026
-*Fonts, 22 themes & custom theme builder*
+*9 coding fonts, 22 themes, custom controls & tag tooltips*
 
-### New
-- **9 coding fonts** — Switch between popular monospace fonts and toggle code ligatures.
-- **22 themes + builder** — Added 8 new themes, favorites, random theme mode, and a live 8-color custom theme editor.
-- **Deep customization** — Added typed-text effects, speed units, decimal precision, strict space, and countdown warnings.
-- **Hide elements** — Toggle key tips, out-of-focus warning, Caps Lock pill, and PB confetti.
+### Features
+- feat(fonts): added 9 switchable coding fonts (JetBrains Mono, Fira Code, IBM Plex Mono, Roboto Mono, Source Code Pro, Inconsolata, Space Mono, Ubuntu Mono, System Mono) plus ligatures toggle ([@klepacek](https://github.com/klepacek)) ([`75fe45c`](https://github.com/klepacek/typercodes/commit/75fe45c))
+- feat(themes): added 8 new themes (22 total), live 8-color custom theme builder, favorite themes, and random theme shuffling ([@klepacek](https://github.com/klepacek)) ([`75fe45c`](https://github.com/klepacek/typercodes/commit/75fe45c))
+- feat(settings): added typed-text effects (keep/fade/hide/dots), show all lines, canvas width presets, speed units, decimal precision, strict space, and countdown warnings ([@klepacek](https://github.com/klepacek)) ([`75fe45c`](https://github.com/klepacek/typercodes/commit/75fe45c))
+- feat(settings): added 'hide elements' section (key tips, out-of-focus warning, Caps Lock pill, PB confetti) ([@klepacek](https://github.com/klepacek)) ([`75fe45c`](https://github.com/klepacek/typercodes/commit/75fe45c))
+- feat(ui): added instant portal hover tooltips explaining every rank, role, champion, and streak tag ([@klepacek](https://github.com/klepacek)) ([`2d0238c`](https://github.com/klepacek/typercodes/commit/2d0238c))
+
+### Improvements
+- impr(settings): restyled the settings quick-jump navbar as a full-width rounded bar with icons ([@klepacek](https://github.com/klepacek)) ([`74bf483`](https://github.com/klepacek/typercodes/commit/74bf483))
+- impr(ui): replaced all native number, range, and color inputs with CustomNumberInput, CustomSlider, and CustomColorPicker ([@klepacek](https://github.com/klepacek)) ([`5340145`](https://github.com/klepacek/typercodes/commit/5340145))
+
+### Fixes
+- fix(favicon): updated favicon to bold transparent tc monogram (?v=5) ([@klepacek](https://github.com/klepacek)) ([`b0c253e`](https://github.com/klepacek/typercodes/commit/b0c253e))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): introduced describeUserTag helper in gamification.ts and portal-rendered CustomTooltip component ([@klepacek](https://github.com/klepacek)) ([`2d0238c`](https://github.com/klepacek/typercodes/commit/2d0238c))
+- refactor(settings): eliminated remaining native HTML form controls across Settings, TypingTest, and AdminDashboard ([@klepacek](https://github.com/klepacek)) ([`5340145`](https://github.com/klepacek/typercodes/commit/5340145))
 
 ## [v2.16.0] — Dec 27, 2026
-*Admin 2FA, bot protection & CSP nonces*
+*Admin 2FA, Turnstile, WAF, Zero Trust & CSP nonces*
 
 ### Security
-- **Admin TOTP 2FA** — Added optional authenticator app 2FA with QR setup and recovery codes.
-- **Edge protection** — Enabled Turnstile on signup, WAF rules, edge rate limiting, and Zero Trust on admin.
-- **Strict CSP nonces** — Moved to per-request script nonces and removed unsafe-inline scripts.
-- **Repo hardening** — Turned on Dependabot, CodeQL, secret scanning, and branch protection.
+- sec(auth): added optional TOTP two-factor authentication with QR enrollment and single-use recovery codes for admin accounts ([@klepacek](https://github.com/klepacek)) ([`0c039a2`](https://github.com/klepacek/typercodes/commit/0c039a2))
+- sec(edge): enabled Cloudflare Turnstile on signup, WAF custom rules, edge rate limits, and Zero Trust Access in front of /admin ([@klepacek](https://github.com/klepacek)) ([`0c039a2`](https://github.com/klepacek/typercodes/commit/0c039a2))
+- sec(csp): migrated to per-request 128-bit CSP script nonces, removing 'unsafe-inline' from script-src ([@klepacek](https://github.com/klepacek)) ([`0c039a2`](https://github.com/klepacek/typercodes/commit/0c039a2))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(next): migrated src/middleware.ts to Next.js 16 src/proxy.ts convention forwarding x-nonce into RootLayout ([@klepacek](https://github.com/klepacek)) ([`0c039a2`](https://github.com/klepacek/typercodes/commit/0c039a2))
+- ci(security): added .github/dependabot.yml, .github/workflows/codeql.yml, and migrations/0018_admin_totp.sql ([@klepacek](https://github.com/klepacek)) ([`0c039a2`](https://github.com/klepacek/typercodes/commit/0c039a2))
 
 ## [v2.15.2] — Dec 27, 2026
-*Platform security hardening*
+*Platform security hardening & safer integrations*
 
 ### Security
-- **Tighter CSRF & headers** — Hardened origin checks, security headers, and private caching on account routes.
-- **Safer auth flows** — Added constant-time checks, instant cache clearing, and verified-email OAuth linking.
-- **Protected races** — Secured live race rooms with signed guest cookies, caps, and rate limits.
-- **Hardened GitHub fetch** — Locked down custom repo lookups with path validation, size caps, and redirect blocking.
-- **Export & input safety** — Escaped CSV exports and added rate limits across sensitive endpoints.
+- sec(http): tightened CSRF Origin/Fetch Metadata checks, COOP/HSTS headers, and private no-store caching on sensitive endpoints ([@klepacek](https://github.com/klepacek)) ([`3e0fb1c`](https://github.com/klepacek/typercodes/commit/3e0fb1c))
+- sec(auth): equalized unknown-user login timing, enforced constant-time token checks, and invalidated session cache on password resets ([@klepacek](https://github.com/klepacek)) ([`3e0fb1c`](https://github.com/klepacek/typercodes/commit/3e0fb1c))
+- sec(race): hardened live race rooms with CSRF checks, HMAC-signed HttpOnly guest cookies, and participant caps ([@klepacek](https://github.com/klepacek)) ([`3e0fb1c`](https://github.com/klepacek/typercodes/commit/3e0fb1c))
+- sec(github): locked down custom GitHub snippet fetching with strict path regexes, redirect blocking, and 200 KB streaming caps ([@klepacek](https://github.com/klepacek)) ([`3e0fb1c`](https://github.com/klepacek/typercodes/commit/3e0fb1c))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- sec(exports): added CSV formula-injection escaping on account exports and rate limits across Discord sync, avatars, and results ([@klepacek](https://github.com/klepacek)) ([`3e0fb1c`](https://github.com/klepacek/typercodes/commit/3e0fb1c))
 
 ## [v2.15.1] — Dec 27, 2026
-*Smart auto-close & backtick tracking*
+*Smart IDE auto-close skip-over & backtick tracking*
 
-### New
-- **IDE auto-close stack** — Type through or skip editor-closed brackets and quotes with zero error penalty.
-- **Template literals** — Syntax DNA now tracks backticks and groups latency by braces, arrows, and quotes.
+### Features
+- feat(typing): upgraded auto-close pairs with a delimiter stack to type through or skip closed ), }, ], and quotes with zero error penalty ([@klepacek](https://github.com/klepacek)) ([`0fe8c8f`](https://github.com/klepacek/typercodes/commit/0fe8c8f))
+- feat(dna): added backtick/template-literal (${, }`) tracking and category latency summaries (braces, arrows, quotes) ([@klepacek](https://github.com/klepacek)) ([`0fe8c8f`](https://github.com/klepacek/typercodes/commit/0fe8c8f))
 
 ### Fixes
-- **Cleaner averages** — Capped pause spikes at 1.5s so breaks don't skew symbol latency.
+- fix(dna): capped per-keystroke latency samples at 1500ms so pauses don't skew symbol averages ([@klepacek](https://github.com/klepacek)) ([`0fe8c8f`](https://github.com/klepacek/typercodes/commit/0fe8c8f))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- impr(ui): added quick () auto-close toggle to Pill 1 modifier bar and cleaned TS/JS != drill templates ([@klepacek](https://github.com/klepacek)) ([`0fe8c8f`](https://github.com/klepacek/typercodes/commit/0fe8c8f))
 
 ## [v2.15.0] — Dec 27, 2026
-*Syntax DNA drills & realistic code rhythm*
+*Syntax DNA slowest sequences, line-shape realism & mobile symbol row*
 
-### New
-- **Slowest sequences** — Tracks your top 10 slowest operators and brackets with one-click targeted drills.
-- **Line-shape realism** — Blends short guard lines with longer expressions across major languages.
-- **Cleaner GitHub code** — Extracts single complete functions normalized to 4-space indentation.
-- **Hide opponent toggle** — Option to hide opponent ghost cursors and progress bars during 1v1 duels.
-- **Smarter mobile bar** — Language-aware quick symbols that highlight your next expected character.
+### Features
+- feat(dna): tracks bracket clusters, multi-char operators (=>, ->, !=, </, :=, ::, &&, ?.) and shift jumps with one-click drills ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
+- feat(generator): added mixed line-shape rhythm combining short guard lines with longer compound identifiers ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
+- feat(race): added persistent 'hide opponent' toggle for ghost cursors and progress bars in duels ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
+
+### Improvements
+- impr(github): GitHub mode now extracts complete single functions/methods normalized to 4-space indentation ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
+- impr(mobile): upgraded MobileSymbolBar with language-aware operators and next-character highlighting ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(dna): added getSlowestSequences and getSymbolCategoryStats helpers in src/lib/scoring.ts ([@klepacek](https://github.com/klepacek)) ([`3977894`](https://github.com/klepacek/typercodes/commit/3977894))
 
 ## [v2.14.4] — Dec 27, 2026
-*Sharper profile banners & exact cropping*
+*Crisper 1500×300 banners & exact 5:1 crop*
 
-### New
-- **Higher-res WebP** — Upgraded banners to crisp 1500×300 WebP with hourly upload rate limits.
+### Improvements
+- impr(profile): upgraded banner exports to 1500×300 WebP (~225 KB) with 10 uploads/hour rate limiting ([@klepacek](https://github.com/klepacek)) ([`2c4d3e7`](https://github.com/klepacek/typercodes/commit/2c4d3e7))
 
 ### Fixes
-- **Exact 5:1 preview** — Matched the cropper preview to the exact aspect ratio shown on profiles.
-- **Clamped edges** — Prevented panning or zooming outside the image bounds.
+- fix(profile): matched profile banner header and cropper preview to exact 5:1 aspect ratio ([@klepacek](https://github.com/klepacek)) ([`2c4d3e7`](https://github.com/klepacek/typercodes/commit/2c4d3e7))
+- fix(profile): clamped pan/zoom edges (including wheel zoom) so users can't crop outside image bounds ([@klepacek](https://github.com/klepacek)) ([`2c4d3e7`](https://github.com/klepacek/typercodes/commit/2c4d3e7))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- sec(api): enforced D1-backed hourly rate limit on banner uploads inside /api/profile/me ([@klepacek](https://github.com/klepacek)) ([`2c4d3e7`](https://github.com/klepacek/typercodes/commit/2c4d3e7))
 
 ## [v2.14.3] — Dec 27, 2026
-*Automatic Discord role sync*
+*Silent background Discord role auto-sync*
 
-### New
-- **Background sync** — Automatically keeps everyone's WPM tier, Champion, and Supporter roles up to date.
-- **Instant updates** — Syncs roles right after PBs, #1 overtakes, and admin moderation actions.
+### Features
+- feat(discord): added silent background bulk sync keeping everyone's WPM tier, Champion, and Supporter roles up to date ([@klepacek](https://github.com/klepacek)) ([`bac63d1`](https://github.com/klepacek/typercodes/commit/bac63d1))
+- feat(discord): triggered instant role sync hooks on ranked PBs, #1 overtakes, supporter edits, and admin moderation actions ([@klepacek](https://github.com/klepacek)) ([`bac63d1`](https://github.com/klepacek/typercodes/commit/bac63d1))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- ci(discord): added /api/cron/discord-roles with smart diff skipping and scheduled GitHub Action runner ([@klepacek](https://github.com/klepacek)) ([`bac63d1`](https://github.com/klepacek/typercodes/commit/bac63d1))
 
 ## [v2.14.2] — Dec 27, 2026
-*Logo resets from results screen*
+*Logo & test icon reset from results screen*
 
 ### Fixes
-- **Home button fix** — Clicking the top-left logo on the results screen now starts a fresh test.
+- fix(header): clicking the top-left typer.codes logo or keyboard icon from results immediately starts a fresh test ([@klepacek](https://github.com/klepacek)) ([`2fe5899`](https://github.com/klepacek/typercodes/commit/2fe5899))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(typing): dispatched typercodes:home-reset custom window event handled inside TypingTest ([@klepacek](https://github.com/klepacek)) ([`2fe5899`](https://github.com/klepacek/typercodes/commit/2fe5899))
 
 ## [v2.14.1] — Dec 27, 2026
-*Button hover fix & 30s default*
+*Button hover contrast fix & 30s default timer*
 
 ### Fixes
-- **Hover contrast** — Fixed dark-on-dark hover text on secondary Discord, profile, and admin buttons.
-- **Default timer** — Restored the default timed test duration to 30 seconds on all devices.
+- fix(css): fixed invisible dark-on-dark hover text on secondary buttons (Discord, Profile, Settings, Admin) ([@klepacek](https://github.com/klepacek)) ([`a3c5a04`](https://github.com/klepacek/typercodes/commit/a3c5a04))
+- fix(typing): restored default timed test duration to 30s across desktop and mobile ([@klepacek](https://github.com/klepacek)) ([`a3c5a04`](https://github.com/klepacek/typercodes/commit/a3c5a04))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(css): resolved Tailwind v4 utility override conflict on .tc-mt-btn hover backgrounds ([@klepacek](https://github.com/klepacek)) ([`a3c5a04`](https://github.com/klepacek/typercodes/commit/a3c5a04))
 
 ## [v2.14.0] — Dec 27, 2026
-*Discord linking & cleaner footer*
+*Discord linking, auto role sync & cleaner footer*
 
-### New
-- **Discord OAuth2** — Link your Discord account to claim WPM tier, Champion, and Supporter roles.
-- **Cleaner footer** — Added the Discord invite and trimmed redundant links.
-- **Community server** — Set up styled channels, onboarding roles, and automated GitHub feeds.
+### Features
+- feat(discord): added Discord OAuth2 linking with automatic WPM tier (60+ to 150+), #1 Champion, Supporter, and Creator role sync ([@klepacek](https://github.com/klepacek)) ([`d96b520`](https://github.com/klepacek/typercodes/commit/d96b520))
+
+### Improvements
+- impr(footer): added Discord invite icon and trimmed redundant navigation links from footer ([@klepacek](https://github.com/klepacek)) ([`d96b520`](https://github.com/klepacek/typercodes/commit/d96b520))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- ci(discord): added discord-changelog.yml workflow and scripts/post-discord-changelog.mjs webhook poster ([@klepacek](https://github.com/klepacek)) ([`d09d64e`](https://github.com/klepacek/typercodes/commit/d09d64e))
 
 ## [v2.13.5] — Dec 27, 2026
-*TikTok & Instagram links*
+*TikTok & Instagram social links*
 
-### New
-- **Social links** — Added @typer.codes TikTok and Instagram icons to the footer and About page.
+### Features
+- feat(ui): added monochrome @typer.codes TikTok and Instagram links to the footer and About contact grid ([@klepacek](https://github.com/klepacek)) ([`c3d0096`](https://github.com/klepacek/typercodes/commit/c3d0096))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(icons): added inline SVG SocialIcons.tsx marks avoiding external icon bundle weight ([@klepacek](https://github.com/klepacek)) ([`c3d0096`](https://github.com/klepacek/typercodes/commit/c3d0096))
 
 ## [v2.13.4] — Dec 27, 2026
-*More accurate analytics & mobile speed*
+*Ad-blocker-resilient analytics & TikTok tracking*
 
-### New
-- **TikTok & YouTube tracking** — Added in-app browser detection and cleaner referrer labels in analytics.
-- **Faster mobile default** — First-time mobile visitors start on 15s timed tests for quicker runs.
+### Features
+- feat(analytics): added TikTok in-app browser detection and TikTok/YouTube referrer normalization ([@klepacek](https://github.com/klepacek)) ([`fa0c3d9`](https://github.com/klepacek/typercodes/commit/fa0c3d9))
+
+### Improvements
+- impr(mobile): defaulted first-time mobile visitors to 15s time mode for quicker completions ([@klepacek](https://github.com/klepacek)) ([`fa0c3d9`](https://github.com/klepacek/typercodes/commit/fa0c3d9))
 
 ### Fixes
-- **Resilient telemetry** — Moved the privacy-safe beacon to /api/pulse so fewer events get blocked.
+- fix(analytics): moved telemetry beacon to /api/pulse so content blockers stop dropping visitor and test events ([@klepacek](https://github.com/klepacek)) ([`fa0c3d9`](https://github.com/klepacek/typercodes/commit/fa0c3d9))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(api): kept /api/analytics/event as a compatibility alias forwarding to /api/pulse ([@klepacek](https://github.com/klepacek)) ([`fa0c3d9`](https://github.com/klepacek/typercodes/commit/fa0c3d9))
 
 ## [v2.13.3] — Dec 26, 2026
 *Transparent favicons*
 
 ### Fixes
-- **Removed dark box** — Made SVG, PNG, and ICO favicons transparent while keeping iOS icons opaque.
+- fix(branding): removed dark square background from SVG, PNG, and ICO favicons while keeping iOS touch icon opaque ([@klepacek](https://github.com/klepacek)) ([`9fa261d`](https://github.com/klepacek/typercodes/commit/9fa261d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(assets): added public/icon.svg and bumped cache-busting query string to ?v=4 ([@klepacek](https://github.com/klepacek)) ([`9fa261d`](https://github.com/klepacek/typercodes/commit/9fa261d))
 
 ## [v2.13.2] — Dec 26, 2026
-*Unranked custom & zen modes*
+*Exclude custom & zen modes from rank & leaderboards*
 
 ### Fixes
-- **Fair leaderboards** — Excluded custom and zen runs from rankings, PBs, XP, achievements, and streaks.
+- fix(ranking): excluded custom and zen runs from leaderboards, #1 detection, PBs, XP, achievements, streaks, and WPM histogram ([@klepacek](https://github.com/klepacek)) ([`c347628`](https://github.com/klepacek/typercodes/commit/c347628))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(sql): added mode NOT IN ('custom', 'zen') filter across /api/results, leaderboard, profile, and About queries ([@klepacek](https://github.com/klepacek)) ([`c347628`](https://github.com/klepacek/typercodes/commit/c347628))
 
 ## [v2.13.1] — Dec 26, 2026
 *Grouped admin session manager*
 
-### New
-- **Organized sessions** — Grouped active sessions by user with device/browser parsing, filters, and one-click revoke.
+### Features
+- feat(admin): grouped active sessions by user with avatars, role tags, parsed browser/OS/device labels, filters, and one-click revoke ([@klepacek](https://github.com/klepacek)) ([`e9ebb80`](https://github.com/klepacek/typercodes/commit/e9ebb80))
 
 ### Security
-- **Instant revocation** — Revoking a session immediately clears the edge cache so access ends right away.
+- sec(auth): invalidated edge isolate session cache immediately on session revocation ([@klepacek](https://github.com/klepacek)) ([`e9ebb80`](https://github.com/klepacek/typercodes/commit/e9ebb80))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(admin): added user-agent parser utility and timeline view toggle keeping current admin device protected ([@klepacek](https://github.com/klepacek)) ([`e9ebb80`](https://github.com/klepacek/typercodes/commit/e9ebb80))
 
 ## [v2.13.0] — Dec 26, 2026
-*Upgraded trolling tools & custom UI controls*
+*Upgraded trolling toolkit & 100% custom UI controls*
 
-### New
-- **Better troll menu** — Added searchable PlayerPicker and 5 new effects like flashbang, DVD logo, and fake lag.
-- **Custom UI everywhere** — Replaced all native dropdowns, checkboxes, and browser prompts with themed controls.
+### Features
+- feat(admin): added searchable PlayerPicker and 5 new troll effects: flashbang, bouncing DVD logo, blur pulse, rainbow chaos, and fake lag ([@klepacek](https://github.com/klepacek)) ([`873bf6b`](https://github.com/klepacek/typercodes/commit/873bf6b))
+- feat(ui): replaced native selects, checkboxes, and browser prompts with themed CustomSelect, CustomCheckbox, and modal dialogs ([@klepacek](https://github.com/klepacek)) ([`873bf6b`](https://github.com/klepacek/typercodes/commit/873bf6b))
 
 ### Fixes
-- **Stronger effects** — Fixed forced funbox trolls and tuned intensity across existing pranks.
+- fix(troll): fixed forced all_caps/nospace funbox trolls and tuned earthquake/nausea/tiny/giant/runaway intensities ([@klepacek](https://github.com/klepacek)) ([`873bf6b`](https://github.com/klepacek/typercodes/commit/873bf6b))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): centralized portal positioning and keyboard navigation across CustomSelect and PlayerPicker ([@klepacek](https://github.com/klepacek)) ([`873bf6b`](https://github.com/klepacek/typercodes/commit/873bf6b))
 
 ## [v2.12.0] — Dec 26, 2026
-*Instant modals, prefetching & edge cache*
+*Instant modals, route prefetching & edge caching*
 
-### New
-- **Zero-delay modals** — Drawer, palette, support, and changelog modals now open instantaneously.
-- **Fast tab switching** — Added route prefetching and stale-while-revalidate caches for leaderboards and profiles.
-- **Edge caching** — Cached sessions, notifications, leaderboards, and settings to cut latency and DB reads.
+### Improvements
+- perf(ui): made Updates drawer, Command Palette, Support, and Changelog modals open synchronously with zero chunk delay ([@klepacek](https://github.com/klepacek)) ([`ec37a95`](https://github.com/klepacek/typercodes/commit/ec37a95))
+- perf(nav): added idle/hover prefetching and client SWR caches on Leaderboard and Profile ([@klepacek](https://github.com/klepacek)) ([`ec37a95`](https://github.com/klepacek/typercodes/commit/ec37a95))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- perf(cache): added bounded isolate caches for sessions (15s), notifications (15s), leaderboards (20s), and settings (5m) with write invalidation ([@klepacek](https://github.com/klepacek)) ([`ec37a95`](https://github.com/klepacek/typercodes/commit/ec37a95))
 
 ## [v2.11.3] — Dec 26, 2026
 *Smoother animations across the app*
 
-### New
-- **Refined motion** — Tuned easing curves across buttons, modals, accordions, and theme changes.
-- **Flowing transitions** — Added smooth drawer exits, snippet cross-fades, and staggered result reveals.
+### Improvements
+- impr(motion): tuned global easing curves across buttons, inputs, modals, accordions, and theme transitions ([@klepacek](https://github.com/klepacek)) ([`a6c6ba8`](https://github.com/klepacek/typercodes/commit/a6c6ba8))
+- impr(motion): added smooth drawer exit slide, focus-mode glides, snippet cross-fades, and staggered result reveals ([@klepacek](https://github.com/klepacek)) ([`a6c6ba8`](https://github.com/klepacek/typercodes/commit/a6c6ba8))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- impr(a11y): guarded motion utilities behind prefers-reduced-motion media queries in globals.css ([@klepacek](https://github.com/klepacek)) ([`a6c6ba8`](https://github.com/klepacek/typercodes/commit/a6c6ba8))
 
 ## [v2.11.2] — Dec 26, 2026
-*Exit race button*
+*Exit race button & room cleanup*
 
-### New
-- **Clean race exits** — Leaving a live race transfers host status and cleans up empty rooms automatically.
+### Features
+- feat(race): added Exit button to live races that transfers host status to the next player and cleans up empty rooms ([@klepacek](https://github.com/klepacek)) ([`96ff02b`](https://github.com/klepacek/typercodes/commit/96ff02b))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(api): added atomic room departure and host promotion logic in /api/race/[code] ([@klepacek](https://github.com/klepacek)) ([`96ff02b`](https://github.com/klepacek/typercodes/commit/96ff02b))
 
 ## [v2.11.1] — Dec 26, 2026
-*Full red flagged rows & wider layout*
+*Full red flagged rows & wider site layout*
 
-### New
-- **Obvious flagged runs** — Highlighted entire flagged rows in red across history, admin tables, and results.
-- **Wider layout** — Expanded page width across desktop screens for a roomier typing workspace.
+### Improvements
+- impr(ui): highlighted entire flagged rows in red across profile history, admin tables, and results banner ([@klepacek](https://github.com/klepacek)) ([`09a486f`](https://github.com/klepacek/typercodes/commit/09a486f))
+- impr(layout): widened global container shell to 1536px for roomier desktop proportions ([@klepacek](https://github.com/klepacek)) ([`09a486f`](https://github.com/klepacek/typercodes/commit/09a486f))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(layout): aligned max-width containers across TypingTest, duels, Leaderboard, Profile, Settings, About, and Admin ([@klepacek](https://github.com/klepacek)) ([`09a486f`](https://github.com/klepacek/typercodes/commit/09a486f))
 
 ## [v2.11.0] — Dec 26, 2026
 *Personal inbox & frameless 1v1 duels*
 
-### New
-- **Automatic inbox** — Sends automatic alerts for #1 overtakes, challenge results, rank-ups, and achievements.
-- **Frameless 1v1 UI** — Rebuilt races and challenges to match the main typing canvas with live opponent ghost cursors.
+### Features
+- feat(inbox): added automatic alerts for #1 overtakes, challenge results, rank-ups, achievements, and streak milestones ([@klepacek](https://github.com/klepacek)) ([`e893b3a`](https://github.com/klepacek/typercodes/commit/e893b3a))
+- feat(duels): rebuilt live races and challenges around frameless DuelTypingCanvas with live opponent ghost cursors ([@klepacek](https://github.com/klepacek)) ([`e893b3a`](https://github.com/klepacek/typercodes/commit/e893b3a))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(db): added user_notifications table and GET/PATCH/DELETE /api/notifications endpoints ([@klepacek](https://github.com/klepacek)) ([`e893b3a`](https://github.com/klepacek/typercodes/commit/e893b3a))
 
 ## [v2.10.1] — Dec 26, 2026
 *Avatars & tags in player search*
 
-### New
-- **Richer search** — Player search results now show avatars, roles, rank badges, and custom tags.
+### Improvements
+- impr(search): added player avatars (with GitHub fallback), roles, #1 RGB champion badge, and custom tags to search results ([@klepacek](https://github.com/klepacek)) ([`9f9018a`](https://github.com/klepacek/typercodes/commit/9f9018a))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): shared UserTag and inferCustomTagIcon rendering between CommandPalette and Leaderboard search ([@klepacek](https://github.com/klepacek)) ([`9f9018a`](https://github.com/klepacek/typercodes/commit/9f9018a))
 
 ## [v2.10.0] — Dec 26, 2026
-*Notification tabs, player search & anti-bot*
+*Notification tabs, player search & anti-bot signup*
 
-### New
-- **3-tab drawer** — Split updates into Inbox, Announcements, and Notifications with tags and unread counts.
-- **Player search** — Find players from the header, command palette, or leaderboard sidebar.
+### Features
+- feat(ui): split updates drawer into Inbox, Announcements, and Notifications with tags and unread counters ([@klepacek](https://github.com/klepacek)) ([`adbdd67`](https://github.com/klepacek/typercodes/commit/adbdd67))
+- feat(search): added live player search in header, command palette, and leaderboard sidebar respecting privacy ([@klepacek](https://github.com/klepacek)) ([`adbdd67`](https://github.com/klepacek/typercodes/commit/adbdd67))
 
 ### Security
-- **Signup bot shield** — Added proof-of-work checks, honeypots, dwell timing, and disposable email blocking.
+- sec(auth): added SHA-256 Proof-of-Work challenge, honeypot, dwell check, and disposable email blocking on signup ([@klepacek](https://github.com/klepacek)) ([`adbdd67`](https://github.com/klepacek/typercodes/commit/adbdd67))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(api): added /api/players/search endpoint and replay-protected anti-bot verifier in src/lib/auth/antibot.ts ([@klepacek](https://github.com/klepacek)) ([`adbdd67`](https://github.com/klepacek/typercodes/commit/adbdd67))
 
 ## [v2.9.1] — Dec 26, 2026
-*Fixed live race room discovery*
+*Persistent live race rooms across isolates*
 
 ### Fixes
-- **Persistent race rooms** — Stored race rooms in D1 so friends always find newly created rooms immediately.
+- fix(race): fixed 'room not found' errors when friends joined newly created rooms across Worker isolates ([@klepacek](https://github.com/klepacek)) ([`0c5db3c`](https://github.com/klepacek/typercodes/commit/0c5db3c))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(db): migrated race state from in-memory Maps to D1 race_rooms and race_participants tables with adaptive polling ([@klepacek](https://github.com/klepacek)) ([`0c5db3c`](https://github.com/klepacek/typercodes/commit/0c5db3c))
 
 ## [v2.9.0] — Dec 26, 2026
-*Supporters manager & removed collections*
+*Admin supporters manager & removed collections*
 
-### New
-- **Supporters editor** — Manage supporters and donation link directly from Admin Site Settings.
+### Features
+- feat(admin): added Supporters list editor and configurable Donation URL wired live to /about and Support modal ([@klepacek](https://github.com/klepacek)) ([`6d543a8`](https://github.com/klepacek/typercodes/commit/6d543a8))
 
 ### Fixes
-- **Removed collections** — Dropped snippet collections pages and tables to keep the app focused.
+- fix(cleanup): removed snippet collections routes, nav links, and UI ([@klepacek](https://github.com/klepacek)) ([`6d543a8`](https://github.com/klepacek/typercodes/commit/6d543a8))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(db): dropped snippet_collections and collection_items tables to streamline schema ([@klepacek](https://github.com/klepacek)) ([`6d543a8`](https://github.com/klepacek/typercodes/commit/6d543a8))
 
 ## [v2.8.1] — Dec 26, 2026
-*New social preview & GitHub icons*
+*Redesigned OG banner & GitHub icons*
 
-### Fixes
-- **Redesigned OG card** — Built a crisp 1200×630 Serika Dark social preview card.
-- **GitHub icons** — Swapped arrow icons for GitHub Octocat marks on profile links and footer.
+### Improvements
+- impr(og): redesigned 1200x630 Serika Dark social preview card with live coding mockup (?v=3) ([@klepacek](https://github.com/klepacek)) ([`019a094`](https://github.com/klepacek/typercodes/commit/019a094))
+- impr(ui): swapped arrow icons for GitHub Octocat marks on profile links and footer ([@klepacek](https://github.com/klepacek)) ([`019a094`](https://github.com/klepacek/typercodes/commit/019a094))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(assets): added standalone GithubIcon component and bumped OG image query string ([@klepacek](https://github.com/klepacek)) ([`019a094`](https://github.com/klepacek/typercodes/commit/019a094))
 
 ## [v2.8.0] — Dec 26, 2026
 *Custom banners & clearer profile actions*
 
-### New
-- **Custom banners** — Upload and crop your own profile banner with automatic size compression.
+### Features
+- feat(profile): added custom profile banner uploads with interactive cropping and auto-compression ([@klepacek](https://github.com/klepacek)) ([`88c9cc5`](https://github.com/klepacek/typercodes/commit/88c9cc5))
 
-### Fixes
-- **Clearer buttons** — Underlined external links and turned Share, Card PNG, and Edit into distinct pill buttons.
-- **Cleaner achievements** — Removed filters and always sorted completed achievements to the top.
+### Improvements
+- impr(profile): underlined external links, turned Share/Card PNG/Edit into pill buttons, and sorted unlocked achievements first ([@klepacek](https://github.com/klepacek)) ([`88c9cc5`](https://github.com/klepacek/typercodes/commit/88c9cc5))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(db): stored banners in separate user_banners table to keep non-profile user queries lightweight ([@klepacek](https://github.com/klepacek)) ([`88c9cc5`](https://github.com/klepacek/typercodes/commit/88c9cc5))
 
 ## [v2.7.0] — Dec 26, 2026
-*OG cards, streaks & head-to-head challenges*
+*Dynamic OG cards, streaks, Syntax DNA charts & challenges*
 
-### New
-- **Dynamic share cards** — Generated 1200×630 PNG preview cards for profiles, results, and challenges.
-- **Daily streaks** — Added streak counters in the header, profiles, and leaderboards with optional reminders.
-- **Syntax DNA charts** — Added per-symbol accuracy and latency trend charts after tests.
-- **Friend challenges** — Share a deterministic link to challenge anyone on the exact same snippet.
-- **Starter collections** — Introduced curated snippet packs (later retired in v2.9.0).
+### Features
+- feat(og): added dynamic 1200x630 PNG share cards for profiles, results, and head-to-head challenges ([@klepacek](https://github.com/klepacek)) ([`561bc3c`](https://github.com/klepacek/typercodes/commit/561bc3c))
+- feat(streaks): added daily typing streaks across header, leaderboards, and profiles with optional email reminders ([@klepacek](https://github.com/klepacek)) ([`561bc3c`](https://github.com/klepacek/typercodes/commit/561bc3c))
+- feat(dna): added interactive per-symbol accuracy/latency trend charts and improvement deltas ([@klepacek](https://github.com/klepacek)) ([`561bc3c`](https://github.com/klepacek/typercodes/commit/561bc3c))
+- feat(challenge): added shareable /challenge/[slug] links with deterministic snippet replay and ghost pace bar ([@klepacek](https://github.com/klepacek)) ([`561bc3c`](https://github.com/klepacek/typercodes/commit/561bc3c))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(og): implemented pure-TypeScript bitmap PNG renderer in src/lib/ogPng.ts (zero native/WASM image deps) ([@klepacek](https://github.com/klepacek)) ([`561bc3c`](https://github.com/klepacek/typercodes/commit/561bc3c))
 
 ## [v2.6.1] — Dec 26, 2026
-*Smooth profile editor toggle*
+*Smooth profile edit toggle*
 
 ### Fixes
-- **No layout jump** — Fixed Edit profile / Close editor button shifting and animated the drawer smoothly.
+- fix(profile): stopped Edit profile / Close editor button from jumping horizontally and animated drawer smoothly ([@klepacek](https://github.com/klepacek)) ([`5a74c58`](https://github.com/klepacek/typercodes/commit/5a74c58))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- impr(css): layered overlapping grid labels for stable width and used CSS grid-template-rows accordion transition ([@klepacek](https://github.com/klepacek)) ([`5a74c58`](https://github.com/klepacek/typercodes/commit/5a74c58))
 
 ## [v2.6.0] — Dec 26, 2026
-*Profile customization & #1 RGB badge*
+*Profile customization, #1 RGB badge & quiet errors*
 
-### New
-- **Custom profiles** — Added banner presets, accent colors, avatar rings, keyboard, quote, and featured badge.
-- **Champion RGB tag** — The #1 leaderboard player gets a cycling RGB level badge.
+### Features
+- feat(profile): added 6 banner presets, accent colors, 4 avatar rings, keyboard, favorite language, quote, and featured badge ([@klepacek](https://github.com/klepacek)) ([`1177266`](https://github.com/klepacek/typercodes/commit/1177266))
+- feat(leaderboard): added smooth RGB cycling level badge for the #1 ranked player ([@klepacek](https://github.com/klepacek)) ([`1177266`](https://github.com/klepacek/typercodes/commit/1177266))
 
 ### Fixes
-- **Quiet errors default** — Turned error sounds off by default (still toggleable in Settings).
+- fix(audio): turned error sounds off by default with one-time migration for existing browsers ([@klepacek](https://github.com/klepacek)) ([`1177266`](https://github.com/klepacek/typercodes/commit/1177266))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(css): added animated RGB gradient keyframe utility and live preview state inside Edit profile tabs ([@klepacek](https://github.com/klepacek)) ([`1177266`](https://github.com/klepacek/typercodes/commit/1177266))
 
 ## [v2.5.0] — Dec 26, 2026
-*Profile privacy, email codes & admin layout*
+*Profile privacy, email codes & reorganized admin*
 
-### New
-- **Privacy controls** — Toggle visibility for profile, stats, history, achievements, GitHub, and leaderboards.
-- **Email verification** — Added 6-digit verification codes via Resend when creating accounts.
-- **Organized admin** — Grouped admin tools into clear sections with bulk actions and prank presets.
+### Features
+- feat(privacy): added per-section profile visibility toggles enforced across profile API, OG metadata, and leaderboards ([@klepacek](https://github.com/klepacek)) ([`ad3be17`](https://github.com/klepacek/typercodes/commit/ad3be17))
+- feat(auth): added 2-step 6-digit email verification codes via Resend during registration ([@klepacek](https://github.com/klepacek)) ([`ad3be17`](https://github.com/klepacek/typercodes/commit/ad3be17))
+- feat(admin): reorganized admin panel into grouped sidebar workspace with bulk actions and prank presets ([@klepacek](https://github.com/klepacek)) ([`ad3be17`](https://github.com/klepacek/typercodes/commit/ad3be17))
 
 ### Fixes
-- **Removed playback** — Dropped run replay recordings to keep the database fast and lean.
+- fix(db): removed run playback recordings and dropped test_recordings table ([@klepacek](https://github.com/klepacek)) ([`ad3be17`](https://github.com/klepacek/typercodes/commit/ad3be17))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- sec(auth): stored SHA-256 hashed verification codes with 15m TTL, attempt caps, and 45s resend cooldown ([@klepacek](https://github.com/klepacek)) ([`ad3be17`](https://github.com/klepacek/typercodes/commit/ad3be17))
 
 ## [v2.4.0] — Dec 26, 2026
-*Performance overhaul & admin system tools*
+*Performance overhaul & pro admin tools*
 
-### New
-- **Faster loads** — Removed cold-start DDL overhead and added isolate caching plus database indexes.
-- **Snappier typing** — Memoized untouched lines, removed per-char transitions, and lazy-loaded heavy views.
-- **System tab** — Added DB latency metrics, cleanup tools, Results Explorer, and JSON backups.
+### Features
+- feat(admin): added System tab with DB latency metrics, cleanup actions, Results Explorer, and JSON backups ([@klepacek](https://github.com/klepacek)) ([`4ad9d12`](https://github.com/klepacek/typercodes/commit/4ad9d12))
+
+### Improvements
+- perf(db): eliminated ~2s D1 cold-start DDL overhead and added isolate caches, edge headers, and query indexes ([@klepacek](https://github.com/klepacek)) ([`4ad9d12`](https://github.com/klepacek/typercodes/commit/4ad9d12))
+- perf(typing): memoized non-active code lines and removed per-char CSS transitions for snappier typing ([@klepacek](https://github.com/klepacek)) ([`4ad9d12`](https://github.com/klepacek/typercodes/commit/4ad9d12))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- perf(bundle): lazy-loaded ResultsView and closed-by-default global modals via DeferredModals ([@klepacek](https://github.com/klepacek)) ([`4ad9d12`](https://github.com/klepacek/typercodes/commit/4ad9d12))
 
 ## [v2.3.1] — Dec 26, 2026
-*Rebalanced ranks & cleaner profiles*
+*Lower achievement thresholds & unslop profile*
 
-### Fixes
-- **Realistic thresholds** — Lowered rank and achievement targets to match real coding typing speeds.
-- **Profile polish** — Refined heatmap, personal bests list, weak-symbol keycaps, and progress bars.
+### Improvements
+- impr(ranks): rebalanced speed tier brackets (0-115+ wpm) and achievement targets for real code typing ([@klepacek](https://github.com/klepacek)) ([`a20720d`](https://github.com/klepacek/typercodes/commit/a20720d))
+- impr(profile): refined 7×12 calendar activity heatmap, hairline personal bests, monospace keycaps, and progress bars ([@klepacek](https://github.com/klepacek)) ([`a20720d`](https://github.com/klepacek/typercodes/commit/a20720d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- perf(ui): switched profile rank bar animation to GPU scaleX transform ([@klepacek](https://github.com/klepacek)) ([`a20720d`](https://github.com/klepacek/typercodes/commit/a20720d))
 
 ## [v2.3.0] — Dec 26, 2026
-*Run replay & strict SemVer versioning*
+*Run replay recordings & strict SemVer versioning*
 
-### New
-- **Keystroke replay** — Added delta-encoded run recordings and an admin replay modal (retired in v2.5.0).
-- **SemVer releases** — Switched to strict MAJOR.MINOR.PATCH versioning with helper bump scripts.
+### Features
+- feat(admin): added delta-encoded keystroke recordings and interactive Run Replay modal (retired in v2.5.0) ([@klepacek](https://github.com/klepacek)) ([`5c7e906`](https://github.com/klepacek/typercodes/commit/5c7e906))
+
+### Improvements
+- chore(version): adopted strict MAJOR.MINOR.PATCH SemVer derived from CHANGELOG_ENTRIES ([@klepacek](https://github.com/klepacek)) ([`5c7e906`](https://github.com/klepacek/typercodes/commit/5c7e906))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(scripts): added scripts/bump-version.mjs with npm run version:patch|minor|major helpers ([@klepacek](https://github.com/klepacek)) ([`5c7e906`](https://github.com/klepacek/typercodes/commit/5c7e906))
 
 ## [v2.2.1] — Dec 26, 2026
-*About credits & analytics polish*
+*About credits/supporters & unified analytics bars*
 
-### Fixes
-- **Simpler credits** — Streamlined the credits and moved supporters into a clean multi-column list.
-- **Cleaner charts** — Unified analytics bars and replaced country codes with full names.
+### Improvements
+- impr(about): simplified credits section and moved supporters into a flat multi-column grid ([@klepacek](https://github.com/klepacek)) ([`1b2626d`](https://github.com/klepacek/typercodes/commit/1b2626d))
+- impr(admin): unified analytics bar charts and displayed full country names instead of ISO codes ([@klepacek](https://github.com/klepacek)) ([`2fb8b9e`](https://github.com/klepacek/typercodes/commit/2fb8b9e))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(admin): normalized country formatting via Intl.DisplayNames ([@klepacek](https://github.com/klepacek)) ([`2fb8b9e`](https://github.com/klepacek/typercodes/commit/2fb8b9e))
 
 ## [v2.2.0] — Dec 26, 2026
-*Mobile typing support & analytics v2*
+*Mobile optimization & analytics v2*
 
-### New
-- **Mobile layout** — Added compact header, scaled font, quick symbol bar, and easy restart button.
-- **Deeper analytics** — Added unique visitors, bounce rate, conversion funnel, and hourly/daily trends.
-- **Admin filters** — Filter overview stats by date, device, country, language, and export CSV.
+### Features
+- feat(mobile): added compact responsive header, scaled font, quick symbol bar, and reachable restart button ([@klepacek](https://github.com/klepacek)) ([`1d3a6e8`](https://github.com/klepacek/typercodes/commit/1d3a6e8))
+- feat(analytics): added unique daily visitors, bounce rate, conversion funnel, hourly/daily trends, filters, and CSV export ([@klepacek](https://github.com/klepacek)) ([`1d3a6e8`](https://github.com/klepacek/typercodes/commit/1d3a6e8))
 
 ### Fixes
-- **Mobile keyboards** — Fixed Android Gboard, iOS Safari, and Reddit WebView input handling and zoom.
+- fix(mobile): fixed Android Gboard, iOS Safari, and Reddit WebView input handling and focus zoom ([@klepacek](https://github.com/klepacek)) ([`1d3a6e8`](https://github.com/klepacek/typercodes/commit/1d3a6e8))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(input): unified mobile IME/Unidentified keystrokes through a single textarea with smart-quote normalization ([@klepacek](https://github.com/klepacek)) ([`1d3a6e8`](https://github.com/klepacek/typercodes/commit/1d3a6e8))
 
 ## [v2.1.2] — Dec 25, 2026
-*New {t.c} brand mark*
+*{t.c} brand mark & supporter credits*
 
-### New
-- **{t.c} logo** — Updated the logo, favicons, app icons, OG image, and result card mark.
-- **Supporter credits** — Added early supporters and playtesters to the About page.
+### Features
+- feat(branding): rolled out the {t.c} keyboard-frame logo across header, favicons, OG image, and PNG result cards ([@klepacek](https://github.com/klepacek)) ([`31cd692`](https://github.com/klepacek/typercodes/commit/31cd692))
+- feat(about): added Pacewoven playtester credit and supporter acknowledgements ([@klepacek](https://github.com/klepacek)) ([`31cd692`](https://github.com/klepacek/typercodes/commit/31cd692))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(assets): regenerated apple-touch-icon.png, icon-512.png, and og-image.png assets ([@klepacek](https://github.com/klepacek)) ([`31cd692`](https://github.com/klepacek/typercodes/commit/31cd692))
 
 ## [v2.1.1] — Dec 25, 2026
-*Instant 0ms restarts*
+*Instant 0ms test restarts & GitHub prefetch*
 
-### Fixes
-- **Client-side gen** — Moved procedural generation to the browser for instant restarts and prefetched GitHub mode.
+### Improvements
+- perf(typing): moved procedural code generation to client-side synchronous execution for instant 0ms restarts ([@klepacek](https://github.com/klepacek)) ([`689f740`](https://github.com/klepacek/typercodes/commit/689f740))
+- perf(github): added background prefetching so consecutive GitHub mode tests load instantly ([@klepacek](https://github.com/klepacek)) ([`689f740`](https://github.com/klepacek/typercodes/commit/689f740))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- perf(ui): eliminated loading spinner roundtrip on procedural restart via local generateProceduralSnippet call ([@klepacek](https://github.com/klepacek)) ([`689f740`](https://github.com/klepacek/typercodes/commit/689f740))
 
 ## [v2.1.0] — Dec 25, 2026
-*Live analytics & High Contrast theme*
+*Live analytics, guest stats & high contrast*
 
-### New
-- **Privacy-safe analytics** — Tracks visitors, views, starts/completions, and referrers without cookies or stored IPs.
-- **Guest run metrics** — Counts anonymous runs in global stats while keeping leaderboards account-only.
-- **Expanded overview** — Added 14-day trend charts, traffic breakdowns, and a live recent runs feed.
-- **High contrast** — Added a High Contrast toggle and High Contrast Dark theme for easier reading.
+### Features
+- feat(analytics): added privacy-safe daily visitor, page view, test start/completion, and referrer tracking ([@klepacek](https://github.com/klepacek)) ([`74d3ef6`](https://github.com/klepacek/typercodes/commit/74d3ef6))
+- feat(stats): persisted anonymous guest runs for accurate global stats while excluding them from leaderboards ([@klepacek](https://github.com/klepacek)) ([`74d3ef6`](https://github.com/klepacek/typercodes/commit/74d3ef6))
+- feat(theme): added High Contrast toggle and High Contrast Dark theme for sharper untyped code ([@klepacek](https://github.com/klepacek)) ([`74d3ef6`](https://github.com/klepacek/typercodes/commit/74d3ef6))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- docs(repo): polished README, LICENSE, CONTRIBUTING, SECURITY, and GitHub templates ([@klepacek](https://github.com/klepacek)) ([`0b4780c`](https://github.com/klepacek/typercodes/commit/0b4780c))
 
 ## [v2.0.1] — Dec 25, 2026
-*GitHub cleaner, zen mode & modal fixes*
+*GitHub snippet cleaner, zen mode & modal fixes*
 
-### New
-- **Cleaner GitHub code** — Strips license headers, block comments, and docstrings, respecting @ comments.
-- **Changelog views** — Added the footer changelog modal and standalone /changelog page.
+### Features
+- feat(github): stripped license headers, block comments, docstrings, and stray leading spaces from GitHub mode ([@klepacek](https://github.com/klepacek)) ([`da84bb2`](https://github.com/klepacek/typercodes/commit/da84bb2))
+- feat(changelog): added footer changelog modal and standalone /changelog route ([@klepacek](https://github.com/klepacek)) ([`9becb35`](https://github.com/klepacek/typercodes/commit/9becb35))
 
 ### Fixes
-- **Flush-left starts** — Removed stray leading spaces on line 1 of GitHub snippets.
-- **Zen Shift+Enter** — Shift + Enter now finishes zen mode and opens your results instead of clearing text.
-- **Modal backdrops** — Fixed dark overlays getting clipped instead of filling the viewport.
+- fix(typing): fixed Shift + Enter in zen mode opening results instead of clearing typed text ([@klepacek](https://github.com/klepacek)) ([`9becb35`](https://github.com/klepacek/typercodes/commit/9becb35))
+- fix(ui): fixed modal backdrops clipping inside the page container instead of filling the viewport ([@klepacek](https://github.com/klepacek)) ([`9becb35`](https://github.com/klepacek/typercodes/commit/9becb35))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- chore(domain): configured canonical www→apex redirect, custom domains, and reserved creator handle klepacek ([@klepacek](https://github.com/klepacek)) ([`d443e21`](https://github.com/klepacek/typercodes/commit/d443e21))
+- chore(seo): switched share URLs to typer.codes and finalized launch metadata ([@klepacek](https://github.com/klepacek)) ([`6fdb0e1`](https://github.com/klepacek/typercodes/commit/6fdb0e1))
 
 ## [v2.0.0] — Dec 25, 2026
 *Public launch on typer.codes*
 
-### New
-- **Brand launch** — Shipped the theme-adaptive t=c mark, favicons, PWA icon, and social card.
-- **Unified user tags** — Added solid rank, role, and custom tags across profiles and leaderboards.
-- **Account essentials** — Added password resets via Resend, visibility toggles, shortcuts, and shareable profiles.
-
-### Fixes
-- **Reliability fixes** — Hardened dev DB migrations and JSON response parsing.
+### Features
+- feat(branding): shipped theme-adaptive t=c mark, favicons, PWA manifest, and OpenGraph social card ([@klepacek](https://github.com/klepacek)) ([`79beb8e`](https://github.com/klepacek/typercodes/commit/79beb8e))
+- feat(tags): unified solid Monkeytype-style tags for ranks, roles, and custom labels ([@klepacek](https://github.com/klepacek)) ([`79beb8e`](https://github.com/klepacek/typercodes/commit/79beb8e))
+- feat(auth): added Resend forgot-password flow, single-email signup, and password visibility toggles ([@klepacek](https://github.com/klepacek)) ([`79beb8e`](https://github.com/klepacek/typercodes/commit/79beb8e))
 
 ### Security
-- **Launch security** — Added stealth 404 admin routes, D1 rate limits, CSRF checks, and CSP/HSTS headers.
+- sec(admin): returned stealth 404 to unauthorized admin requests, added D1 rate limits, CSRF checks, and CSP/HSTS headers ([@klepacek](https://github.com/klepacek)) ([`79beb8e`](https://github.com/klepacek/typercodes/commit/79beb8e))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(db): fixed stale column migration guard on HMR and added safeJson wrapper ([@klepacek](https://github.com/klepacek)) ([`d081a73`](https://github.com/klepacek/typercodes/commit/d081a73))
+- fix(typing): moved liveCorrectChars useMemo above early return to satisfy Rules of Hooks ([@klepacek](https://github.com/klepacek)) ([`202d4ef`](https://github.com/klepacek/typercodes/commit/202d4ef))
+- feat(domains): bound typer.codes and www.typer.codes custom domains on Cloudflare Workers ([@klepacek](https://github.com/klepacek)) ([`51644e0`](https://github.com/klepacek/typercodes/commit/51644e0))
 
 ## [v1.1.0] — Dec 25, 2026
-*28 languages, profiles & polish*
+*28 languages, profiles & Monkeytype-style polish*
 
-### New
-- **28 languages** — Expanded to 28 languages with procedural snippets across 20 domains.
-- **Profiles & ranks** — Added avatar cropping, typing speed ranks, achievements, and content moderation.
-- **Core pages** — Redesigned leaderboard, settings, About histogram, Esc palette, and support modal.
+### Features
+- feat(languages): expanded to 28 programming languages with 185+ procedural archetypes across 20 domains ([@klepacek](https://github.com/klepacek)) ([`7a3de0a`](https://github.com/klepacek/typercodes/commit/7a3de0a))
+- feat(profile): added avatar cropper/uploader, typing speed ranks, 15 achievements, and moderation filter ([@klepacek](https://github.com/klepacek)) ([`b465fc1`](https://github.com/klepacek/typercodes/commit/b465fc1))
+
+### Improvements
+- impr(ui): redesigned leaderboard, settings, About histogram, Esc command palette, and centered Support card ([@klepacek](https://github.com/klepacek)) ([`bf988ed`](https://github.com/klepacek/typercodes/commit/bf988ed))
 
 ### Fixes
-- **Restart tooltip** — Fixed Tab + Enter tooltip animation and a minor React hook warning.
+- fix(typing): smoothed Tab + Enter restart crossfade and centered restart tooltip ([@klepacek](https://github.com/klepacek)) ([`c8bc9e9`](https://github.com/klepacek/typercodes/commit/c8bc9e9))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(admin): added moderation suite and vojtikk creator profile setup ([@klepacek](https://github.com/klepacek)) ([`4c8470c`](https://github.com/klepacek/typercodes/commit/4c8470c))
+- fix(about): aligned WPM histogram labels on CSS grid and clarified caption ([@klepacek](https://github.com/klepacek)) ([`2ef3cc3`](https://github.com/klepacek/typercodes/commit/2ef3cc3))
+- feat(ui): built centered Monkeytype-style Support overlay modal ([@klepacek](https://github.com/klepacek)) ([`95ea490`](https://github.com/klepacek/typercodes/commit/95ea490))
 
 ## [v1.0.0] — Dec 25, 2026
 *Initial release*
 
-### New
-- **Typing engine** — Built the coding typing test with smooth caret, GitHub mode, and Syntax DNA drills.
-- **Multiplayer & themes** — Shipped live SSE code races, 13 themes, 16 sound packs, and Cloudflare Workers + D1.
+### Features
+- feat(engine): core coding typing engine with smooth caret, live GitHub mode, Syntax DNA, and weak-symbol drills ([@klepacek](https://github.com/klepacek)) ([`9b866f4`](https://github.com/klepacek/typercodes/commit/9b866f4))
+- feat(multiplayer): live SSE code races, 13 themes, 16 synthesized Web Audio sound packs, and pace caret ([@klepacek](https://github.com/klepacek)) ([`f724c38`](https://github.com/klepacek/typercodes/commit/f724c38))
+
+### Improvements
+- impr(theme): matched Monkeytype Serika Dark palette, 30px code font, 3-pill modifier bar, and focus mode ([@klepacek](https://github.com/klepacek)) ([`f186f80`](https://github.com/klepacek/typercodes/commit/f186f80))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(infra): deployed Next.js App Router on Cloudflare Workers + D1 via vinext with local SQLite fallback ([@klepacek](https://github.com/klepacek)) ([`78fac7b`](https://github.com/klepacek/typercodes/commit/78fac7b))
+- impr(typing): added liquid caret glide, disabled ligatures, word-safe wrapping, and Tab restart highlight ([@klepacek](https://github.com/klepacek)) ([`cd0fdc9`](https://github.com/klepacek/typercodes/commit/cd0fdc9))
+- fix(auth): hid unconfigured GitHub OAuth and read secrets from Workers runtime env ([@klepacek](https://github.com/klepacek)) ([`219b0d5`](https://github.com/klepacek/typercodes/commit/219b0d5))
+- impr(ui): boosted typed comment contrast across all themes and layered tc-* CSS rules ([@klepacek](https://github.com/klepacek)) ([`0c522c8`](https://github.com/klepacek/typercodes/commit/0c522c8))
