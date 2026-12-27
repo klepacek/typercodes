@@ -17,7 +17,8 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { UserTagIconKind } from "@/lib/gamification";
+import { describeUserTag, type UserTagIconKind } from "@/lib/gamification";
+import { CustomTooltip } from "./ui/CustomTooltip";
 
 function TagIcon({ kind, size }: { kind: UserTagIconKind; size: number }) {
   const props = { size, strokeWidth: 2.25, className: "shrink-0" };
@@ -59,12 +60,14 @@ export function UserTag({
   label,
   icon = "tag",
   size = "sm",
-  title,
+  description,
+  title: _legacyTitle,
   rgb = false,
 }: {
   label: string;
   icon?: UserTagIconKind;
   size?: "sm" | "md";
+  description?: string;
   title?: string;
   rgb?: boolean;
 }) {
@@ -72,13 +75,17 @@ export function UserTag({
   const colorCls = rgb ? "tc-rgb-tag" : "bg-[var(--main)] text-[var(--bg)] font-medium";
   const cls =
     size === "md"
-      ? `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] ${colorCls} text-[0.72rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0`
-      : `inline-flex items-center gap-1 px-2 py-[3px] rounded-[5px] ${colorCls} text-[0.68rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0`;
+      ? `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] ${colorCls} text-[0.72rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0 cursor-default`
+      : `inline-flex items-center gap-1 px-2 py-[3px] rounded-[5px] ${colorCls} text-[0.68rem] leading-none tracking-[-0.01em] whitespace-nowrap shrink-0 cursor-default`;
+
+  const { heading, detail } = describeUserTag({ label, rgb, description });
 
   return (
-    <span className={cls} title={title || label}>
-      <TagIcon kind={icon} size={iconSize} />
-      <span>{label}</span>
-    </span>
+    <CustomTooltip heading={heading} detail={detail}>
+      <span className={cls}>
+        <TagIcon kind={icon} size={iconSize} />
+        <span>{label}</span>
+      </span>
+    </CustomTooltip>
   );
 }

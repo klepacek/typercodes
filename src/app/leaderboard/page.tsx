@@ -18,6 +18,7 @@ import {
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
+import { CustomTooltip } from "@/components/ui/CustomTooltip";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
 import { useApp } from "@/components/AppContext";
@@ -104,13 +105,15 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
         />
       )}
       {(entry.streakCurrent ?? 0) >= 2 && (
-        <span
-          className="inline-flex items-center gap-0.5 px-1.5 py-[3px] rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0"
-          title={`${entry.streakCurrent}-day streak`}
+        <CustomTooltip
+          heading={`${entry.streakCurrent}-day streak`}
+          detail={`Completed ranked typing tests ${entry.streakCurrent} days in a row`}
         >
-          <Flame size={10} strokeWidth={2.2} />
-          <span>{entry.streakCurrent}d</span>
-        </span>
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-[3px] rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0 cursor-default">
+            <Flame size={10} strokeWidth={2.2} />
+            <span>{entry.streakCurrent}d</span>
+          </span>
+        </CustomTooltip>
       )}
     </span>
   );

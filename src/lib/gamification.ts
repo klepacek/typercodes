@@ -64,6 +64,81 @@ export function inferCustomTagIcon(tag: string): UserTagIconKind {
   return "tag";
 }
 
+export function describeUserTag(params: {
+  label: string;
+  rgb?: boolean;
+  description?: string;
+}): { heading: string; detail: string } {
+  const label = params.label.trim();
+  if (params.description && params.description.trim()) {
+    return { heading: label, detail: params.description.trim() };
+  }
+  const lower = label.toLowerCase();
+
+  if (lower === "creator") {
+    return {
+      heading: "Creator",
+      detail: "Founder & creator of typer.codes",
+    };
+  }
+  if (lower === "admin") {
+    return {
+      heading: "Admin",
+      detail: "Platform moderator & administrator",
+    };
+  }
+
+  const tier = TYPING_TIERS.find(
+    (t) => t.label.toLowerCase() === lower || t.id === lower
+  );
+  if (tier) {
+    const range =
+      tier.nextWpm !== null
+        ? `${tier.minWpm}–${tier.nextWpm - 1} wpm`
+        : `${tier.minWpm}+ wpm`;
+    if (params.rgb) {
+      return {
+        heading: `#1 Overall · ${tier.label}`,
+        detail: `Current #1 on the leaderboard · ${range} rank`,
+      };
+    }
+    return {
+      heading: `${tier.label} Rank`,
+      detail: `Unlocked by reaching ${range} on a ranked run`,
+    };
+  }
+
+  if (/support|donor|sponsor|patron/.test(lower)) {
+    return {
+      heading: label,
+      detail: "Supporter who helped fund or playtest typer.codes",
+    };
+  }
+  if (/og|early|founder|alpha|beta|legacy/.test(lower)) {
+    return {
+      heading: label,
+      detail: "Early adopter & OG community member",
+    };
+  }
+  if (/bug|hunter/.test(lower)) {
+    return {
+      heading: label,
+      detail: "Reported bugs and helped improve typer.codes",
+    };
+  }
+  if (/mod|staff/.test(lower)) {
+    return {
+      heading: label,
+      detail: "Community moderator on typer.codes",
+    };
+  }
+
+  return {
+    heading: label,
+    detail: "Special badge awarded by admin",
+  };
+}
+
 export function tierBadgeClass(_tone?: TierTone): string {
   return "bg-[var(--main)] text-[var(--bg)] border-transparent font-medium";
 }
