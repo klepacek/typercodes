@@ -75,7 +75,7 @@ const PYTHON_ARCHETYPES: Archetype[] = [
       const boolF = toSnake(fn.boolField.words);
       const strF = toSnake(fn.stringField.words);
       const lines: string[] = [];
-      if (mod.includeComments) lines.push(`# ${mod.pack.comments[0]}`);
+      if (mod.includeComments) lines.push(`# ${fn.comment}`);
       lines.push(`class ${entity}Registry:`);
       lines.push(`    def __init__(self, limit=${fn.threshold}):`);
       lines.push(`        self._limit = limit`);

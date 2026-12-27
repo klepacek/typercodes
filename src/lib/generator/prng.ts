@@ -7,8 +7,22 @@ export interface Rng {
   shuffle: <T>(arr: readonly T[]) => T[];
 }
 
+export function cryptoSeed(): number {
+  try {
+    const cryptoObj = globalThis.crypto;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      cryptoObj.getRandomValues(buf);
+      return buf[0]! >>> 0;
+    }
+  } catch {
+    // fall through to Math.random + timestamp mix
+  }
+  return ((Math.floor(Math.random() * 0xffffffff)) ^ (Date.now() >>> 0)) >>> 0;
+}
+
 export function createRng(seed?: number): Rng {
-  let state = (seed !== undefined ? seed : Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  let state = (seed !== undefined ? seed : cryptoSeed()) >>> 0;
 
   const next = () => {
     state = (state + 0x6d2b79f5) >>> 0;

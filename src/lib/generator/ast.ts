@@ -1,5 +1,5 @@
 import type { LanguageId } from "../types";
-import { createRng, dailySeed, type Rng } from "./prng";
+import { createRng, cryptoSeed, dailySeed, type Rng } from "./prng";
 import {
   DOMAIN_PACKS,
   type AbstractType,
@@ -96,30 +96,46 @@ function buildFn(
   const stringField = pickFieldOfType(rng, pack.fields, "string");
   const boost = opts.symbolBoost || opts.weakSymbols.length > 0;
 
+  const statusPool = pack.statuses.length >= 2 ? pack.statuses : ["ok", "fallback"];
+  const statusOk = rng.pick(statusPool);
+  const altStatuses = statusPool.filter((s) => s !== statusOk);
+  const statusFallback = rng.pick(altStatuses.length > 0 ? altStatuses : statusPool);
+  const threshold = rng.pick([
+    rng.int(4, 48),
+    rng.int(50, 240),
+    rng.int(250, 950),
+    rng.pick([16, 32, 64, 128, 256, 512, 1024, 2048]),
+  ]);
+
   return {
     verbWords: rng.pick(pack.verbs),
     targetWords: rng.pick(pack.entities),
-    paramWords: rng.pick([["item"], ["items"], ["config"], ["input"], ["limit"], ["cursor"], ["entry"]]),
+    paramWords: rng.pick([
+      ["item"], ["items"], ["config"], ["input"], ["limit"], ["cursor"],
+      ["entry"], ["payload"], ["batch"], ["window"], ["state"], ["record"],
+      ["budget"], ["options"], ["target"], ["context"], ["snapshot"],
+      ["filter"], ["bounds"], ["quota"], ["frame"], ["request"], ["policy"],
+    ]),
     paramType: rng.pick(["int", "string", "float"]),
     collectionWords,
     entityWords,
     numericField,
     boolField,
     stringField,
-    threshold: rng.pick([8, 16, 24, 32, 60, 100, 250, 500, 1024]),
-    multiplier: rng.pick([2, 3, 4, 5]),
-    stepLimit: rng.int(3, 12),
-    statusOk: rng.pick(pack.statuses.slice(0, 2)),
-    statusFallback: rng.pick(pack.statuses.slice(2)),
+    threshold,
+    multiplier: rng.int(2, 9),
+    stepLimit: rng.int(2, 16),
+    statusOk,
+    statusFallback,
     errorMsg: rng.pick(pack.errors),
     comment: rng.pick(pack.comments),
-    includeGuard: boost || rng.chance(0.8),
+    includeGuard: boost || rng.chance(0.72),
     includeLoop: boost || rng.chance(0.75),
     includeMapLookup: boost || wantsAny(opts.weakSymbols, ["[", "]", "{", "}"]) || rng.chance(0.55),
-    includeBitwise: wantsAny(opts.weakSymbols, ["&", "|", "^", "~", "<", ">"]) || (opts.symbolBoost && rng.chance(0.65)) || rng.chance(0.18),
-    includeTernary: wantsAny(opts.weakSymbols, ["?", ":"]) || (opts.symbolBoost && rng.chance(0.7)) || rng.chance(0.45),
+    includeBitwise: wantsAny(opts.weakSymbols, ["&", "|", "^", "~", "<", ">"]) || (opts.symbolBoost && rng.chance(0.68)) || rng.chance(0.12),
+    includeTernary: wantsAny(opts.weakSymbols, ["?", ":"]) || (opts.symbolBoost && rng.chance(0.75)) || rng.chance(0.32),
     includeTryCatch: rng.chance(0.35),
-    includeNestedBranch: boost || rng.chance(0.5),
+    includeNestedBranch: boost || rng.chance(0.45),
   };
 }
 
@@ -129,7 +145,7 @@ export function buildProceduralModule(options: GenerateOptions): ProceduralModul
     dailyInfo?.seed ??
     (typeof options.seed === "number" && Number.isFinite(options.seed)
       ? Math.abs(Math.floor(options.seed))
-      : Math.floor(Math.random() * 0xffffffff));
+      : cryptoSeed());
 
   const rng = createRng(seed);
   const excludeDomains = options.daily ? [] : (options.excludeDomains ?? []);

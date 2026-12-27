@@ -12,6 +12,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.0",
+    date: "Dec 27, 2026",
+    title: "compositional code generator, working modifiers & clearer tooltips",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added a compositional procedural code synthesizer (30 languages, 8 dynamic shapes, crypto-seeded PRNG, expanded parameter/threshold entropy, and randomized body blocks) so consecutive tests stay genuinely varied.",
+      },
+      {
+        kind: "fix",
+        text: "Made @ comments, # types, and {} symbols strictly functional across generated code via both compositional synthesis and a string-aware modifier post-processor (comments stripped cleanly when off, types omitted/simplified when off, denser operators/ternaries/bitwise syntax when symbols is on).",
+      },
+      {
+        kind: "feat",
+        text: "Expanded anti-repeat memory (last 10 archetypes, 14 domains persisted across language switches and refreshes via sessionStorage, and 16 snippet fingerprints with automatic re-rolling).",
+      },
+      {
+        kind: "feat",
+        text: "Added instant custom tooltips to @ comments, # types, {} symbols, and () auto-close so every modifier toggle clearly explains what it changes.",
+      },
+    ],
+  },
+  {
     version: "v2.18.0",
     date: "Dec 27, 2026",
     title: "official monochrome language icons & 40 languages",

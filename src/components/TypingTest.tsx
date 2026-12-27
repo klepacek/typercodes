@@ -33,6 +33,7 @@ import {
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
+import { CustomTooltip } from "./ui/CustomTooltip";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
@@ -312,13 +313,59 @@ export function TypingTest() {
   const githubPrefetchInFlightRef = useRef<string | null>(null);
   const recentArchetypesRef = useRef<string[]>([]);
   const recentDomainsRef = useRef<string[]>([]);
+  const recentFingerprintsRef = useRef<string[]>([]);
+  const recentHydratedRef = useRef<boolean>(false);
   const lastLangRef = useRef<string>(prefs.language);
+
+  if (!recentHydratedRef.current && typeof window !== "undefined") {
+    recentHydratedRef.current = true;
+    try {
+      const raw = window.sessionStorage.getItem("tc:recent_gen");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          archetypes?: string[];
+          domains?: string[];
+          fingerprints?: string[];
+        };
+        if (Array.isArray(parsed.archetypes)) {
+          recentArchetypesRef.current = parsed.archetypes.slice(-10);
+        }
+        if (Array.isArray(parsed.domains)) {
+          recentDomainsRef.current = parsed.domains.slice(-14);
+        }
+        if (Array.isArray(parsed.fingerprints)) {
+          recentFingerprintsRef.current = parsed.fingerprints.slice(-16);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   if (lastLangRef.current !== prefs.language) {
     lastLangRef.current = prefs.language;
     recentArchetypesRef.current = [];
-    recentDomainsRef.current = [];
   }
+
+  const persistRecentGen = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(
+        "tc:recent_gen",
+        JSON.stringify({
+          archetypes: recentArchetypesRef.current.slice(-10),
+          domains: recentDomainsRef.current.slice(-14),
+          fingerprints: recentFingerprintsRef.current.slice(-16),
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const fingerprintCode = useCallback((raw: string) => {
+    const compact = raw.replace(/\s+/g, "");
+    return `${compact.length}:${compact.slice(0, 120)}`;
+  }, []);
 
   typedRef.current = typed;
 
@@ -413,14 +460,22 @@ export function TypingTest() {
         recentArchetypesRef.current = [
           ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
           data.meta.archetype,
-        ].slice(-4);
+        ].slice(-10);
       }
       if (data.meta?.domain) {
         recentDomainsRef.current = [
           ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
           data.meta.domain,
-        ].slice(-4);
+        ].slice(-14);
       }
+      if (data.code) {
+        const fp = fingerprintCode(data.code);
+        recentFingerprintsRef.current = [
+          ...recentFingerprintsRef.current.filter((f) => f !== fp),
+          fp,
+        ].slice(-16);
+      }
+      persistRecentGen();
       let nextCode = data.code || "";
       const activeFunbox = activeTroll?.forceFunbox || prefs.funbox;
       if (activeFunbox === "all_caps") {
@@ -513,7 +568,7 @@ export function TypingTest() {
             : prefs.funbox === "weakspot"
             ? ["{}", "()", "[]", "=>", "!=", "==", "::"]
             : undefined;
-        const data = generateProceduralSnippet({
+        let data = generateProceduralSnippet({
           language: prefs.language,
           targetLines: targetLinesForMode,
           includeComments: prefs.includeComments,
@@ -524,6 +579,22 @@ export function TypingTest() {
           excludeDomains: mode !== "daily" ? recentDomainsRef.current : undefined,
           daily: mode === "daily",
         });
+        if (mode !== "daily" && data.code) {
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const fp = fingerprintCode(data.code);
+            if (!recentFingerprintsRef.current.includes(fp)) break;
+            data = generateProceduralSnippet({
+              language: prefs.language,
+              targetLines: targetLinesForMode,
+              includeComments: prefs.includeComments,
+              includeTypes: prefs.includeTypes,
+              symbolBoost: prefs.symbolBoost || prefs.funbox === "weakspot",
+              weakSymbols,
+              excludeArchetypes: recentArchetypesRef.current,
+              excludeDomains: recentDomainsRef.current,
+            });
+          }
+        }
         applySnippetData(data);
         return;
       }
@@ -1002,7 +1073,7 @@ export function TypingTest() {
       typed.length > code.length - 120
     ) {
       appendingMoreRef.current = true;
-      const data = generateProceduralSnippet({
+      let data = generateProceduralSnippet({
         language: prefs.language,
         targetLines: 14,
         includeComments: prefs.includeComments,
@@ -1011,19 +1082,40 @@ export function TypingTest() {
         excludeArchetypes: recentArchetypesRef.current,
         excludeDomains: recentDomainsRef.current,
       });
+      if (data.code) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const fp = fingerprintCode(data.code);
+          if (!recentFingerprintsRef.current.includes(fp)) break;
+          data = generateProceduralSnippet({
+            language: prefs.language,
+            targetLines: 14,
+            includeComments: prefs.includeComments,
+            includeTypes: prefs.includeTypes,
+            symbolBoost: prefs.symbolBoost,
+            excludeArchetypes: recentArchetypesRef.current,
+            excludeDomains: recentDomainsRef.current,
+          });
+        }
+      }
       if (data.meta?.archetype) {
         recentArchetypesRef.current = [
           ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
           data.meta.archetype,
-        ].slice(-4);
+        ].slice(-10);
       }
       if (data.meta?.domain) {
         recentDomainsRef.current = [
           ...recentDomainsRef.current.filter((d) => d !== data.meta.domain),
           data.meta.domain,
-        ].slice(-4);
+        ].slice(-14);
       }
       if (data.code) {
+        const fp = fingerprintCode(data.code);
+        recentFingerprintsRef.current = [
+          ...recentFingerprintsRef.current.filter((f) => f !== fp),
+          fp,
+        ].slice(-16);
+        persistRecentGen();
         setCode((prev) => `${prev}\n\n${data.code}`);
       }
       appendingMoreRef.current = false;
@@ -1727,47 +1819,66 @@ export function TypingTest() {
       >
         {/* Pill 1: Code modifiers */}
         <div className="flex items-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
-          <button
-            type="button"
-            onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
-              prefs.includeComments ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
+          <CustomTooltip
+            heading="Comments"
+            detail="Include or hide code comments in generated and GitHub snippets."
           >
-            <span className="text-[0.82rem] font-semibold opacity-85">@</span>
-            <span>comments</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => updatePrefs({ includeTypes: !prefs.includeTypes })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
-              prefs.includeTypes ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
+            <button
+              type="button"
+              onClick={() => updatePrefs({ includeComments: !prefs.includeComments })}
+              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                prefs.includeComments ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <span className="text-[0.82rem] font-semibold opacity-85">@</span>
+              <span>comments</span>
+            </button>
+          </CustomTooltip>
+          <CustomTooltip
+            heading="Types"
+            detail="Toggle type annotations, interfaces, and generics on or off."
           >
-            <span className="text-[0.82rem] font-semibold opacity-85">#</span>
-            <span>types</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => updatePrefs({ symbolBoost: !prefs.symbolBoost })}
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
-              prefs.symbolBoost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
+            <button
+              type="button"
+              onClick={() => updatePrefs({ includeTypes: !prefs.includeTypes })}
+              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                prefs.includeTypes ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <span className="text-[0.82rem] font-semibold opacity-85">#</span>
+              <span>types</span>
+            </button>
+          </CustomTooltip>
+          <CustomTooltip
+            heading="Extra symbols"
+            detail="Boost dense operators, ternaries, brackets, and bitwise syntax. Off = cleaner everyday code."
           >
-            <span className="text-[0.78rem] font-semibold opacity-85">{"{}"}</span>
-            <span>symbols</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => updatePrefs({ autoClosePairs: !prefs.autoClosePairs })}
-            title="IDE auto-close pairs: auto-complete and skip editor-closed delimiters"
-            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
-              prefs.autoClosePairs ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
+            <button
+              type="button"
+              onClick={() => updatePrefs({ symbolBoost: !prefs.symbolBoost })}
+              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                prefs.symbolBoost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <span className="text-[0.78rem] font-semibold opacity-85">{"{}"}</span>
+              <span>symbols</span>
+            </button>
+          </CustomTooltip>
+          <CustomTooltip
+            heading="IDE auto-close"
+            detail="Auto-complete and skip editor-closed brackets and quotes."
           >
-            <span className="text-[0.78rem] font-semibold opacity-85">{"()"}</span>
-            <span>auto-close</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => updatePrefs({ autoClosePairs: !prefs.autoClosePairs })}
+              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                prefs.autoClosePairs ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <span className="text-[0.78rem] font-semibold opacity-85">{"()"}</span>
+              <span>auto-close</span>
+            </button>
+          </CustomTooltip>
         </div>
 
         {/* Pill 2: Modes */}

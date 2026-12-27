@@ -31,14 +31,14 @@ export async function GET(req: Request) {
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s.length <= 40)
-    .slice(0, 8);
+    .slice(0, 16);
 
   const excludeDomRaw = url.searchParams.get("excludeDom") || "";
   const excludeDomains = excludeDomRaw
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s.length <= 40)
-    .slice(0, 8);
+    .slice(0, 16);
 
   const snippet = generateProceduralSnippet({
     language,
