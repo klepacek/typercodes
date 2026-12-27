@@ -15,6 +15,8 @@ const VALID_PLAYERS = new Set<PlayerFilter>(["all", "users", "guests"]);
 const NORM_REF_SQL = `CASE
   WHEN e.referrer_host = '' THEN 'direct'
   WHEN e.referrer_host IN ('com.reddit.frontpage', 'old.reddit.com', 'out.reddit.com', 'm.reddit.com', 'amp.reddit.com', 'np.reddit.com', 'sh.reddit.com', 'new.reddit.com') THEN 'reddit.com'
+  WHEN e.referrer_host IN ('m.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'com.zhiliaoapp.musically', 'com.ss.android.ugc.trill') THEN 'tiktok.com'
+  WHEN e.referrer_host IN ('youtu.be', 'm.youtube.com') THEN 'youtube.com'
   WHEN e.referrer_host IN ('t.co', 'twitter.com', 'mobile.twitter.com') THEN 'x.com'
   WHEN e.referrer_host IN ('l.instagram.com', 'm.instagram.com') THEN 'instagram.com'
   WHEN e.referrer_host IN ('l.facebook.com', 'lm.facebook.com', 'm.facebook.com') THEN 'facebook.com'

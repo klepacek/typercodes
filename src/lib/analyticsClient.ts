@@ -54,7 +54,7 @@ export function trackAnalyticsEvent(payload: {
     lastPageViewAt = now;
   }
 
-  void fetch("/api/analytics/event", {
+  void fetch("/api/pulse", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

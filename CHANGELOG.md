@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.4] — 2026-12-27
+
+### Added
+- **TikTok & YouTube Analytics**: Added TikTok in-app browser detection (`TikTok`, `musical_ly`, `BytedanceWebview`) and TikTok/YouTube referrer normalization in `/api/pulse` and Admin Analytics.
+- **Mobile 15s Default**: First-time mobile visitors (`max-width: 767px`) now default to `15s` time mode for faster completions without affecting desktop or returning users.
+
+### Fixed
+- **Ad-Blocker Resilience**: Moved the privacy-safe telemetry beacon from `/api/analytics/event` to `/api/pulse` (keeping `/api/analytics/event` as a compatibility re-export) so ad blockers stop dropping visitor and test events.
+
 ## [v2.13.3] — 2026-12-26
 
 ### Fixed

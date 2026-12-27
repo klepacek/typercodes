@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.4",
+    date: "Dec 27, 2026",
+    title: "ad-blocker-resilient analytics, tiktok tracking & mobile 15s default",
+    changes: [
+      {
+        kind: "fix",
+        text: "Moved the privacy-safe telemetry beacon from /api/analytics/event to /api/pulse (keeping the old route as a compatibility alias) so ad blockers stop dropping visitor and test events.",
+      },
+      {
+        kind: "feat",
+        text: "Added TikTok in-app browser detection and TikTok/YouTube referrer normalization to Admin Analytics.",
+      },
+      {
+        kind: "feat",
+        text: "Defaulted first-time mobile visitors to 15s time mode for faster mobile completions without affecting desktop or returning users.",
+      },
+    ],
+  },
+  {
     version: "v2.13.3",
     date: "Dec 26, 2026",
     title: "transparent favicon across svg, png & ico",
