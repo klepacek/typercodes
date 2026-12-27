@@ -12,7 +12,9 @@ import {
   Crown,
   Flame,
   GitBranch,
+  Play,
   Sprout,
+  Swords,
   Target,
   Terminal,
   Trophy,
@@ -38,6 +40,7 @@ import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
+import { ReplayModal } from "./ReplayModal";
 
 export interface UnlockedAchievementItem {
   id: string;
@@ -82,6 +85,7 @@ export interface CompletedTestStats {
   symbolBoost?: boolean;
   saved?: boolean;
   isNewPb?: boolean;
+  hasReplay?: boolean;
   discardReason?: string | null;
   isFlagged?: boolean;
   flagReason?: string | null;
@@ -142,6 +146,7 @@ export function ResultsView({
   const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
+  const [showOwnReplay, setShowOwnReplay] = useState(false);
   const mountedAtRef = useRef<number>(Date.now());
   const confettiFiredRef = useRef(false);
   const confettiCleanupRef = useRef<(() => void) | null>(null);
@@ -1141,6 +1146,25 @@ export function ResultsView({
             {shareCopied ? "link copied" : "share link"}
           </button>
         )}
+        {stats.hasReplay && stats.resultId && !stats.isFlagged && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowOwnReplay(true)}
+              className="tc-btn-subtle text-xs px-3.5 py-2.5"
+            >
+              <Play size={13} />
+              <span>watch replay</span>
+            </button>
+            <Link
+              href={`/race/ghost/${encodeURIComponent(stats.resultId)}`}
+              className="tc-btn-subtle text-xs px-3.5 py-2.5"
+            >
+              <Swords size={13} />
+              <span>race your ghost</span>
+            </Link>
+          </>
+        )}
         {canChallenge && (
           <button
             type="button"
@@ -1177,6 +1201,11 @@ export function ResultsView({
           <span className="tc-kbd">c</span> copy summary
         </span>
       </div>
+
+      <ReplayModal
+        resultId={showOwnReplay && stats.resultId ? stats.resultId : null}
+        onClose={() => setShowOwnReplay(false)}
+      />
     </div>
   );
 }

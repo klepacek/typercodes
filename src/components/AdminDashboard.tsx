@@ -46,6 +46,8 @@ import {
 import { useApp } from "./AppContext";
 import { AdminMfaCard } from "./AdminMfaCard";
 import { AvatarCropperModal } from "./AvatarCropperModal";
+import { ReplayPlayer } from "./ReplayPlayer";
+import type { ReplayFrame } from "@/lib/replay";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
@@ -450,6 +452,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       flagReason: string | null;
       createdAt: string;
     };
+    replay?: {
+      targetCode: string;
+      frames: ReplayFrame[];
+    } | null;
     player: {
       id: string;
       username: string;
@@ -5699,6 +5705,27 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </div>
                     ))}
                   </div>
+
+                  {/* Keystroke playback (if captured) */}
+                  {reviewData.replay && (
+                    <div className="rounded-lg bg-[var(--bg-alt)] p-4 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-[var(--text)] font-medium">keystroke playback</span>
+                        <span className="text-[0.68rem] text-[var(--sub)] tabular-nums">
+                          {reviewData.replay.frames.length} events
+                          {res.isFlagged ? " (auto-cleared after approval unless pb)" : ""}
+                        </span>
+                      </div>
+                      <ReplayPlayer
+                        targetCode={reviewData.replay.targetCode}
+                        language={res.language as LanguageId}
+                        frames={reviewData.replay.frames}
+                        finalWpm={res.wpm}
+                        finalAccuracy={res.accuracy}
+                        compact
+                      />
+                    </div>
+                  )}
 
                   {/* Player baseline */}
                   <div className="rounded-lg bg-[var(--bg-alt)] p-4 flex flex-col gap-3 text-xs">

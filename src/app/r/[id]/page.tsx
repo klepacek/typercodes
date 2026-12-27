@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getDb, parsePrivacy } from "@/lib/db";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
+import { SharedResultReplayActions } from "@/components/SharedResultReplayActions";
 import type { LanguageId } from "@/lib/types";
 
 interface ResultRow {
@@ -24,6 +25,7 @@ interface ResultRow {
   created_at: string;
   username: string | null;
   privacy_json: string | null;
+  has_replay?: number;
 }
 
 async function fetchResult(
@@ -34,9 +36,11 @@ async function fetchResult(
   const row = await db.first<ResultRow>(
     `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.cpm,
             r.accuracy, r.consistency, r.duration_sec, r.chars_correct, r.chars_incorrect,
-            r.created_at, u.username, u.privacy_json
+            r.created_at, u.username, u.privacy_json,
+            CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay
      FROM test_results r
      LEFT JOIN users u ON u.id = r.user_id
+     LEFT JOIN result_replays rp ON rp.result_id = r.id
      WHERE r.id = ? AND r.is_flagged = 0
      LIMIT 1`,
     [id]
@@ -169,6 +173,7 @@ export default async function SharedResultPage({
           <Link href="/" className="tc-btn-primary text-xs px-5 py-2.5">
             try typer.codes
           </Link>
+          {Boolean(row.has_replay) && <SharedResultReplayActions resultId={row.id} />}
           <Link href="/leaderboard" className="tc-btn-subtle text-xs px-4 py-2.5">
             leaderboard
           </Link>

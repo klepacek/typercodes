@@ -11,8 +11,10 @@ import {
   Flame,
   Globe,
   Layers,
+  Play,
   Search,
   Sun,
+  Swords,
   User,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
@@ -24,6 +26,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
 import { useApp } from "@/components/AppContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { ReplayModal } from "@/components/ReplayModal";
 import type { LanguageId } from "@/lib/types";
 
 type BoardType = "all-time" | "weekly-xp" | "daily";
@@ -48,6 +51,7 @@ interface LeaderboardEntry {
   consistency: number;
   xp?: number;
   tests?: number;
+  hasReplay?: boolean;
   createdAt: string;
 }
 
@@ -187,6 +191,7 @@ export default function LeaderboardPage() {
   const [playerQuery, setPlayerQuery] = useState("");
   const [playerResults, setPlayerResults] = useState<LeaderboardPlayerResult[]>([]);
   const [searchingPlayers, setSearchingPlayers] = useState(false);
+  const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
 
   useEffect(() => {
     const q = playerQuery.trim();
@@ -417,8 +422,47 @@ export default function LeaderboardPage() {
             isWeekly ? "hidden md:table-cell" : "hidden sm:table-cell"
           } py-3 pl-2 sm:pl-3 pr-4 rounded-r-lg text-right tabular-nums leading-tight`}
         >
-          <div className="text-[0.76rem] text-[var(--text)]">{dt.date}</div>
-          <div className="text-[0.68rem] text-[var(--sub)]">{dt.time}</div>
+          <div className="inline-flex items-center justify-end gap-2.5">
+            {!isWeekly && entry.hasReplay && (
+              <span className="inline-flex items-center gap-1 shrink-0">
+                <CustomTooltip
+                  heading="watch replay"
+                  detail={`play back ${entry.username}'s run`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveReplayId(entry.id)}
+                    aria-label={`Watch ${entry.username}'s replay`}
+                    className={`inline-flex items-center gap-1 rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer ${
+                      entry.rank === 1 ? "px-2 py-1 text-[0.7rem]" : "p-1.5"
+                    }`}
+                  >
+                    <Play size={11} />
+                    {entry.rank === 1 && <span className="hidden lg:inline">watch</span>}
+                  </button>
+                </CustomTooltip>
+                <CustomTooltip
+                  heading="race this ghost"
+                  detail={`solo duel against ${entry.username}'s recorded pace`}
+                >
+                  <Link
+                    href={`/race/ghost/${encodeURIComponent(entry.id)}`}
+                    aria-label={`Race ${entry.username}'s ghost`}
+                    className={`inline-flex items-center gap-1 rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors ${
+                      entry.rank === 1 ? "px-2 py-1 text-[0.7rem]" : "p-1.5"
+                    }`}
+                  >
+                    <Swords size={11} />
+                    {entry.rank === 1 && <span className="hidden lg:inline">race ghost</span>}
+                  </Link>
+                </CustomTooltip>
+              </span>
+            )}
+            <div className="text-right leading-tight">
+              <div className="text-[0.76rem] text-[var(--text)]">{dt.date}</div>
+              <div className="text-[0.68rem] text-[var(--sub)]">{dt.time}</div>
+            </div>
+          </div>
         </td>
       </tr>
     );
@@ -742,6 +786,7 @@ export default function LeaderboardPage() {
       </section>
 
       <ScrollToTop />
+      <ReplayModal resultId={activeReplayId} onClose={() => setActiveReplayId(null)} />
     </div>
   );
 }

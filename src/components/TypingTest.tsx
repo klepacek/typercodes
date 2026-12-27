@@ -50,6 +50,7 @@ import type {
   TypedEffectMode,
 } from "@/lib/types";
 import type { CompletedTestStats } from "./ResultsView";
+import type { ReplayFrame } from "@/lib/replay";
 
 const ResultsView = dynamic(
   () => import("./ResultsView").then((m) => m.ResultsView),
@@ -310,6 +311,8 @@ export function TypingTest() {
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
   const userPbsRef = useRef<Record<string, number>>({});
   const userPbsLoadedRef = useRef<boolean>(false);
+  const replayLastPerfRef = useRef<number>(0);
+  const replayFramesRef = useRef<ReplayFrame[]>([]);
   const telemetryRef = useRef<{
     untrustedEvents: number;
     pasteAttempts: number;
@@ -476,6 +479,8 @@ export function TypingTest() {
     appendingMoreRef.current = false;
     startTrackedRef.current = false;
     lastWarnedSecRef.current = null;
+    replayLastPerfRef.current = 0;
+    replayFramesRef.current = [];
   }, [setTypingActive]);
 
   // Caps Lock indicator listener
@@ -1061,6 +1066,7 @@ export function TypingTest() {
             body: JSON.stringify({
               ...payload,
               telemetry: telemetryPayload,
+              replayFrames: replayFramesRef.current,
             }),
           });
           if (res.ok) {
@@ -1071,6 +1077,7 @@ export function TypingTest() {
               isFlagged?: boolean;
               flagReason?: string | null;
               isNewPb?: boolean;
+              hasReplay?: boolean;
               notificationsCreated?: number;
               unlockedAchievements?: CompletedTestStats["unlockedAchievements"];
               rankUp?: CompletedTestStats["rankUp"];
@@ -1116,6 +1123,7 @@ export function TypingTest() {
                         savedData.saved && !savedData.guest
                           ? Boolean(savedData.isNewPb)
                           : prev.isNewPb,
+                      hasReplay: Boolean(savedData.hasReplay),
                       unlockedAchievements: savedData.unlockedAchievements,
                       rankUp: savedData.rankUp ?? null,
                       streakMilestone: savedData.streakMilestone ?? null,
@@ -1392,6 +1400,30 @@ export function TypingTest() {
     }
   }, []);
 
+  const recordReplayTransition = useCallback((prevTyped: string, nextTyped: string) => {
+    if (prefs.mode === "zen") return;
+    if (prevTyped === nextTyped) return;
+    const frames = replayFramesRef.current;
+    if (frames.length >= 2500) return;
+    const now = performance.now();
+    const dt =
+      replayLastPerfRef.current > 0
+        ? Math.max(0, Math.min(60_000, Math.round(now - replayLastPerfRef.current)))
+        : 0;
+    replayLastPerfRef.current = now;
+    if (nextTyped.length > prevTyped.length && nextTyped.startsWith(prevTyped)) {
+      const added = nextTyped.slice(prevTyped.length);
+      if (added.length <= 32) {
+        frames.push([dt, added]);
+      }
+    } else if (nextTyped.length < prevTyped.length && prevTyped.startsWith(nextTyped)) {
+      const removed = prevTyped.length - nextTyped.length;
+      if (removed <= 32) {
+        frames.push([dt, -removed]);
+      }
+    }
+  }, [prefs.mode]);
+
   const INPUT_SENTINEL = " ";
   const normalizeMobileChar = (ch: string): string => {
     if (ch === "\u201C" || ch === "\u201D") return '"';
@@ -1475,6 +1507,7 @@ export function TypingTest() {
         stack.pop();
       }
     }
+    recordReplayTransition(currentTyped, next);
     typedRef.current = next;
     setTyped(next);
     lastKeyMsRef.current = performance.now();
@@ -1573,6 +1606,7 @@ export function TypingTest() {
       }
     }
 
+    recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
@@ -1703,6 +1737,7 @@ export function TypingTest() {
         }
       }
     }
+    recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
