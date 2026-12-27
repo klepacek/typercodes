@@ -7,6 +7,21 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.27.0] — Dec 27, 2026
+*Leaderboard replays, solo ghost racing & site-wide maintenance mode*
+
+### Features
+- feat(leaderboard): added 'watch replay' playback modal for recorded personal bests with syntax highlighting, gliding caret, 0.5x–2x speed controls, mistake tick markers, and pointer scrubbing (also available on /r/<id> and your own results) ([@klepacek](https://github.com/klepacek)) ([`6da6997`](https://github.com/klepacek/typercodes/commit/6da6997))
+- feat(race): added 1-click 'race this ghost' solo duels at /race/ghost/<id> using the full DuelTypingCanvas, real-time opponent ghost cursor, hide-ghost toggle, countdown, and head-to-head finish comparison ([@klepacek](https://github.com/klepacek)) ([`6da6997`](https://github.com/klepacek/typercodes/commit/6da6997))
+- feat(admin): embedded keystroke playback directly inside the Result Review Modal for flagged runs and automatically clear replay blobs after approval unless the run is a personal best ([@klepacek](https://github.com/klepacek)) ([`6da6997`](https://github.com/klepacek/typercodes/commit/6da6997))
+- feat(maintenance): made maintenance mode website-wide for non-admin visitors (hiding header, footer, modals, and all public pages while keeping /login open for admin sign-in and showing admins a top bypass bar) ([@klepacek](https://github.com/klepacek)) ([`3aed03d`](https://github.com/klepacek/typercodes/commit/3aed03d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(db): added bounded result_replays table (migration 0019_result_replays.sql) storing only current clean PBs per (user, language, mode, sub_mode) slot and pending flagged runs to keep Cloudflare D1 storage tiny ([@klepacek](https://github.com/klepacek)) ([`e3b59c1`](https://github.com/klepacek/typercodes/commit/e3b59c1))
+- feat(api): added GET /api/replays/[id] with admin/privacy enforcement, exposed hasReplay on leaderboard & shared result queries, added replay pruning hooks in moderation endpoints, and returned 503 on public write APIs during maintenance ([@klepacek](https://github.com/klepacek)) ([`e3b59c1`](https://github.com/klepacek/typercodes/commit/e3b59c1))
+
 ## [v2.26.5] — Dec 27, 2026
 *Instant PB celebration & animated Syntax DNA redesign*
 

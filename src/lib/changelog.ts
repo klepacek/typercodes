@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.27.0",
+    date: "Dec 27, 2026",
+    title: "Leaderboard replays, solo ghost racing & site-wide maintenance mode",
+    changes: [
+      { kind: "feat", prefix: "feat(leaderboard)", text: "added 'watch replay' playback modal for recorded personal bests with syntax highlighting, gliding caret, 0.5x–2x speed controls, mistake tick markers, and pointer scrubbing (also available on /r/<id> and your own results)", commit: "6da6997" },
+      { kind: "feat", prefix: "feat(race)", text: "added 1-click 'race this ghost' solo duels at /race/ghost/<id> using the full DuelTypingCanvas, real-time opponent ghost cursor, hide-ghost toggle, countdown, and head-to-head finish comparison", commit: "6da6997" },
+      { kind: "feat", prefix: "feat(admin)", text: "embedded keystroke playback directly inside the Result Review Modal for flagged runs and automatically clear replay blobs after approval unless the run is a personal best", commit: "6da6997" },
+      { kind: "feat", prefix: "feat(maintenance)", text: "made maintenance mode website-wide for non-admin visitors (hiding header, footer, modals, and all public pages while keeping /login open for admin sign-in and showing admins a top bypass bar)", commit: "3aed03d" },
+      { kind: "nerd", prefix: "feat(db)", text: "added bounded result_replays table (migration 0019_result_replays.sql) storing only current clean PBs per (user, language, mode, sub_mode) slot and pending flagged runs to keep Cloudflare D1 storage tiny", commit: "e3b59c1" },
+      { kind: "nerd", prefix: "feat(api)", text: "added GET /api/replays/[id] with admin/privacy enforcement, exposed hasReplay on leaderboard & shared result queries, added replay pruning hooks in moderation endpoints, and returned 503 on public write APIs during maintenance", commit: "e3b59c1" },
+    ],
+  },
+  {
     version: "v2.26.5",
     date: "Dec 27, 2026",
     title: "Instant PB celebration & animated Syntax DNA redesign",
