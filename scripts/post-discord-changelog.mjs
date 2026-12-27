@@ -34,11 +34,29 @@ function parseChangelogSource(source) {
   return entries;
 }
 
+const REPO_URL = "https://github.com/klepacek/typercodes";
+
 function formatBullet(ch) {
-  if (ch.label) {
-    return `• **${ch.label}** — ${ch.text}`;
+  const prefix = ch.prefix || ch.kind;
+  const sha = ch.commit ? ` ([\`${ch.commit}\`](${REPO_URL}/commit/${ch.commit}))` : "";
+  return `• **${prefix}:** ${ch.text}${sha}`;
+}
+
+function packFieldLines(lines, limit = 1000) {
+  const out = [];
+  let len = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const addLen = line.length + (out.length > 0 ? 1 : 0);
+    if (len + addLen > limit) {
+      const remaining = lines.length - i;
+      out.push(`• *+ ${remaining} more on typer.codes/changelog*`);
+      break;
+    }
+    out.push(line);
+    len += addLen;
   }
-  return `• ${ch.text}`;
+  return out.join("\n");
 }
 
 function capitalize(str) {
@@ -47,39 +65,37 @@ function capitalize(str) {
 }
 
 function buildEmbed(entry) {
-  const feats = [];
-  const fixes = [];
-  const security = [];
+  const buckets = {
+    feat: [],
+    impr: [],
+    fix: [],
+    security: [],
+    nerd: [],
+  };
 
   for (const ch of entry.changes || []) {
     const line = formatBullet(ch);
-    if (ch.kind === "feat") feats.push(line);
-    else if (ch.kind === "fix") fixes.push(line);
-    else if (ch.kind === "security") security.push(line);
-    else feats.push(line);
+    if (buckets[ch.kind]) buckets[ch.kind].push(line);
+    else buckets.feat.push(line);
   }
 
+  const sectionDefs = [
+    ["feat", "✨ Features"],
+    ["impr", "⚡ Improvements"],
+    ["fix", "🔧 Fixes"],
+    ["security", "🔒 Security"],
+    ["nerd", "🤓 Nerd stuff"],
+  ];
+
   const fields = [];
-  if (feats.length > 0) {
-    fields.push({
-      name: "✨ New",
-      value: feats.join("\n").slice(0, 1020),
-      inline: false,
-    });
-  }
-  if (fixes.length > 0) {
-    fields.push({
-      name: "🔧 Fixes",
-      value: fixes.join("\n").slice(0, 1020),
-      inline: false,
-    });
-  }
-  if (security.length > 0) {
-    fields.push({
-      name: "🔒 Security",
-      value: security.join("\n").slice(0, 1020),
-      inline: false,
-    });
+  for (const [kind, name] of sectionDefs) {
+    if (buckets[kind].length > 0) {
+      fields.push({
+        name,
+        value: packFieldLines(buckets[kind]),
+        inline: false,
+      });
+    }
   }
 
   return {
