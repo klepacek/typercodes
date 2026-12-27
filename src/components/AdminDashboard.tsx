@@ -393,7 +393,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [pruneDays, setPruneDays] = useState(60);
   const [supporterDraft, setSupporterDraft] = useState("");
   const [donationUrlDraft, setDonationUrlDraft] = useState("");
-  const [seasonLabelDraft, setSeasonLabelDraft] = useState("");
   const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
@@ -503,10 +502,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     const res = await fetch("/api/admin/settings", { cache: "no-store" });
     if (res.ok) {
       const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
-      if (data.settings) {
-        setSettings(data.settings);
-        setSeasonLabelDraft(data.settings.seasonal?.customLabel ?? "");
-      }
+      if (data.settings) setSettings(data.settings);
     }
   }, []);
 
@@ -919,7 +915,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     if (data.settings) {
       setSettings(data.settings);
       setDonationUrlDraft(data.settings.donationUrl ?? "");
-      setSeasonLabelDraft(data.settings.seasonal?.customLabel ?? "");
     }
     notify("ok", "Site settings saved.");
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
@@ -3640,8 +3635,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               },
               {
                 key: "headerBadge",
-                label: "header seasonal pill",
-                desc: "show a clickable event badge next to the logo",
+                label: "seasonal logo topper",
+                desc: "add a seasonal hat or emblem onto the typer.codes logo (santa hat, witch hat, etc.)",
               },
               {
                 key: "seasonalSnippets",
@@ -3827,44 +3822,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             </div>
                           );
                         })}
-                      </div>
-                    </div>
-
-                    {/* Custom header pill label */}
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs text-[var(--sub)]">
-                        custom header pill label (optional)
-                      </label>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          maxLength={28}
-                          value={seasonLabelDraft}
-                          onChange={(e) => setSeasonLabelDraft(e.target.value)}
-                          placeholder={activeDef.badgeLabel}
-                          className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[200px]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSeasonField({ customLabel: seasonLabelDraft.trim() })
-                          }
-                          className="tc-btn-primary text-xs py-2 px-4"
-                        >
-                          save label
-                        </button>
-                        {seasonal.customLabel && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSeasonLabelDraft("");
-                              setSeasonField({ customLabel: "" });
-                            }}
-                            className="tc-btn-subtle text-xs py-2 px-3"
-                          >
-                            reset
-                          </button>
-                        )}
                       </div>
                     </div>
                   </div>
