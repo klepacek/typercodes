@@ -510,10 +510,10 @@ export function ResultsView({
         <div
           role="status"
           aria-live="polite"
-          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)]/95 border border-[var(--main)]/30 border-l-2 border-l-[var(--main)] px-4 py-3 flex flex-col gap-2.5"
+          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)] ring-1 ring-[var(--main)]/20 px-4 py-3 flex flex-col gap-2.5"
         >
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[0.65rem] uppercase tracking-[0.08em] text-[var(--main)] font-medium">
+            <span className="text-[0.68rem] tracking-[0.04em] text-[var(--main)] font-medium">
               {unlockEyebrow}
             </span>
             <Link
@@ -524,18 +524,18 @@ export function ResultsView({
               <ArrowRight size={12} />
             </Link>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {rankUp && (
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial">
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial">
                 <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
                   {renderMilestoneIcon(rankUp.icon)}
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-[var(--text)] leading-tight">
-                    Rank up: {rankUp.to}
+                    rank up: {rankUp.to.toLowerCase()}
                   </div>
                   <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                    promoted from {rankUp.from}
+                    promoted from {rankUp.from.toLowerCase()}
                   </div>
                 </div>
               </div>
@@ -543,28 +543,30 @@ export function ResultsView({
             {unlockedAchievements.map((ach) => (
               <div
                 key={ach.id}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial"
               >
                 <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
                   {renderMilestoneIcon(ach.icon)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 leading-tight">
-                    <span className="text-xs font-medium text-[var(--text)]">{ach.title}</span>
+                    <span className="text-xs font-medium text-[var(--text)]">
+                      {ach.title.toLowerCase()}
+                    </span>
                     {ach.rarity !== "common" && (
-                      <span className="text-[0.62rem] uppercase tracking-[0.04em] text-[var(--main)]/90">
+                      <span className="text-[0.62rem] tracking-[0.04em] text-[var(--main)]/90">
                         {ach.rarity}
                       </span>
                     )}
                   </div>
                   <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                    {ach.description}
+                    {ach.description.toLowerCase()}
                   </div>
                 </div>
               </div>
             ))}
             {streakMilestone && (
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial">
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial">
                 <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
                   <Flame size={15} strokeWidth={2} />
                 </div>
