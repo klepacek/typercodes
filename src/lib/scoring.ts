@@ -2,8 +2,10 @@ import type { BigramDnaEntry, SyntaxDnaEntry } from "./types";
 
 export const TRACKED_BIGRAMS = new Set([
   "=>", "->", "<=", ">=", "!=", "==", "::", "&&", "||", "??",
-  "()", "{}", "[]", '":', "',", ");", "};", "//", "**", "+=",
-  "-=", "<<", ">>", ".*", "?.", ": ", ", ", "= ",
+  "()", "{}", "[]", "({", "})", "([", "])", "){", "]:", "):",
+  "</", "/>", ":=", '":', '",', "',", ");", "};", "//", "/*",
+  "*/", "**", "+=", "-=", "<<", ">>", ".*", "?.", "..", ": ",
+  ", ", "= ",
 ]);
 
 export const TRACKED_SYMBOLS = new Set([
@@ -12,6 +14,68 @@ export const TRACKED_SYMBOLS = new Set([
   ".", ",", "_", "!", "?", "&", "|", "^",
   "~", "`", "'", '"', "$", "#", "@", "\\",
 ]);
+
+const SHIFT_JUMP_CHARS = new Set([
+  "{", "}", "(", ")", "[", "]", "<", ">",
+  ":", ";", '"', "'", "!", "?", "&", "|",
+  "+", "*", "=", "^", "$", "@", "#", "~", "_",
+]);
+
+const ALNUM_RE = /[A-Za-z0-9]/;
+
+export function isTrackedSequence(prev: string, curr: string): boolean {
+  if (!prev || !curr) return false;
+  if (prev === "\n" || curr === "\n" || prev === "\r" || curr === "\r") return false;
+  if (prev === " " && curr === " ") return false;
+  if (TRACKED_BIGRAMS.has(prev + curr)) return true;
+  if (TRACKED_SYMBOLS.has(prev) && TRACKED_SYMBOLS.has(curr)) return true;
+  if (
+    (SHIFT_JUMP_CHARS.has(prev) && ALNUM_RE.test(curr)) ||
+    (SHIFT_JUMP_CHARS.has(curr) && ALNUM_RE.test(prev))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export interface SlowSequenceEntry {
+  sequence: string;
+  accuracy: number;
+  attempts: number;
+  errors: number;
+  avgLatencyMs: number;
+  kind: "cluster" | "shift";
+}
+
+export function getSlowestSequences(dna: BigramDnaEntry[], limit = 10): SlowSequenceEntry[] {
+  return dna
+    .filter((d) => d.attempts >= 1 && typeof d.bigram === "string" && d.bigram.length === 2)
+    .map((d) => {
+      const a = d.bigram[0]!;
+      const b = d.bigram[1]!;
+      const kind: "cluster" | "shift" =
+        TRACKED_SYMBOLS.has(a) && TRACKED_SYMBOLS.has(b) ? "cluster" : "shift";
+      const acc = d.attempts > 0 ? round1(((d.attempts - d.errors) / d.attempts) * 100) : 100;
+      const avgLatencyMs = d.attempts > 0 ? Math.round(d.totalLatencyMs / d.attempts) : 0;
+      const score = avgLatencyMs + (d.errors / d.attempts) * 280 + (kind === "cluster" ? 35 : 0);
+      return {
+        sequence: d.bigram,
+        accuracy: Math.max(0, Math.min(100, acc)),
+        attempts: d.attempts,
+        errors: d.errors,
+        avgLatencyMs,
+        kind,
+        score,
+      };
+    })
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.errors !== a.errors) return b.errors - a.errors;
+      return b.avgLatencyMs - a.avgLatencyMs;
+    })
+    .slice(0, limit)
+    .map(({ score: _score, ...entry }) => entry);
+}
 
 export function calcWpm(correctChars: number, durationSec: number): number {
   if (durationSec <= 0) return 0;

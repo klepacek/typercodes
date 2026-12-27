@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, RotateCw, Swords, Trophy } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, RotateCw, Swords, Trophy } from "lucide-react";
 import { generateProceduralSnippet } from "@/lib/generator";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcConsistency, calcRawWpm, calcWpm } from "@/lib/scoring";
@@ -67,6 +67,27 @@ export function ChallengeClient({ slug }: { slug: string }) {
   const [guestName, setGuestName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [ghostCharIndex, setGhostCharIndex] = useState(0);
+  const [hideGhost, setHideGhost] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHideGhost(window.localStorage.getItem("typercodes:duel_hide_ghost") === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleHideGhost = useCallback(() => {
+    setHideGhost((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("typercodes:duel_hide_ghost", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [result, setResult] = useState<{
     wpm: number;
     rawWpm: number;
@@ -155,7 +176,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
 
   // Smooth 60fps ghost cursor for the challenger
   useEffect(() => {
-    if (!startedAt || finished || !challenge || !code) return;
+    if (!startedAt || finished || !challenge || !code || hideGhost) return;
     let rafId = 0;
     const charsPerSec = Math.max(0.5, (challenge.creatorWpm * 5) / 60);
     const tick = () => {
@@ -166,7 +187,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [challenge, code, finished, startedAt]);
+  }, [challenge, code, finished, hideGhost, startedAt]);
 
   const finishRun = useCallback(
     async (finalTyped: string) => {
@@ -372,6 +393,17 @@ export function ChallengeClient({ slug }: { slug: string }) {
           )}
           <button
             type="button"
+            onClick={toggleHideGhost}
+            title="Hide live opponent ghost cursor and progress bar until you finish"
+            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              hideGhost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            {hideGhost ? <EyeOff size={13} /> : <Eye size={13} />}
+            <span>{hideGhost ? "opponent hidden" : "hide opponent"}</span>
+          </button>
+          <button
+            type="button"
             onClick={handleCopyLink}
             className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
@@ -457,8 +489,9 @@ export function ChallengeClient({ slug }: { slug: string }) {
           typed={typed}
           active={!finished}
           disabled={finished}
-          racers={racers}
-          ghosts={ghosts}
+          racers={hideGhost && !finished ? racers.filter((r) => r.isSelf) : racers}
+          ghosts={hideGhost && !finished ? [] : ghosts}
+          opponentHiddenCount={hideGhost && !finished ? 1 : 0}
           ghostTransitionMs={80}
           inputRef={inputRef}
           onChar={applyChar}

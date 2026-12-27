@@ -3,6 +3,7 @@ import { toPascal, toSnake } from "../vocab";
 import type { ProceduralModule } from "../ast";
 import {
   clampToTargetLines,
+  makeCompoundIdent,
   mapType,
   pickArchetype,
   type Archetype,
@@ -336,6 +337,51 @@ const PYTHON_ARCHETYPES: Archetype[] = [
       lines.push(`        self._data.move_to_end(key)`);
       lines.push(`        if len(self._data) > self.capacity:`);
       lines.push(`            self._data.popitem(last=False)`);
+      return clampToTargetLines(lines);
+    },
+  },
+  {
+    id: "batch_reconciler",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const col = toSnake(mod.collectionWords);
+      const numF = toSnake(fn.numericField.words);
+      const strF = toSnake(fn.stringField.words);
+      const idxIdent = makeCompoundIdent(rng, "snake", mod.collectionWords);
+      const lines: string[] = [];
+      if (mod.includeComments) lines.push(`# compact ${mod.pack.name} snapshot`);
+      lines.push(`def reconcile_${col}(rows: list[dict], limit: int = ${fn.threshold}):`);
+      lines.push(`    if not rows:`);
+      lines.push(`        return {}`);
+      lines.push(`    total = 0`);
+      lines.push(`    ${idxIdent} = {r["${strF}"]: (r.get("${numF}", 0), r.get("ok", True)) for r in rows}`);
+      lines.push(`    out = {}`);
+      lines.push(`    for key, (val, ok) in ${idxIdent}.items():`);
+      lines.push(`        if not ok or val <= 0:`);
+      lines.push(`            continue`);
+      lines.push(`        total += val`);
+      lines.push(`        if total > limit:`);
+      lines.push(`            break`);
+      lines.push(`        out[key] = val`);
+      lines.push(`    return out`);
+      return clampToTargetLines(lines);
+    },
+  },
+  {
+    id: "config_normalizer",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const boolF = toSnake(fn.boolField.words);
+      const numF = toSnake(fn.numericField.words);
+      const boundIdent = makeCompoundIdent(rng, "snake", ["budget", "limit"]);
+      const lines: string[] = [];
+      lines.push(`def normalize_${toSnake(mod.entityWords)}(raw: dict) -> dict:`);
+      lines.push(`    if not raw:`);
+      lines.push(`        return {}`);
+      lines.push(`    ${boundIdent} = max(1, min(${fn.threshold}, int(raw.get("${numF}", 1))))`);
+      lines.push(`    active = not bool(raw.get("${boolF}", False))`);
+      lines.push(`    tag = str(raw.get("tag", "${fn.statusOk}")).strip().lower()`);
+      lines.push(`    return {"limit": ${boundIdent}, "active": active, "tag": tag}`);
       return clampToTargetLines(lines);
     },
   },

@@ -234,6 +234,24 @@ const HTML_ARCHETYPES: Archetype[] = [
       return clampToTargetLines(lines);
     },
   },
+  {
+    id: "interactive_toolbar",
+    emit(mod) {
+      const slug = toKebab(mod.entityWords);
+      const fn = mod.functions[0]!;
+      const lines: string[] = [];
+      if (mod.includeComments) lines.push(`<!-- mixed-density toolbar layout -->`);
+      lines.push(`<main>`);
+      lines.push(`  <nav aria-label="${toPascal(mod.entityWords)} actions">`);
+      lines.push(`    <ul>`);
+      lines.push(`      <li><button type="button" data-action="${slug}" aria-pressed="false">${fn.statusOk}</button></li>`);
+      lines.push(`      <li><a href="/${slug}?limit=${fn.threshold}" rel="noopener">Inspect</a></li>`);
+      lines.push(`    </ul>`);
+      lines.push(`  </nav>`);
+      lines.push(`</main>`);
+      return clampToTargetLines(lines);
+    },
+  },
 ];
 
 const CSS_ARCHETYPES: Archetype[] = [

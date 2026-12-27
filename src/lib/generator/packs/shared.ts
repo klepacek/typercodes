@@ -1,7 +1,32 @@
 import type { LanguageId } from "../../types";
 import type { AbstractType } from "../vocab";
+import { toCamel, toPascal, toSnake } from "../vocab";
 import type { Rng } from "../prng";
 import type { ProceduralModule } from "../ast";
+
+const IDENT_QUALIFIERS = [
+  "resolved",
+  "normalized",
+  "effective",
+  "active",
+  "pending",
+  "cached",
+  "validated",
+  "primary",
+  "fallback",
+  "bounded",
+];
+
+export function makeCompoundIdent(
+  rng: Rng,
+  style: "camel" | "snake" | "pascal",
+  words: string[]
+): string {
+  const combined = [rng.pick(IDENT_QUALIFIERS), ...words];
+  if (style === "snake") return toSnake(combined);
+  if (style === "pascal") return toPascal(combined);
+  return toCamel(combined);
+}
 
 export interface ArchetypeResult {
   code: string;

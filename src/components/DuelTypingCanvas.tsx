@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Crown, MousePointer2 } from "lucide-react";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import { useApp } from "./AppContext";
+import { MobileSymbolBar } from "./MobileSymbolBar";
 import type { HighlightMode, LanguageId } from "@/lib/types";
 
 export interface DuelRacer {
@@ -222,6 +223,7 @@ export function DuelTypingCanvas({
   onFocusChange,
   waitingOverlay,
   dimmed = false,
+  opponentHiddenCount = 0,
 }: {
   code: string;
   language: LanguageId;
@@ -238,6 +240,7 @@ export function DuelTypingCanvas({
   onFocusChange?: (focused: boolean) => void;
   waitingOverlay?: React.ReactNode;
   dimmed?: boolean;
+  opponentHiddenCount?: number;
 }) {
   const { prefs } = useApp();
   const codeContainerRef = useRef<HTMLDivElement>(null);
@@ -497,6 +500,13 @@ export function DuelTypingCanvas({
             </div>
           );
         })}
+        {opponentHiddenCount > 0 && (
+          <div className="text-[11px] text-[var(--sub)]/75">
+            {opponentHiddenCount === 1
+              ? "1 opponent hidden until finish"
+              : `${opponentHiddenCount} opponents hidden until finish`}
+          </div>
+        )}
       </div>
 
       {/* Frameless typing canvas — matches TypingTest.tsx */}
@@ -680,31 +690,20 @@ export function DuelTypingCanvas({
         ) : null}
       </div>
 
-      {/* Mobile-only code symbol bar */}
-      <div
-        className="flex sm:hidden items-center gap-1.5 overflow-x-auto tc-no-scrollbar py-1 px-0.5 select-none"
-        aria-label="Quick code symbols"
-      >
-        {["{", "}", "(", ")", "[", "]", "=>", ";", ":", "=", '"', "'", "_", "/"].map((sym) => (
-          <button
-            key={sym}
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onTouchStart={(e) => e.stopPropagation()}
-            onClick={() => {
-              if (!active || disabled) return;
-              inputRef.current?.focus();
-              for (const ch of sym) {
-                markKeying();
-                onChar(ch);
-              }
-            }}
-            className="shrink-0 min-w-[36px] h-9 px-2.5 rounded-md bg-[var(--bg-alt)] text-[var(--text)] active:bg-[var(--main)] active:text-[var(--bg)] text-xs font-mono-code cursor-pointer"
-          >
-            {sym}
-          </button>
-        ))}
-      </div>
+      {/* Mobile-only language-aware code symbol bar */}
+      <MobileSymbolBar
+        language={language}
+        nextExpected={code.slice(typed.length, typed.length + 2)}
+        disabled={!active || disabled}
+        onInsert={(sym) => {
+          if (!active || disabled) return;
+          inputRef.current?.focus({ preventScroll: true });
+          for (const ch of sym) {
+            markKeying();
+            onChar(ch);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { createRng } from "../prng";
 import { toCamel, toKebab, toPascal, toSnake } from "../vocab";
 import type { ProceduralModule } from "../ast";
-import { clampToTargetLines, pickArchetype, type Archetype, type ArchetypeResult } from "./shared";
+import { clampToTargetLines, makeCompoundIdent, pickArchetype, type Archetype, type ArchetypeResult } from "./shared";
 
 const TS_ARCHETYPES: Archetype[] = [
   {
@@ -248,6 +248,57 @@ const TS_ARCHETYPES: Archetype[] = [
       return clampToTargetLines(lines);
     },
   },
+  {
+    id: "pipeline_reconciler",
+    emit(mod, rng) {
+      const entity = toPascal(mod.entityWords);
+      const col = toCamel(mod.collectionWords);
+      const fn = mod.functions[0]!;
+      const numF = toCamel(fn.numericField.words);
+      const boolF = toCamel(fn.boolField.words);
+      const budgetIdent = makeCompoundIdent(rng, "camel", ["budget", "limit"]);
+      const outIdent = makeCompoundIdent(rng, "camel", mod.collectionWords);
+      const lines: string[] = [];
+      if (mod.includeComments) lines.push(`// reconcile ${mod.pack.name} batch`);
+      lines.push(`export function reconcile${entity}(rows: { id: string; ${numF}: number; ${boolF}?: boolean }[], rawMax?: number) {`);
+      lines.push(`  if (!rows.length) return [];`);
+      lines.push(`  const ${budgetIdent} = Math.min(${fn.threshold}, Math.max(1, rawMax ?? 16));`);
+      lines.push(`  const ${outIdent}: string[] = [];`);
+      lines.push(`  let skipped = 0;`);
+      lines.push(`  for (const row of rows) {`);
+      lines.push(`    if (row.${boolF} || row.${numF} <= 0) {`);
+      lines.push(`      skipped += 1;`);
+      lines.push(`      continue;`);
+      lines.push(`    }`);
+      lines.push(`    if (${outIdent}.length >= ${budgetIdent}) break;`);
+      lines.push(`    ${outIdent}.push(row.id.trim().toLowerCase());`);
+      lines.push(`  }`);
+      lines.push(`  return skipped > 0 ? ${outIdent}.slice(0, ${budgetIdent}) : ${outIdent};`);
+      lines.push(`} // ${col}`);
+      return clampToTargetLines(lines);
+    },
+  },
+  {
+    id: "stream_batch_processor",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const strF = toCamel(fn.stringField.words);
+      const numF = toCamel(fn.numericField.words);
+      const indexIdent = makeCompoundIdent(rng, "camel", mod.entityWords);
+      const lines: string[] = [];
+      lines.push(`export function compactBatch(items: { key: string; ${strF}: string; ${numF}: number }[]) {`);
+      lines.push(`  if (items.length < 2) return items;`);
+      lines.push(`  const ${indexIdent} = new Map<string, number>();`);
+      lines.push(`  const accepted = items.filter((r) => r.${numF} > 0 && r.${strF}.trim() !== "");`);
+      lines.push(`  for (const row of accepted) {`);
+      lines.push(`    const prev = ${indexIdent}.get(row.key) ?? 0;`);
+      lines.push(`    ${indexIdent}.set(row.key, Math.min(${fn.threshold}, prev + row.${numF}));`);
+      lines.push(`  }`);
+      lines.push(`  return [...${indexIdent}.entries()].sort((a, b) => b[1] - a[1]);`);
+      lines.push(`}`);
+      return clampToTargetLines(lines);
+    },
+  },
 ];
 
 const JS_ARCHETYPES: Archetype[] = [
@@ -392,6 +443,27 @@ const JS_ARCHETYPES: Archetype[] = [
       lines.push(`    if (active.size >= limit) await Promise.race(active);`);
       lines.push(`  }`);
       lines.push(`  return Promise.all(results);`);
+      lines.push(`}`);
+      return clampToTargetLines(lines);
+    },
+  },
+  {
+    id: "event_reconciler",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const col = toCamel(mod.collectionWords);
+      const numF = toCamel(fn.numericField.words);
+      const filteredIdent = makeCompoundIdent(rng, "camel", mod.collectionWords);
+      const lines: string[] = [];
+      lines.push(`export function reconcile${toPascal(mod.entityWords)}(${col}, max = ${fn.threshold}) {`);
+      lines.push(`  if (!Array.isArray(${col})) return [];`);
+      lines.push(`  let dropped = 0;`);
+      lines.push(`  const ${filteredIdent} = ${col}`);
+      lines.push(`    .filter((row) => (row?.${numF} ?? 0) > 0 && row.active !== false)`);
+      lines.push(`    .map((row) => ({ id: String(row.id).trim(), val: Math.min(max, row.${numF}) }));`);
+      lines.push(`  if (!${filteredIdent}.length) return [];`);
+      lines.push(`  dropped = ${col}.length - ${filteredIdent}.length;`);
+      lines.push(`  return dropped >= 0 ? ${filteredIdent} : [];`);
       lines.push(`}`);
       return clampToTargetLines(lines);
     },

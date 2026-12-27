@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Crown, LogOut, Play, RotateCcw, Swords } from "lucide-react";
+import { Check, Copy, Crown, Eye, EyeOff, LogOut, Play, RotateCcw, Swords } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcWpm } from "@/lib/scoring";
@@ -52,6 +52,27 @@ export function RaceRoom({ code }: { code: string }) {
   const [playerName, setPlayerName] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [hideGhost, setHideGhost] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHideGhost(window.localStorage.getItem("typercodes:duel_hide_ghost") === "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleHideGhost = useCallback(() => {
+    setHideGhost((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("typercodes:duel_hide_ghost", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const [typed, setTyped] = useState("");
   const typedRef = useRef("");
@@ -456,6 +477,18 @@ export function RaceRoom({ code }: { code: string }) {
         <div className="flex items-center gap-3 text-xs">
           <button
             type="button"
+            onClick={toggleHideGhost}
+            title="Hide live opponent ghost cursor and progress bar until you finish"
+            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              hideGhost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            {hideGhost ? <EyeOff size={13} /> : <Eye size={13} />}
+            <span>{hideGhost ? "opponent hidden" : "hide opponent"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={copyShareUrl}
             className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
@@ -529,8 +562,17 @@ export function RaceRoom({ code }: { code: string }) {
         typed={typed}
         active={room.status === "racing" && !myFinished}
         disabled={room.status !== "racing" || myFinished}
-        racers={racers}
-        ghosts={ghosts}
+        racers={
+          hideGhost && !myFinished && room.status !== "finished"
+            ? racers.filter((r) => r.isSelf)
+            : racers
+        }
+        ghosts={hideGhost && !myFinished && room.status !== "finished" ? [] : ghosts}
+        opponentHiddenCount={
+          hideGhost && !myFinished && room.status !== "finished"
+            ? Math.max(0, racers.length - 1)
+            : 0
+        }
         ghostTransitionMs={240}
         inputRef={inputRef}
         onChar={processRaceChar}

@@ -20,14 +20,15 @@ import { LANGUAGE_MAP } from "@/lib/languages";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import { generateProceduralSnippet } from "@/lib/generator";
 import {
-  TRACKED_BIGRAMS,
   TRACKED_SYMBOLS,
   calcAccuracy,
   calcConsistency,
   calcCpm,
   calcRawWpm,
   calcWpm,
+  isTrackedSequence,
 } from "@/lib/scoring";
+import { MobileSymbolBar } from "./MobileSymbolBar";
 import { playKeySound } from "@/lib/sound";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
@@ -1026,20 +1027,18 @@ export function TypingTest() {
       existing.totalLatencyMs += latency;
       dnaMapRef.current.set(expectedChar, existing);
     }
-    if (prevExpectedChar) {
+    if (prevExpectedChar && isTrackedSequence(prevExpectedChar, expectedChar)) {
       const bg = prevExpectedChar + expectedChar;
-      if (TRACKED_BIGRAMS.has(bg)) {
-        const existingBg = bigramMapRef.current.get(bg) ?? {
-          bigram: bg,
-          attempts: 0,
-          errors: 0,
-          totalLatencyMs: 0,
-        };
-        existingBg.attempts += 1;
-        if (isError) existingBg.errors += 1;
-        existingBg.totalLatencyMs += latency;
-        bigramMapRef.current.set(bg, existingBg);
-      }
+      const existingBg = bigramMapRef.current.get(bg) ?? {
+        bigram: bg,
+        attempts: 0,
+        errors: 0,
+        totalLatencyMs: 0,
+      };
+      existingBg.attempts += 1;
+      if (isError) existingBg.errors += 1;
+      existingBg.totalLatencyMs += latency;
+      bigramMapRef.current.set(bg, existingBg);
     }
   }, []);
 
@@ -1815,8 +1814,21 @@ export function TypingTest() {
               <span>{activeLang?.name || prefs.language}</span>
             </button>
             {activeWeakDrill.length > 0 && (
-              <span className="text-[0.76rem] text-[var(--main)]">
-                {activeWeakDrill.join(" ")}
+              <span className="inline-flex items-center gap-1.5 text-[0.76rem] text-[var(--main)] bg-[var(--bg-alt)] px-2 py-0.5 rounded">
+                <span className="font-mono-code">
+                  drill: {activeWeakDrill.slice(0, 6).map((s) => s.replace(/ /g, "·")).join(" ")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveWeakDrill([]);
+                    void fetchSnippet();
+                  }}
+                  aria-label="Clear drill"
+                  className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer leading-none pl-0.5"
+                >
+                  ×
+                </button>
               </span>
             )}
             {meta.repo && (
@@ -2022,40 +2034,23 @@ export function TypingTest() {
           )}
         </div>
 
-        {/* Mobile-only code symbol helper bar — keeps phone keyboard open */}
-        <div
-          className="flex sm:hidden items-center gap-1.5 overflow-x-auto tc-no-scrollbar py-1 px-0.5 select-none"
-          aria-label="Quick code symbols"
-        >
-          {["{", "}", "(", ")", "[", "]", "=>", ";", ":", "=", '"', "'", "_", "/"].map((sym) => (
-            <button
-              key={sym}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onTouchStart={(e) => e.stopPropagation()}
-              onClick={() => {
-                inputRef.current?.focus();
-                for (const ch of sym) {
-                  processChar(ch);
-                }
-              }}
-              className="shrink-0 min-w-[36px] h-9 px-2.5 rounded-md bg-[var(--bg-alt)] text-[var(--text)] active:bg-[var(--main)] active:text-[var(--bg)] text-xs font-mono-code cursor-pointer"
-            >
-              {sym}
-            </button>
-          ))}
-          {prefs.mode === "zen" && typed.length > 0 && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onTouchStart={(e) => e.stopPropagation()}
-              onClick={() => void finishTest(typedRef.current)}
-              className="shrink-0 h-9 px-3 rounded-md bg-[var(--main)] text-[var(--bg)] text-xs font-medium cursor-pointer"
-            >
-              finish
-            </button>
-          )}
-        </div>
+        {/* Mobile-only language-aware code symbol helper bar — keeps phone keyboard open */}
+        <MobileSymbolBar
+          language={prefs.language}
+          nextExpected={code.slice(typed.length, typed.length + 2)}
+          disabled={loading || finished}
+          onInsert={(sym) => {
+            inputRef.current?.focus({ preventScroll: true });
+            for (const ch of sym) {
+              processChar(ch);
+            }
+          }}
+          extraAction={
+            prefs.mode === "zen" && typed.length > 0
+              ? { label: "finish", onClick: () => void finishTest(typedRef.current) }
+              : undefined
+          }
+        />
 
         {/* Subtle zen finish hint */}
         {prefs.mode === "zen" && typed.length > 0 && (

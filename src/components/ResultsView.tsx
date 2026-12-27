@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
-import { getWeakSymbols } from "@/lib/scoring";
+import { getSlowestSequences, getWeakSymbols } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
@@ -126,6 +126,14 @@ export function ResultsView({
   const weakKeysWithErrors = useMemo(
     () => weakSymbols.filter((w) => w.errors > 0 || w.accuracy < 96),
     [weakSymbols]
+  );
+  const slowestSequences = useMemo(
+    () => getSlowestSequences(stats.bigrams ?? [], 10),
+    [stats.bigrams]
+  );
+  const maxSeqLatencyMs = useMemo(
+    () => Math.max(1, ...slowestSequences.map((s) => s.avgLatencyMs)),
+    [slowestSequences]
   );
 
   const chart = useMemo(() => {
@@ -533,43 +541,125 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Syntax DNA bar */}
-      {weakSymbols.length > 0 && (
-        <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
-            <div className="flex flex-wrap items-center gap-2">
-              {weakSymbols.map((entry) => {
-                const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                return (
-                  <div
-                    key={entry.symbol}
-                    className={`px-2.5 py-1 rounded text-xs flex items-center gap-2 ${
-                      isWeak
-                        ? "bg-[var(--error-extra)]/40 text-[var(--text)] border border-[var(--error)]/40"
-                        : "bg-[var(--bg)] text-[var(--text)]"
-                    }`}
-                  >
-                    <span className="font-semibold text-[var(--main)]">{entry.symbol}</span>
-                    <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                      {Math.round(entry.accuracy)}%
-                    </span>
-                    <span className="text-[var(--sub)] text-[0.68rem]">{entry.avgLatencyMs}ms</span>
+      {/* Syntax DNA: Top 10 Slowest Sequences + Single-Symbol Summary */}
+      {(slowestSequences.length > 0 || weakSymbols.length > 0) && (
+        <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-4">
+          {slowestSequences.length > 0 && (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <div className="text-xs font-medium text-[var(--text)]">
+                    syntax dna · slowest sequences
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                  <div className="text-[0.7rem] text-[var(--sub)]">
+                    brackets, operators &amp; shift jumps ranked by speed and errors
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDrillWeak(slowestSequences.map((s) => s.sequence))}
+                  className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+                >
+                  <Target size={14} />
+                  drill slowest sequences
+                </button>
+              </div>
 
-          {weakKeysWithErrors.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onDrillWeak(weakKeysWithErrors.map((w) => w.symbol))}
-              className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                {slowestSequences.map((entry, idx) => {
+                  const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                  const barPct = Math.max(12, Math.round((entry.avgLatencyMs / maxSeqLatencyMs) * 100));
+                  const displaySeq = entry.sequence.replace(/ /g, "·");
+                  return (
+                    <div
+                      key={entry.sequence}
+                      className="flex items-center gap-2.5 text-xs tabular-nums"
+                    >
+                      <span className="w-4 text-right text-[0.68rem] text-[var(--sub)]/75 shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span
+                        className={`w-10 text-center font-mono-code font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                          isWeak
+                            ? "bg-[var(--error-extra)]/45 text-[var(--error)] border border-[var(--error)]/35"
+                            : "bg-[var(--bg)] text-[var(--main)]"
+                        }`}
+                      >
+                        {displaySeq}
+                      </span>
+                      <div className="flex-1 h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-300 ease-out"
+                          style={{
+                            width: `${barPct}%`,
+                            backgroundColor: isWeak ? "var(--error)" : "var(--main)",
+                            opacity: isWeak ? 0.78 : 0.65,
+                          }}
+                        />
+                      </div>
+                      <span className="w-12 text-right text-[var(--text)]/90 shrink-0">
+                        {entry.avgLatencyMs}ms
+                      </span>
+                      <span
+                        className={`w-10 text-right shrink-0 ${
+                          isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"
+                        }`}
+                      >
+                        {Math.round(entry.accuracy)}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {weakSymbols.length > 0 && (
+            <div
+              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                slowestSequences.length > 0 ? "pt-3 border-t border-[var(--sub-alt)]/50" : ""
+              }`}
             >
-              <Target size={14} />
-              drill weak symbols
-            </button>
+              <div className="flex flex-col gap-2">
+                <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {weakSymbols.map((entry) => {
+                    const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                    return (
+                      <div
+                        key={entry.symbol}
+                        className={`px-2.5 py-1 rounded text-xs flex items-center gap-2 ${
+                          isWeak
+                            ? "bg-[var(--error-extra)]/40 text-[var(--text)] border border-[var(--error)]/40"
+                            : "bg-[var(--bg)] text-[var(--text)]"
+                        }`}
+                      >
+                        <span className="font-mono-code font-semibold text-[var(--main)]">
+                          {entry.symbol}
+                        </span>
+                        <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
+                          {Math.round(entry.accuracy)}%
+                        </span>
+                        <span className="text-[var(--sub)] text-[0.68rem]">
+                          {entry.avgLatencyMs}ms
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {slowestSequences.length === 0 && weakKeysWithErrors.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onDrillWeak(weakKeysWithErrors.map((w) => w.symbol))}
+                  className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+                >
+                  <Target size={14} />
+                  drill weak symbols
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

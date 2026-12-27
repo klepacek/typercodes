@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.15.0] — 2026-12-27
+
+### Added
+- **Syntax DNA Top 10 Slowest Sequences & Drill**: Separately tracks multi-character operators (`=>`, `->`, `!=`, `</`, `:=`, `::`, `&&`, `?.`), bracket clusters, and shift jumps from plain letters, displaying your 10 slowest sequences ranked by speed and errors with a one-click `drill slowest sequences` generator that weaves those exact sequences into idiomatic code.
+- **Procedural Line-Shape Realism**: Added mixed-rhythm archetypes across TypeScript, JavaScript, Python, Rust, Go, C++, and HTML that pair very short guard/return lines with occasional longer lines featuring compound identifiers and punctuation bursts.
+- **GitHub Single-Function 4-Space Extraction**: GitHub mode now prioritizes complete single functions/methods (brace-based, Python `def`, Ruby/Elixir/Lua `def ... end`) and normalizes indentation cleanly to 4 spaces across both fresh and cached snippets.
+- **1v1 Ghost Cursor Toggle**: Added a persistent `hide opponent` toggle in live races and beat-a-friend challenges to hide opponent ghost cursors and live progress bars until you finish.
+- **Language-Aware Mobile Symbol Bar**: Replaced the static mobile symbol strip with a compact, language-aware symbol row that highlights the next expected symbol/operator and never blurs the virtual keyboard.
+
 ## [v2.14.4] — 2026-12-27
 
 ### Added

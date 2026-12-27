@@ -12,6 +12,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.15.0",
+    date: "Dec 27, 2026",
+    title: "syntax dna slowest sequences, line-shape realism, 4-space github functions & mobile symbol row",
+    changes: [
+      {
+        kind: "feat",
+        text: "Syntax DNA now tracks bracket clusters, operators (=>, ->, !=, </, :=, ::, &&, ?.) and shift jumps separately from plain letters, displaying your top 10 slowest sequences with a one-click targeted drill generator.",
+      },
+      {
+        kind: "feat",
+        text: "Added realistic line-shape rhythm across TypeScript, JavaScript, Python, Rust, Go, C++, and HTML generators — mixing crisp short guard/return lines with longer compound identifiers and punctuation bursts.",
+      },
+      {
+        kind: "feat",
+        text: "GitHub mode now extracts one complete function or method at a time and normalizes indentation cleanly to 4 spaces (including on cached snippets).",
+      },
+      {
+        kind: "feat",
+        text: "Added a persistent 'hide opponent' toggle to 1v1 races and challenges so you can hide live opponent ghost cursors and progress bars until you finish.",
+      },
+      {
+        kind: "feat",
+        text: "Upgraded the mobile compact symbol bar with language-aware operators, next-character highlighting, and non-blurring touch handling.",
+      },
+    ],
+  },
+  {
     version: "v2.14.4",
     date: "Dec 27, 2026",
     title: "crisper 1500×300 banners, exact 5:1 crop & edge clamping",

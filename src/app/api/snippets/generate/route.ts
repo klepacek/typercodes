@@ -23,9 +23,8 @@ export async function GET(req: Request) {
   const weakRaw = url.searchParams.get("weak") || "";
   const weakSymbols = weakRaw
     .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0 && s.length <= 4)
-    .slice(0, 8);
+    .filter((s) => s.length > 0 && s.length <= 4 && s.trim().length > 0)
+    .slice(0, 10);
 
   const excludeArchRaw = url.searchParams.get("excludeArch") || "";
   const excludeArchetypes = excludeArchRaw

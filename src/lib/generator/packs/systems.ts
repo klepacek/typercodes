@@ -1,7 +1,7 @@
 import { createRng } from "../prng";
 import { toCamel, toPascal, toSnake } from "../vocab";
 import type { ProceduralModule } from "../ast";
-import { clampToTargetLines, pickArchetype, type Archetype, type ArchetypeResult } from "./shared";
+import { clampToTargetLines, makeCompoundIdent, pickArchetype, type Archetype, type ArchetypeResult } from "./shared";
 
 const RUST_ARCHETYPES: Archetype[] = [
   {
@@ -171,6 +171,27 @@ const RUST_ARCHETYPES: Archetype[] = [
       return clampToTargetLines(lines);
     },
   },
+  {
+    id: "slice_reconciler",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const col = toSnake(mod.collectionWords);
+      const limitIdent = makeCompoundIdent(rng, "snake", ["budget", "limit"]);
+      const lines: string[] = [];
+      lines.push(`pub fn reconcile_${col}(${col}: &[(usize, bool)], cap: usize) -> Vec<usize> {`);
+      lines.push(`    if ${col}.is_empty() { return Vec::new(); }`);
+      lines.push(`    let ${limitIdent} = cap.clamp(1, ${fn.threshold});`);
+      lines.push(`    let mut out = Vec::with_capacity(${col}.len());`);
+      lines.push(`    for &(val, ok) in ${col} {`);
+      lines.push(`        if !ok || val == 0 { continue; }`);
+      lines.push(`        if out.len() >= ${limitIdent} { break; }`);
+      lines.push(`        out.push(val.min(${fn.threshold}));`);
+      lines.push(`    }`);
+      lines.push(`    out`);
+      lines.push(`}`);
+      return clampToTargetLines(lines);
+    },
+  },
 ];
 
 const GO_ARCHETYPES: Archetype[] = [
@@ -330,6 +351,27 @@ const GO_ARCHETYPES: Archetype[] = [
       lines.push(`    }`);
       lines.push(`  }`);
       lines.push(`  return low`);
+      lines.push(`}`);
+      return clampToTargetLines(lines);
+    },
+  },
+  {
+    id: "batch_dispatcher",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const limitIdent = makeCompoundIdent(rng, "camel", ["budget", "limit"]);
+      const lines: string[] = [];
+      lines.push(`func Dispatch${toPascal(mod.entityWords)}(items []string, cap int) ([]string, error) {`);
+      lines.push(`  if len(items) == 0 { return nil, nil }`);
+      lines.push(`  ${limitIdent} := min(max(cap, 1), ${fn.threshold})`);
+      lines.push(`  out := make([]string, 0, ${limitIdent})`);
+      lines.push(`  for _, raw := range items {`);
+      lines.push(`    trimmed := strings.TrimSpace(raw)`);
+      lines.push(`    if trimmed == "" { continue }`);
+      lines.push(`    out = append(out, trimmed)`);
+      lines.push(`    if len(out) >= ${limitIdent} { break }`);
+      lines.push(`  }`);
+      lines.push(`  return out, nil`);
       lines.push(`}`);
       return clampToTargetLines(lines);
     },
@@ -539,6 +581,26 @@ const CPP_ARCHETYPES: Archetype[] = [
         `    items_.push_back(v);`,
         `  }`,
         `};`,
+      ]);
+    },
+  },
+  {
+    id: "span_reconciler",
+    emit(mod, rng) {
+      const fn = mod.functions[0]!;
+      const limitIdent = makeCompoundIdent(rng, "snake", ["budget", "limit"]);
+      return clampToTargetLines([
+        `std::vector<int> compact_span(const std::vector<int>& rows, int cap) {`,
+        `  if (rows.empty()) return {};`,
+        `  const int ${limitIdent} = std::clamp(cap, 1, ${fn.threshold});`,
+        `  std::vector<int> out;`,
+        `  out.reserve(std::min<std::size_t>(rows.size(), ${limitIdent}));`,
+        `  for (int v : rows) {`,
+        `    if (v <= 0) continue;`,
+        `    out.push_back(std::min(v, ${limitIdent}));`,
+        `  }`,
+        `  return out;`,
+        `}`,
       ]);
     },
   },

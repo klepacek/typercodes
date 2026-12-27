@@ -244,18 +244,239 @@ function stripBoilerplateAndComments(
   return collapseBlankLines(result);
 }
 
+const CONTROL_FLOW_RE =
+  /^(if|else|for|while|switch|catch|match|loop|with|try|return|throw|yield|await|case|default)\b/;
+
+const FN_HEADER_BRACE_RE =
+  /^(?:export\s+(?:default\s+)?)?(?:public|private|protected|internal|static|final|virtual|override|abstract|extern|inline|constexpr|pub(?:\([^)]*\))?|async|unsafe|suspend)?\s*(?:(?:public|private|protected|static|async|inline|unsafe|override|final)\s+)*(?:function\s+[A-Za-z_$][\w$]*|fn\s+[A-Za-z_]\w*|func\s+(?:\([^)]*\)\s*)?[A-Za-z_]\w*|(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+)?=>\s*\{?|(?:[A-Za-z_$][\w$<>\[\]:*&.,\s]*\s+)?[A-Za-z_$][\w$]*\s*(?:<[^>]+>)?\s*\([^;]*\)\s*(?::\s*[^{;=]+|->\s*[^{;=]+|throws\s+[^{;=]+)?\s*\{?)$/;
+
+const PY_DEF_RE = /^(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(/;
+const END_DEF_RE = /^(?:def|defp|local\s+function|function)\s+[A-Za-z_]\w*/;
+
+function expandLeadingTabs(line: string): string {
+  const m = line.match(/^[\t ]+/);
+  if (!m) return line;
+  const expanded = m[0].replace(/\t/g, "    ");
+  return expanded + line.slice(m[0].length);
+}
+
+function gcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x;
+}
+
+export function normalizeIndentToFourSpaces(lines: string[]): string[] {
+  const expanded = lines.map((l) => expandLeadingTabs(l).replace(/\s+$/, ""));
+  const nonEmptyIndents = expanded
+    .filter((l) => l.trim().length > 0)
+    .map((l) => lineIndent(l));
+  const minIndent = nonEmptyIndents.length > 0 ? Math.min(...nonEmptyIndents) : 0;
+
+  const dedented = expanded.map((l) =>
+    l.trim().length === 0 ? "" : l.slice(minIndent)
+  );
+
+  const positiveIndents = dedented
+    .filter((l) => l.trim().length > 0)
+    .map((l) => lineIndent(l))
+    .filter((n) => n > 0);
+
+  let unit = 4;
+  if (positiveIndents.length > 0) {
+    const g = positiveIndents.reduce((acc, n) => gcd(acc, n));
+    if (g === 2 || g === 3 || g === 4 || g === 8) {
+      unit = g;
+    } else if (positiveIndents.every((n) => n % 2 === 0)) {
+      unit = 2;
+    } else {
+      unit = 4;
+    }
+  }
+
+  const normalized =
+    unit === 4
+      ? dedented
+      : dedented.map((l) => {
+          if (l.trim().length === 0) return "";
+          const indent = lineIndent(l);
+          if (indent === 0) return l;
+          const levels = Math.round(indent / unit);
+          return "    ".repeat(levels) + l.trimStart();
+        });
+
+  return collapseBlankLines(normalized);
+}
+
+function countBracesOutsideStrings(line: string): { open: number; close: number } {
+  let open = 0;
+  let close = 0;
+  let quote: '"' | "'" | "`" | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    const next = line[i + 1];
+    if (quote) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "/" && next === "/") break;
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") open++;
+    else if (ch === "}") close++;
+  }
+  return { open, close };
+}
+
+function extractFunctionBlocks(lines: string[]): Array<{ start: number; end: number }> {
+  const blocks: Array<{ start: number; end: number }> = [];
+  const maxBlockLines = 45;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]!;
+    const trimmed = raw.trim();
+    if (!trimmed || SINGLE_LINE_COMMENT_RE.test(raw)) continue;
+    const baseIndent = lineIndent(raw);
+
+    // Python def / async def
+    if (PY_DEF_RE.test(trimmed)) {
+      let sigEnd = i;
+      while (sigEnd < lines.length && sigEnd <= i + 6) {
+        const sigLine = lines[sigEnd]!.replace(/#.*$/, "").trimEnd();
+        if (sigLine.endsWith(":")) break;
+        sigEnd++;
+      }
+      if (sigEnd >= lines.length || sigEnd > i + 6) continue;
+      let end = sigEnd;
+      for (let j = sigEnd + 1; j < lines.length && j - i <= maxBlockLines; j++) {
+        const l = lines[j]!;
+        if (l.trim() === "") {
+          end = j;
+          continue;
+        }
+        if (lineIndent(l) <= baseIndent) break;
+        end = j;
+      }
+      while (end > i && lines[end]!.trim() === "") end--;
+      if (end - i + 1 >= 4) {
+        blocks.push({ start: i, end });
+      }
+      continue;
+    }
+
+    // Ruby / Elixir / Lua def ... end
+    if (END_DEF_RE.test(trimmed) && !trimmed.includes("{")) {
+      for (let j = i + 1; j < lines.length && j - i <= maxBlockLines; j++) {
+        const l = lines[j]!;
+        if (l.trim().startsWith("end") && lineIndent(l) === baseIndent) {
+          if (j - i + 1 >= 4) blocks.push({ start: i, end: j });
+          break;
+        }
+      }
+      continue;
+    }
+
+    // Brace-based languages
+    if (CONTROL_FLOW_RE.test(trimmed)) continue;
+    if (!FN_HEADER_BRACE_RE.test(trimmed)) continue;
+    if (trimmed.endsWith(";")) continue;
+
+    // Require either explicit fn keyword or a "(" in header to avoid structs/classes/objects
+    const hasExplicitFn = /\b(function|fn|func)\b|=>/.test(trimmed);
+    const hasParens = trimmed.includes("(");
+    if (!hasExplicitFn && !hasParens) continue;
+
+    let openIdx = -1;
+    let depth = 0;
+    for (let j = i; j < lines.length && j <= i + 5; j++) {
+      const counts = countBracesOutsideStrings(lines[j]!);
+      if (counts.open > 0) {
+        openIdx = j;
+        break;
+      }
+      if (lines[j]!.trim().endsWith(";")) break;
+    }
+    if (openIdx === -1) continue;
+
+    for (let j = openIdx; j < lines.length && j - i <= maxBlockLines; j++) {
+      const counts = countBracesOutsideStrings(lines[j]!);
+      depth += counts.open - counts.close;
+      if (depth === 0) {
+        if (j - i + 1 >= 4) {
+          blocks.push({ start: i, end: j });
+        }
+        break;
+      }
+      if (depth < 0) break;
+    }
+  }
+
+  return blocks;
+}
+
 export function extractCleanWindow(
   raw: string,
   targetLines: number,
   opts?: { includeComments?: boolean }
 ): string | null {
   const includeComments = opts?.includeComments ?? true;
-  const normalized = raw.replace(/\r\n/g, "\n").replace(/\t/g, "  ");
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map(expandLeadingTabs)
+    .join("\n");
   const candidate = stripBoilerplateAndComments(normalized.split("\n"), includeComments);
   const maxAllowed = Math.max(6, Math.min(48, targetLines));
 
   if (candidate.length < 4) return null;
 
+  // Priority 1: Extract one complete function/method normalized to 4-space indentation
+  const fnBlocks = extractFunctionBlocks(candidate);
+  if (fnBlocks.length > 0) {
+    const maxFnLines = Math.max(maxAllowed + 8, 28);
+    const strictFits: string[] = [];
+    const looseFits: string[] = [];
+    const relaxedFits: string[] = [];
+
+    for (const block of fnBlocks) {
+      const norm = normalizeIndentToFourSpaces(candidate.slice(block.start, block.end + 1));
+      const nonEmpty = norm.filter((l) => l.trim().length > 0);
+      if (nonEmpty.length < 4 || norm.length > maxFnLines) continue;
+      const codeLines = nonEmpty.filter((l) => CODE_TOKEN_RE.test(l));
+      if (codeLines.length / nonEmpty.length < 0.5) continue;
+      const maxLen = Math.max(...nonEmpty.map((l) => l.length));
+      const joined = norm.join("\n");
+      if (joined.length < 50) continue;
+
+      if (maxLen <= 92) {
+        if (Math.abs(norm.length - maxAllowed) <= 6) {
+          strictFits.push(joined);
+        } else {
+          looseFits.push(joined);
+        }
+      } else if (maxLen <= 104) {
+        relaxedFits.push(joined);
+      }
+    }
+
+    const fnPool = strictFits.length > 0 ? strictFits : looseFits.length > 0 ? looseFits : relaxedFits;
+    if (fnPool.length > 0) {
+      return fnPool[Math.floor(Math.random() * fnPool.length)]!;
+    }
+  }
+
+  // Priority 2: Fallback heuristic window normalized to 4-space indentation
   const preferredStarts: number[] = [];
   const validStarts: number[] = [];
 
@@ -277,7 +498,7 @@ export function extractCleanWindow(
 
     // Measure lines relative to firstIndent (what the user actually types)
     const dedented = nonEmpty.map((l) => l.slice(firstIndent));
-    if (dedented.some((l) => l.length > 82)) continue;
+    if (dedented.some((l) => l.length > 88)) continue;
 
     const codeLines = dedented.filter((l) => CODE_TOKEN_RE.test(l));
     if (codeLines.length / dedented.length < 0.5) continue;
@@ -295,7 +516,7 @@ export function extractCleanWindow(
 
   let pickPool = preferredStarts.length > 0 ? preferredStarts : validStarts;
 
-  // Fallback: relax the max line length slightly (96) while keeping flush-left Line 1 invariant
+  // Fallback: relax the max line length slightly (100) while keeping flush-left Line 1 invariant
   if (pickPool.length === 0) {
     const relaxed: number[] = [];
     for (let i = 0; i <= Math.max(0, candidate.length - 4); i++) {
@@ -307,7 +528,7 @@ export function extractCleanWindow(
       const nonEmpty = chunk.filter((l) => l.trim().length > 0);
       if (nonEmpty.length < 4) continue;
       if (nonEmpty.some((l) => lineIndent(l) < firstIndent)) continue;
-      if (nonEmpty.some((l) => l.slice(firstIndent).length > 96)) continue;
+      if (nonEmpty.some((l) => l.slice(firstIndent).length > 100)) continue;
       relaxed.push(i);
     }
     pickPool = relaxed;
@@ -316,18 +537,8 @@ export function extractCleanWindow(
   if (pickPool.length === 0) return null;
 
   const pickStart = pickPool[Math.floor(Math.random() * pickPool.length)]!;
-  let window = candidate.slice(pickStart, Math.min(candidate.length, pickStart + maxAllowed));
-
-  // Guarantee Line 1 is flush left (minIndent === indent of line 1 by invariant)
-  const nonEmptyIndents = window
-    .filter((l) => l.trim().length > 0)
-    .map((l) => lineIndent(l));
-  const minIndent = nonEmptyIndents.length > 0 ? Math.min(...nonEmptyIndents) : 0;
-
-  window = window.map((l) =>
-    l.length >= minIndent ? l.slice(minIndent).replace(/\s+$/, "") : ""
-  );
-  window = collapseBlankLines(window);
+  const rawWindow = candidate.slice(pickStart, Math.min(candidate.length, pickStart + maxAllowed));
+  const window = normalizeIndentToFourSpaces(rawWindow);
 
   if (window.length < 4) return null;
   const result = window.join("\n");
@@ -572,9 +783,10 @@ export async function fetchGithubSnippet(params: {
 
   if (cachedRows.length > 0) {
     const hit = cachedRows[0]!;
-    const code = includeComments
-      ? hit.content
-      : stripBoilerplateAndComments(hit.content.split("\n"), false).join("\n") || hit.content;
+    const rawLines = includeComments
+      ? hit.content.split("\n")
+      : stripBoilerplateAndComments(hit.content.split("\n"), false);
+    const code = normalizeIndentToFourSpaces(rawLines).join("\n") || hit.content;
     return {
       code,
       language: params.language,
@@ -594,9 +806,10 @@ export async function fetchGithubSnippet(params: {
     [params.language]
   );
   if (staleHit) {
-    const code = includeComments
-      ? staleHit.content
-      : stripBoilerplateAndComments(staleHit.content.split("\n"), false).join("\n") || staleHit.content;
+    const rawLines = includeComments
+      ? staleHit.content.split("\n")
+      : stripBoilerplateAndComments(staleHit.content.split("\n"), false);
+    const code = normalizeIndentToFourSpaces(rawLines).join("\n") || staleHit.content;
     return {
       code,
       language: params.language,

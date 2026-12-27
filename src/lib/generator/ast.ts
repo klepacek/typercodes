@@ -138,7 +138,7 @@ export function buildProceduralModule(options: GenerateOptions): ProceduralModul
   const [entityWords, altEntityWords] = rng.pickN(pack.entities, 2) as [string[], string[]];
   const collectionWords = rng.pick(pack.collections);
   const targetLines = Math.max(4, Math.min(60, Math.floor(options.targetLines ?? 14)));
-  const weakSymbols = (options.weakSymbols ?? []).filter((s) => typeof s === "string" && s.length <= 4).slice(0, 8);
+  const weakSymbols = (options.weakSymbols ?? []).filter((s) => typeof s === "string" && s.length > 0 && s.length <= 4).slice(0, 10);
   const symbolBoost = Boolean(options.symbolBoost);
 
   const fnCount = targetLines <= 8 ? 1 : targetLines <= 18 ? 1 : targetLines <= 30 ? 2 : 3;
