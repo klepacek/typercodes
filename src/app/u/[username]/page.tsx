@@ -30,13 +30,13 @@ export async function generateMetadata({
           openGraph: {
             title: `${row.username} · typer.codes`,
             description: `Private profile on typer.codes.`,
-            images: ["/og-image.png?v=3"],
+            images: ["/og-image.png?v=4"],
           },
           twitter: {
             card: "summary_large_image",
             title: `${row.username} · typer.codes`,
             description: `Private profile on typer.codes.`,
-            images: ["/og-image.png?v=3"],
+            images: ["/og-image.png?v=4"],
           },
         };
       }
@@ -45,7 +45,7 @@ export async function generateMetadata({
       const description =
         row.bio?.trim() ||
         `${row.username}'s coding typing profile on typer.codes${wpm > 0 ? ` — ${wpm} WPM personal best.` : "."}`;
-      const ogImg = `/api/og/profile/${encodeURIComponent(row.username)}`;
+      const ogImg = `/api/og/profile/${encodeURIComponent(row.username)}?v=2`;
       return {
         title,
         description,

@@ -470,18 +470,26 @@ export async function renderProfileOgPng(opts: {
   const sub = sanitizeAscii(opts.subtitle || "coding typing profile on typer.codes", 52);
   c.drawText(sub, 104, 294, 3, SUB, 1);
 
-  // Stats strip
+  // Stats strip with measured dynamic column spacing so wide values (e.g. 100.0%) never collide
   const statsY = 376;
+  const valScale = 6;
   const cols = [
     { label: "BEST WPM", val: String(Math.round(opts.bestWpm)), col: accent },
     { label: "AVG ACC", val: `${opts.avgAcc.toFixed(1)}%`, col: TEXT },
     { label: "TESTS", val: String(opts.tests), col: TEXT },
     { label: "STREAK", val: `${opts.streak}d`, col: opts.streak > 0 ? accent : TEXT },
   ];
+  const colWidths = cols.map((item) =>
+    Math.max(c.measureText(item.label, 3, 1), c.measureText(item.val, valScale, 1))
+  );
+  const totalW = colWidths.reduce((sum, w) => sum + w, 0);
+  const innerW = W - 208; // 104px left + 104px right padding
+  const gap = Math.max(36, Math.floor((innerW - totalW) / Math.max(1, cols.length - 1)));
+  let cx = 104;
   cols.forEach((item, i) => {
-    const cx = 104 + i * 248;
     c.drawText(item.label, cx, statsY, 3, SUB, 1);
-    c.drawText(item.val, cx, statsY + 38, 8, item.col, 1);
+    c.drawText(item.val, cx, statsY + 36, valScale, item.col, 1);
+    cx += colWidths[i]! + gap;
   });
 
   // Footer rule
