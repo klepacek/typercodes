@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.20.2] — Dec 27, 2026
+*Compact tactile keycap ribbon for Syntax DNA*
+
+### Improvements
+- impr(results): replaced stretched 5-column Syntax DNA cards with a compact, content-hugging tactile keycap ribbon with bottom bevel accents and press feedback ([@klepacek](https://github.com/klepacek)) ([`1ce4859`](https://github.com/klepacek/typercodes/commit/1ce4859))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(results): removed unused maxSeqLatencyMs memoization and switched sequence grid to flex-wrap to eliminate orphan rows and dead space ([@klepacek](https://github.com/klepacek)) ([`1ce4859`](https://github.com/klepacek/typercodes/commit/1ce4859))
+
 ## [v2.20.1] — Dec 27, 2026
 *Profile Share button padding & OG card spacing*
 

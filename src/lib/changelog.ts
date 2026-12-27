@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.20.2",
+    date: "Dec 27, 2026",
+    title: "Compact tactile keycap ribbon for Syntax DNA",
+    changes: [
+      { kind: "impr", prefix: "impr(results)", text: "replaced stretched 5-column Syntax DNA cards with a compact, content-hugging tactile keycap ribbon with bottom bevel accents and press feedback", commit: "1ce4859" },
+      { kind: "nerd", prefix: "refactor(results)", text: "removed unused maxSeqLatencyMs memoization and switched sequence grid to flex-wrap to eliminate orphan rows and dead space", commit: "1ce4859" },
+    ],
+  },
+  {
     version: "v2.20.1",
     date: "Dec 27, 2026",
     title: "Profile Share button padding & OG card spacing",
