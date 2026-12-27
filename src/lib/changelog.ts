@@ -13,6 +13,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.5",
+    date: "Dec 27, 2026",
+    title: "Minimalist Syntax DNA results strip",
+    changes: [
+      { kind: "feat", label: "Frameless Syntax DNA", text: "Replaced the heavy progress-bar box with a clean hairline-divided grid of clickable sequence tokens and a quiet inline symbol strip." },
+    ],
+  },
+  {
     version: "v2.19.4",
     date: "Dec 27, 2026",
     title: "Zero repeating snippets & fixed result screen flash",

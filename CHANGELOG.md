@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.19.5] — Dec 27, 2026
+*Minimalist Syntax DNA results strip*
+
+### New
+- **Frameless Syntax DNA** — Replaced the heavy progress-bar box with a clean hairline-divided grid of clickable sequence tokens and a quiet inline symbol strip.
+
 ## [v2.19.4] — Dec 27, 2026
 *Zero repeating snippets & fixed result screen flash*
 

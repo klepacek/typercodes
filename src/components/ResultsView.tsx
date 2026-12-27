@@ -13,6 +13,7 @@ import {
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
+import { CustomTooltip } from "./ui/CustomTooltip";
 
 export interface CompletedTestStats {
   language: LanguageId;
@@ -628,86 +629,84 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Syntax DNA: Top 10 Slowest Sequences + Single-Symbol Summary */}
+      {/* Syntax DNA: Minimalist frameless strip */}
       {(slowestSequences.length > 0 || weakSymbols.length > 0) && (
-        <div className="rounded-lg bg-[var(--bg-alt)] px-5 py-4 flex flex-col gap-4">
+        <div className="tc-stagger-2 pt-5 border-t border-[var(--sub-alt)]/35 flex flex-col gap-3.5">
           {slowestSequences.length > 0 && (
             <>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <div className="text-xs font-medium text-[var(--text)]">
-                    syntax dna · slowest sequences
-                  </div>
-                  <div className="text-[0.7rem] text-[var(--sub)]">
-                    brackets, operators &amp; shift jumps ranked by speed and errors
-                  </div>
-                  {categoryStats.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-1 text-[0.7rem] text-[var(--sub)] tabular-nums">
-                      {categoryStats.map((cat, idx) => (
-                        <span key={cat.label} className="inline-flex items-center gap-1">
-                          {idx > 0 && <span className="opacity-45 pr-1">·</span>}
-                          <span>{cat.label}</span>
-                          <span className={idx === 0 ? "text-[var(--main)] font-medium" : "text-[var(--text)]/80"}>
-                            {cat.avgLatencyMs}ms
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="text-[var(--sub)]">syntax dna</span>
+                  {categoryStats.map((cat) => (
+                    <span
+                      key={cat.label}
+                      className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)]/75 tabular-nums"
+                    >
+                      <span className="opacity-45">·</span>
+                      <span>{cat.label}</span>
+                      <span className="text-[var(--text)]/75">{cat.avgLatencyMs}ms</span>
+                    </span>
+                  ))}
                 </div>
                 <button
                   type="button"
                   onClick={() => onDrillWeak(slowestSequences.map((s) => s.sequence))}
-                  className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+                  className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
                 >
-                  <Target size={14} />
-                  drill slowest sequences
+                  <Target size={12} />
+                  <span>drill slowest</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {slowestSequences.map((entry, idx) => {
                   const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                  const barPct = Math.max(12, Math.round((entry.avgLatencyMs / maxSeqLatencyMs) * 100));
+                  const barPct = Math.max(10, Math.round((entry.avgLatencyMs / maxSeqLatencyMs) * 100));
                   const displaySeq = entry.sequence.replace(/ /g, "·");
+                  const accRounded = Math.round(entry.accuracy);
                   return (
-                    <div
+                    <CustomTooltip
                       key={entry.sequence}
-                      className="flex items-center gap-2.5 text-xs tabular-nums"
+                      heading={displaySeq}
+                      detail={`${entry.avgLatencyMs}ms · ${accRounded}% acc · click to drill`}
                     >
-                      <span className="w-4 text-right text-[0.68rem] text-[var(--sub)]/75 shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span
-                        className={`w-10 text-center font-mono-code font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                          isWeak
-                            ? "bg-[var(--error-extra)]/45 text-[var(--error)] border border-[var(--error)]/35"
-                            : "bg-[var(--bg)] text-[var(--main)]"
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() => onDrillWeak([entry.sequence])}
+                        className="relative w-full overflow-hidden rounded-md bg-[var(--bg-alt)]/65 hover:bg-[var(--bg-alt)] px-3 py-2 flex items-baseline justify-between gap-2 text-xs tabular-nums transition-colors cursor-pointer"
                       >
-                        {displaySeq}
-                      </span>
-                      <div className="flex-1 h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-[width] duration-300 ease-out"
+                        <span
+                          className={`font-mono-code font-medium truncate ${
+                            isWeak
+                              ? "text-[var(--error)]"
+                              : idx === 0
+                              ? "text-[var(--main)]"
+                              : "text-[var(--text)]"
+                          }`}
+                        >
+                          {displaySeq}
+                        </span>
+                        <span className="inline-flex items-baseline gap-1.5 shrink-0">
+                          {accRounded < 100 && (
+                            <span className="text-[0.68rem] text-[var(--error)]">
+                              {accRounded}%
+                            </span>
+                          )}
+                          <span className="text-[0.7rem] text-[var(--sub)]">
+                            {entry.avgLatencyMs}ms
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 bottom-0 h-[2px] transition-[width] duration-300 ease-out"
                           style={{
                             width: `${barPct}%`,
                             backgroundColor: isWeak ? "var(--error)" : "var(--main)",
-                            opacity: isWeak ? 0.78 : 0.65,
+                            opacity: isWeak ? 0.65 : 0.45,
                           }}
                         />
-                      </div>
-                      <span className="w-12 text-right text-[var(--text)]/90 shrink-0">
-                        {entry.avgLatencyMs}ms
-                      </span>
-                      <span
-                        className={`w-10 text-right shrink-0 ${
-                          isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"
-                        }`}
-                      >
-                        {Math.round(entry.accuracy)}%
-                      </span>
-                    </div>
+                      </button>
+                    </CustomTooltip>
                   );
                 })}
               </div>
@@ -715,53 +714,51 @@ export function ResultsView({
           )}
 
           {weakSymbols.length > 0 && (
-            <div
-              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                slowestSequences.length > 0 ? "pt-3 border-t border-[var(--sub-alt)]/50" : ""
-              }`}
-            >
-              <div className="flex flex-col gap-2">
-                <div className="text-xs text-[var(--sub)]">symbol accuracy</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {weakSymbols.map((entry) => {
-                    const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                    const isSlow = entry.avgLatencyMs >= 260;
-                    return (
-                      <div
-                        key={entry.symbol}
-                        className={`px-2.5 py-1 rounded text-xs flex items-center gap-2 ${
-                          isWeak
-                            ? "bg-[var(--error-extra)]/40 text-[var(--text)] border border-[var(--error)]/40"
-                            : "bg-[var(--bg)] text-[var(--text)]"
-                        }`}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="text-[0.72rem] text-[var(--sub)]/70">symbols</span>
+                {weakSymbols.map((entry) => {
+                  const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                  const accRounded = Math.round(entry.accuracy);
+                  return (
+                    <CustomTooltip
+                      key={entry.symbol}
+                      heading={entry.symbol}
+                      detail={`${accRounded}% acc · ${entry.avgLatencyMs}ms · click to drill`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onDrillWeak([entry.symbol])}
+                        className="inline-flex items-baseline gap-1.5 hover:text-[var(--main)] transition-colors cursor-pointer"
                       >
-                        <span className="font-mono-code font-semibold text-[var(--main)]">
-                          {entry.symbol}
-                        </span>
-                        <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                          {Math.round(entry.accuracy)}%
-                        </span>
                         <span
-                          className={`text-[0.68rem] tabular-nums ${
-                            isSlow ? "text-[var(--main)]" : "text-[var(--sub)]"
+                          className={`font-mono-code font-medium ${
+                            isWeak ? "text-[var(--error)]" : "text-[var(--text)]"
                           }`}
                         >
-                          {entry.avgLatencyMs}ms
+                          {entry.symbol}
                         </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                        <span
+                          className={`text-[0.68rem] ${
+                            accRounded < 100 ? "text-[var(--error)]/85" : "text-[var(--sub)]/75"
+                          }`}
+                        >
+                          {accRounded < 100 ? `${accRounded}%` : `${entry.avgLatencyMs}ms`}
+                        </span>
+                      </button>
+                    </CustomTooltip>
+                  );
+                })}
               </div>
 
               {slowestSequences.length === 0 && weakKeysWithErrors.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onDrillWeak(weakKeysWithErrors.map((w) => w.symbol))}
-                  className="tc-btn-primary text-xs shrink-0 py-2 px-3.5"
+                  className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
                 >
-                  <Target size={14} />
-                  drill weak symbols
+                  <Target size={12} />
+                  <span>drill weak</span>
                 </button>
               )}
             </div>
