@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.2",
+    date: "Dec 27, 2026",
+    title: "result id in url on test completion",
+    changes: [
+      {
+        kind: "feat",
+        text: "Finishing a saved, unflagged test now updates the address bar to /r/<resultId> automatically (and cleanly restores / when restarting or returning home).",
+      },
+      {
+        kind: "fix",
+        text: "Private-profile owners can now refresh and view their own /r/<resultId> URL while keeping it hidden from public viewers and OG crawlers, and added language icons to shared result pages.",
+      },
+    ],
+  },
+  {
     version: "v2.19.1",
     date: "Dec 27, 2026",
     title: "google search favicons, refreshed og card, metadata & docs sync",

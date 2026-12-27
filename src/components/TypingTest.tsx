@@ -309,6 +309,7 @@ export function TypingTest() {
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
   const startTrackedRef = useRef<boolean>(false);
+  const runSeqRef = useRef<number>(0);
   const githubPrefetchRef = useRef<{ key: string; data: SnippetResponse } | null>(null);
   const githubPrefetchInFlightRef = useRef<string | null>(null);
   const recentArchetypesRef = useRef<string[]>([]);
@@ -414,6 +415,10 @@ export function TypingTest() {
   }, []);
 
   const resetSessionState = useCallback(() => {
+    runSeqRef.current += 1;
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/r/")) {
+      window.history.replaceState(null, "", "/");
+    }
     setTyped("");
     typedRef.current = "";
     setStartedAt(null);
@@ -850,6 +855,7 @@ export function TypingTest() {
   const finishTest = useCallback(
     async (finalTyped: string, explicitDurationSec?: number) => {
       if (finished) return;
+      const thisRunSeq = runSeqRef.current;
       setFinished(true);
       setTypingActive(false);
 
@@ -970,6 +976,15 @@ export function TypingTest() {
               streak?: { current: number; longest: number };
             } | null>(res, null);
             if (savedData) {
+              if (
+                runSeqRef.current === thisRunSeq &&
+                savedData.id &&
+                !savedData.isFlagged &&
+                typeof window !== "undefined" &&
+                window.location.pathname === "/"
+              ) {
+                window.history.replaceState(null, "", `/r/${encodeURIComponent(savedData.id)}`);
+              }
               setCompletedStats((prev) =>
                 prev
                   ? {

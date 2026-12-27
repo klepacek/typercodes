@@ -67,7 +67,15 @@ export function Header() {
     : null;
 
   const handleGoHome = () => {
-    if (pathname === "/" && typeof window !== "undefined") {
+    if (
+      typeof window !== "undefined" &&
+      (pathname === "/" ||
+        pathname.startsWith("/r/") ||
+        window.location.pathname.startsWith("/r/"))
+    ) {
+      if (window.location.pathname.startsWith("/r/") && pathname === "/") {
+        window.history.replaceState(null, "", "/");
+      }
       window.dispatchEvent(new CustomEvent("typercodes:home-reset"));
     }
   };

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getDb, parsePrivacy } from "@/lib/db";
 import { LANGUAGE_MAP } from "@/lib/languages";
+import { LanguageIcon } from "@/components/LanguageIcon";
 import type { LanguageId } from "@/lib/types";
 
 interface ResultRow {
   id: string;
+  user_id: string | null;
   language: string;
   mode: string;
   sub_mode: string;
@@ -23,10 +26,13 @@ interface ResultRow {
   privacy_json: string | null;
 }
 
-async function fetchResult(id: string): Promise<ResultRow | null> {
+async function fetchResult(
+  id: string,
+  opts: { allowOwner?: boolean } = {}
+): Promise<ResultRow | null> {
   const db = await getDb();
   const row = await db.first<ResultRow>(
-    `SELECT r.id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.cpm,
+    `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.cpm,
             r.accuracy, r.consistency, r.duration_sec, r.chars_correct, r.chars_incorrect,
             r.created_at, u.username, u.privacy_json
      FROM test_results r
@@ -38,7 +44,11 @@ async function fetchResult(id: string): Promise<ResultRow | null> {
   if (!row) return null;
   if (row.username) {
     const privacy = parsePrivacy(row.privacy_json);
-    if (privacy.isPrivate || !privacy.showStats) return null;
+    if (privacy.isPrivate || !privacy.showStats) {
+      if (!opts.allowOwner || !row.user_id) return null;
+      const viewer = await getCurrentUser();
+      if (!viewer || viewer.id !== row.user_id) return null;
+    }
   }
   return row;
 }
@@ -49,7 +59,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const row = await fetchResult(id);
+  const row = await fetchResult(id, { allowOwner: false });
   if (!row) {
     return { title: "Result not found" };
   }
@@ -84,7 +94,7 @@ export default async function SharedResultPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const row = await fetchResult(id);
+  const row = await fetchResult(id, { allowOwner: true });
   if (!row) notFound();
 
   const langName = LANGUAGE_MAP[row.language as LanguageId]?.name || row.language;
@@ -99,8 +109,11 @@ export default async function SharedResultPage({
     <div className="w-full max-w-[760px] mx-auto py-12 flex flex-col gap-6">
       <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 sm:p-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
-          <span>
-            {langName} · {row.mode} {row.sub_mode}
+          <span className="inline-flex items-center gap-1.5">
+            <LanguageIcon language={row.language} size={13} className="shrink-0" />
+            <span>
+              {langName} · {row.mode} {row.sub_mode}
+            </span>
           </span>
           <span>
             by{" "}

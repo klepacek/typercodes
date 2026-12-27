@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.19.2] — 2026-12-27
+
+### Added
+- **Result ID in URL on Finish**: Finishing a saved, unflagged test on `/` now updates the URL to `/r/<resultId>` via `history.replaceState` and cleanly resets back to `/` when starting the next test or clicking Home/logo (guarded against in-flight restarts).
+
+### Fixed
+- **Owner Access on Private `/r/<id>` Pages**: Signed-in users with private profiles can now refresh their own `/r/<resultId>` URL without hitting 404 (while keeping metadata/crawlers private). Added monochrome `<LanguageIcon>` to shared result pages.
+
 ## [v2.19.1] — 2026-12-27
 
 ### Fixed
