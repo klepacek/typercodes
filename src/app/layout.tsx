@@ -5,9 +5,10 @@ import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getActiveAnnouncements, getGlobalTroll, getSiteSettings } from "@/lib/db";
 import { getUserNotifications } from "@/lib/notifications";
-import { getThemeCssVars } from "@/lib/themes";
+import { getThemeCssVars, getVisibleThemes, resolveAccessibleThemeId } from "@/lib/themes";
 import { AppProvider } from "@/components/AppContext";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
+import { SeasonalOverlay } from "@/components/SeasonalOverlay";
 import { TrollOverlay } from "@/components/TrollOverlay";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -109,8 +110,19 @@ export default async function RootLayout({
     ? await getUserNotifications(user.id, 40).catch(() => [])
     : [];
 
-  const initialThemeId = user?.preferences?.theme || settings.defaultTheme || "serika-dark";
+  const initialThemeId = resolveAccessibleThemeId(
+    user?.preferences?.theme || settings.defaultTheme || "serika-dark",
+    settings.seasonal,
+    settings.defaultTheme || "serika-dark"
+  );
   const cssVars = getThemeCssVars(initialThemeId);
+  const preHydrationThemes = Object.fromEntries(
+    getVisibleThemes(settings.seasonal).map((t) => [
+      t.id,
+      [t.bg, t.bgAlt, t.main, t.text, t.sub, t.subAlt, t.error, t.errorExtra],
+    ])
+  );
+  const preHydrationThemesJson = JSON.stringify(preHydrationThemes).replace(/</g, "\\u003c");
 
   return (
     <html
@@ -129,30 +141,7 @@ export default async function RootLayout({
                   var raw = localStorage.getItem("typercodes:prefs");
                   if (!raw) return;
                   var p = JSON.parse(raw);
-                  var themes = {
-                    "high-contrast-dark": ["#111214","#1a1c20","#f5c518","#ffffff","#9ea3ae","#2e323a","#ff5c6c","#6e1f29"],
-                    "carbon-dark": ["#111215","#191b20","#e5b920","#e6e8ed","#5e6573","#262a33","#e05260","#5c1f27"],
-                    "serika-dark": ["#323437","#2c2e31","#e2b714","#d1d0c5","#646669","#45474a","#ca4754","#7e2a33"],
-                    "tokyo-night": ["#1a1b26","#16161e","#7aa2f7","#c0caf5","#565f89","#292e42","#f7768e","#914c54"],
-                    "gruvbox-dark": ["#282828","#212121","#d79921","#ebdbb2","#7c6f64","#3c3836","#fb4934","#9d0006"],
-                    "catppuccin-mocha": ["#1e1e2e","#181825","#cba6f7","#cdd6f4","#6c7086","#313244","#f38ba8","#a64d68"],
-                    "nord": ["#2e3440","#272c36","#88c0d0","#d8dee9","#616e88","#3b4252","#bf616a","#7c3f45"],
-                    "dracula": ["#282a36","#21222c","#bd93f9","#f8f8f2","#6272a4","#343746","#ff5555","#9c3030"],
-                    "monokai-pro": ["#2d2a2e","#221f22","#ffd866","#fcfcfa","#727072","#403e41","#ff6188","#9e3a53"],
-                    "github-dark": ["#0d1117","#161b22","#58a6ff","#c9d1d9","#6e7681","#21262d","#f85149","#8e2d29"],
-                    "rose-pine": ["#191724","#1f1d2e","#ebbcba","#e0def4","#6e6a86","#26233a","#eb6f92","#8a3e54"],
-                    "solarized-dark": ["#002b36","#073642","#b58900","#eee8d5","#586e75","#0e4352","#dc322f","#7c1d1b"],
-                    "vesper": ["#101010","#181818","#ffc799","#eaeaea","#5c5c5c","#232323","#ff8080","#8c3c3c"],
-                    "paper-light": ["#f2f0ec","#e6e2da","#b87a00","#2c2b29","#8a857b","#d8d3c8","#c23b42","#e5a6aa"],
-                    "one-dark": ["#282c34","#21252b","#61afef","#abb2bf","#5c6370","#3b4048","#e06c75","#823840"],
-                    "kanagawa": ["#1f1f28","#16161d","#e6c384","#dcd7ba","#727169","#2a2a37","#e82424","#7a1f24"],
-                    "ayu-dark": ["#0b0e14","#11151c","#e6b450","#bfbdb6","#565b66","#1c222d","#d95757","#6e2729"],
-                    "everforest": ["#2d353b","#232a2e","#a7c080","#d3c6aa","#7a8478","#3d484d","#e67e80","#7f3f41"],
-                    "matrix": ["#000000","#071108","#15ff00","#d1ffcd","#006500","#0c220c","#ff3b5c","#6b1524"],
-                    "stealth": ["#010203","#0a0c0f","#383e42","#5e676e","#2c3135","#171a1f","#992f2f","#4f1919"],
-                    "nord-light": ["#eceff4","#e5e9f0","#5e81ac","#2e3440","#8f9bb0","#d8dee9","#bf616a","#e6b8bc"],
-                    "catppuccin-latte": ["#eff1f5","#e6e9ef","#8839ef","#4c4f69","#9ca0b0","#ccd0da","#d20f39","#f0b4c0"]
-                  };
+                  var themes = ${preHydrationThemesJson};
                   var t = themes[p.theme];
                   if (!t) return;
                   var r = document.documentElement.style;
@@ -200,6 +189,7 @@ export default async function RootLayout({
           initialUserNotifications={initialUserNotifications}
           initialGlobalTroll={globalTroll}
         >
+          <SeasonalOverlay />
           <TrollOverlay />
           <AnnouncementBanner />
           <div className="flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14">

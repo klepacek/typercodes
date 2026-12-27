@@ -35,6 +35,7 @@ import {
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
+import { SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 
 export interface UnlockedAchievementItem {
@@ -132,7 +133,7 @@ export function ResultsView({
   onDrillWeak: (symbols: string[]) => void;
   isGuest: boolean;
 }) {
-  const { prefs } = useApp();
+  const { prefs, siteSettings } = useApp();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -273,7 +274,11 @@ export function ResultsView({
       return;
     }
 
-    const palette = [theme.main, theme.text, theme.synFn, theme.synType];
+    const activeSeason = siteSettings.seasonal?.activeSeason ?? "none";
+    const palette =
+      activeSeason !== "none" && siteSettings.seasonal?.festiveConfetti
+        ? [...SEASON_MAP[activeSeason].confettiColors]
+        : [theme.main, theme.text, theme.synFn, theme.synType];
     const originX = canvas.width * 0.5;
     const originY = Math.min(260, canvas.height * 0.34);
     const pieces = Array.from({ length: 42 }, () => {
@@ -322,7 +327,7 @@ export function ResultsView({
       cancelAnimationFrame(raf);
       canvas.remove();
     };
-  }, [stats.isNewPb, stats.mode, prefs.pbConfetti, prefs.theme]);
+  }, [stats.isNewPb, stats.mode, prefs.pbConfetti, prefs.theme, siteSettings.seasonal]);
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 

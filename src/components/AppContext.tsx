@@ -12,7 +12,7 @@ import type {
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
-import { applyUserThemeToDom } from "@/lib/themes";
+import { applyUserThemeToDom, resolveAccessibleThemeId } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
@@ -146,7 +146,11 @@ export function AppProvider({
             : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
         };
         setPrefs(merged);
-        applyUserThemeToDom(merged.theme, merged.themeMode, merged.customTheme);
+        applyUserThemeToDom(
+          resolveAccessibleThemeId(merged.theme, initialSettings.seasonal, initialSettings.defaultTheme),
+          merged.themeMode,
+          merged.customTheme
+        );
         applyFontFamilyToDom(merged.fontFamily, merged.codeLigatures);
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
@@ -157,7 +161,7 @@ export function AppProvider({
             ? "serika-dark"
             : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
         applyUserThemeToDom(
-          fallbackTheme,
+          resolveAccessibleThemeId(fallbackTheme, initialSettings.seasonal, initialSettings.defaultTheme),
           initialUser?.preferences?.themeMode,
           initialUser?.preferences?.customTheme
         );
@@ -178,10 +182,15 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep DOM theme variables & font family in sync whenever preferences change
+  // Keep DOM theme variables & font family in sync whenever preferences or active season change
   useEffect(() => {
-    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme);
-  }, [prefs.theme, prefs.themeMode, prefs.customTheme]);
+    const resolvedTheme = resolveAccessibleThemeId(
+      prefs.theme,
+      siteSettings.seasonal,
+      siteSettings.defaultTheme
+    );
+    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
+  }, [prefs.theme, prefs.themeMode, prefs.customTheme, siteSettings.seasonal, siteSettings.defaultTheme]);
 
   useEffect(() => {
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);

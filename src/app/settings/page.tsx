@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -43,7 +43,8 @@ import { CustomColorPicker } from "@/components/ui/CustomColorPicker";
 import { CustomNumberInput } from "@/components/ui/CustomNumberInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomSlider } from "@/components/ui/CustomSlider";
-import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, sanitizeHexColor } from "@/lib/themes";
+import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, getVisibleThemes, sanitizeHexColor } from "@/lib/themes";
+import { SEASON_MAP } from "@/lib/seasons";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
@@ -285,7 +286,20 @@ function AccordionGroup({
 }
 
 function SettingsContent() {
-  const { prefs, updatePrefs, resetPrefs, user, setUser } = useApp();
+  const { prefs, updatePrefs, resetPrefs, user, setUser, siteSettings } = useApp();
+
+  const visibleThemes = useMemo(
+    () => getVisibleThemes(siteSettings.seasonal),
+    [siteSettings.seasonal]
+  );
+  const seasonalThemes = useMemo(
+    () => visibleThemes.filter((t) => Boolean(t.season)),
+    [visibleThemes]
+  );
+  const coreThemes = useMemo(
+    () => visibleThemes.filter((t) => !t.season),
+    [visibleThemes]
+  );
 
   const [search, setSearch] = useState("");
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -1502,7 +1516,7 @@ function SettingsContent() {
                     applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
                   }
                 >
-                  {THEMES.filter((t) => prefs.favoriteThemes.includes(t.id)).map((theme) => {
+                  {visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id)).map((theme) => {
                     const active = prefs.theme === theme.id;
                     return (
                       <div
@@ -1541,13 +1555,84 @@ function SettingsContent() {
               </div>
             )}
 
+            {seasonalThemes.length > 0 && siteSettings.seasonal.activeSeason !== "none" && (
+              <div className="flex flex-col gap-2">
+                <div className="text-[0.72rem] text-[var(--main)] uppercase tracking-wider">
+                  limited · {SEASON_MAP[siteSettings.seasonal.activeSeason].name}
+                </div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+                  onMouseLeave={() =>
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+                  }
+                >
+                  {seasonalThemes
+                    .filter(
+                      (t) =>
+                        !q ||
+                        t.name.toLowerCase().includes(q) ||
+                        "theme".includes(q) ||
+                        "seasonal".includes(q) ||
+                        "limited".includes(q)
+                    )
+                    .map((theme) => {
+                      const active = prefs.theme === theme.id;
+                      const isFav = prefs.favoriteThemes.includes(theme.id);
+                      return (
+                        <div
+                          key={theme.id}
+                          onMouseEnter={() => applyThemeToDom(theme.id)}
+                          className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
+                            active
+                              ? "ring-2 ring-[var(--main)]"
+                              : "ring-1 ring-[var(--main)]/25 hover:ring-[var(--main)]/60"
+                          }`}
+                          style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
+                            className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
+                          >
+                            <span className="truncate">{theme.name}</span>
+                            <span className="flex items-center gap-1 shrink-0">
+                              <span
+                                style={{ backgroundColor: theme.main }}
+                                className="w-2.5 h-2.5 rounded-full"
+                              />
+                              <span
+                                style={{ backgroundColor: theme.sub }}
+                                className="w-2.5 h-2.5 rounded-full"
+                              />
+                              <span
+                                style={{ backgroundColor: theme.text }}
+                                className="w-2.5 h-2.5 rounded-full"
+                              />
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleFavoriteTheme(theme.id)}
+                            aria-label={isFav ? `Unfavorite ${theme.name}` : `Favorite ${theme.name}`}
+                            className="shrink-0 cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
+                            style={{ color: isFav ? theme.main : theme.sub }}
+                          >
+                            <Star size={13} className={isFav ? "fill-current" : ""} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
             <div
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
               onMouseLeave={() =>
                 applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
               }
             >
-              {THEMES.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
+              {coreThemes.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
                 (theme) => {
                   const active = prefs.theme === theme.id;
                   const isFav = prefs.favoriteThemes.includes(theme.id);

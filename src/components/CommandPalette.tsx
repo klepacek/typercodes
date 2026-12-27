@@ -22,7 +22,7 @@ import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
-import { THEMES, applyThemeToDom } from "@/lib/themes";
+import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { previewKeySound } from "@/lib/sound";
 import type {
   CaretStyle,
@@ -501,9 +501,13 @@ export function CommandPalette() {
         closePalette();
       },
     }));
-    const themes: PaletteItem[] = THEMES.map((theme) => ({
+    const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
+      (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
+    );
+    const themes: PaletteItem[] = orderedThemes.map((theme) => ({
       id: `theme-${theme.id}`,
       label: `theme: ${theme.name}`,
+      hint: theme.season ? "limited" : undefined,
       active: prefs.theme === theme.id,
       swatch: [theme.bg, theme.main, theme.text],
       action: () => {
@@ -533,7 +537,7 @@ export function CommandPalette() {
     }));
     return [...rootItems, ...langs, ...themes, ...sounds, ...funboxes];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs.funbox, prefs.language, prefs.soundPack, prefs.soundVolume, prefs.theme, rootItems, siteSettings.enabledLanguages, updatePrefs]);
+  }, [prefs.funbox, prefs.language, prefs.soundPack, prefs.soundVolume, prefs.theme, rootItems, siteSettings.enabledLanguages, siteSettings.seasonal, updatePrefs]);
 
   const items: PaletteItem[] = useMemo(() => {
     if (view === "language") {
@@ -552,9 +556,13 @@ export function CommandPalette() {
     }
 
     if (view === "theme") {
-      return THEMES.map((theme) => ({
+      const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
+        (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
+      );
+      return orderedThemes.map((theme) => ({
         id: `theme-${theme.id}`,
         label: theme.name,
+        hint: theme.season ? "limited" : undefined,
         active: prefs.theme === theme.id,
         swatch: [theme.bg, theme.main, theme.text],
         action: () => {
@@ -716,7 +724,7 @@ export function CommandPalette() {
     }
     return rootItems;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flatSearchItems, playerHits, playersLoading, prefs, query, rootItems, siteSettings.enabledLanguages, updatePrefs, view]);
+  }, [flatSearchItems, playerHits, playersLoading, prefs, query, rootItems, siteSettings.enabledLanguages, siteSettings.seasonal, updatePrefs, view]);
 
   const filtered = useMemo(() => {
     if (view === "players") return items;

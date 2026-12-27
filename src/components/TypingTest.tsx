@@ -35,7 +35,7 @@ import { MobileSymbolBar } from "./MobileSymbolBar";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
-import { THEMES, applyThemeToDom } from "@/lib/themes";
+import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 import type {
@@ -511,14 +511,15 @@ export function TypingTest() {
         prefs.randomTheme !== "off" &&
         prefs.themeMode !== "custom"
       ) {
+        const visibleThemes = getVisibleThemes(siteSettings.seasonal);
         const pool =
           prefs.randomTheme === "dark"
-            ? THEMES.filter((t) => !t.isLight)
+            ? visibleThemes.filter((t) => !t.isLight)
             : prefs.randomTheme === "light"
-            ? THEMES.filter((t) => Boolean(t.isLight))
+            ? visibleThemes.filter((t) => Boolean(t.isLight))
             : prefs.randomTheme === "favorite"
-            ? THEMES.filter((t) => prefs.favoriteThemes.includes(t.id))
-            : THEMES;
+            ? visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id))
+            : visibleThemes;
         if (pool.length > 0) {
           const picked = pool[Math.floor(Math.random() * pool.length)]!;
           applyThemeToDom(picked.id);
@@ -535,7 +536,7 @@ export function TypingTest() {
         inputRef.current?.focus();
       });
     },
-    [activeTroll?.forceFunbox, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState]
+    [activeTroll?.forceFunbox, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState, siteSettings.seasonal]
   );
 
   const prefetchGithub = useCallback((ghKey: string, url: string) => {

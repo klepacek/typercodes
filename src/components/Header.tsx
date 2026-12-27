@@ -7,12 +7,18 @@ import {
   Bell,
   Crown,
   Flame,
+  Flower2,
+  Ghost,
+  Heart,
   Info,
   Keyboard,
   LogOut,
   Search,
   Settings,
   Shield,
+  Snowflake,
+  Sparkles,
+  Sun,
   Swords,
   User,
   X,
@@ -20,7 +26,27 @@ import {
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
 import { CustomTooltip } from "./ui/CustomTooltip";
+import { SEASON_MAP } from "@/lib/seasons";
 import { resolveEffectiveStreak } from "@/lib/streaks";
+import type { ActiveSeasonId } from "@/lib/types";
+
+function renderSeasonIcon(season: ActiveSeasonId) {
+  const props = { size: 11, strokeWidth: 2.2 };
+  switch (season) {
+    case "christmas":
+      return <Snowflake {...props} />;
+    case "new-year":
+      return <Sparkles {...props} />;
+    case "halloween":
+      return <Ghost {...props} />;
+    case "summer":
+      return <Sun {...props} />;
+    case "spring":
+      return <Flower2 {...props} />;
+    case "valentines":
+      return <Heart {...props} />;
+  }
+}
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
 
@@ -191,17 +217,41 @@ export function Header() {
         isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
-      {/* Left: Brand mark + wordmark */}
-      <Link
-        href="/"
-        onClick={handleGoHome}
-        className="order-1 flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0"
-      >
-        <BrandLogo width={40} height={26} className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]" />
-        <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
-          {siteSettings.siteName || "typer.codes"}
-        </span>
-      </Link>
+      {/* Left: Brand mark + wordmark + optional seasonal event pill */}
+      <div className="order-1 flex items-center gap-2.5 shrink-0">
+        <Link
+          href="/"
+          onClick={handleGoHome}
+          className="flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0"
+        >
+          <BrandLogo width={40} height={26} className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]" />
+          <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
+            {siteSettings.siteName || "typer.codes"}
+          </span>
+        </Link>
+        {siteSettings.seasonal?.activeSeason !== "none" &&
+          siteSettings.seasonal?.headerBadge &&
+          (() => {
+            const season = SEASON_MAP[siteSettings.seasonal.activeSeason];
+            if (!season) return null;
+            const label = (siteSettings.seasonal.customLabel || season.badgeLabel).toLowerCase();
+            return (
+              <CustomTooltip
+                heading={season.name}
+                detail="limited seasonal event · click to browse themes"
+              >
+                <button
+                  type="button"
+                  onClick={() => openPalette("theme")}
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-alt)] ring-1 ring-[var(--main)]/25 text-[0.68rem] text-[var(--main)] hover:bg-[var(--sub-alt)]/40 transition-colors cursor-pointer leading-none"
+                >
+                  {renderSeasonIcon(season.id)}
+                  <span>{label}</span>
+                </button>
+              </CustomTooltip>
+            );
+          })()}
+      </div>
 
       {/* Main nav: full-width compact pill bar on mobile, inline beside brand on desktop */}
       <nav
