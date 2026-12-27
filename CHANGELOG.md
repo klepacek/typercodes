@@ -7,6 +7,20 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.24.1] — Dec 27, 2026
+*Calmer sparse seasonal effects with center-safe masking*
+
+### Improvements
+- impr(seasonal): cut ambient element counts by ~70% across every season (5–7 subtle elements instead of 16–22, max 1 quiet firework burst at a time) and slowed drift speed and opacity ([@klepacek](https://github.com/klepacek)) ([`a70113a`](https://github.com/klepacek/typercodes/commit/a70113a))
+
+### Fixes
+- fix(seasonal): locked summer ocean wave rotation to 0 so waves stay horizontal instead of tilting sideways ([@klepacek](https://github.com/klepacek)) ([`a70113a`](https://github.com/klepacek/typercodes/commit/a70113a))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- impr(seasonal): added pickEdgeX peripheral spawning (80% outer edges) and a radial CSS mask around the center typing buffer so seasonal art never distracts from code ([@klepacek](https://github.com/klepacek)) ([`a70113a`](https://github.com/klepacek/typercodes/commit/a70113a))
+
 ## [v2.24.0] — Dec 27, 2026
 *Upgraded Esc command palette with fuzzy search, modes, fonts & filters*
 

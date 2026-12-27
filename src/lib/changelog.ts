@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.24.1",
+    date: "Dec 27, 2026",
+    title: "Calmer sparse seasonal effects with center-safe masking",
+    changes: [
+      { kind: "impr", prefix: "impr(seasonal)", text: "cut ambient element counts by ~70% across every season (5–7 subtle elements instead of 16–22, max 1 quiet firework burst at a time) and slowed drift speed and opacity", commit: "a70113a" },
+      { kind: "fix", prefix: "fix(seasonal)", text: "locked summer ocean wave rotation to 0 so waves stay horizontal instead of tilting sideways", commit: "a70113a" },
+      { kind: "nerd", prefix: "impr(seasonal)", text: "added pickEdgeX peripheral spawning (80% outer edges) and a radial CSS mask around the center typing buffer so seasonal art never distracts from code", commit: "a70113a" },
+    ],
+  },
+  {
     version: "v2.24.0",
     date: "Dec 27, 2026",
     title: "Upgraded Esc command palette with fuzzy search, modes, fonts & filters",
