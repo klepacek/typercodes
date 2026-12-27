@@ -7,6 +7,23 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.23.0] — Dec 27, 2026
+*Seasonal logo toppers, themed canvas art, effects toggle & site-wide unslop*
+
+### Features
+- feat(seasonal): replaced the header seasonal pill with hand-crafted SVG logo toppers perched on {t.c} (Santa hat, witch hat, party hat, sun, sakura blossom, twin hearts) ([@klepacek](https://github.com/klepacek)) ([`53f7eb1`](https://github.com/klepacek/typercodes/commit/53f7eb1))
+- feat(seasonal): replaced generic ambient dots with real themed canvas art per season — crystalline snowflakes, drifting ghosts & flapping bats, floating hearts, 5-petal sakura flowers, bursting mini fireworks, and suns & ocean waves ([@klepacek](https://github.com/klepacek)) ([`1c3514e`](https://github.com/klepacek/typercodes/commit/1c3514e))
+- feat(settings): added a seasonal effects toggle under hide elements so players can disable on-screen seasonal animations at any time ([@klepacek](https://github.com/klepacek)) ([`1c3514e`](https://github.com/klepacek/typercodes/commit/1c3514e))
+
+### Improvements
+- style(unslop): removed transition-all, hover scaling, uppercase tracked labels, and italic quotes across the app for crisper typography and feedback ([@klepacek](https://github.com/klepacek)) ([`92a86fc`](https://github.com/klepacek/typercodes/commit/92a86fc))
+- style(unslop): unified hairline borders, soft neutral shadows, icon stroke weights, and calm lowercase copy across About, Support, Race, Results, Profile, Settings, and shared result pages ([@klepacek](https://github.com/klepacek)) ([`43d7093`](https://github.com/klepacek/typercodes/commit/43d7093))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(admin): updated headerBadge control copy to seasonal logo topper and removed the obsolete custom header pill label field ([@klepacek](https://github.com/klepacek)) ([`53f7eb1`](https://github.com/klepacek/typercodes/commit/53f7eb1))
+
 ## [v2.22.0] — Dec 27, 2026
 *Seasonal site events, 16 limited themes & admin controls*
 

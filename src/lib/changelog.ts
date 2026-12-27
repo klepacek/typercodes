@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.23.0",
+    date: "Dec 27, 2026",
+    title: "Seasonal logo toppers, themed canvas art, effects toggle & site-wide unslop",
+    changes: [
+      { kind: "feat", prefix: "feat(seasonal)", text: "replaced the header seasonal pill with hand-crafted SVG logo toppers perched on {t.c} (Santa hat, witch hat, party hat, sun, sakura blossom, twin hearts)", commit: "53f7eb1" },
+      { kind: "feat", prefix: "feat(seasonal)", text: "replaced generic ambient dots with real themed canvas art per season — crystalline snowflakes, drifting ghosts & flapping bats, floating hearts, 5-petal sakura flowers, bursting mini fireworks, and suns & ocean waves", commit: "1c3514e" },
+      { kind: "feat", prefix: "feat(settings)", text: "added a seasonal effects toggle under hide elements so players can disable on-screen seasonal animations at any time", commit: "1c3514e" },
+      { kind: "impr", prefix: "style(unslop)", text: "removed transition-all, hover scaling, uppercase tracked labels, and italic quotes across the app for crisper typography and feedback", commit: "92a86fc" },
+      { kind: "impr", prefix: "style(unslop)", text: "unified hairline borders, soft neutral shadows, icon stroke weights, and calm lowercase copy across About, Support, Race, Results, Profile, Settings, and shared result pages", commit: "43d7093" },
+      { kind: "nerd", prefix: "refactor(admin)", text: "updated headerBadge control copy to seasonal logo topper and removed the obsolete custom header pill label field", commit: "53f7eb1" },
+    ],
+  },
+  {
     version: "v2.22.0",
     date: "Dec 27, 2026",
     title: "Seasonal site events, 16 limited themes & admin controls",

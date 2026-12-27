@@ -4,7 +4,7 @@
   <p>A minimalist, keyboard-first typing test built for developers.</p>
   <p>
     <a href="https://typer.codes"><img src="https://img.shields.io/badge/live-typer.codes-e2b714?style=flat-square&labelColor=2c2e31" alt="Live at typer.codes" /></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.22.0-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.22.0" /></a>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.23.0-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.23.0" /></a>
     <img src="https://img.shields.io/badge/languages-40-d1d0c5?style=flat-square&labelColor=2c2e31" alt="40 languages" />
     <img src="https://img.shields.io/badge/runtime-Cloudflare%20Workers%20%2B%20D1-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Cloudflare Workers and D1" />
     <a href="https://github.com/klepacek/typercodes/actions/workflows/ci.yml"><img src="https://github.com/klepacek/typercodes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
