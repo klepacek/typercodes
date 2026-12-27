@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Bell,
   Crown,
   Flame,
@@ -15,10 +16,13 @@ import {
   Shield,
   Swords,
   User,
+  X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
 import { resolveEffectiveStreak } from "@/lib/streaks";
+
+const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
 
 export function Header() {
   const pathname = usePathname();
@@ -31,11 +35,24 @@ export function Header() {
     userNotifications,
     refreshNotifications,
     readIds,
+    drawerOpen,
     setDrawerOpen,
     openPalette,
     isTypingActive,
     siteSettings,
   } = useApp();
+
+  const [hydrated, setHydrated] = useState(false);
+  const [dismissedPeekKey, setDismissedPeekKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      setDismissedPeekKey(localStorage.getItem(BELL_PEEK_DISMISSED_KEY));
+    } catch {
+      // ignore storage errors
+    }
+    setHydrated(true);
+  }, []);
 
   // Warm core tab routes once idle so switching tabs feels instant
   useEffect(() => {
@@ -52,11 +69,82 @@ export function Header() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Boolean(user)]);
 
-  const unreadCount =
-    announcements.filter(
-      (a) =>
-        a.isActive && (a.placement === "inbox" || a.placement === "both") && !readIds.includes(a.id)
-    ).length + userNotifications.filter((n) => !n.isRead).length;
+  const unreadAnnouncements = useMemo(
+    () =>
+      announcements.filter(
+        (a) =>
+          a.isActive &&
+          (a.placement === "inbox" || a.placement === "both") &&
+          !readIds.includes(a.id)
+      ),
+    [announcements, readIds]
+  );
+
+  const unreadPersonal = useMemo(
+    () => userNotifications.filter((n) => !n.isRead),
+    [userNotifications]
+  );
+
+  const unreadCount = unreadAnnouncements.length + unreadPersonal.length;
+
+  const latestUnread = useMemo(() => {
+    const items = [
+      ...unreadPersonal.map((n) => ({
+        key: `u:${n.id}`,
+        title: n.title,
+        message: n.message,
+        tag: n.tag || n.category,
+        createdAt: n.createdAt,
+      })),
+      ...unreadAnnouncements.map((a) => ({
+        key: `g:${a.id}`,
+        title: a.title,
+        message: a.message,
+        tag: a.tag || a.category || "update",
+        createdAt: a.createdAt,
+      })),
+    ];
+    if (items.length === 0) return null;
+    items.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return items[0] ?? null;
+  }, [unreadAnnouncements, unreadPersonal]);
+
+  const showUnreadPeek =
+    hydrated &&
+    !isTypingActive &&
+    !drawerOpen &&
+    unreadCount > 0 &&
+    Boolean(latestUnread) &&
+    dismissedPeekKey !== latestUnread?.key;
+
+  const persistDismissedPeek = (key: string) => {
+    setDismissedPeekKey(key);
+    try {
+      localStorage.setItem(BELL_PEEK_DISMISSED_KEY, key);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleDismissPeek = () => {
+    if (latestUnread) {
+      persistDismissedPeek(latestUnread.key);
+    }
+  };
+
+  const handleOpenUpdates = () => {
+    if (latestUnread) {
+      persistDismissedPeek(latestUnread.key);
+    }
+    setDrawerOpen(true);
+    const now = Date.now();
+    if (user && now - lastNotifRefreshRef.current > 10_000) {
+      lastNotifRefreshRef.current = now;
+      void refreshNotifications();
+    }
+  };
 
   const userStreak = user
     ? resolveEffectiveStreak(
@@ -169,7 +257,7 @@ export function Header() {
       </nav>
 
       {/* Right: Search + Bell + optional Admin + User */}
-      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
+      <div className="relative sm:static order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
         <button
           type="button"
           onClick={() => openPalette("players")}
@@ -179,25 +267,72 @@ export function Header() {
         >
           <Search size={17} strokeWidth={2.1} />
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setDrawerOpen(true);
-            const now = Date.now();
-            if (user && now - lastNotifRefreshRef.current > 10_000) {
-              lastNotifRefreshRef.current = now;
-              void refreshNotifications();
-            }
-          }}
-          title="updates"
-          aria-label="updates"
-          className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
-        >
-          <Bell size={18} strokeWidth={2.1} />
-          {unreadCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
+        <div className="sm:relative flex items-center">
+          <button
+            type="button"
+            onClick={handleOpenUpdates}
+            title="updates"
+            aria-label="updates"
+            className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+          >
+            <Bell size={18} strokeWidth={2.1} />
+            {unreadCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
+            )}
+          </button>
+
+          {showUnreadPeek && latestUnread && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute right-0 top-[calc(100%+10px)] z-40 w-[280px] sm:w-[300px] max-w-[calc(100vw-2rem)] tc-stagger-1"
+            >
+              <span
+                aria-hidden="true"
+                className="hidden sm:block absolute -top-1.5 right-2.5 w-3 h-3 rotate-45 bg-[var(--bg-alt)] border-l border-t border-[var(--sub-alt)]"
+              />
+              <div className="relative rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] shadow-xl overflow-hidden">
+                <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-1">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
+                    <span className="text-[0.65rem] uppercase tracking-[0.06em] text-[var(--main)] truncate">
+                      {latestUnread.tag}
+                    </span>
+                    {unreadCount > 1 && (
+                      <span className="text-[0.65rem] text-[var(--sub)] shrink-0">
+                        +{unreadCount - 1} more
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDismissPeek}
+                    aria-label="dismiss notification preview"
+                    className="p-0.5 -mr-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenUpdates}
+                  className="group w-full text-left px-3 pb-2.5 pt-0.5 cursor-pointer hover:bg-[var(--bg)]/40 transition-colors"
+                >
+                  <div className="text-xs font-medium text-[var(--text)] line-clamp-1">
+                    {latestUnread.title}
+                  </div>
+                  <div className="text-[0.72rem] text-[var(--sub)] line-clamp-2 mt-0.5 leading-snug">
+                    {latestUnread.message}
+                  </div>
+                  <div className="mt-1.5 inline-flex items-center gap-1 text-[0.66rem] text-[var(--sub)] group-hover:text-[var(--main)] transition-colors">
+                    <span>open updates</span>
+                    <ArrowRight size={11} />
+                  </div>
+                </button>
+              </div>
+            </div>
           )}
-        </button>
+        </div>
 
         {user?.role === "admin" && (
           <Link
