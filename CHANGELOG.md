@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.19.4] — Dec 27, 2026
+*Zero repeating snippets & fixed result screen flash*
+
+### New
+- **24 new archetypes** — Expanded all 12 newer languages with 2 extra idiomatic patterns each.
+- **Per-language memory** — Remembers your last 18 archetypes per language so switching back stays fresh.
+
+### Fixes
+- **Result screen flash** — Fixed the page remounting when finishing a test updates the URL to /r/<id>.
+- **No repeated skeletons** — Replaced identical composed templates with distinct shapes mixed evenly across all 257+ curated archetypes.
+
 ## [v2.19.3] — Dec 27, 2026
 *Cleaner changelogs, Discord embeds & input polish*
 

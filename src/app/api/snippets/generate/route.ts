@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s.length <= 40)
-    .slice(0, 16);
+    .slice(0, 24);
 
   const excludeDomRaw = url.searchParams.get("excludeDom") || "";
   const excludeDomains = excludeDomRaw

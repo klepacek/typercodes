@@ -124,7 +124,7 @@ export function Header() {
           href="/"
           onClick={handleGoHome}
           onMouseEnter={() => router.prefetch("/")}
-          className={navIconCls(pathname === "/")}
+          className={navIconCls(pathname === "/" || pathname.startsWith("/r/"))}
           title="test"
           aria-label="test"
         >

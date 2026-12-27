@@ -313,6 +313,7 @@ export function TypingTest() {
   const githubPrefetchRef = useRef<{ key: string; data: SnippetResponse } | null>(null);
   const githubPrefetchInFlightRef = useRef<string | null>(null);
   const recentArchetypesRef = useRef<string[]>([]);
+  const archetypesByLangRef = useRef<Record<string, string[]>>({});
   const recentDomainsRef = useRef<string[]>([]);
   const recentFingerprintsRef = useRef<string[]>([]);
   const recentHydratedRef = useRef<boolean>(false);
@@ -324,12 +325,20 @@ export function TypingTest() {
       const raw = window.sessionStorage.getItem("tc:recent_gen");
       if (raw) {
         const parsed = JSON.parse(raw) as {
+          archetypesByLang?: Record<string, string[]>;
           archetypes?: string[];
           domains?: string[];
           fingerprints?: string[];
         };
-        if (Array.isArray(parsed.archetypes)) {
-          recentArchetypesRef.current = parsed.archetypes.slice(-10);
+        if (parsed.archetypesByLang && typeof parsed.archetypesByLang === "object") {
+          archetypesByLangRef.current = parsed.archetypesByLang;
+          const langHist = parsed.archetypesByLang[prefs.language];
+          if (Array.isArray(langHist)) {
+            recentArchetypesRef.current = langHist.slice(-18);
+          }
+        } else if (Array.isArray(parsed.archetypes)) {
+          recentArchetypesRef.current = parsed.archetypes.slice(-18);
+          archetypesByLangRef.current[prefs.language] = recentArchetypesRef.current;
         }
         if (Array.isArray(parsed.domains)) {
           recentDomainsRef.current = parsed.domains.slice(-14);
@@ -344,16 +353,18 @@ export function TypingTest() {
   }
 
   if (lastLangRef.current !== prefs.language) {
+    archetypesByLangRef.current[lastLangRef.current] = recentArchetypesRef.current.slice(-18);
     lastLangRef.current = prefs.language;
-    recentArchetypesRef.current = [];
+    recentArchetypesRef.current = (archetypesByLangRef.current[prefs.language] ?? []).slice(-18);
   }
 
   const persistRecentGen = useCallback(() => {
     try {
+      archetypesByLangRef.current[lastLangRef.current] = recentArchetypesRef.current.slice(-18);
       window.sessionStorage.setItem(
         "tc:recent_gen",
         JSON.stringify({
-          archetypes: recentArchetypesRef.current.slice(-10),
+          archetypesByLang: archetypesByLangRef.current,
           domains: recentDomainsRef.current.slice(-14),
           fingerprints: recentFingerprintsRef.current.slice(-16),
         })
@@ -465,7 +476,7 @@ export function TypingTest() {
         recentArchetypesRef.current = [
           ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
           data.meta.archetype,
-        ].slice(-10);
+        ].slice(-18);
       }
       if (data.meta?.domain) {
         recentDomainsRef.current = [
@@ -1116,7 +1127,7 @@ export function TypingTest() {
         recentArchetypesRef.current = [
           ...recentArchetypesRef.current.filter((a) => a !== data.meta.archetype),
           data.meta.archetype,
-        ].slice(-10);
+        ].slice(-18);
       }
       if (data.meta?.domain) {
         recentDomainsRef.current = [

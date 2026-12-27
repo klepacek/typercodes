@@ -91,6 +91,39 @@ const R_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "r_ggplot_chart",
+    emit(mod) {
+      const tbl = toSnake(mod.collectionWords);
+      const col = toSnake(mod.functions[0]!.numericField.words);
+      const grp = toSnake(mod.fields[0]?.words ?? ["status"]);
+      return clampToTargetLines([
+        `library(ggplot2)`,
+        `plot_${tbl} <- function(df) {`,
+        `  ggplot(df, aes(x = ${grp}, y = ${col}, fill = ${grp})) +`,
+        `    geom_boxplot(alpha = 0.75, outlier.shape = 16) +`,
+        `    labs(title = "${toPascal(mod.entityWords)} Distribution", x = "${grp}", y = "${col}") +`,
+        `    theme_minimal(base_size = 12)`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "r_linear_model",
+    emit(mod) {
+      const name = toSnake(mod.entityWords);
+      const y = toSnake(mod.functions[0]!.numericField.words);
+      return clampToTargetLines([
+        `fit_${name} <- function(frame, train_ratio = 0.8) {`,
+        `  set.seed(${mod.seed % 997})`,
+        `  idx <- sample(seq_len(nrow(frame)), size = floor(train_ratio * nrow(frame)))`,
+        `  model <- lm(${y} ~ ., data = frame[idx, , drop = FALSE])`,
+        `  preds <- predict(model, newdata = frame[-idx, , drop = FALSE])`,
+        `  list(rmse = sqrt(mean((frame[-idx, "${y}"] - preds)^2)), model = model)`,
+        `}`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -169,6 +202,39 @@ const JULIA_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "julia_multiple_dispatch",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      const fn = toSnake(mod.functions[0]!.verbWords);
+      return clampToTargetLines([
+        `abstract type Abstract${entity} end`,
+        `struct Local${entity} <: Abstract${entity}; weight::Float64; end`,
+        `struct Remote${entity} <: Abstract${entity}; weight::Float64; latency::Float64; end`,
+        ``,
+        `${fn}_cost(x::Local${entity}) = x.weight`,
+        `${fn}_cost(x::Remote${entity}) = x.weight + 0.05 * x.latency`,
+      ]);
+    },
+  },
+  {
+    id: "julia_matrix_norm",
+    emit(mod) {
+      const fn = `scale_${toSnake(mod.entityWords)}`;
+      return clampToTargetLines([
+        `function ${fn}(mat::Matrix{Float64})`,
+        `    rows, cols = size(mat)`,
+        `    out = similar(mat)`,
+        `    for j in 1:cols`,
+        `        col = @view mat[:, j]`,
+        `        denom = max(norm(col), eps(Float64))`,
+        `        out[:, j] .= col ./ denom`,
+        `    end`,
+        `    return (rows, out)`,
+        `end`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -226,6 +292,39 @@ const OCAML_ARCHETYPES: Archetype[] = [
         `  | None -> Error "invalid integer"`,
         `  | Some n when n < 0 -> Error "negative value"`,
         `  | Some n -> Ok (min n max_val)`,
+      ]);
+    },
+  },
+  {
+    id: "ocaml_module_sig",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      const col = toSnake(mod.collectionWords);
+      return clampToTargetLines([
+        `module type ${entity.toUpperCase()}_STORE = sig`,
+        `  type t`,
+        `  val empty : t`,
+        `  val add : string -> int -> t -> t`,
+        `  val find_opt : string -> t -> int option`,
+        `end`,
+        ``,
+        `let count_${col} xs =`,
+        `  List.fold_left (fun acc (_, v) -> acc + v) 0 xs`,
+      ]);
+    },
+  },
+  {
+    id: "ocaml_recursive_tree",
+    emit(mod) {
+      const entity = toSnake(mod.entityWords);
+      return clampToTargetLines([
+        `type 'a ${entity}_tree =`,
+        `  | Leaf`,
+        `  | Node of 'a ${entity}_tree * 'a * 'a ${entity}_tree`,
+        ``,
+        `let rec depth = function`,
+        `  | Leaf -> 0`,
+        `  | Node (l, _, r) -> 1 + max (depth l) (depth r)`,
       ]);
     },
   },
@@ -294,6 +393,37 @@ const FSHARP_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "fsharp_seq_unfold",
+    emit(mod) {
+      const fn = `generate${toPascal(mod.entityWords)}Window`;
+      const cap = mod.functions[0]!.threshold;
+      return clampToTargetLines([
+        `let ${fn} start step =`,
+        `    start`,
+        `    |> Seq.unfold (fun state ->`,
+        `        if state > ${cap} then None`,
+        `        else Some (state, state + step))`,
+        `    |> Seq.toList`,
+      ]);
+    },
+  },
+  {
+    id: "fsharp_active_pattern",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      const limit = mod.functions[0]!.threshold;
+      return clampToTargetLines([
+        `let (|Low|High|) value =`,
+        `    if value <= ${limit} then Low value else High (value - ${limit})`,
+        ``,
+        `let classify${entity} n =`,
+        `    match n with`,
+        `    | Low v -> $"within:{v}"`,
+        `    | High over -> $"over:{over}"`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -348,6 +478,38 @@ const CLOJURE_ARCHETYPES: Archetype[] = [
         `       (reduce-kv (fn [acc k xs]`,
         `                    (assoc acc k (count xs)))`,
         `                  {})))`,
+      ]);
+    },
+  },
+  {
+    id: "clj_atom_cache",
+    emit(mod) {
+      const name = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `(defonce ${name}-cache (atom {}))`,
+        ``,
+        `(defn cache-${name}!`,
+        `  [k v]`,
+        `  (swap! ${name}-cache assoc k {:value v :ts (System/currentTimeMillis)})`,
+        `  (get-in @${name}-cache [k :value]))`,
+      ]);
+    },
+  },
+  {
+    id: "clj_transducer",
+    emit(mod) {
+      const name = toKebab(mod.collectionWords);
+      const num = toKebab(mod.functions[0]!.numericField.words);
+      const limit = mod.functions[0]!.threshold;
+      return clampToTargetLines([
+        `(def ${name}-xf`,
+        `  (comp`,
+        `    (filter :active)`,
+        `    (map :${num})`,
+        `    (filter #(<= % ${limit}))))`,
+        ``,
+        `(defn total-${name} [coll]`,
+        `  (transduce ${name}-xf + 0 coll))`,
       ]);
     },
   },
@@ -413,6 +575,40 @@ const PERL_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "perl_file_slurp",
+    emit(mod) {
+      const fn = `read_${toSnake(mod.entityWords)}_log`;
+      return clampToTargetLines([
+        `sub ${fn} {`,
+        `    my ($path) = @_;`,
+        `    open my $fh, '<:encoding(UTF-8)', $path or die "Cannot open $path: $!";`,
+        `    my @errors = grep { /ERROR|WARN/ } <$fh>;`,
+        `    close $fh;`,
+        `    chomp @errors;`,
+        `    return @errors;`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "perl_oop_bless",
+    emit(mod) {
+      const pkg = toPascal(mod.entityWords);
+      const lim = mod.functions[0]!.threshold;
+      return clampToTargetLines([
+        `package ${pkg}::Guard;`,
+        `sub new {`,
+        `    my ($class, %args) = @_;`,
+        `    return bless { limit => $args{limit} // ${lim}, count => 0 }, $class;`,
+        `}`,
+        `sub tick {`,
+        `    my ($self) = @_;`,
+        `    return ++$self->{count} <= $self->{limit};`,
+        `}`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -473,6 +669,43 @@ const GROOVY_ARCHETYPES: Archetype[] = [
         `        }`,
         `    }`,
         `    throw lastError`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "groovy_json_slurper",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      const num = toCamel(mod.functions[0]!.numericField.words);
+      return clampToTargetLines([
+        `import groovy.json.JsonSlurper`,
+        ``,
+        `def parse${entity}Payload(String raw) {`,
+        `    def data = new JsonSlurper().parseText(raw) as Map`,
+        `    def items = (data.items ?: []) as List<Map>`,
+        `    return items.sort { a, b -> (b.${num} ?: 0) <=> (a.${num} ?: 0) }`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "groovy_jenkins_stage",
+    emit(mod) {
+      const slug = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `pipeline {`,
+        `    agent any`,
+        `    stages {`,
+        `        stage('Build ${slug}') {`,
+        `            steps {`,
+        `                sh 'npm ci && npm run build'`,
+        `            }`,
+        `        }`,
+        `        stage('Verify') {`,
+        `            steps { sh 'npm test -- --run' }`,
+        `        }`,
+        `    }`,
         `}`,
       ]);
     },
@@ -557,6 +790,44 @@ const SOLIDITY_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "sol_erc20_transfer",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      return clampToTargetLines([
+        `contract ${entity}Token {`,
+        `    mapping(address => uint256) public balanceOf;`,
+        `    event Transfer(address indexed from, address indexed to, uint256 amount);`,
+        ``,
+        `    function transfer(address to, uint256 amount) external returns (bool) {`,
+        `        require(to != address(0) && balanceOf[msg.sender] >= amount, "invalid");`,
+        `        balanceOf[msg.sender] -= amount;`,
+        `        balanceOf[to] += amount;`,
+        `        emit Transfer(msg.sender, to, amount);`,
+        `        return true;`,
+        `    }`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "sol_merkle_vote",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      return clampToTargetLines([
+        `contract ${entity}Votes {`,
+        `    mapping(uint256 => uint256) public tallies;`,
+        `    mapping(uint256 => mapping(address => bool)) public voted;`,
+        ``,
+        `    function cast(uint256 proposalId) external {`,
+        `        require(!voted[proposalId][msg.sender], "already voted");`,
+        `        voted[proposalId][msg.sender] = true;`,
+        `        tallies[proposalId] += 1;`,
+        `    }`,
+        `}`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -618,6 +889,46 @@ const DOCKERFILE_ARCHETYPES: Archetype[] = [
         `COPY ${pkg}/ ./${pkg}/`,
         `HEALTHCHECK --interval=30s CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"`,
         `CMD ["uvicorn", "${pkg}.main:app", "--host", "0.0.0.0", "--port", "8000"]`,
+      ]);
+    },
+  },
+  {
+    id: "docker_rust_chef",
+    emit(mod) {
+      const bin = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `FROM lukemathwalker/cargo-chef:latest-rust-1.85 AS chef`,
+        `WORKDIR /app`,
+        `FROM chef AS planner`,
+        `COPY . .`,
+        `RUN cargo chef prepare --recipe-path recipe.json`,
+        `FROM chef AS builder`,
+        `COPY --from=planner /app/recipe.json recipe.json`,
+        `RUN cargo chef cook --release --recipe-path recipe.json`,
+        `COPY . .`,
+        `RUN cargo build --release --bin ${bin}`,
+        `FROM debian:bookworm-slim`,
+        `COPY --from=builder /app/target/release/${bin} /usr/local/bin/${bin}`,
+        `ENTRYPOINT ["${bin}"]`,
+      ]);
+    },
+  },
+  {
+    id: "docker_nginx_spa",
+    emit(mod) {
+      const app = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `FROM node:22-alpine AS build`,
+        `WORKDIR /src`,
+        `COPY package*.json ./`,
+        `RUN npm ci`,
+        `COPY . .`,
+        `RUN npm run build`,
+        `FROM nginx:1.27-alpine`,
+        `LABEL org.opencontainers.image.title="${app}"`,
+        `COPY --from=build /src/dist /usr/share/nginx/html`,
+        `EXPOSE 80`,
+        `CMD ["nginx", "-g", "daemon off;"]`,
       ]);
     },
   },
@@ -685,6 +996,40 @@ const TERRAFORM_ARCHETYPES: Archetype[] = [
         `output "${name}_endpoint" {`,
         `  description = "Public endpoint for ${name}"`,
         `  value       = "https://\${local.prefix}.example.com"`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "tf_dns_record",
+    emit(mod) {
+      const name = toSnake(mod.entityWords);
+      const sub = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `resource "cloudflare_record" "${name}" {`,
+        `  zone_id = var.zone_id`,
+        `  name    = "${sub}"`,
+        `  content = var.edge_target`,
+        `  type    = "CNAME"`,
+        `  proxied = true`,
+        `  ttl     = 1`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "tf_module_vpc",
+    emit(mod, rng) {
+      const name = toSnake(mod.entityWords);
+      const az = rng.pick(["us-east-1a", "eu-central-1a", "eu-west-1a"]);
+      return clampToTargetLines([
+        `module "${name}_net" {`,
+        `  source  = "terraform-aws-modules/vpc/aws"`,
+        `  version = "5.16.0"`,
+        `  name    = "${toKebab(mod.entityWords)}-vpc"`,
+        `  cidr    = "10.0.0.0/16"`,
+        `  azs     = ["${az}"]`,
+        `  enable_nat_gateway = false`,
         `}`,
       ]);
     },
@@ -757,6 +1102,41 @@ const TOML_ARCHETYPES: Archetype[] = [
       ]);
     },
   },
+  {
+    id: "toml_wrangler_cfg",
+    emit(mod) {
+      const name = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `name = "${name}"`,
+        `main = "src/index.ts"`,
+        `compatibility_date = "2026-12-01"`,
+        `compatibility_flags = ["nodejs_compat"]`,
+        ``,
+        `[[d1_databases]]`,
+        `binding = "DB"`,
+        `database_name = "${name}-db"`,
+        ``,
+        `[vars]`,
+        `ENVIRONMENT = "production"`,
+      ]);
+    },
+  },
+  {
+    id: "toml_ruff_lint",
+    emit(mod) {
+      const pkg = toSnake(mod.entityWords);
+      return clampToTargetLines([
+        `[tool.ruff.lint]`,
+        `select = ["E", "F", "I", "UP", "B"]`,
+        `ignore = ["E501"]`,
+        ``,
+        `[tool.mypy]`,
+        `python_version = "3.13"`,
+        `strict = true`,
+        `packages = ["${pkg}"]`,
+      ]);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -819,6 +1199,39 @@ const POWERSHELL_ARCHETYPES: Archetype[] = [
         `    } else {`,
         `        Write-Warning "Missing directory: $target"`,
         `    }`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "ps_json_export",
+    emit(mod) {
+      const entity = toPascal(mod.entityWords);
+      const file = toKebab(mod.entityWords);
+      return clampToTargetLines([
+        `function Export-${entity}Report {`,
+        `    param([string]$OutPath = "./${file}.json")`,
+        `    $snapshot = [ordered]@{`,
+        `        generatedAt = (Get-Date).ToUniversalTime().ToString("o")`,
+        `        host        = $env:COMPUTERNAME`,
+        `        processes   = (Get-Process | Select-Object -First 5 -ExpandProperty Name)`,
+        `    }`,
+        `    $snapshot | ConvertTo-Json -Depth 4 | Set-Content -Path $OutPath -Encoding UTF8`,
+        `}`,
+      ]);
+    },
+  },
+  {
+    id: "ps_switch_router",
+    emit(mod) {
+      const ok = toPascal([mod.functions[0]!.statusOk]);
+      const alt = toPascal([mod.functions[0]!.statusFallback]);
+      return clampToTargetLines([
+        `param([string]$Action = "${ok}")`,
+        `switch ($Action.ToLower()) {`,
+        `    "${ok.toLowerCase()}"  { Write-Host "Running ${ok}" -ForegroundColor Green }`,
+        `    "${alt.toLowerCase()}" { Write-Host "Handling ${alt}" -ForegroundColor Yellow }`,
+        `    default { throw "Unknown action: $Action" }`,
         `}`,
       ]);
     },

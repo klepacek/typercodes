@@ -44,7 +44,12 @@ export function pickArchetype(
   exclude: string[] = []
 ): Archetype {
   const excludeSet = new Set(exclude);
-  const filtered = list.filter((a) => !excludeSet.has(a.id));
+  let filtered = list.filter((a) => !excludeSet.has(a.id));
+  if (filtered.length === 0 && exclude.length > 0 && list.length > 1) {
+    // When cycling past every archetype in a pack, at minimum never repeat the most recent ones
+    const recentTail = new Set(exclude.slice(-Math.max(1, Math.min(2, list.length - 1))));
+    filtered = list.filter((a) => !recentTail.has(a.id));
+  }
   const pool = filtered.length > 0 ? filtered : list;
   return rng.pick(pool);
 }

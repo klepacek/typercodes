@@ -13,6 +13,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.4",
+    date: "Dec 27, 2026",
+    title: "Zero repeating snippets & fixed result screen flash",
+    changes: [
+      { kind: "fix", label: "Result screen flash", text: "Fixed the page remounting when finishing a test updates the URL to /r/<id>." },
+      { kind: "fix", label: "No repeated skeletons", text: "Replaced identical composed templates with distinct shapes mixed evenly across all 257+ curated archetypes." },
+      { kind: "feat", label: "24 new archetypes", text: "Expanded all 12 newer languages with 2 extra idiomatic patterns each." },
+      { kind: "feat", label: "Per-language memory", text: "Remembers your last 18 archetypes per language so switching back stays fresh." },
+    ],
+  },
+  {
     version: "v2.19.3",
     date: "Dec 27, 2026",
     title: "Cleaner changelogs, Discord embeds & input polish",

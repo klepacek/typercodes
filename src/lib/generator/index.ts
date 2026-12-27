@@ -18,7 +18,7 @@ export function generateProceduralSnippet(options: GenerateOptions): SnippetResp
     code = applyCodeModifiers(drill.code, options.language, mod, modRng);
     archetype = drill.archetype;
   } else {
-    const preferComposer = mod.symbolBoost || !mod.includeTypes ? modRng.chance(0.85) : modRng.chance(0.65);
+    const preferComposer = modRng.chance(0.25);
     const composed = preferComposer ? composeProceduralCode(options.language, mod) : null;
     const result = composed ?? emitCodeWithMeta(options.language, mod);
     code = applyCodeModifiers(result.code, options.language, mod, modRng);
