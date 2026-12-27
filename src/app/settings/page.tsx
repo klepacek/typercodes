@@ -21,6 +21,7 @@ import {
   Keyboard,
   List,
   MousePointer2,
+  Paintbrush,
   Palette,
   RotateCcw,
   RotateCw,
@@ -28,11 +29,14 @@ import {
   Shield,
   Square,
   Star,
+  TextCursor,
   Trash2,
+  TriangleAlert,
   Type,
   User,
   Volume2,
   VolumeX,
+  Wrench,
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -78,16 +82,16 @@ type GroupId =
   | "account"
   | "danger";
 
-const GROUPS: Array<{ id: GroupId; label: string }> = [
-  { id: "behavior", label: "behavior" },
-  { id: "input", label: "input" },
-  { id: "sound", label: "sound" },
-  { id: "caret", label: "caret" },
-  { id: "appearance", label: "appearance" },
-  { id: "theme", label: "theme" },
-  { id: "hide", label: "hide elements" },
-  { id: "account", label: "account" },
-  { id: "danger", label: "danger zone" },
+const GROUPS: Array<{ id: GroupId; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
+  { id: "behavior", label: "behavior", icon: Wrench },
+  { id: "input", label: "input", icon: Keyboard },
+  { id: "sound", label: "sound", icon: Volume2 },
+  { id: "caret", label: "caret", icon: TextCursor },
+  { id: "appearance", label: "appearance", icon: Palette },
+  { id: "theme", label: "theme", icon: Paintbrush },
+  { id: "hide", label: "hide elements", icon: EyeOff },
+  { id: "account", label: "account", icon: User },
+  { id: "danger", label: "danger zone", icon: TriangleAlert },
 ];
 
 const CUSTOM_THEME_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }> = [
@@ -518,18 +522,25 @@ function SettingsContent() {
     <div className="w-full max-w-[1360px] mx-auto py-8 pb-20 flex flex-col gap-10">
       {/* Quick-jump navigation bar + search */}
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[0.78rem] text-[var(--sub)]">
-          {GROUPS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => jumpToGroup(g.id)}
-              className="hover:text-[var(--text)] transition-colors duration-125 cursor-pointer"
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
+        <nav
+          aria-label="Settings sections"
+          className="w-full rounded-xl bg-[var(--bg-alt)] px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-around gap-x-5 gap-y-2.5 text-[0.82rem] text-[var(--sub)]"
+        >
+          {GROUPS.map((g) => {
+            const Icon = g.icon;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => jumpToGroup(g.id)}
+                className="inline-flex items-center gap-2 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              >
+                <Icon size={15} className="shrink-0" />
+                <span>{g.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         <div className="relative max-w-md w-full mx-auto">
           <Search
