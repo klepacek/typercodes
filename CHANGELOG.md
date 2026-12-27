@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.14.2] — 2026-12-27
+
+### Fixed
+- **Logo / Home Reset**: Clicking the top-left `typer.codes` logo or keyboard nav icon while on the Results screen (or mid-test) now immediately resets back to a fresh typing test.
+
 ## [v2.14.1] — 2026-12-27
 
 ### Fixed

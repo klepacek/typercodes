@@ -576,6 +576,21 @@ export function TypingTest() {
     }
   }, [startedAt, finished, focused, restartFocused, paletteOpen, drawerOpen, setTypingActive]);
 
+  // Clicking top-left brand logo or keyboard icon while already on "/" resets results/session
+  useEffect(() => {
+    const onHomeReset = () => {
+      if (finished || startedAt || activeWeakDrill.length > 0) {
+        setActiveWeakDrill([]);
+        void fetchSnippet();
+      } else {
+        inputRef.current?.focus();
+        setFocused(true);
+      }
+    };
+    window.addEventListener("typercodes:home-reset", onHomeReset);
+    return () => window.removeEventListener("typercodes:home-reset", onHomeReset);
+  }, [activeWeakDrill.length, fetchSnippet, finished, startedAt]);
+
   // Global Tab -> highlight restart icon (both idle and while writing); type-anywhere-to-focus
   useEffect(() => {
     const onWindowKey = (e: KeyboardEvent) => {

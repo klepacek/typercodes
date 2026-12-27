@@ -66,6 +66,12 @@ export function Header() {
       )
     : null;
 
+  const handleGoHome = () => {
+    if (pathname === "/" && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("typercodes:home-reset"));
+    }
+  };
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -90,7 +96,11 @@ export function Header() {
       }`}
     >
       {/* Left: Brand mark + wordmark */}
-      <Link href="/" className="order-1 flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0">
+      <Link
+        href="/"
+        onClick={handleGoHome}
+        className="order-1 flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0"
+      >
         <BrandLogo width={40} height={26} className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]" />
         <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
           {siteSettings.siteName || "typer.codes"}
@@ -104,6 +114,7 @@ export function Header() {
       >
         <Link
           href="/"
+          onClick={handleGoHome}
           onMouseEnter={() => router.prefetch("/")}
           className={navIconCls(pathname === "/")}
           title="test"

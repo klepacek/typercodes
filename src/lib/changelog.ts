@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.14.2",
+    date: "Dec 27, 2026",
+    title: "logo & test icon reset from results screen",
+    changes: [
+      {
+        kind: "fix",
+        text: "Fixed clicking the top-left typer.codes logo or keyboard nav icon while on the Results screen (or mid-test) so it immediately starts a fresh typing test.",
+      },
+    ],
+  },
+  {
     version: "v2.14.1",
     date: "Dec 27, 2026",
     title: "fixed button hover contrast & restored 30s default timer",
