@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.24.0",
+    date: "Dec 27, 2026",
+    title: "Upgraded Esc command palette with fuzzy search, modes, fonts & filters",
+    changes: [
+      { kind: "feat", prefix: "feat(search)", text: "added ranked fuzzy matching with word-boundary bonuses, multi-token AND queries, keyword boosting, and inline match highlighting", commit: "bd6ff98" },
+      { kind: "feat", prefix: "feat(palette)", text: "redesigned Esc / Cmd+K search to open instantly with grouped sections, recent commands, quick filter tabs (all, modes, languages, themes, fonts, players), and inline prefixes (@player, l:lang, t:theme, m:mode, f:font)", commit: "0052525" },
+      { kind: "feat", prefix: "feat(palette)", text: "added test mode switching (time, lines, snippet, github, daily, zen, custom), font family switching with live previews, restart test, and quick toggles for types, symbol boost, live HUD, Syntax DNA, and seasonal effects", commit: "0052525" },
+      { kind: "impr", prefix: "style(palette)", text: "added keyboard auto-scroll (↑↓, Home/End, PageUp/PageDown), Tab category cycling, calm left-accent selection rows, spinner & clear button, and a keyboard shortcut footer with match count", commit: "0052525" },
+      { kind: "nerd", prefix: "fix(palette)", text: "restored custom themes and seasonal fallbacks via resolveAccessibleThemeId + applyUserThemeToDom and reset font previews cleanly on close", commit: "0052525" },
+    ],
+  },
+  {
     version: "v2.23.0",
     date: "Dec 27, 2026",
     title: "Seasonal logo toppers, themed canvas art, effects toggle & site-wide unslop",

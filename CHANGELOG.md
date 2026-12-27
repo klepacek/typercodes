@@ -7,6 +7,22 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.24.0] — Dec 27, 2026
+*Upgraded Esc command palette with fuzzy search, modes, fonts & filters*
+
+### Features
+- feat(search): added ranked fuzzy matching with word-boundary bonuses, multi-token AND queries, keyword boosting, and inline match highlighting ([@klepacek](https://github.com/klepacek)) ([`bd6ff98`](https://github.com/klepacek/typercodes/commit/bd6ff98))
+- feat(palette): redesigned Esc / Cmd+K search to open instantly with grouped sections, recent commands, quick filter tabs (all, modes, languages, themes, fonts, players), and inline prefixes (`@player`, `l:lang`, `t:theme`, `m:mode`, `f:font`) ([@klepacek](https://github.com/klepacek)) ([`0052525`](https://github.com/klepacek/typercodes/commit/0052525))
+- feat(palette): added test mode switching (time, lines, snippet, github, daily, zen, custom), font family switching with live previews, restart test, and quick toggles for types, symbol boost, live HUD, Syntax DNA, and seasonal effects ([@klepacek](https://github.com/klepacek)) ([`0052525`](https://github.com/klepacek/typercodes/commit/0052525))
+
+### Improvements
+- style(palette): added keyboard auto-scroll (↑↓, Home/End, PageUp/PageDown), Tab category cycling, calm left-accent selection rows, spinner & clear button, and a keyboard shortcut footer with match count ([@klepacek](https://github.com/klepacek)) ([`0052525`](https://github.com/klepacek/typercodes/commit/0052525))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(palette): restored custom themes and seasonal fallbacks via resolveAccessibleThemeId + applyUserThemeToDom and reset font previews cleanly on close ([@klepacek](https://github.com/klepacek)) ([`0052525`](https://github.com/klepacek/typercodes/commit/0052525))
+
 ## [v2.23.0] — Dec 27, 2026
 *Seasonal logo toppers, themed canvas art, effects toggle & site-wide unslop*
 
