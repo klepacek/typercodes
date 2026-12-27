@@ -43,7 +43,7 @@
     "@vitejs/plugin-rsc": "^0.5.41",
     "react-server-dom-webpack": "latest",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0",
+    "typescript": "^7.1.2",
     "vinext": "^1.4.9",
     "vite": "^8.4.6",
     "wrangler": "^4.177.0"
