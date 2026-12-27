@@ -75,6 +75,18 @@ const INITIAL_GITHUB_SOURCES: Array<{
   { language: "haskell", repo: "jgm/pandoc", branch: "main", pathPrefix: "src" },
   { language: "css", repo: "tailwindlabs/tailwindcss", branch: "main", pathPrefix: "packages" },
   { language: "graphql", repo: "graphql/graphql-spec", branch: "main", pathPrefix: "spec" },
+  { language: "r", repo: "tidyverse/dplyr", branch: "main", pathPrefix: "R" },
+  { language: "julia", repo: "JuliaLang/julia", branch: "master", pathPrefix: "base" },
+  { language: "ocaml", repo: "ocaml/ocaml", branch: "trunk", pathPrefix: "stdlib" },
+  { language: "fsharp", repo: "dotnet/fsharp", branch: "main", pathPrefix: "src/FSharp.Core" },
+  { language: "clojure", repo: "clojure/clojure", branch: "master", pathPrefix: "src/clj/clojure" },
+  { language: "perl", repo: "mojolicious/mojo", branch: "main", pathPrefix: "lib/Mojo" },
+  { language: "groovy", repo: "apache/groovy", branch: "master", pathPrefix: "src/main/groovy" },
+  { language: "solidity", repo: "OpenZeppelin/openzeppelin-contracts", branch: "master", pathPrefix: "contracts/token" },
+  { language: "dockerfile", repo: "docker-library/official-images", branch: "master", pathPrefix: "library" },
+  { language: "terraform", repo: "hashicorp/terraform", branch: "main", pathPrefix: "internal" },
+  { language: "toml", repo: "toml-lang/toml", branch: "main", pathPrefix: "" },
+  { language: "powershell", repo: "PowerShell/PowerShell", branch: "master", pathPrefix: "test" },
 ];
 
 const NEW_LANGUAGES: LanguageId[] = [
@@ -89,6 +101,18 @@ const NEW_LANGUAGES: LanguageId[] = [
   "css",
   "yaml",
   "graphql",
+  "r",
+  "julia",
+  "ocaml",
+  "fsharp",
+  "clojure",
+  "perl",
+  "groovy",
+  "solidity",
+  "dockerfile",
+  "terraform",
+  "toml",
+  "powershell",
 ];
 
 export interface DbClient {

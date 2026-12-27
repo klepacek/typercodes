@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
+import { LanguageIcon } from "./LanguageIcon";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import { generateProceduralSnippet } from "@/lib/generator";
 import {
@@ -1964,7 +1965,7 @@ export function TypingTest() {
               onClick={() => openPalette("language")}
               className="flex items-center gap-2 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
             >
-              <Globe size={14} strokeWidth={2} />
+              <LanguageIcon language={prefs.language} size={14} />
               <span>{activeLang?.name || prefs.language}</span>
             </button>
             {activeWeakDrill.length > 0 && (

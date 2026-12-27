@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Swords } from "lucide-react";
 import { LANGUAGES } from "@/lib/languages";
+import { LanguageIcon } from "@/components/LanguageIcon";
 import { useApp } from "@/components/AppContext";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
@@ -96,6 +97,7 @@ export default function RaceLobbyPage() {
                   value: l.id,
                   label: l.name,
                   hint: `.${l.short}`,
+                  icon: <LanguageIcon language={l.id} size={13} />,
                 }))}
               />
             </div>

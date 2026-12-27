@@ -46,6 +46,7 @@ import { CustomSlider } from "@/components/ui/CustomSlider";
 import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, sanitizeHexColor } from "@/lib/themes";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
+import { LanguageIcon } from "@/components/LanguageIcon";
 import { playTimeWarningTick, previewKeySound } from "@/lib/sound";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import {
@@ -681,7 +682,7 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
-          icon={<Code2 size={13} />}
+          icon={<LanguageIcon language={prefs.language} size={13} />}
           title="language"
           description="Change which programming language you want to type."
           visible={match("language", "programming", "default", "behavior")}
@@ -696,6 +697,7 @@ function SettingsContent() {
               value: l.id,
               label: l.name,
               hint: `.${l.short}`,
+              icon: <LanguageIcon language={l.id} size={13} />,
             }))}
             buttonClassName="bg-[var(--bg-alt)] py-2.5"
           />

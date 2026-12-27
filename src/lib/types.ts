@@ -26,7 +26,19 @@ export type LanguageId =
   | "graphql"
   | "regex"
   | "cli"
-  | "json";
+  | "json"
+  | "r"
+  | "julia"
+  | "ocaml"
+  | "fsharp"
+  | "clojure"
+  | "perl"
+  | "groovy"
+  | "solidity"
+  | "dockerfile"
+  | "terraform"
+  | "toml"
+  | "powershell";
 
 export type TestMode = "time" | "lines" | "snippet" | "github" | "daily" | "zen" | "custom";
 

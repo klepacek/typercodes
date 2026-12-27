@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.18.0",
+    date: "Dec 27, 2026",
+    title: "official monochrome language icons & 40 languages",
+    changes: [
+      {
+        kind: "feat",
+        text: "Replaced generic </> and globe language indicators with crisp monochrome official language SVG icons across profiles, personal bests, test history, typing canvas, command palette, settings, leaderboard, race lobby, and about page.",
+      },
+      {
+        kind: "feat",
+        text: "Expanded from 28 to 40 programming and config languages: added R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform (HCL), TOML, and PowerShell with multi-archetype procedural generators, syntax highlighting, comment rules, mobile symbol presets, and curated GitHub source seeds.",
+      },
+    ],
+  },
+  {
     version: "v2.17.0",
     date: "Dec 27, 2026",
     title: "fonts, custom theme builder, 22 themes & deep customization settings",

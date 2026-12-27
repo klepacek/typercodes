@@ -16,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
+import { LanguageIcon } from "@/components/LanguageIcon";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
 import { CustomTooltip } from "@/components/ui/CustomTooltip";
@@ -522,8 +523,17 @@ export default function LeaderboardPage() {
               setPage(1);
             }}
             options={[
-              { value: "all", label: `all languages (${LANGUAGES.length})` },
-              ...LANGUAGES.map((l) => ({ value: l.id, label: l.name, hint: `.${l.short}` })),
+              {
+                value: "all",
+                label: `all languages (${LANGUAGES.length})`,
+                icon: <Globe size={13} strokeWidth={2} />,
+              },
+              ...LANGUAGES.map((l) => ({
+                value: l.id,
+                label: l.name,
+                hint: `.${l.short}`,
+                icon: <LanguageIcon language={l.id} size={13} />,
+              })),
             ]}
             buttonClassName="py-2.5 text-[0.8rem]"
           />

@@ -38,6 +38,17 @@ const KEYWORDS_COMMON = new Set([
   "elseif", "repeat", "pairs", "ipairs", "table",
   "deriving", "newtype", "instance", "qualified", "hiding", "of",
   "query", "mutation", "subscription", "fragment", "input", "scalar", "directive", "schema",
+  // R / Julia / OCaml / F# / Clojure / Perl / Groovy / Solidity / Docker / Terraform / TOML / PowerShell
+  "library", "function", "summarise", "filter", "group_by", "arrange", "stopifnot", "structure", "invisible",
+  "isempty", "elseif", "abstract", "mutable", "module", "begin", "struct", "macro", "global", "using", "export",
+  "rec", "fun", "open", "sig", "type", "val", "with", "when", "then", "else", "match",
+  "defn", "def", "cond", "reduce", "assoc", "group", "mapv", "nil",
+  "sub", "my", "our", "use", "strict", "warnings", "grep", "chomp", "undef", "foreach",
+  "def", "findAll", "collect", "tasks", "register", "doLast",
+  "pragma", "solidity", "contract", "mapping", "event", "emit", "require", "revert", "modifier", "constructor", "external", "payable", "immutable", "indexed", "memory", "storage", "calldata", "view", "pure",
+  "FROM", "AS", "WORKDIR", "COPY", "RUN", "ENV", "USER", "EXPOSE", "CMD", "ENTRYPOINT", "HEALTHCHECK", "ARG", "LABEL", "ADD",
+  "resource", "variable", "locals", "output", "provider", "data", "description",
+  "param", "CmdletBinding", "Parameter", "Mandatory", "Where", "Sort", "Select", "Write", "try", "catch",
 ]);
 
 const TYPES = new Set([
@@ -53,6 +64,8 @@ const TYPES = new Set([
   "uint8_t", "uint16_t", "uint32_t", "uint64_t", "int32_t", "int64_t", "FILE",
   "Future", "Widget", "BuildContext", "Enum", "Keyword", "anyerror", "Allocator",
   "Either", "Seq", "Maybe", "IO", "Text", "ID",
+  "Float64", "Vector", "Dict", "AbstractVector", "Channel", "Tuple", "Real",
+  "address", "uint256", "bytes32", "PSCustomObject", "List", "Map", "String", "Integer", "Throwable", "Closure",
 ]);
 
 export function tokenizeCode(code: string, lang: LanguageId): TokenKind[] {
@@ -67,10 +80,19 @@ export function tokenizeCode(code: string, lang: LanguageId): TokenKind[] {
     lang === "cli" ||
     lang === "elixir" ||
     lang === "yaml" ||
-    lang === "graphql";
+    lang === "graphql" ||
+    lang === "r" ||
+    lang === "julia" ||
+    lang === "perl" ||
+    lang === "dockerfile" ||
+    lang === "terraform" ||
+    lang === "toml" ||
+    lang === "powershell";
   const dashComment = lang === "sql" || lang === "lua" || lang === "haskell";
+  const semiComment = lang === "clojure";
+  const ocamlComment = lang === "ocaml";
   const htmlComment = lang === "html";
-  const slashComment = !dashComment && !hashComment && !htmlComment;
+  const slashComment = !dashComment && !hashComment && !htmlComment && !semiComment && !ocamlComment;
 
   let i = 0;
   while (i < n) {
@@ -111,6 +133,20 @@ export function tokenizeCode(code: string, lang: LanguageId): TokenKind[] {
     if (dashComment && ch === "-" && next === "-") {
       const end = code.indexOf("\n", i);
       const stop = end === -1 ? n : end;
+      for (let k = i; k < stop; k++) out[k] = "cmt";
+      i = stop;
+      continue;
+    }
+    if (semiComment && ch === ";") {
+      const end = code.indexOf("\n", i);
+      const stop = end === -1 ? n : end;
+      for (let k = i; k < stop; k++) out[k] = "cmt";
+      i = stop;
+      continue;
+    }
+    if (ocamlComment && ch === "(" && next === "*") {
+      const end = code.indexOf("*)", i + 2);
+      const stop = end === -1 ? n : end + 2;
       for (let k = i; k < stop; k++) out[k] = "cmt";
       i = stop;
       continue;

@@ -29,6 +29,7 @@ import {
   Zap,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
+import { LanguageIcon } from "./LanguageIcon";
 import {
   computeAchievements,
   isCreatorUsername,
@@ -876,7 +877,11 @@ export function ProfileView({ username }: { username: string }) {
                   )}
                   {custom.favoriteLang && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Code2 size={12} style={{ color: accent }} />
+                      <LanguageIcon
+                        language={custom.favoriteLang}
+                        size={13}
+                        style={{ color: accent }}
+                      />
                       <span>{LANGUAGE_MAP[custom.favoriteLang]?.name || custom.favoriteLang}</span>
                     </span>
                   )}
@@ -1212,6 +1217,7 @@ export function ProfileView({ username }: { username: string }) {
                               value: l.id,
                               label: l.name,
                               hint: `.${l.short}`,
+                              icon: <LanguageIcon language={l.id} size={13} />,
                             })),
                           ]}
                         />
@@ -1651,8 +1657,13 @@ export function ProfileView({ username }: { username: string }) {
                   key={pb.language}
                   className="py-2 flex items-center justify-between gap-4 text-sm"
                 >
-                  <span className="text-[var(--text)] truncate">
-                    {LANGUAGE_MAP[pb.language]?.name || pb.language}
+                  <span className="inline-flex items-center gap-2 text-[var(--text)] min-w-0 truncate">
+                    <LanguageIcon
+                      language={pb.language}
+                      size={14}
+                      className={idx === 0 ? "text-[var(--main)] shrink-0" : "text-[var(--sub)] shrink-0"}
+                    />
+                    <span className="truncate">{LANGUAGE_MAP[pb.language]?.name || pb.language}</span>
                   </span>
                   <div className="flex items-baseline gap-4 shrink-0 tabular-nums">
                     <span
@@ -1830,7 +1841,14 @@ export function ProfileView({ username }: { username: string }) {
                       t.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"
                     }`}
                   >
-                    {LANGUAGE_MAP[t.language]?.name || t.language}
+                    <span className="inline-flex items-center gap-1.5">
+                      <LanguageIcon
+                        language={t.language}
+                        size={13}
+                        className={t.isFlagged ? "text-[var(--error)] shrink-0" : "text-[var(--sub)] shrink-0"}
+                      />
+                      <span>{LANGUAGE_MAP[t.language]?.name || t.language}</span>
+                    </span>
                   </td>
                   <td
                     className={`py-3 px-4 ${

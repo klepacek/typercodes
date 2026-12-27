@@ -21,6 +21,7 @@ import { useApp } from "./AppContext";
 import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { LANGUAGES } from "@/lib/languages";
+import { LanguageIcon } from "./LanguageIcon";
 import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { previewKeySound } from "@/lib/sound";
 import type {
@@ -257,7 +258,7 @@ export function CommandPalette() {
         id: "open-lang",
         label: "language...",
         hint: prefs.language,
-        icon: <Code2 size={15} />,
+        icon: <LanguageIcon language={prefs.language} size={14} />,
         action: () => {
           setView("language");
           setQuery("");
@@ -493,6 +494,7 @@ export function CommandPalette() {
       id: `flat-lang-${lang.id}`,
       label: `language: ${lang.name}`,
       hint: `.${lang.short}`,
+      icon: <LanguageIcon language={lang.id} size={14} />,
       active: prefs.language === lang.id,
       action: () => {
         updatePrefs({ language: lang.id });
@@ -540,6 +542,7 @@ export function CommandPalette() {
         id: `lang-${lang.id}`,
         label: lang.name,
         hint: `.${lang.short}`,
+        icon: <LanguageIcon language={lang.id} size={14} />,
         active: prefs.language === lang.id,
         action: () => {
           updatePrefs({ language: lang.id });

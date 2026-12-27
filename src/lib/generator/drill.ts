@@ -16,7 +16,18 @@ function buildCommentLine(language: LanguageId, text: string): string {
     case "bash":
     case "yaml":
     case "graphql":
+    case "r":
+    case "julia":
+    case "perl":
+    case "dockerfile":
+    case "terraform":
+    case "toml":
+    case "powershell":
       return `# ${text}`;
+    case "clojure":
+      return `; ${text}`;
+    case "ocaml":
+      return `(* ${text} *)`;
     case "sql":
     case "lua":
     case "haskell":

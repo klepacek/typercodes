@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
@@ -8,6 +8,7 @@ export interface CustomSelectOption {
   value: string;
   label: string;
   hint?: string;
+  icon?: ReactNode;
   swatch?: [string, string, string];
 }
 
@@ -172,6 +173,11 @@ export function CustomSelect({
         } ${buttonClassName}`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
+          {selectedOption?.icon && (
+            <span className="inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
+              {selectedOption.icon}
+            </span>
+          )}
           {selectedOption?.swatch && (
             <span className="flex items-center gap-0.5 shrink-0">
               {selectedOption.swatch.map((hex, i) => (
@@ -253,6 +259,15 @@ export function CustomSelect({
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0 truncate">
+                        {opt.icon && (
+                          <span
+                            className={`inline-flex items-center justify-center shrink-0 ${
+                              isSelected ? "text-[var(--main)]" : "text-[var(--sub)]"
+                            }`}
+                          >
+                            {opt.icon}
+                          </span>
+                        )}
                         {opt.swatch && (
                           <span className="flex items-center gap-0.5 shrink-0">
                             {opt.swatch.map((hex, i) => (

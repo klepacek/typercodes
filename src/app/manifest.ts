@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "typer.codes",
     short_name: "typer.codes",
-    description: "Minimalist typing test for developers across 28 programming languages.",
+    description: "Minimalist typing test for developers across 40 programming languages.",
     start_url: "/",
     display: "standalone",
     background_color: "#323437",

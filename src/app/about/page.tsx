@@ -20,6 +20,7 @@ function GithubIcon({ size = 16 }: { size?: number }) {
 }
 import { getDb, getSiteSettings } from "@/lib/db";
 import { LANGUAGES } from "@/lib/languages";
+import { LanguageIcon } from "@/components/LanguageIcon";
 import { AboutStatsChart, SupportSection, type WpmBucket } from "@/components/AboutInteractive";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { DiscordIcon, InstagramIcon, TikTokIcon } from "@/components/SocialIcons";
@@ -238,9 +239,10 @@ export default async function AboutPage() {
           {LANGUAGES.map((l) => (
             <span
               key={l.id}
-              className="px-2.5 py-1 rounded-md bg-[var(--bg-alt)] text-[0.72rem] text-[var(--text)]/85"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg-alt)] text-[0.72rem] text-[var(--text)]/85"
             >
-              {l.name}
+              <LanguageIcon language={l.id} size={12} className="text-[var(--sub)] shrink-0" />
+              <span>{l.name}</span>
             </span>
           ))}
         </div>

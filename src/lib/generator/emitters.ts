@@ -35,6 +35,20 @@ import {
   emitRegexPack,
   emitSqlPack,
 } from "./packs/data_ops";
+import {
+  emitClojurePack,
+  emitDockerfilePack,
+  emitFSharpPack,
+  emitGroovyPack,
+  emitJuliaPack,
+  emitOCamlPack,
+  emitPerlPack,
+  emitPowerShellPack,
+  emitRPack,
+  emitSolidityPack,
+  emitTerraformPack,
+  emitTomlPack,
+} from "./packs/extended";
 import { clampToTargetLines, mapType, type ArchetypeResult } from "./packs/shared";
 
 export { clampToTargetLines, mapType, type ArchetypeResult };
@@ -69,6 +83,18 @@ export function emitCodeWithMeta(language: LanguageId, mod: ProceduralModule): A
     case "regex": return emitRegexPack(mod);
     case "cli": return emitCliPack(mod);
     case "json": return emitJsonPack(mod);
+    case "r": return emitRPack(mod);
+    case "julia": return emitJuliaPack(mod);
+    case "ocaml": return emitOCamlPack(mod);
+    case "fsharp": return emitFSharpPack(mod);
+    case "clojure": return emitClojurePack(mod);
+    case "perl": return emitPerlPack(mod);
+    case "groovy": return emitGroovyPack(mod);
+    case "solidity": return emitSolidityPack(mod);
+    case "dockerfile": return emitDockerfilePack(mod);
+    case "terraform": return emitTerraformPack(mod);
+    case "toml": return emitTomlPack(mod);
+    case "powershell": return emitPowerShellPack(mod);
   }
 }
 

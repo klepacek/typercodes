@@ -4,8 +4,8 @@
   <p>A minimalist, keyboard-first typing test built for developers.</p>
   <p>
     <a href="https://typer.codes"><img src="https://img.shields.io/badge/live-typer.codes-e2b714?style=flat-square&labelColor=2c2e31" alt="Live at typer.codes" /></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.0.2-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.0.2" /></a>
-    <img src="https://img.shields.io/badge/languages-28-d1d0c5?style=flat-square&labelColor=2c2e31" alt="28 languages" />
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.18.0-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.18.0" /></a>
+    <img src="https://img.shields.io/badge/languages-40-d1d0c5?style=flat-square&labelColor=2c2e31" alt="40 languages" />
     <img src="https://img.shields.io/badge/runtime-Cloudflare%20Workers%20%2B%20D1-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Cloudflare Workers and D1" />
     <a href="https://github.com/klepacek/typercodes/actions/workflows/ci.yml"><img src="https://github.com/klepacek/typercodes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d1d0c5?style=flat-square&labelColor=2c2e31" alt="MIT License" /></a>
@@ -32,7 +32,7 @@ No account is required to start typing.
 
 ## Features
 
-- **Zero hardcoded snippets** — 185+ procedural snippet archetypes across **28 languages** and 20 realistic engineering domains, with anti-repeat memory so tests stay varied.
+- **Zero hardcoded snippets** — 220+ procedural snippet archetypes across **40 languages** and 20 realistic engineering domains, with anti-repeat memory so tests stay varied.
 - **Live GitHub mode** — Pulls real public source files directly from open-source repositories (or your own `owner/repo` / blob URL). Automatically strips license/copyright headers, block comments, triple-quoted docstrings, and multi-line comment runs, collapses extra blank lines, enforces flush-left line 1 starts, and respects the `@ comments` toggle.
 - **Syntax DNA & weak-symbol drills** — Tracks per-symbol and bigram accuracy/latency after every run, highlights problem keys, and lets you generate targeted drills with one click.
 - **Test modes** — `time` (15/30/60/120 or custom), `lines` (6/12/24/40 or custom), `snippet`, `github`, `daily`, `zen`, and `custom`.
@@ -41,9 +41,9 @@ No account is required to start typing.
 - **Keyboard-first UX** — Smooth GPU-accelerated caret (no layout thrash), disabled font ligatures so `=>`, `<=`, and `!=` stay literal ASCII, **13 themes** (`serika dark` default), **16 synthesized Web Audio sound packs** (no audio files to download), `esc` command palette, inline mistake review, and client-side `1200×630` PNG result cards.
 - **Hardened security** — PBKDF2-SHA256 password hashing (Web Crypto), SHA-256 session digests in HTTP-only cookies, stealth `404` admin panel with optional username allowlisting, persistent D1-backed sliding-window rate limiting, strict CSRF Origin/Fetch Metadata checks, CSP/HSTS/no-store headers, SSRF-locked GitHub imports, and single-use hashed password reset tokens via Resend.
 
-## Supported Languages (28)
+## Supported Languages (40)
 
-`typescript` · `javascript` · `python` · `rust` · `go` · `c` · `c++` · `java` · `c#` · `php` · `ruby` · `swift` · `kotlin` · `dart` · `elixir` · `zig` · `scala` · `lua` · `haskell` · `sql` · `bash` · `html` · `css` · `yaml` · `graphql` · `regex` · `cli` · `json`
+`typescript` · `javascript` · `python` · `rust` · `go` · `c` · `c++` · `java` · `c#` · `php` · `ruby` · `swift` · `kotlin` · `dart` · `elixir` · `zig` · `scala` · `lua` · `haskell` · `r` · `julia` · `ocaml` · `f#` · `clojure` · `perl` · `groovy` · `solidity` · `sql` · `bash` · `powershell` · `html` · `css` · `yaml` · `toml` · `dockerfile` · `terraform` · `graphql` · `regex` · `cli` · `json`
 
 ## Keyboard Shortcuts
 

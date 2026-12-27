@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     template: "%s · typer.codes",
   },
   description:
-    "Practice real procedural and live GitHub code across 28 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
+    "Practice real procedural and live GitHub code across 40 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
   keywords: [
     "coding typing test",
     "developer typing speed",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Practice real procedural and live GitHub code across 28 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
+      "Practice real procedural and live GitHub code across 40 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
     type: "website",
     siteName: "typer.codes",
     images: [
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Practice real procedural and open-source GitHub code across 28 programming languages.",
+      "Practice real procedural and open-source GitHub code across 40 programming languages.",
     images: ["/og-image.png?v=3"],
   },
 };
@@ -166,7 +166,7 @@ export default async function RootLayout({
               name: "typer.codes",
               url: process.env.SITE_URL || "https://typer.codes",
               description:
-                "Minimalist typing test for developers across 28 programming languages with procedural AST snippets, live GitHub code, Syntax DNA tracking, and live code races.",
+                "Minimalist typing test for developers across 40 programming languages with procedural AST snippets, live GitHub code, Syntax DNA tracking, and live code races.",
               applicationCategory: "DeveloperApplication",
               operatingSystem: "Any",
               offers: {

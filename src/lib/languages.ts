@@ -39,6 +39,18 @@ export const LANGUAGES: LanguageMeta[] = [
   { id: "regex", name: "regex", short: "re", extensions: [".re"], commentPrefix: "//", indent: 0, casing: "snake" },
   { id: "cli", name: "cli", short: "cli", extensions: [".sh"], commentPrefix: "#", indent: 2, casing: "snake" },
   { id: "json", name: "json", short: "json", extensions: [".json"], commentPrefix: "//", indent: 2, casing: "camel" },
+  { id: "r", name: "r", short: "r", extensions: [".R", ".r"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "julia", name: "julia", short: "jl", extensions: [".jl"], commentPrefix: "#", indent: 4, casing: "snake" },
+  { id: "ocaml", name: "ocaml", short: "ml", extensions: [".ml", ".mli"], commentPrefix: "(*", indent: 2, casing: "snake" },
+  { id: "fsharp", name: "f#", short: "fs", extensions: [".fs", ".fsx"], commentPrefix: "//", indent: 4, casing: "camel" },
+  { id: "clojure", name: "clojure", short: "clj", extensions: [".clj", ".cljs"], commentPrefix: ";", indent: 2, casing: "snake" },
+  { id: "perl", name: "perl", short: "pl", extensions: [".pl", ".pm"], commentPrefix: "#", indent: 4, casing: "snake" },
+  { id: "groovy", name: "groovy", short: "groovy", extensions: [".groovy", ".gradle"], commentPrefix: "//", indent: 4, casing: "camel" },
+  { id: "solidity", name: "solidity", short: "sol", extensions: [".sol"], commentPrefix: "//", indent: 4, casing: "camel" },
+  { id: "dockerfile", name: "dockerfile", short: "dockerfile", extensions: [".dockerfile", "Dockerfile"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "terraform", name: "terraform", short: "tf", extensions: [".tf", ".hcl"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "toml", name: "toml", short: "toml", extensions: [".toml"], commentPrefix: "#", indent: 2, casing: "snake" },
+  { id: "powershell", name: "powershell", short: "ps1", extensions: [".ps1", ".psm1"], commentPrefix: "#", indent: 4, casing: "pascal" },
 ];
 
 export const LANGUAGE_MAP: Record<LanguageId, LanguageMeta> = Object.fromEntries(
