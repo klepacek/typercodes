@@ -363,13 +363,24 @@ export async function GET(req: Request) {
         resultParams
       ),
       db.all<Record<string, unknown>>(
-        `SELECT r.id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
-                r.duration_sec, r.flag_reason, r.created_at, u.username
+        `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
+                r.consistency, r.chars_correct, r.chars_incorrect, r.chars_extra, r.chars_missed,
+                r.duration_sec, r.flag_reason, r.created_at, u.username,
+                CASE WHEN r.user_id IS NOT NULL THEN (
+                  SELECT ROUND(AVG(tr.wpm), 1)
+                  FROM test_results tr
+                  WHERE tr.user_id = r.user_id AND tr.is_flagged = 0 AND tr.mode NOT IN ('custom', 'zen')
+                ) ELSE NULL END AS clean_avg_wpm,
+                CASE WHEN r.user_id IS NOT NULL THEN (
+                  SELECT COUNT(*)
+                  FROM test_results tr
+                  WHERE tr.user_id = r.user_id AND tr.is_flagged = 1
+                ) ELSE 0 END AS flagged_count
          FROM test_results r
          LEFT JOIN users u ON u.id = r.user_id
          WHERE r.is_flagged = 1
          ORDER BY r.created_at DESC
-         LIMIT 50`
+         LIMIT 100`
       ),
       db.all<Record<string, unknown>>(
         `SELECT a.id, a.action, a.target_type, a.target_id, a.details_json, a.created_at, u.username as admin_username
@@ -530,6 +541,7 @@ export async function GET(req: Request) {
       })),
       flaggedResults: flaggedResults.map((r) => ({
         id: String(r.id),
+        userId: r.user_id ? String(r.user_id) : null,
         username: r.username ? String(r.username) : "guest",
         language: String(r.language),
         mode: String(r.mode),
@@ -537,8 +549,18 @@ export async function GET(req: Request) {
         wpm: Number(r.wpm),
         rawWpm: Number(r.raw_wpm),
         accuracy: Number(r.accuracy),
+        consistency: Number(r.consistency ?? 0),
+        charsCorrect: Number(r.chars_correct ?? 0),
+        charsIncorrect: Number(r.chars_incorrect ?? 0),
+        charsExtra: Number(r.chars_extra ?? 0),
+        charsMissed: Number(r.chars_missed ?? 0),
         durationSec: Number(r.duration_sec),
         flagReason: r.flag_reason ? String(r.flag_reason) : "flagged",
+        cleanAvgWpm:
+          r.clean_avg_wpm !== null && r.clean_avg_wpm !== undefined
+            ? Number(r.clean_avg_wpm)
+            : null,
+        flaggedCount: Number(r.flagged_count ?? 0),
         createdAt: String(r.created_at),
       })),
       auditLogs: auditLogs.map((l) => ({
