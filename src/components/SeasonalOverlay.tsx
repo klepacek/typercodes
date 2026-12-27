@@ -41,54 +41,63 @@ interface FireworkRocket {
   sparks: FireworkSpark[];
 }
 
+function pickEdgeX(w: number): number {
+  if (Math.random() < 0.8) {
+    return Math.random() < 0.5
+      ? w * (0.03 + Math.random() * 0.2)
+      : w * (0.77 + Math.random() * 0.2);
+  }
+  return w * (0.25 + Math.random() * 0.5);
+}
+
 function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
   if (season === "christmas") {
     const colors = ["#e8f2fa", "#cfe3f5", "#ffffff"];
-    return Array.from({ length: 22 }, () => ({
-      x: Math.random() * w,
+    return Array.from({ length: 7 }, () => ({
+      x: pickEdgeX(w),
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: 0.4 + Math.random() * 0.65,
-      size: 6 + Math.random() * 5,
-      alpha: 0.16 + Math.random() * 0.18,
+      vx: (Math.random() - 0.5) * 0.16,
+      vy: 0.25 + Math.random() * 0.25,
+      size: 6 + Math.random() * 4.5,
+      alpha: 0.13 + Math.random() * 0.09,
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.012,
+      vrot: (Math.random() - 0.5) * 0.008,
       color: colors[Math.floor(Math.random() * colors.length)]!,
       kind: "snowflake",
     }));
   }
 
   if (season === "halloween") {
-    return Array.from({ length: 16 }, () => {
-      const isGhost = Math.random() < 0.65;
+    return Array.from({ length: 5 }, (_, idx) => {
+      const isGhost = idx < 3;
       if (isGhost) {
         return {
-          x: Math.random() * w,
+          x: pickEdgeX(w),
           y: Math.random() * h,
-          vx: (Math.random() - 0.5) * 0.22,
-          vy: -(0.18 + Math.random() * 0.28),
-          size: 11 + Math.random() * 7,
-          alpha: 0.16 + Math.random() * 0.14,
+          vx: (Math.random() - 0.5) * 0.12,
+          vy: -(0.12 + Math.random() * 0.1),
+          size: 11 + Math.random() * 5,
+          alpha: 0.13 + Math.random() * 0.09,
           phase: Math.random() * Math.PI * 2,
           rot: 0,
           vrot: 0,
-          color: Math.random() < 0.5 ? "#ece6f8" : "#d9cff2",
+          color: idx % 2 === 0 ? "#ece6f8" : "#d9cff2",
           kind: "ghost",
         };
       }
-      const goRight = Math.random() < 0.5;
+      const goRight = idx % 2 === 0;
       return {
-        x: Math.random() * w,
-        y: Math.random() * h * 0.75,
-        vx: (goRight ? 1 : -1) * (0.65 + Math.random() * 0.55),
-        vy: (Math.random() - 0.5) * 0.12,
-        size: 10 + Math.random() * 5,
-        alpha: 0.2 + Math.random() * 0.14,
+        x: pickEdgeX(w),
+        y: Math.random() * h * 0.72,
+        vx: (goRight ? 1 : -1) * (0.4 + Math.random() * 0.25),
+        vy: (Math.random() - 0.5) * 0.08,
+        size: 10 + Math.random() * 4,
+        alpha: 0.14 + Math.random() * 0.08,
         phase: Math.random() * Math.PI * 2,
         rot: 0,
         vrot: 0,
-        color: Math.random() < 0.7 ? "#b78bfa" : "#ff8c24",
+        color: idx === 3 ? "#b78bfa" : "#ff8c24",
         kind: "bat",
       };
     });
@@ -96,16 +105,16 @@ function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
 
   if (season === "valentines") {
     const colors = ["#fb7185", "#f9a8d4", "#fda4af"];
-    return Array.from({ length: 20 }, () => ({
-      x: Math.random() * w,
+    return Array.from({ length: 6 }, () => ({
+      x: pickEdgeX(w),
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.16,
-      vy: -(0.28 + Math.random() * 0.36),
-      size: 7 + Math.random() * 6,
-      alpha: 0.17 + Math.random() * 0.17,
+      vx: (Math.random() - 0.5) * 0.1,
+      vy: -(0.18 + Math.random() * 0.12),
+      size: 7 + Math.random() * 5,
+      alpha: 0.14 + Math.random() * 0.08,
       phase: Math.random() * Math.PI * 2,
-      rot: (Math.random() - 0.5) * 0.35,
-      vrot: (Math.random() - 0.5) * 0.008,
+      rot: (Math.random() - 0.5) * 0.25,
+      vrot: (Math.random() - 0.5) * 0.005,
       color: colors[Math.floor(Math.random() * colors.length)]!,
       kind: "heart",
     }));
@@ -113,18 +122,18 @@ function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
 
   if (season === "spring") {
     const colors = ["#f4a7b9", "#fbcfe8", "#ffe4e9"];
-    return Array.from({ length: 22 }, () => {
-      const isFlower = Math.random() < 0.6;
+    return Array.from({ length: 7 }, (_, idx) => {
+      const isFlower = idx < 4;
       return {
-        x: Math.random() * w,
+        x: pickEdgeX(w),
         y: Math.random() * h,
-        vx: 0.28 + Math.random() * 0.4,
-        vy: 0.32 + Math.random() * 0.5,
-        size: isFlower ? 7 + Math.random() * 4 : 5 + Math.random() * 3.5,
-        alpha: 0.18 + Math.random() * 0.16,
+        vx: 0.18 + Math.random() * 0.14,
+        vy: 0.2 + Math.random() * 0.16,
+        size: isFlower ? 7 + Math.random() * 3.5 : 5 + Math.random() * 3,
+        alpha: 0.14 + Math.random() * 0.08,
         phase: Math.random() * Math.PI * 2,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * (isFlower ? 0.015 : 0.03),
+        vrot: (Math.random() - 0.5) * (isFlower ? 0.01 : 0.02),
         color: colors[Math.floor(Math.random() * colors.length)]!,
         kind: isFlower ? "flower" : "petal",
       };
@@ -132,21 +141,21 @@ function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
   }
 
   if (season === "summer") {
-    return Array.from({ length: 16 }, () => {
-      const isSun = Math.random() < 0.55;
+    return Array.from({ length: 5 }, (_, idx) => {
+      const isSun = idx < 3;
       return {
-        x: Math.random() * w,
-        y: isSun ? Math.random() * h * 0.72 : h * 0.22 + Math.random() * h * 0.7,
-        vx: isSun ? (Math.random() - 0.5) * 0.14 : 0.28 + Math.random() * 0.32,
-        vy: isSun ? (Math.random() - 0.5) * 0.1 : Math.sin(Math.random() * Math.PI) * 0.06,
-        size: isSun ? 8 + Math.random() * 5 : 14 + Math.random() * 8,
-        alpha: 0.16 + Math.random() * 0.15,
+        x: pickEdgeX(w),
+        y: isSun ? h * (0.12 + Math.random() * 0.55) : h * (0.62 + Math.random() * 0.24),
+        vx: isSun ? (Math.random() - 0.5) * 0.08 : 0.18 + Math.random() * 0.14,
+        vy: isSun ? (Math.random() - 0.5) * 0.06 : 0,
+        size: isSun ? 8 + Math.random() * 4 : 13 + Math.random() * 5,
+        alpha: 0.13 + Math.random() * 0.07,
         phase: Math.random() * Math.PI * 2,
-        rot: Math.random() * Math.PI * 2,
-        vrot: isSun ? 0.005 : 0,
+        rot: isSun ? Math.random() * Math.PI * 2 : 0,
+        vrot: isSun ? 0.004 : 0,
         color: isSun
-          ? Math.random() < 0.5 ? "#fde047" : "#ff9e5e"
-          : Math.random() < 0.5 ? "#2dd4bf" : "#7dd3fc",
+          ? idx % 2 === 0 ? "#fde047" : "#ff9e5e"
+          : idx % 2 === 0 ? "#2dd4bf" : "#7dd3fc",
         kind: isSun ? "sun" : "wave",
       };
     });
@@ -304,11 +313,14 @@ function drawWave(ctx: CanvasRenderingContext2D, s: number, color: string) {
 const FIREWORK_COLORS = ["#f3cf7a", "#7ee8fa", "#e879f9", "#ffffff"];
 
 function spawnRocket(w: number, h: number): FireworkRocket {
+  const onLeft = Math.random() < 0.5;
   return {
-    x: w * (0.1 + Math.random() * 0.8),
+    x: onLeft
+      ? w * (0.06 + Math.random() * 0.18)
+      : w * (0.76 + Math.random() * 0.18),
     y: h + 10,
-    targetY: h * (0.15 + Math.random() * 0.4),
-    vy: -(4.2 + Math.random() * 2.2),
+    targetY: h * (0.16 + Math.random() * 0.34),
+    vy: -(3.6 + Math.random() * 1.6),
     color: FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)]!,
     exploded: false,
     sparks: [],
@@ -354,38 +366,38 @@ export function SeasonalOverlay() {
       const t = now * 0.001;
 
       if (season === "new-year") {
-        if (rockets.length < 3 && now >= nextLaunchAt) {
+        if (rockets.length < 1 && now >= nextLaunchAt) {
           rockets.push(spawnRocket(w, h));
-          nextLaunchAt = now + 1200 + Math.random() * 1000;
+          nextLaunchAt = now + 3200 + Math.random() * 1800;
         }
         rockets = rockets.filter((rocket) => {
           if (!rocket.exploded) {
             rocket.y += rocket.vy;
             ctx.save();
             ctx.strokeStyle = rocket.color;
-            ctx.globalAlpha = 0.28;
-            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.22;
+            ctx.lineWidth = 1.8;
             ctx.lineCap = "round";
             ctx.beginPath();
             ctx.moveTo(rocket.x, rocket.y);
-            ctx.lineTo(rocket.x, rocket.y + 18);
+            ctx.lineTo(rocket.x, rocket.y + 16);
             ctx.stroke();
             ctx.restore();
             if (rocket.y <= rocket.targetY) {
               rocket.exploded = true;
-              const sparkCount = 14 + Math.floor(Math.random() * 5);
+              const sparkCount = 10 + Math.floor(Math.random() * 4);
               rocket.sparks = Array.from({ length: sparkCount }, (_, idx) => {
                 const angle = (idx / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
-                const speed = 1.4 + Math.random() * 1.9;
+                const speed = 1.2 + Math.random() * 1.6;
                 return {
                   x: rocket.x,
                   y: rocket.y,
                   vx: Math.cos(angle) * speed,
                   vy: Math.sin(angle) * speed,
                   life: 0,
-                  maxLife: 48 + Math.random() * 26,
+                  maxLife: 44 + Math.random() * 22,
                   color: rocket.color,
-                  len: 5 + Math.random() * 4,
+                  len: 4 + Math.random() * 4,
                 };
               });
             }
@@ -400,8 +412,8 @@ export function SeasonalOverlay() {
             sp.x += sp.vx;
             sp.y += sp.vy;
             sp.vx *= 0.965;
-            sp.vy = sp.vy * 0.965 + 0.032;
-            const alpha = (1 - sp.life / sp.maxLife) * 0.34;
+            sp.vy = sp.vy * 0.965 + 0.03;
+            const alpha = (1 - sp.life / sp.maxLife) * 0.26;
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = sp.color;
@@ -513,6 +525,12 @@ export function SeasonalOverlay() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
+      style={{
+        maskImage:
+          "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
+        WebkitMaskImage:
+          "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
+      }}
       className={`fixed inset-0 w-screen h-screen pointer-events-none z-0 transition-opacity duration-300 ${
         isTypingActive ? "opacity-0" : "opacity-100"
       }`}
