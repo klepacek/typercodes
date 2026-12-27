@@ -7,6 +7,20 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.0] — Dec 27, 2026
+*Multi-signal anti-cheat flagging & interactive admin review modal*
+
+### Features
+- feat(anticheat): upgraded anti-cheat from single-reason checks to weighted multi-signal scoring (high/medium/low severity) covering CPM/raw mismatches, timed duration forgery, untrusted synthetic keystrokes, multi-char bursts, robotic cadence/consistency, timeline spikes/flatlines, and historical outlier jumps ([@klepacek](https://github.com/klepacek)) ([`8200f69`](https://github.com/klepacek/typercodes/commit/8200f69))
+- feat(admin): added an interactive Result Review Modal with keyboard queue navigation (←/→/Esc), risk signal breakdown, expected-WPM and baseline delta comparisons, recent clean runs, custom flag reason editor with presets, approve & notify, and 2-step delete & ban ([@klepacek](https://github.com/klepacek)) ([`613780d`](https://github.com/klepacek/typercodes/commit/613780d))
+- feat(admin): upgraded Moderation queue with KPI summary strip, severity and user/guest filters, repeat-flag badges, quick delete guest flagged button, custom manual flag reason dialog in Results Explorer, and readable audit log details ([@klepacek](https://github.com/klepacek)) ([`613780d`](https://github.com/klepacek/typercodes/commit/613780d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(api): added GET /api/admin/results/[id] for full review context, expanded bulk moderation to support flagging, sent automatic review-approval Inbox notifications + Discord role sync, and invalidated champion cache on every moderation mutation ([@klepacek](https://github.com/klepacek)) ([`d6125ec`](https://github.com/klepacek/typercodes/commit/d6125ec))
+- impr(results): added parseFlagReason() so the player-facing flagged notice displays clean text without internal severity bracket prefixes ([@klepacek](https://github.com/klepacek)) ([`8200f69`](https://github.com/klepacek/typercodes/commit/8200f69))
+
 ## [v2.25.0] — Dec 27, 2026
 *Automatic seasonal schedule in Admin settings*
 

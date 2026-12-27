@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.0",
+    date: "Dec 27, 2026",
+    title: "Multi-signal anti-cheat flagging & interactive admin review modal",
+    changes: [
+      { kind: "feat", prefix: "feat(anticheat)", text: "upgraded anti-cheat from single-reason checks to weighted multi-signal scoring (high/medium/low severity) covering CPM/raw mismatches, timed duration forgery, untrusted synthetic keystrokes, multi-char bursts, robotic cadence/consistency, timeline spikes/flatlines, and historical outlier jumps", commit: "8200f69" },
+      { kind: "feat", prefix: "feat(admin)", text: "added an interactive Result Review Modal with keyboard queue navigation (←/→/Esc), risk signal breakdown, expected-WPM and baseline delta comparisons, recent clean runs, custom flag reason editor with presets, approve & notify, and 2-step delete & ban", commit: "613780d" },
+      { kind: "feat", prefix: "feat(admin)", text: "upgraded Moderation queue with KPI summary strip, severity and user/guest filters, repeat-flag badges, quick delete guest flagged button, custom manual flag reason dialog in Results Explorer, and readable audit log details", commit: "613780d" },
+      { kind: "nerd", prefix: "feat(api)", text: "added GET /api/admin/results/[id] for full review context, expanded bulk moderation to support flagging, sent automatic review-approval Inbox notifications + Discord role sync, and invalidated champion cache on every moderation mutation", commit: "d6125ec" },
+      { kind: "nerd", prefix: "impr(results)", text: "added parseFlagReason() so the player-facing flagged notice displays clean text without internal severity bracket prefixes", commit: "8200f69" },
+    ],
+  },
+  {
     version: "v2.25.0",
     date: "Dec 27, 2026",
     title: "Automatic seasonal schedule in Admin settings",
