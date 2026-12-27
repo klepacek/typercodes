@@ -7,6 +7,41 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.19.1] — 2026-12-27
+
+### Fixed
+- **Google Search-Compliant Transparent Favicons**: Generated crisp transparent `tc` PNG icons at `32×32`, `48×48`, `96×96`, `180×180`, `192×192`, and `512×512` plus a 3-size `favicon.ico` (`16/32/48`) with cache-busted `?v=6` links.
+- **Refreshed OG Card & Metadata**: Re-rendered `public/og-image.png` (`40 languages · procedural & GitHub code · live 1v1 races`), updated SEO/OpenGraph/Twitter/JSON-LD/manifest descriptions, added `alternates.canonical`, and synced `README.md` and `CHANGELOG.md`.
+- **Complete Pre-Hydration Theme Map**: Added the 8 `v2.17` themes to the inline `<head>` theme script so none of the 22 themes flash on initial paint.
+
+## [v2.19.0] — 2026-12-27
+
+### Added
+- **Compositional Procedural Code Generator**: Crypto-seeded PRNG (`crypto.getRandomValues`), 8 dynamic shapes across 30 languages, expanded parameter/threshold entropy, stronger anti-repeat memory (`sessionStorage` + 16 fingerprints), and instant custom tooltips on all 4 modifier toggles.
+
+### Fixed
+- **Working Modifier Toggles**: Made `@ comments`, `# types`, and `{} symbols` strictly functional across both compositional generation and a string-aware modifier post-processor.
+
+## [v2.18.0] — 2026-12-27
+
+### Added
+- **Monochrome Language Icons & 40 Languages**: Replaced generic `</>` and globe language icons with official monochrome SVG silhouettes (`LanguageIcon.tsx`) and expanded from 28 → 40 languages (R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform, TOML, PowerShell).
+
+## [v2.17.0] — 2026-12-27
+
+### Added
+- **22 Themes, 9 Fonts & Custom Theme Builder**: Added 8 new themes, live 8-color custom theme builder, favorite/random themes, typed effect modes, speed units, hide-elements toggles, styled Settings quick-jump bar, custom sliders/number/color inputs, and custom tag tooltips.
+
+## [v2.16.0] — 2026-12-27
+
+### Security
+- **Admin TOTP 2FA, Zero Trust, Turnstile, WAF & CSP Nonces**: Added optional admin TOTP 2FA, Cloudflare Access on `/admin`, Turnstile signup verification, WAF/edge rate limits, Dependabot/CodeQL, and migrated `middleware.ts` → `proxy.ts` with per-request 128-bit CSP nonces.
+
+## [v2.15.2] — 2026-12-27
+
+### Security
+- **Security Hardening Phase 1**: Tightened CSRF Origin checks, constant-time crypto helpers, login timing equalization, GitHub SSRF/OOM limits, HMAC guest race cookies, CSV injection escaping, and strict security headers.
+
 ## [v2.15.1] — 2026-12-27
 
 ### Added

@@ -31,12 +31,15 @@ const lexendDeca = Lexend_Deca({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "https://typer.codes"),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "typer.codes | minimalist typing test for developers",
     template: "%s · typer.codes",
   },
   description:
-    "Practice real procedural and live GitHub code across 40 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
+    "Free minimalist typing test for developers across 40 programming languages. Practice compositional procedural & live GitHub code, Syntax DNA drills, 22 themes, ranks, and live 1v1 races.",
   keywords: [
     "coding typing test",
     "developer typing speed",
@@ -47,21 +50,24 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/icon.svg?v=5", type: "image/svg+xml" },
-      { url: "/favicon-32x32.png?v=5", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-48x48.png?v=6", sizes: "48x48", type: "image/png" },
+      { url: "/favicon-96x96.png?v=6", sizes: "96x96", type: "image/png" },
+      { url: "/favicon-192x192.png?v=6", sizes: "192x192", type: "image/png" },
+      { url: "/favicon-32x32.png?v=6", sizes: "32x32", type: "image/png" },
+      { url: "/icon.svg?v=6", type: "image/svg+xml" },
     ],
-    apple: "/apple-touch-icon.png?v=5",
-    shortcut: "/favicon.ico?v=5",
+    apple: "/apple-touch-icon.png?v=6",
+    shortcut: "/favicon.ico?v=6",
   },
   openGraph: {
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Practice real procedural and live GitHub code across 40 programming languages with Syntax DNA tracking, developer ranks, and multiplayer code races.",
+      "Free minimalist typing test for developers across 40 programming languages. Practice compositional procedural & live GitHub code, Syntax DNA drills, 22 themes, ranks, and live 1v1 races.",
     type: "website",
     siteName: "typer.codes",
     images: [
       {
-        url: "/og-image.png?v=3",
+        url: "/og-image.png?v=4",
         width: 1200,
         height: 630,
         alt: "typer.codes | minimalist typing test for developers",
@@ -72,8 +78,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Practice real procedural and open-source GitHub code across 40 programming languages.",
-    images: ["/og-image.png?v=3"],
+      "Free typing test across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, 22 themes, and live 1v1 races.",
+    images: ["/og-image.png?v=4"],
   },
 };
 
@@ -137,7 +143,15 @@ export default async function RootLayout({
                     "rose-pine": ["#191724","#1f1d2e","#ebbcba","#e0def4","#6e6a86","#26233a","#eb6f92","#8a3e54"],
                     "solarized-dark": ["#002b36","#073642","#b58900","#eee8d5","#586e75","#0e4352","#dc322f","#7c1d1b"],
                     "vesper": ["#101010","#181818","#ffc799","#eaeaea","#5c5c5c","#232323","#ff8080","#8c3c3c"],
-                    "paper-light": ["#f2f0ec","#e6e2da","#b87a00","#2c2b29","#8a857b","#d8d3c8","#c23b42","#e5a6aa"]
+                    "paper-light": ["#f2f0ec","#e6e2da","#b87a00","#2c2b29","#8a857b","#d8d3c8","#c23b42","#e5a6aa"],
+                    "one-dark": ["#282c34","#21252b","#61afef","#abb2bf","#5c6370","#3b4048","#e06c75","#823840"],
+                    "kanagawa": ["#1f1f28","#16161d","#e6c384","#dcd7ba","#727169","#2a2a37","#e82424","#7a1f24"],
+                    "ayu-dark": ["#0b0e14","#11151c","#e6b450","#bfbdb6","#565b66","#1c222d","#d95757","#6e2729"],
+                    "everforest": ["#2d353b","#232a2e","#a7c080","#d3c6aa","#7a8478","#3d484d","#e67e80","#7f3f41"],
+                    "matrix": ["#000000","#071108","#15ff00","#d1ffcd","#006500","#0c220c","#ff3b5c","#6b1524"],
+                    "stealth": ["#010203","#0a0c0f","#383e42","#5e676e","#2c3135","#171a1f","#992f2f","#4f1919"],
+                    "nord-light": ["#eceff4","#e5e9f0","#5e81ac","#2e3440","#8f9bb0","#d8dee9","#bf616a","#e6b8bc"],
+                    "catppuccin-latte": ["#eff1f5","#e6e9ef","#8839ef","#4c4f69","#9ca0b0","#ccd0da","#d20f39","#f0b4c0"]
                   };
                   var t = themes[p.theme];
                   if (!t) return;
@@ -166,7 +180,7 @@ export default async function RootLayout({
               name: "typer.codes",
               url: process.env.SITE_URL || "https://typer.codes",
               description:
-                "Minimalist typing test for developers across 40 programming languages with procedural AST snippets, live GitHub code, Syntax DNA tracking, and live code races.",
+                "Free minimalist typing test for developers across 40 programming languages with compositional procedural code, live GitHub files, Syntax DNA drills, 22 themes, and live 1v1 code races.",
               applicationCategory: "DeveloperApplication",
               operatingSystem: "Any",
               offers: {

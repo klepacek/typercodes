@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.1",
+    date: "Dec 27, 2026",
+    title: "google search favicons, refreshed og card, metadata & docs sync",
+    changes: [
+      {
+        kind: "fix",
+        text: "Generated crisp transparent multi-size favicons (32×32, 48×48, 96×96, 180×180, 192×192, 512×512) and a proper 3-size favicon.ico (16/32/48) to meet Google Search favicon guidelines.",
+      },
+      {
+        kind: "fix",
+        text: "Refreshed the 1200×630 OpenGraph preview card (40 languages · procedural & GitHub code · live 1v1 races), updated SEO/JSON-LD/manifest descriptions, added canonical URL metadata, and synced README.md and CHANGELOG.md.",
+      },
+      {
+        kind: "fix",
+        text: "Added all 8 v2.17 themes (One Dark, Kanagawa, Ayu Dark, Everforest, Matrix, Stealth, Nord Light, Catppuccin Latte) to the inline pre-hydration script to prevent any flash on reload.",
+      },
+    ],
+  },
+  {
     version: "v2.19.0",
     date: "Dec 27, 2026",
     title: "compositional code generator, working modifiers & clearer tooltips",
