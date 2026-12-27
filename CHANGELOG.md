@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.14.1] — 2026-12-27
+
+### Fixed
+- **Button Hover Contrast**: Fixed invisible hover text on `tc-mt-btn` buttons with custom `bg-[var(--bg)]` / `bg-[var(--bg-alt)]` utilities (Discord Sync/Join, Profile upload, Settings export, and Admin buttons).
+- **Default Timer**: Restored `30s` as the default timed mode duration across all devices (desktop and mobile).
+
 ## [v2.14.0] — 2026-12-27
 
 ### Added

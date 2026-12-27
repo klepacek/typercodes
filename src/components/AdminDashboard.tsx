@@ -3995,7 +3995,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               setTrollTarget(u.id);
                               setTab("troll");
                             }}
-                            className={`tc-mt-btn py-1 px-2.5 text-[0.7rem] bg-[var(--bg)] ${
+                            className={`tc-mt-btn py-1 px-2.5 text-[0.7rem] bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] ${
                               u.hasTroll ? "text-[var(--main)]" : ""
                             }`}
                           >
@@ -4004,7 +4004,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           <button
                             type="button"
                             onClick={() => openManageUser(u)}
-                            className="tc-mt-btn py-1 px-3 text-[0.72rem] bg-[var(--bg)]"
+                            className="tc-mt-btn py-1 px-3 text-[0.72rem] bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)]"
                           >
                             manage
                           </button>
@@ -4097,7 +4097,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       <button
                         type="button"
                         onClick={() => setAdminAvatarOpen(true)}
-                        className="tc-mt-btn bg-[var(--bg)] py-1.5 px-3 text-xs shrink-0"
+                        className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] py-1.5 px-3 text-xs shrink-0"
                       >
                         <Camera size={13} strokeWidth={1.75} />
                         <span>edit avatar</span>
@@ -4326,7 +4326,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                                       });
                                     }
                                   }}
-                                  className="tc-mt-btn bg-[var(--bg)] py-1 px-2.5 text-[0.7rem]"
+                                  className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] py-1 px-2.5 text-[0.7rem]"
                                 >
                                   grant
                                 </button>

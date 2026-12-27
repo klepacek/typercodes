@@ -155,11 +155,6 @@ export function AppProvider({
             ? "serika-dark"
             : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
         applyThemeToDom(fallbackTheme);
-        const isCompactMobile =
-          typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
-        if (isCompactMobile && !initialUser?.preferences?.timeSubMode) {
-          setPrefs((prev) => ({ ...prev, timeSubMode: 15 }));
-        }
       }
 
       const savedDismissed = localStorage.getItem(DISMISSED_KEY);

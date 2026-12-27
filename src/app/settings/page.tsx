@@ -1349,7 +1349,7 @@ function SettingsContent() {
                 <button
                   type="button"
                   onClick={handleRevokeOtherSessions}
-                  className="tc-mt-btn bg-[var(--bg)] text-xs py-2 w-fit"
+                  className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2 w-fit"
                 >
                   sign out other devices
                 </button>
@@ -1363,11 +1363,11 @@ function SettingsContent() {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <a href="/api/account?export=json" className="tc-mt-btn bg-[var(--bg)] text-xs py-2">
+                  <a href="/api/account?export=json" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
                     <Download size={13} />
                     <span>json</span>
                   </a>
-                  <a href="/api/account?export=csv" className="tc-mt-btn bg-[var(--bg)] text-xs py-2">
+                  <a href="/api/account?export=csv" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
                     <Download size={13} />
                     <span>csv</span>
                   </a>

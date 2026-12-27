@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.14.1",
+    date: "Dec 27, 2026",
+    title: "fixed button hover contrast & restored 30s default timer",
+    changes: [
+      {
+        kind: "fix",
+        text: "Fixed invisible dark-on-dark hover text on secondary buttons (Discord Sync/Join, Profile upload, Settings export, and Admin actions) where custom background utilities overrode the hover state.",
+      },
+      {
+        kind: "fix",
+        text: "Restored the default timed test duration to 30s across all devices (desktop and mobile).",
+      },
+    ],
+  },
+  {
     version: "v2.14.0",
     date: "Dec 27, 2026",
     title: "discord account linking, automatic role sync & cleaner footer",

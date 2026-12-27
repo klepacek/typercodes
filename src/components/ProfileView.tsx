@@ -1111,7 +1111,7 @@ export function ProfileView({ username }: { username: string }) {
                     <button
                       type="button"
                       onClick={() => setAvatarOpen(true)}
-                      className="tc-mt-btn bg-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 justify-center"
+                      className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 justify-center"
                     >
                       <Camera size={15} strokeWidth={1.5} />
                       <span>Upload & crop avatar</span>
@@ -1259,7 +1259,7 @@ export function ProfileView({ username }: { username: string }) {
                             type="button"
                             disabled={discordBusy}
                             onClick={handleDiscordSync}
-                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                            className="tc-mt-btn border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
                           >
                             {discordBusy ? "Syncing..." : "Sync roles"}
                           </button>
@@ -1267,7 +1267,7 @@ export function ProfileView({ username }: { username: string }) {
                             href="https://discord.gg/tvscv9AXXz"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                            className="tc-mt-btn border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
                           >
                             Join server
                           </a>
@@ -1317,7 +1317,7 @@ export function ProfileView({ username }: { username: string }) {
                       <button
                         type="button"
                         onClick={() => setBannerOpen(true)}
-                        className="tc-mt-btn bg-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 px-3.5"
+                        className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 px-3.5"
                       >
                         <Upload size={13} />
                         <span>{data.profile.bannerUrl ? "Change banner image" : "Upload custom banner"}</span>
