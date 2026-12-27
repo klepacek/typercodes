@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, invalidateChampionCache } from "@/lib/db";
+import { getDb, getSiteSettings, invalidateChampionCache } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
@@ -183,6 +183,10 @@ export async function POST(req: Request) {
   }
 
   const user = await getCurrentUser();
+  const siteSettings = await getSiteSettings();
+  if (siteSettings.maintenanceMode && user?.role !== "admin") {
+    return NextResponse.json({ error: "Site is currently under maintenance." }, { status: 503 });
+  }
   const db = await getDb();
   const isRankedMode = mode !== "custom" && mode !== "zen";
 

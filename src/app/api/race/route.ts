@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { getSiteSettings } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage } from "@/lib/languages";
@@ -33,6 +34,9 @@ export async function POST(req: Request) {
   }
 
   const user = await getCurrentUser();
+  if ((await getSiteSettings()).maintenanceMode && user?.role !== "admin") {
+    return NextResponse.json({ error: "Site is currently under maintenance." }, { status: 503 });
+  }
   const language = isValidLanguage(body.language) ? body.language : "typescript";
   const isGuest = !user;
   const hostId = user ? user.id : `guest_${newId().replace(/-/g, "").slice(0, 12)}`;

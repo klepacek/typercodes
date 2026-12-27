@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { getSiteSettings } from "@/lib/db";
 import { checkPersistentRateLimit, checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import {
   getRaceRoom,
@@ -75,6 +76,12 @@ export async function POST(
   }
 
   const user = await getCurrentUser();
+  if ((await getSiteSettings()).maintenanceMode && user?.role !== "admin") {
+    return NextResponse.json(
+      { error: "Site is currently under maintenance." },
+      { status: 503, headers: NO_STORE }
+    );
+  }
   const rawPlayerId = typeof body.playerId === "string" ? body.playerId.trim().slice(0, 64) : "";
   const playerId = user ? user.id : rawPlayerId;
 

@@ -3771,7 +3771,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { key: "maintenanceMode" as const, label: "maintenance mode", desc: "only admins can access the typing canvas" },
+              { key: "maintenanceMode" as const, label: "maintenance mode", desc: "lock the entire website for non-admin visitors (keeps /login open for admin sign-in)" },
               { key: "registrationOpen" as const, label: "allow registrations", desc: "let new developers create accounts" },
               { key: "bannerEnabled" as const, label: "top announcement banner", desc: "globally show or hide active banners" },
               { key: "githubFetcherEnabled" as const, label: "live github fetcher", desc: "allow fetching snippets from github repos" },

@@ -28,6 +28,12 @@ export async function POST(req: Request) {
   }
 
   const settings = await getSiteSettings();
+  if (settings.maintenanceMode) {
+    return NextResponse.json(
+      { error: "Registration is unavailable during maintenance." },
+      { status: 503 }
+    );
+  }
   if (!settings.registrationOpen) {
     return NextResponse.json(
       { error: "New registrations are currently closed." },

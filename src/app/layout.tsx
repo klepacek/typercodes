@@ -14,6 +14,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { DeferredModals } from "@/components/DeferredModals";
 import { CookieNotice } from "@/components/CookieNotice";
+import { MaintenanceGate } from "@/components/MaintenanceGate";
 import { PageTransition } from "@/components/PageTransition";
 
 const jetbrainsMono = JetBrains_Mono({
@@ -189,18 +190,25 @@ export default async function RootLayout({
           initialUserNotifications={initialUserNotifications}
           initialGlobalTroll={globalTroll}
         >
-          <SeasonalOverlay />
-          <TrollOverlay />
-          <AnnouncementBanner />
-          <div className="flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14">
-            <Header />
-            <main className="flex-1 flex flex-col justify-center">
-              <PageTransition>{children}</PageTransition>
-            </main>
-            <Footer />
-          </div>
-          <DeferredModals />
-          <CookieNotice />
+          <MaintenanceGate
+            pageContent={<PageTransition>{children}</PageTransition>}
+            shell={
+              <>
+                <SeasonalOverlay />
+                <TrollOverlay />
+                <AnnouncementBanner />
+                <div className="flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14">
+                  <Header />
+                  <main className="flex-1 flex flex-col justify-center">
+                    <PageTransition>{children}</PageTransition>
+                  </main>
+                  <Footer />
+                </div>
+                <DeferredModals />
+                <CookieNotice />
+              </>
+            }
+          />
         </AppProvider>
       </body>
     </html>
