@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Trash2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
+import { CustomSlider } from "./ui/CustomSlider";
 
 const VIEWPORT_W = 1000;
 const VIEWPORT_H = 200;
@@ -303,20 +304,18 @@ export function BannerCropperModal({
 
           <div className="flex items-center gap-2 text-[var(--sub)]">
             <ZoomOut size={13} />
-            <input
-              type="range"
+            <CustomSlider
               min={1}
               max={3}
               step={0.02}
               value={zoom}
               disabled={!imgLoaded}
-              onChange={(e) => {
-                const nextZoom = Number(e.target.value);
+              ariaLabel="Zoom banner"
+              onChange={(nextZoom) => {
                 setZoom(nextZoom);
                 setOffset((prev) => clampOffset(prev.x, prev.y, nextZoom, imgRef.current));
               }}
-              className="w-28 accent-[var(--main)] cursor-pointer"
-              aria-label="Zoom banner"
+              className="w-28"
             />
             <ZoomIn size={13} />
           </div>

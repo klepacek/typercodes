@@ -39,7 +39,10 @@ import {
   Wrench,
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { CustomColorPicker } from "@/components/ui/CustomColorPicker";
+import { CustomNumberInput } from "@/components/ui/CustomNumberInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CustomSlider } from "@/components/ui/CustomSlider";
 import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, sanitizeHexColor } from "@/lib/themes";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
@@ -630,13 +633,14 @@ function SettingsContent() {
           visible={match("min speed", "wpm", "threshold", "behavior")}
         >
           <div className="flex flex-col gap-2">
-            <input
-              type="number"
+            <CustomNumberInput
+              value={prefs.minSpeedWpm}
               min={10}
               max={250}
-              value={prefs.minSpeedWpm}
-              onChange={(e) => updatePrefs({ minSpeedWpm: Math.max(10, Math.min(250, Number(e.target.value) || 60)) })}
-              className="tc-input py-1.5 px-3 text-xs tabular-nums"
+              step={5}
+              suffix="wpm"
+              ariaLabel="Minimum speed"
+              onChange={(minSpeedWpm) => updatePrefs({ minSpeedWpm })}
             />
             <SegmentedButtons<"off" | "custom">
               value={prefs.minSpeedMode}
@@ -656,13 +660,14 @@ function SettingsContent() {
           visible={match("min accuracy", "acc", "threshold", "behavior")}
         >
           <div className="flex flex-col gap-2">
-            <input
-              type="number"
+            <CustomNumberInput
+              value={prefs.minAccPercent}
               min={50}
               max={100}
-              value={prefs.minAccPercent}
-              onChange={(e) => updatePrefs({ minAccPercent: Math.max(50, Math.min(100, Number(e.target.value) || 90)) })}
-              className="tc-input py-1.5 px-3 text-xs tabular-nums"
+              step={1}
+              suffix="%"
+              ariaLabel="Minimum accuracy"
+              onChange={(minAccPercent) => updatePrefs({ minAccPercent })}
             />
             <SegmentedButtons<"off" | "custom">
               value={prefs.minAccMode}
@@ -887,14 +892,14 @@ function SettingsContent() {
             <span className="text-xs text-[var(--sub)] tabular-nums w-8">
               {prefs.soundVolume.toFixed(1)}
             </span>
-            <input
-              type="range"
+            <CustomSlider
               min={0.1}
               max={1}
               step={0.1}
               value={prefs.soundVolume}
-              onChange={(e) => updatePrefs({ soundVolume: Number(e.target.value) })}
-              className="flex-1 accent-[var(--main)] cursor-pointer"
+              ariaLabel="Sound volume"
+              onChange={(soundVolume) => updatePrefs({ soundVolume })}
+              className="flex-1"
             />
           </div>
         </SettingRow>
@@ -1022,15 +1027,14 @@ function SettingsContent() {
         >
           <div className="flex flex-col gap-2">
             {prefs.paceCaret === "custom" && (
-              <input
-                type="number"
+              <CustomNumberInput
+                value={prefs.paceCaretWpm}
                 min={20}
                 max={220}
-                value={prefs.paceCaretWpm}
-                onChange={(e) =>
-                  updatePrefs({ paceCaretWpm: Math.max(20, Math.min(220, Number(e.target.value) || 80)) })
-                }
-                className="tc-input py-1.5 px-3 text-xs tabular-nums"
+                step={5}
+                suffix="wpm"
+                ariaLabel="Pace caret speed"
+                onChange={(paceCaretWpm) => updatePrefs({ paceCaretWpm })}
               />
             )}
             <SegmentedButtons<"off" | "pb" | "custom">
@@ -1188,13 +1192,14 @@ function SettingsContent() {
             <span className="text-xs text-[var(--sub)] tabular-nums w-10">
               {prefs.fontSize}px
             </span>
-            <input
-              type="range"
+            <CustomSlider
               min={16}
               max={38}
+              step={1}
               value={prefs.fontSize}
-              onChange={(e) => updatePrefs({ fontSize: Number(e.target.value) })}
-              className="flex-1 accent-[var(--main)] cursor-pointer"
+              ariaLabel="Font size"
+              onChange={(fontSize) => updatePrefs({ fontSize })}
+              className="flex-1"
             />
           </div>
         </SettingRow>
@@ -1467,25 +1472,13 @@ function SettingsContent() {
                   DEFAULT_CUSTOM_THEME[field.key]
                 );
                 return (
-                  <label key={field.key} className="flex flex-col gap-1.5 text-xs">
-                    <span className="text-[var(--sub)]">{field.label}</span>
-                    <div className="flex items-center gap-2 bg-[var(--bg)] rounded-lg px-2 py-1.5 border border-[var(--sub-alt)]">
-                      <input
-                        type="color"
-                        value={hexVal}
-                        onChange={(e) => updateCustomThemeColor(field.key, e.target.value)}
-                        aria-label={`${field.label} color`}
-                        className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer shrink-0 p-0"
-                      />
-                      <input
-                        type="text"
-                        maxLength={7}
-                        value={customHexDraft[field.key] ?? hexVal}
-                        onChange={(e) => updateCustomThemeColor(field.key, e.target.value)}
-                        className="bg-transparent text-[var(--text)] font-mono-code text-xs w-full outline-none"
-                      />
-                    </div>
-                  </label>
+                  <CustomColorPicker
+                    key={field.key}
+                    label={field.label}
+                    value={hexVal}
+                    draftValue={customHexDraft[field.key] ?? hexVal}
+                    onChange={(hex) => updateCustomThemeColor(field.key, hex)}
+                  />
                 );
               })}
             </div>

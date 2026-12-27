@@ -49,6 +49,7 @@ import {
 import { UserTag } from "./UserTag";
 import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
+import { CustomNumberInput } from "./ui/CustomNumberInput";
 import { PlayerPicker } from "./ui/PlayerPicker";
 import type {
   AnnouncementCategory,
@@ -2484,12 +2485,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   ]}
                 />
                 <input
-                  type="number"
-                  min={0}
+                  type="text"
+                  inputMode="numeric"
                   value={expMinWpm}
-                  onChange={(e) => setExpMinWpm(e.target.value)}
+                  onChange={(e) => setExpMinWpm(e.target.value.replace(/\D/g, ""))}
                   placeholder="min wpm"
-                  className="tc-input text-xs py-1.5 px-2.5 w-24"
+                  className="tc-input text-xs py-1.5 px-2.5 w-24 tabular-nums"
                 />
                 <button
                   type="button"
@@ -3224,12 +3225,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 onChange={(e) => setAnnLinkUrl(e.target.value)}
                 className="tc-input bg-[var(--bg)] text-xs"
               />
-              <input
-                type="number"
-                placeholder="priority (higher = first)"
+              <CustomNumberInput
                 value={annPriority}
-                onChange={(e) => setAnnPriority(Number(e.target.value))}
-                className="tc-input bg-[var(--bg)] text-xs"
+                min={-100}
+                max={100}
+                step={1}
+                suffix="prio"
+                ariaLabel="Announcement priority"
+                bgClass="bg-[var(--bg)]"
+                onChange={(next) => setAnnPriority(next)}
               />
             </div>
 

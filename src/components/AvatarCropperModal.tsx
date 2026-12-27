@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, RotateCw, Trash2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
+import { CustomSlider } from "./ui/CustomSlider";
 import { useApp } from "./AppContext";
 import type { PublicUser } from "@/lib/types";
 
@@ -308,14 +309,14 @@ export function AvatarCropperModal({
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
               <ZoomOut size={14} className="text-[var(--sub)] shrink-0" />
-              <input
-                type="range"
+              <CustomSlider
                 min={1}
                 max={3.5}
                 step={0.05}
                 value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="flex-1 accent-[var(--main)] cursor-pointer"
+                ariaLabel="Zoom avatar"
+                onChange={(nextZoom) => setZoom(nextZoom)}
+                className="flex-1"
               />
               <ZoomIn size={14} className="text-[var(--sub)] shrink-0" />
               <span className="text-xs text-[var(--sub)] tabular-nums w-9 text-right">

@@ -31,6 +31,7 @@ import {
   isTrackedSequence,
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
+import { CustomNumberInput } from "./ui/CustomNumberInput";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { THEMES, applyThemeToDom } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
@@ -2324,14 +2325,15 @@ export function TypingTest() {
               <div className="text-sm font-medium text-[var(--text)]">
                 {prefs.mode === "time" ? "custom test duration (seconds)" : "custom line count"}
               </div>
-              <input
-                type="number"
+              <CustomNumberInput
+                value={Number(customAmountDraft) || (prefs.mode === "time" ? 30 : 12)}
                 min={prefs.mode === "time" ? 5 : 4}
                 max={prefs.mode === "time" ? 600 : 60}
-                value={customAmountDraft}
-                onChange={(e) => setCustomAmountDraft(e.target.value)}
+                step={prefs.mode === "time" ? 5 : 1}
+                suffix={prefs.mode === "time" ? "sec" : "lines"}
+                ariaLabel={prefs.mode === "time" ? "Custom duration" : "Custom line count"}
+                onChange={(n) => setCustomAmountDraft(String(n))}
                 autoFocus
-                className="tc-input text-sm"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
