@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
+import { InstagramIcon, TikTokIcon } from "./SocialIcons";
 import { THEME_MAP } from "@/lib/themes";
 import { APP_VERSION } from "@/lib/changelog";
 
@@ -68,6 +69,24 @@ export function Footer() {
           >
             <GithubIcon size={13} />
             <span>github</span>
+          </a>
+          <a
+            href="https://www.tiktok.com/@typer.codes"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <TikTokIcon size={13} />
+            <span>tiktok</span>
+          </a>
+          <a
+            href="https://www.instagram.com/typer.codes/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <InstagramIcon size={13} />
+            <span>instagram</span>
           </a>
           <Link
             href="/leaderboard"

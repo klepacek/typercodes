@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.13.5",
+    date: "Dec 27, 2026",
+    title: "added tiktok & instagram social links",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added monochrome TikTok and Instagram (@typer.codes) links to the footer and the About page contact section.",
+      },
+    ],
+  },
+  {
     version: "v2.13.4",
     date: "Dec 27, 2026",
     title: "ad-blocker-resilient analytics, tiktok tracking & mobile 15s default",

@@ -7,6 +7,11 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.13.5] — 2026-12-27
+
+### Added
+- Added TikTok (`@typer.codes`) and Instagram (`@typer.codes`) social links with matching monochrome icons in the footer and `/about` contact section.
+
 ## [v2.13.4] — 2026-12-27
 
 ### Added

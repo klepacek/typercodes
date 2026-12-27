@@ -22,6 +22,7 @@ import { getDb, getSiteSettings } from "@/lib/db";
 import { LANGUAGES } from "@/lib/languages";
 import { AboutStatsChart, SupportSection, type WpmBucket } from "@/components/AboutInteractive";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { InstagramIcon, TikTokIcon } from "@/components/SocialIcons";
 
 export const dynamic = "force-dynamic";
 
@@ -335,7 +336,7 @@ export default async function AboutPage() {
           If you encounter a bug, have a feature request, or just want to say hi — here are the
           ways you can reach out directly.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           <a
             href="mailto:vojtechklep@gmail.com"
             className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
@@ -357,6 +358,30 @@ export default async function AboutPage() {
               <span>github</span>
             </span>
             <span className="text-[0.68rem] opacity-70">klepacek/typercodes</span>
+          </a>
+          <a
+            href="https://www.tiktok.com/@typer.codes"
+            target="_blank"
+            rel="noreferrer"
+            className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
+          >
+            <span className="flex items-center gap-2 text-sm">
+              <TikTokIcon size={16} />
+              <span>tiktok</span>
+            </span>
+            <span className="text-[0.68rem] opacity-70">@typer.codes</span>
+          </a>
+          <a
+            href="https://www.instagram.com/typer.codes/"
+            target="_blank"
+            rel="noreferrer"
+            className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
+          >
+            <span className="flex items-center gap-2 text-sm">
+              <InstagramIcon size={16} />
+              <span>instagram</span>
+            </span>
+            <span className="text-[0.68rem] opacity-70">@typer.codes</span>
           </a>
           <a
             href="https://github.com/klepacek/typercodes/issues"
