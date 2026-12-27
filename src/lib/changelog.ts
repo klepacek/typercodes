@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.21.1",
+    date: "Dec 27, 2026",
+    title: "Compact expandable Syntax DNA & settings toggle",
+    changes: [
+      { kind: "impr", prefix: "impr(results)", text: "collapsed Syntax DNA into a single compact expandable summary row with inline slowest-token previews, plain-language copy, and a direct hide-in-settings link", commit: "9e3258b" },
+      { kind: "feat", prefix: "feat(settings)", text: "added a show syntax dna toggle under hide elements so you can turn off the results-screen breakdown completely", commit: "d6e36a8" },
+      { kind: "nerd", prefix: "refactor(prefs)", text: "added showSyntaxDna (default true) to UserPreferences with automatic localStorage and D1 persistence via parsePreferences", commit: "d6e36a8" },
+      { kind: "nerd", prefix: "refactor(results)", text: "separated the drill action button from the aria-expanded disclosure button to avoid nested interactive elements and trimmed keycap padding inside the expanded panel", commit: "9e3258b" },
+    ],
+  },
+  {
     version: "v2.21.0",
     date: "Dec 27, 2026",
     title: "Result-screen achievement unlocks & bell unread preview card",

@@ -7,6 +7,21 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.21.1] — Dec 27, 2026
+*Compact expandable Syntax DNA & settings toggle*
+
+### Improvements
+- impr(results): collapsed Syntax DNA into a single compact expandable summary row with inline slowest-token previews, plain-language copy, and a direct hide-in-settings link ([@klepacek](https://github.com/klepacek)) ([`9e3258b`](https://github.com/klepacek/typercodes/commit/9e3258b))
+
+### Features
+- feat(settings): added a show syntax dna toggle under hide elements so you can turn off the results-screen breakdown completely ([@klepacek](https://github.com/klepacek)) ([`d6e36a8`](https://github.com/klepacek/typercodes/commit/d6e36a8))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(prefs): added showSyntaxDna (default true) to UserPreferences with automatic localStorage and D1 persistence via parsePreferences ([@klepacek](https://github.com/klepacek)) ([`d6e36a8`](https://github.com/klepacek/typercodes/commit/d6e36a8))
+- refactor(results): separated the drill action button from the aria-expanded disclosure button to avoid nested interactive elements and trimmed keycap padding inside the expanded panel ([@klepacek](https://github.com/klepacek)) ([`9e3258b`](https://github.com/klepacek/typercodes/commit/9e3258b))
+
 ## [v2.21.0] — Dec 27, 2026
 *Result-screen achievement unlocks & bell unread preview card*
 
