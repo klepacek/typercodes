@@ -13,7 +13,10 @@ import {
   Crown,
   Download,
   Eraser,
+  Flower2,
+  Ghost,
   GitBranch,
+  Heart,
   LogOut,
   Megaphone,
   Monitor,
@@ -24,6 +27,9 @@ import {
   Shield,
   Smartphone,
   Smile,
+  Snowflake,
+  Sparkles,
+  Sun,
   Tablet,
   Tag,
   Trash2,
@@ -38,7 +44,8 @@ import { AvatarCropperModal } from "./AvatarCropperModal";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
-import { THEMES } from "@/lib/themes";
+import { SEASONS, SEASON_MAP } from "@/lib/seasons";
+import { getSeasonalThemesFor, getVisibleThemes, THEMES } from "@/lib/themes";
 import {
   ALL_ACHIEVEMENT_DEFS,
   TYPING_TIERS,
@@ -58,6 +65,7 @@ import type {
   AnnouncementVariant,
   GithubSourceDTO,
   LanguageId,
+  SeasonId,
   SiteSettingsDTO,
   TrollConfig,
 } from "@/lib/types";
@@ -385,6 +393,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [pruneDays, setPruneDays] = useState(60);
   const [supporterDraft, setSupporterDraft] = useState("");
   const [donationUrlDraft, setDonationUrlDraft] = useState("");
+  const [seasonLabelDraft, setSeasonLabelDraft] = useState("");
   const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
@@ -494,7 +503,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     const res = await fetch("/api/admin/settings", { cache: "no-store" });
     if (res.ok) {
       const data = await safeJson<{ settings?: SiteSettingsDTO }>(res, {});
-      if (data.settings) setSettings(data.settings);
+      if (data.settings) {
+        setSettings(data.settings);
+        setSeasonLabelDraft(data.settings.seasonal?.customLabel ?? "");
+      }
     }
   }, []);
 
@@ -907,6 +919,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     if (data.settings) {
       setSettings(data.settings);
       setDonationUrlDraft(data.settings.donationUrl ?? "");
+      setSeasonLabelDraft(data.settings.seasonal?.customLabel ?? "");
     }
     notify("ok", "Site settings saved.");
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
@@ -3550,14 +3563,315 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 searchable
                 searchPlaceholder="search theme..."
                 onChange={(v) => handleSaveSettings({ defaultTheme: v })}
-                options={THEMES.map((t) => ({
+                options={getVisibleThemes(settings.seasonal).map((t) => ({
                   value: t.id,
-                  label: t.name,
+                  label: t.season ? `${t.name} (limited)` : t.name,
                   swatch: [t.bg, t.main, t.text] as [string, string, string],
                 }))}
               />
             </div>
           </div>
+
+          {/* Seasonal Events */}
+          {(() => {
+            const seasonal = settings.seasonal;
+            const activeSeasonId = seasonal.activeSeason;
+            const activeDef = activeSeasonId !== "none" ? SEASON_MAP[activeSeasonId] : null;
+            const activeThemes = getSeasonalThemesFor(activeSeasonId);
+
+            const seasonIcon = (id: SeasonId) => {
+              const p = { size: 15, strokeWidth: 2 };
+              switch (id) {
+                case "christmas":
+                  return <Snowflake {...p} />;
+                case "new-year":
+                  return <Sparkles {...p} />;
+                case "halloween":
+                  return <Ghost {...p} />;
+                case "summer":
+                  return <Sun {...p} />;
+                case "spring":
+                  return <Flower2 {...p} />;
+                case "valentines":
+                  return <Heart {...p} />;
+                case "none":
+                default:
+                  return <Ban {...p} />;
+              }
+            };
+
+            const setSeasonField = (patch: Partial<SiteSettingsDTO["seasonal"]>) => {
+              void handleSaveSettings({
+                seasonal: {
+                  ...seasonal,
+                  ...patch,
+                },
+              });
+            };
+
+            const featureToggles: Array<{
+              key: keyof Pick<
+                SiteSettingsDTO["seasonal"],
+                | "limitedThemes"
+                | "ambientEffects"
+                | "festiveConfetti"
+                | "headerBadge"
+                | "seasonalSnippets"
+              >;
+              label: string;
+              desc: string;
+            }> = [
+              {
+                key: "limitedThemes",
+                label: "limited seasonal themes",
+                desc: "unlock exclusive themes for this season across settings & palette",
+              },
+              {
+                key: "ambientEffects",
+                label: "ambient background effects",
+                desc: activeDef
+                  ? `subtle ${activeDef.ambientLabel} (auto-pauses while typing)`
+                  : "subtle seasonal particles that pause while typing",
+              },
+              {
+                key: "festiveConfetti",
+                label: "festive pb confetti",
+                desc: "use seasonal colors when players hit a new personal best",
+              },
+              {
+                key: "headerBadge",
+                label: "header seasonal pill",
+                desc: "show a clickable event badge next to the logo",
+              },
+              {
+                key: "seasonalSnippets",
+                label: "seasonal code snippets",
+                desc: "blend themed identifiers & comments into procedural snippets",
+              },
+            ];
+
+            return (
+              <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-[var(--text)]">seasonal events</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[0.68rem] leading-none ${
+                          activeDef
+                            ? "bg-[var(--main)]/15 text-[var(--main)] ring-1 ring-[var(--main)]/25"
+                            : "bg-[var(--bg)] text-[var(--sub)]"
+                        }`}
+                      >
+                        {activeDef ? `live · ${activeDef.name}` : "off"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--sub)] mt-0.5">
+                      enable limited themes, ambient effects, festive confetti, and seasonal code snippets.
+                    </p>
+                  </div>
+                  {activeDef && (
+                    <button
+                      type="button"
+                      onClick={() => setSeasonField({ activeSeason: "none" })}
+                      className="tc-btn-subtle text-xs px-3 py-1.5"
+                    >
+                      turn off
+                    </button>
+                  )}
+                </div>
+
+                {/* Season selector */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSeasonField({ activeSeason: "none" })}
+                    className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
+                      activeSeasonId === "none"
+                        ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
+                        : "bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      {seasonIcon("none")}
+                    </div>
+                    <div className="text-xs font-medium leading-tight">off</div>
+                    <div className="text-[0.66rem] text-[var(--sub)] leading-tight">
+                      standard site
+                    </div>
+                  </button>
+
+                  {SEASONS.map((s) => {
+                    const selected = activeSeasonId === s.id;
+                    const sThemes = getSeasonalThemesFor(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSeasonField({ activeSeason: s.id })}
+                        className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
+                          selected
+                            ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
+                            : "bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--text)]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span style={{ color: selected ? "var(--main)" : s.accent }}>
+                            {seasonIcon(s.id)}
+                          </span>
+                          <span className="flex items-center gap-0.5">
+                            {sThemes.slice(0, 3).map((t) => (
+                              <span
+                                key={t.id}
+                                style={{ backgroundColor: t.main }}
+                                className="w-2 h-2 rounded-full"
+                              />
+                            ))}
+                          </span>
+                        </div>
+                        <div className="text-xs font-medium leading-tight truncate">{s.name}</div>
+                        <div className="text-[0.66rem] text-[var(--sub)] leading-tight tabular-nums">
+                          {sThemes.length} themes
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active season controls */}
+                {activeDef && (
+                  <div className="flex flex-col gap-4 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {featureToggles.map((item) => {
+                        const enabled = seasonal[item.key];
+                        return (
+                          <div
+                            key={item.key}
+                            className="rounded-lg bg-[var(--bg)] p-3.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium text-[var(--text)]">
+                                {item.label}
+                              </div>
+                              <div className="text-[0.68rem] text-[var(--sub)] leading-snug mt-0.5">
+                                {item.desc}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSeasonField({ [item.key]: !enabled })}
+                              className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer shrink-0 ${
+                                enabled
+                                  ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
+                                  : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                              }`}
+                            >
+                              {enabled ? "on" : "off"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Limited themes preview + quick set default */}
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs text-[var(--sub)]">
+                          limited themes for {activeDef.name}
+                        </span>
+                        <span className="text-[0.68rem] text-[var(--sub)]">
+                          {seasonal.limitedThemes ? "visible to all players" : "hidden (toggle on above)"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {activeThemes.map((t) => {
+                          const isDefault = settings.defaultTheme === t.id;
+                          return (
+                            <div
+                              key={t.id}
+                              className={`rounded-lg p-3 flex items-center justify-between gap-2 ${
+                                isDefault ? "ring-2 ring-[var(--main)]" : "ring-1 ring-[var(--sub-alt)]/60"
+                              }`}
+                              style={{ backgroundColor: t.bgAlt, color: t.text }}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="flex items-center gap-1 shrink-0">
+                                  <span
+                                    style={{ backgroundColor: t.main }}
+                                    className="w-2.5 h-2.5 rounded-full"
+                                  />
+                                  <span
+                                    style={{ backgroundColor: t.sub }}
+                                    className="w-2.5 h-2.5 rounded-full"
+                                  />
+                                  <span
+                                    style={{ backgroundColor: t.text }}
+                                    className="w-2.5 h-2.5 rounded-full"
+                                  />
+                                </span>
+                                <span className="text-xs truncate">{t.name}</span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!seasonal.limitedThemes || isDefault}
+                                onClick={() => void handleSaveSettings({ defaultTheme: t.id })}
+                                className={`px-2 py-1 rounded text-[0.66rem] shrink-0 transition-opacity ${
+                                  isDefault
+                                    ? "bg-black/25 font-medium cursor-default"
+                                    : "bg-black/20 hover:bg-black/35 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                }`}
+                                style={{ color: t.main }}
+                              >
+                                {isDefault ? "site default" : "set default"}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Custom header pill label */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs text-[var(--sub)]">
+                        custom header pill label (optional)
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={28}
+                          value={seasonLabelDraft}
+                          onChange={(e) => setSeasonLabelDraft(e.target.value)}
+                          placeholder={activeDef.badgeLabel}
+                          className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[200px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSeasonField({ customLabel: seasonLabelDraft.trim() })
+                          }
+                          className="tc-btn-primary text-xs py-2 px-4"
+                        >
+                          save label
+                        </button>
+                        {seasonal.customLabel && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSeasonLabelDraft("");
+                              setSeasonField({ customLabel: "" });
+                            }}
+                            className="tc-btn-subtle text-xs py-2 px-3"
+                          >
+                            reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="flex flex-col gap-2">
             <div className="text-xs text-[var(--sub)]">enabled languages</div>
