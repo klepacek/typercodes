@@ -66,7 +66,7 @@ export function CustomNumberInput({
 
   return (
     <div
-      className={`flex items-center rounded-lg ${bgClass} border border-[var(--sub-alt)]/70 focus-within:border-[var(--main)] transition-colors duration-150 overflow-hidden ${className}`}
+      className={`flex items-center rounded-lg ${bgClass} border border-[var(--sub-alt)]/70 focus-within:border-[var(--main)] focus-within:ring-1 focus-within:ring-[var(--main)]/35 transition-colors duration-150 overflow-hidden ${className}`}
     >
       <input
         type="text"
@@ -100,7 +100,7 @@ export function CustomNumberInput({
             nudge(-step);
           }
         }}
-        className="flex-1 min-w-0 bg-transparent text-[var(--text)] font-mono-code text-xs py-2 pl-3 pr-1 outline-none tabular-nums"
+        className="flex-1 min-w-0 bg-transparent text-[var(--text)] font-mono-code text-xs py-2 pl-3 pr-1 outline-none no-focus-ring tabular-nums"
       />
       {suffix && (
         <span className="text-[0.7rem] text-[var(--sub)] pr-2 select-none shrink-0">
@@ -113,7 +113,7 @@ export function CustomNumberInput({
           onClick={() => nudge(-step)}
           disabled={atMin}
           aria-label={`Decrease ${ariaLabel}`}
-          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer no-focus-ring"
         >
           <Minus size={12} strokeWidth={2.5} />
         </button>
@@ -122,7 +122,7 @@ export function CustomNumberInput({
           onClick={() => nudge(step)}
           disabled={atMax}
           aria-label={`Increase ${ariaLabel}`}
-          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 border-l border-[var(--sub-alt)]/60 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 border-l border-[var(--sub-alt)]/60 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer no-focus-ring"
         >
           <Plus size={12} strokeWidth={2.5} />
         </button>

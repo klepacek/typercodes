@@ -1,5 +1,6 @@
 export interface ChangelogChange {
   kind: "feat" | "fix" | "security";
+  label?: string;
   text: string;
 }
 
@@ -12,836 +13,468 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.19.3",
+    date: "Dec 27, 2026",
+    title: "Cleaner changelogs, Discord embeds & input polish",
+    changes: [
+      { kind: "fix", label: "Input focus outline", text: "Fixed the clipped focus ring cutting across the duration input and custom controls." },
+      { kind: "feat", label: "Readable changelogs", text: "Rewrote every release note into short, scannable summaries with color-coded badges." },
+      { kind: "feat", label: "Full-width Discord embeds", text: "Removed cramped thumbnails and reorganized welcome, announcement, guide, and changelog embeds." },
+    ],
+  },
+  {
     version: "v2.19.2",
     date: "Dec 27, 2026",
-    title: "result id in url on test completion",
+    title: "Shareable result URLs on finish",
     changes: [
-      {
-        kind: "feat",
-        text: "Finishing a saved, unflagged test now updates the address bar to /r/<resultId> automatically (and cleanly restores / when restarting or returning home).",
-      },
-      {
-        kind: "fix",
-        text: "Private-profile owners can now refresh and view their own /r/<resultId> URL while keeping it hidden from public viewers and OG crawlers, and added language icons to shared result pages.",
-      },
+      { kind: "feat", label: "Result ID in URL", text: "Finishing a saved test updates the address bar to /r/<id> and resets cleanly on restart." },
+      { kind: "fix", label: "Private result refresh", text: "Owners can refresh their own private result link without exposing it publicly." },
+      { kind: "feat", label: "Language icons on results", text: "Added monochrome language icons to shared result pages." },
     ],
   },
   {
     version: "v2.19.1",
     date: "Dec 27, 2026",
-    title: "google search favicons, refreshed og card, metadata & docs sync",
+    title: "Google favicons, preview card & docs sync",
     changes: [
-      {
-        kind: "fix",
-        text: "Generated crisp transparent multi-size favicons (32×32, 48×48, 96×96, 180×180, 192×192, 512×512) and a proper 3-size favicon.ico (16/32/48) to meet Google Search favicon guidelines.",
-      },
-      {
-        kind: "fix",
-        text: "Refreshed the 1200×630 OpenGraph preview card (40 languages · procedural & GitHub code · live 1v1 races), updated SEO/JSON-LD/manifest descriptions, added canonical URL metadata, and synced README.md and CHANGELOG.md.",
-      },
-      {
-        kind: "fix",
-        text: "Added all 8 v2.17 themes (One Dark, Kanagawa, Ayu Dark, Everforest, Matrix, Stealth, Nord Light, Catppuccin Latte) to the inline pre-hydration script to prevent any flash on reload.",
-      },
+      { kind: "fix", label: "Transparent favicons", text: "Generated crisp multi-size favicons (up to 512px) and a 3-size favicon.ico for Google Search." },
+      { kind: "fix", label: "OG preview & metadata", text: "Updated the social preview card, search descriptions, and canonical URL for 40 languages." },
+      { kind: "fix", label: "Zero-flash themes", text: "Added all newer themes to the pre-load script so colors never flash on reload." },
     ],
   },
   {
     version: "v2.19.0",
     date: "Dec 27, 2026",
-    title: "compositional code generator, working modifiers & clearer tooltips",
+    title: "Compositional code generator & working toggles",
     changes: [
-      {
-        kind: "feat",
-        text: "Added a compositional procedural code synthesizer (30 languages, 8 dynamic shapes, crypto-seeded PRNG, expanded parameter/threshold entropy, and randomized body blocks) so consecutive tests stay genuinely varied.",
-      },
-      {
-        kind: "fix",
-        text: "Made @ comments, # types, and {} symbols strictly functional across generated code via both compositional synthesis and a string-aware modifier post-processor (comments stripped cleanly when off, types omitted/simplified when off, denser operators/ternaries/bitwise syntax when symbols is on).",
-      },
-      {
-        kind: "feat",
-        text: "Expanded anti-repeat memory (last 10 archetypes, 14 domains persisted across language switches and refreshes via sessionStorage, and 16 snippet fingerprints with automatic re-rolling).",
-      },
-      {
-        kind: "feat",
-        text: "Added instant custom tooltips to @ comments, # types, {} symbols, and () auto-close so every modifier toggle clearly explains what it changes.",
-      },
+      { kind: "feat", label: "Truly varied code", text: "Added a crypto-seeded compositional generator across 30 languages with 8 dynamic shapes." },
+      { kind: "fix", label: "Working modifiers", text: "Comments, types, and symbols toggles now visibly reshape every generated snippet." },
+      { kind: "feat", label: "Stronger anti-repeat", text: "Expanded history memory and snippet fingerprinting so consecutive runs stay fresh." },
+      { kind: "feat", label: "Modifier tooltips", text: "Added instant hover tooltips explaining @ comments, # types, {} symbols, and () auto-close." },
     ],
   },
   {
     version: "v2.18.0",
     date: "Dec 27, 2026",
-    title: "official monochrome language icons & 40 languages",
+    title: "Language icons & 40 languages",
     changes: [
-      {
-        kind: "feat",
-        text: "Replaced generic </> and globe language indicators with crisp monochrome official language SVG icons across profiles, personal bests, test history, typing canvas, command palette, settings, leaderboard, race lobby, and about page.",
-      },
-      {
-        kind: "feat",
-        text: "Expanded from 28 to 40 programming and config languages: added R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform (HCL), TOML, and PowerShell with multi-archetype procedural generators, syntax highlighting, comment rules, mobile symbol presets, and curated GitHub source seeds.",
-      },
+      { kind: "feat", label: "Official language icons", text: "Replaced generic </> badges with monochrome SVG language logos across the entire site." },
+      { kind: "feat", label: "12 new languages", text: "Added R, Julia, OCaml, F#, Clojure, Perl, Groovy, Solidity, Dockerfile, Terraform, TOML, and PowerShell." },
     ],
   },
   {
     version: "v2.17.0",
     date: "Dec 27, 2026",
-    title: "fonts, custom theme builder, 22 themes & deep customization settings",
+    title: "Fonts, 22 themes & custom theme builder",
     changes: [
-      {
-        kind: "feat",
-        text: "Added 9 switchable coding font families (JetBrains Mono, Fira Code, IBM Plex Mono, Roboto Mono, Source Code Pro, Inconsolata, Space Mono, Ubuntu Mono, System Mono) plus a code ligatures toggle.",
-      },
-      {
-        kind: "feat",
-        text: "Added 8 new developer themes (One Dark, Kanagawa, Ayu Dark, Everforest, Matrix, Stealth, Nord Light, Catppuccin Latte), a live 8-color custom theme builder, favorite themes, and random theme shuffling.",
-      },
-      {
-        kind: "feat",
-        text: "Added typed effect modes (keep, fade, hide, dots), show all lines, canvas width presets, speed units (wpm/cpm/wps/cps), decimal precision, graph Y-axis zoom, strict space, code unindent toggle, and timed countdown audio warnings.",
-      },
-      {
-        kind: "feat",
-        text: "Added a new 'hide elements' section for key tips, out-of-focus blur warning, Caps Lock warning pill, and subtle theme-matched PB confetti.",
-      },
+      { kind: "feat", label: "9 coding fonts", text: "Switch between popular monospace fonts and toggle code ligatures." },
+      { kind: "feat", label: "22 themes + builder", text: "Added 8 new themes, favorites, random theme mode, and a live 8-color custom theme editor." },
+      { kind: "feat", label: "Deep customization", text: "Added typed-text effects, speed units, decimal precision, strict space, and countdown warnings." },
+      { kind: "feat", label: "Hide elements", text: "Toggle key tips, out-of-focus warning, Caps Lock pill, and PB confetti." },
     ],
   },
   {
     version: "v2.16.0",
     date: "Dec 27, 2026",
-    title: "admin 2fa, turnstile, waf, zero trust & csp nonces",
+    title: "Admin 2FA, bot protection & CSP nonces",
     changes: [
-      {
-        kind: "security",
-        text: "Added optional TOTP two-factor authentication (QR enrollment + single-use recovery codes) for admin accounts in Admin → Settings.",
-      },
-      {
-        kind: "security",
-        text: "Enabled Cloudflare Turnstile managed bot protection on registration alongside Cloudflare WAF custom rules, edge rate limiting, and Zero Trust Access on admin routes.",
-      },
-      {
-        kind: "security",
-        text: "Migrated to Next.js 16 proxy.ts convention with per-request CSP script nonces, removing 'unsafe-inline' from script-src.",
-      },
-      {
-        kind: "security",
-        text: "Enabled automated repository security with Dependabot, CodeQL scanning, secret scanning with push protection, and main branch protection.",
-      },
+      { kind: "security", label: "Admin TOTP 2FA", text: "Added optional authenticator app 2FA with QR setup and recovery codes." },
+      { kind: "security", label: "Edge protection", text: "Enabled Turnstile on signup, WAF rules, edge rate limiting, and Zero Trust on admin." },
+      { kind: "security", label: "Strict CSP nonces", text: "Moved to per-request script nonces and removed unsafe-inline scripts." },
+      { kind: "security", label: "Repo hardening", text: "Turned on Dependabot, CodeQL, secret scanning, and branch protection." },
     ],
   },
   {
     version: "v2.15.2",
     date: "Dec 27, 2026",
-    title: "platform security hardening & safer integrations",
+    title: "Platform security hardening",
     changes: [
-      {
-        kind: "security",
-        text: "Tightened CSRF origin validation, HTTP security headers (CSP, COOP, HSTS behind proxy), and private no-store caching across sensitive account and API routes.",
-      },
-      {
-        kind: "security",
-        text: "Hardened authentication, password reset, and OAuth flows with constant-time token and login verification, immediate session cache invalidation, verified-email checks, and safe redirect handling.",
-      },
-      {
-        kind: "security",
-        text: "Protected live code race rooms with origin checks, signed guest session cookies, participant caps, and stricter input and rate-limit enforcement.",
-      },
-      {
-        kind: "security",
-        text: "Hardened external GitHub snippet fetching with strict path validation, response size caps, redirect blocking, and unauthenticated custom URL lookups.",
-      },
-      {
-        kind: "security",
-        text: "Added CSV formula-injection protection on data exports, stricter theme/URL/profile validation, and additional rate limits across account, Discord sync, and result submission endpoints.",
-      },
+      { kind: "security", label: "Tighter CSRF & headers", text: "Hardened origin checks, security headers, and private caching on account routes." },
+      { kind: "security", label: "Safer auth flows", text: "Added constant-time checks, instant cache clearing, and verified-email OAuth linking." },
+      { kind: "security", label: "Protected races", text: "Secured live race rooms with signed guest cookies, caps, and rate limits." },
+      { kind: "security", label: "Hardened GitHub fetch", text: "Locked down custom repo lookups with path validation, size caps, and redirect blocking." },
+      { kind: "security", label: "Export & input safety", text: "Escaped CSV exports and added rate limits across sensitive endpoints." },
     ],
   },
   {
     version: "v2.15.1",
     date: "Dec 27, 2026",
-    title: "smart ide auto-close skip-over, backtick tracking & category latency summary",
+    title: "Smart auto-close & backtick tracking",
     changes: [
-      {
-        kind: "feat",
-        text: "Upgraded IDE auto-close pairs with a delimiter stack so you can either type through or skip past editor-closed ), }, ], and quotes (including pressing Enter) with zero error or Syntax DNA hesitation penalty, plus a quick '() auto-close' toggle in the top modifier bar.",
-      },
-      {
-        kind: "feat",
-        text: "Added backtick and template-literal (${, }`) sequence tracking, a category latency summary (braces, arrows, quotes & backticks) inside Syntax DNA, and highlighted slow-but-accurate symbols.",
-      },
-      {
-        kind: "fix",
-        text: "Capped per-keystroke latency samples at 1500ms so pauses don't skew symbol averages, and polished the TS/JS != and backtick drill templates.",
-      },
+      { kind: "feat", label: "IDE auto-close stack", text: "Type through or skip editor-closed brackets and quotes with zero error penalty." },
+      { kind: "feat", label: "Template literals", text: "Syntax DNA now tracks backticks and groups latency by braces, arrows, and quotes." },
+      { kind: "fix", label: "Cleaner averages", text: "Capped pause spikes at 1.5s so breaks don't skew symbol latency." },
     ],
   },
   {
     version: "v2.15.0",
     date: "Dec 27, 2026",
-    title: "syntax dna slowest sequences, line-shape realism, 4-space github functions & mobile symbol row",
+    title: "Syntax DNA drills & realistic code rhythm",
     changes: [
-      {
-        kind: "feat",
-        text: "Syntax DNA now tracks bracket clusters, operators (=>, ->, !=, </, :=, ::, &&, ?.) and shift jumps separately from plain letters, displaying your top 10 slowest sequences with a one-click targeted drill generator.",
-      },
-      {
-        kind: "feat",
-        text: "Added realistic line-shape rhythm across TypeScript, JavaScript, Python, Rust, Go, C++, and HTML generators — mixing crisp short guard/return lines with longer compound identifiers and punctuation bursts.",
-      },
-      {
-        kind: "feat",
-        text: "GitHub mode now extracts one complete function or method at a time and normalizes indentation cleanly to 4 spaces (including on cached snippets).",
-      },
-      {
-        kind: "feat",
-        text: "Added a persistent 'hide opponent' toggle to 1v1 races and challenges so you can hide live opponent ghost cursors and progress bars until you finish.",
-      },
-      {
-        kind: "feat",
-        text: "Upgraded the mobile compact symbol bar with language-aware operators, next-character highlighting, and non-blurring touch handling.",
-      },
+      { kind: "feat", label: "Slowest sequences", text: "Tracks your top 10 slowest operators and brackets with one-click targeted drills." },
+      { kind: "feat", label: "Line-shape realism", text: "Blends short guard lines with longer expressions across major languages." },
+      { kind: "feat", label: "Cleaner GitHub code", text: "Extracts single complete functions normalized to 4-space indentation." },
+      { kind: "feat", label: "Hide opponent toggle", text: "Option to hide opponent ghost cursors and progress bars during 1v1 duels." },
+      { kind: "feat", label: "Smarter mobile bar", text: "Language-aware quick symbols that highlight your next expected character." },
     ],
   },
   {
     version: "v2.14.4",
     date: "Dec 27, 2026",
-    title: "crisper 1500×300 banners, exact 5:1 crop & edge clamping",
+    title: "Sharper profile banners & exact cropping",
     changes: [
-      {
-        kind: "fix",
-        text: "Matched the profile banner header and cropper preview to the exact same 5:1 aspect ratio so what you crop is pixel-accurate to what displays.",
-      },
-      {
-        kind: "fix",
-        text: "Added strict pan/zoom edge clamping (including scroll-wheel zoom) so you can no longer crop outside the image bounds.",
-      },
-      {
-        kind: "feat",
-        text: "Upgraded custom banner exports to crisp 1500×300 high-quality WebP (up to ~225 KB) with a persistent 10 uploads/hour per-user rate limit to protect D1 storage.",
-      },
+      { kind: "fix", label: "Exact 5:1 preview", text: "Matched the cropper preview to the exact aspect ratio shown on profiles." },
+      { kind: "fix", label: "Clamped edges", text: "Prevented panning or zooming outside the image bounds." },
+      { kind: "feat", label: "Higher-res WebP", text: "Upgraded banners to crisp 1500×300 WebP with hourly upload rate limits." },
     ],
   },
   {
     version: "v2.14.3",
     date: "Dec 27, 2026",
-    title: "silent background discord role auto-sync for everyone",
+    title: "Automatic Discord role sync",
     changes: [
-      {
-        kind: "feat",
-        text: "Added a silent background bulk sync job (/api/cron/discord-roles) that keeps every linked member's Creator, #1 Champion, Supporter, and WPM tier roles automatically up to date every 30 minutes with smart diff skipping.",
-      },
-      {
-        kind: "feat",
-        text: "Added silent instant role sync hooks on ranked PBs, #1 overtakes, supporter list updates, and admin moderation actions (role changes, bans, score wipes).",
-      },
+      { kind: "feat", label: "Background sync", text: "Automatically keeps everyone's WPM tier, Champion, and Supporter roles up to date." },
+      { kind: "feat", label: "Instant updates", text: "Syncs roles right after PBs, #1 overtakes, and admin moderation actions." },
     ],
   },
   {
     version: "v2.14.2",
     date: "Dec 27, 2026",
-    title: "logo & test icon reset from results screen",
+    title: "Logo resets from results screen",
     changes: [
-      {
-        kind: "fix",
-        text: "Fixed clicking the top-left typer.codes logo or keyboard nav icon while on the Results screen (or mid-test) so it immediately starts a fresh typing test.",
-      },
+      { kind: "fix", label: "Home button fix", text: "Clicking the top-left logo on the results screen now starts a fresh test." },
     ],
   },
   {
     version: "v2.14.1",
     date: "Dec 27, 2026",
-    title: "fixed button hover contrast & restored 30s default timer",
+    title: "Button hover fix & 30s default",
     changes: [
-      {
-        kind: "fix",
-        text: "Fixed invisible dark-on-dark hover text on secondary buttons (Discord Sync/Join, Profile upload, Settings export, and Admin actions) where custom background utilities overrode the hover state.",
-      },
-      {
-        kind: "fix",
-        text: "Restored the default timed test duration to 30s across all devices (desktop and mobile).",
-      },
+      { kind: "fix", label: "Hover contrast", text: "Fixed dark-on-dark hover text on secondary Discord, profile, and admin buttons." },
+      { kind: "fix", label: "Default timer", text: "Restored the default timed test duration to 30 seconds on all devices." },
     ],
   },
   {
     version: "v2.14.0",
     date: "Dec 27, 2026",
-    title: "discord account linking, automatic role sync & cleaner footer",
+    title: "Discord linking & cleaner footer",
     changes: [
-      {
-        kind: "feat",
-        text: "Added Discord OAuth2 account linking on profiles with automatic role syncing for WPM tiers (60+ through 150+), #1 Champion, Supporter, and Creator roles.",
-      },
-      {
-        kind: "feat",
-        text: "Added the official typer.codes Discord invite to the footer and About page contact grid, and decluttered redundant footer nav links.",
-      },
-      {
-        kind: "feat",
-        text: "Upgraded the Discord server with emoji┃channel formatting, Community Onboarding language/ping roles, and live GitHub push/release updates.",
-      },
+      { kind: "feat", label: "Discord OAuth2", text: "Link your Discord account to claim WPM tier, Champion, and Supporter roles." },
+      { kind: "feat", label: "Cleaner footer", text: "Added the Discord invite and trimmed redundant links." },
+      { kind: "feat", label: "Community server", text: "Set up styled channels, onboarding roles, and automated GitHub feeds." },
     ],
   },
   {
     version: "v2.13.5",
     date: "Dec 27, 2026",
-    title: "added tiktok & instagram social links",
+    title: "TikTok & Instagram links",
     changes: [
-      {
-        kind: "feat",
-        text: "Added monochrome TikTok and Instagram (@typer.codes) links to the footer and the About page contact section.",
-      },
+      { kind: "feat", label: "Social links", text: "Added @typer.codes TikTok and Instagram icons to the footer and About page." },
     ],
   },
   {
     version: "v2.13.4",
     date: "Dec 27, 2026",
-    title: "ad-blocker-resilient analytics, tiktok tracking & mobile 15s default",
+    title: "More accurate analytics & mobile speed",
     changes: [
-      {
-        kind: "fix",
-        text: "Moved the privacy-safe telemetry beacon from /api/analytics/event to /api/pulse (keeping the old route as a compatibility alias) so ad blockers stop dropping visitor and test events.",
-      },
-      {
-        kind: "feat",
-        text: "Added TikTok in-app browser detection and TikTok/YouTube referrer normalization to Admin Analytics.",
-      },
-      {
-        kind: "feat",
-        text: "Defaulted first-time mobile visitors to 15s time mode for faster mobile completions without affecting desktop or returning users.",
-      },
+      { kind: "fix", label: "Resilient telemetry", text: "Moved the privacy-safe beacon to /api/pulse so fewer events get blocked." },
+      { kind: "feat", label: "TikTok & YouTube tracking", text: "Added in-app browser detection and cleaner referrer labels in analytics." },
+      { kind: "feat", label: "Faster mobile default", text: "First-time mobile visitors start on 15s timed tests for quicker runs." },
     ],
   },
   {
     version: "v2.13.3",
     date: "Dec 26, 2026",
-    title: "transparent favicon across svg, png & ico",
+    title: "Transparent favicons",
     changes: [
-      {
-        kind: "fix",
-        text: "Removed the dark square background from icon.svg, favicon-32x32.png, icon-512.png, and favicon.ico, added public/icon.svg, and bumped icon cache-busting to ?v=4 (keeping apple-touch-icon.png opaque for iOS).",
-      },
+      { kind: "fix", label: "Removed dark box", text: "Made SVG, PNG, and ICO favicons transparent while keeping iOS icons opaque." },
     ],
   },
   {
     version: "v2.13.2",
     date: "Dec 26, 2026",
-    title: "exclude custom and zen modes from rank & leaderboards",
+    title: "Unranked custom & zen modes",
     changes: [
-      {
-        kind: "fix",
-        text: "Excluded custom and zen runs from leaderboards, #1 champion detection, personal bests, rank level-ups, achievements, streak milestones, player search WPM, profile OG cards, and the About WPM histogram. Unranked runs are clearly labeled in Results and Profile history.",
-      },
+      { kind: "fix", label: "Fair leaderboards", text: "Excluded custom and zen runs from rankings, PBs, XP, achievements, and streaks." },
     ],
   },
   {
     version: "v2.13.1",
     date: "Dec 26, 2026",
-    title: "grouped session manager with device parsing & per-user revoke",
+    title: "Grouped admin session manager",
     changes: [
-      {
-        kind: "feat",
-        text: "Rebuilt the Admin Session Manager to group active sessions by user with avatars, role tags, parsed browser/OS/device labels, relative login/expiry times, search & role/device filters, collapsible user groups, a timeline toggle, and one-click per-user revoke (keeping your current device safe).",
-      },
-      {
-        kind: "security",
-        text: "Session revocations now immediately invalidate the edge isolate session cache so kicked devices lose access without delay.",
-      },
+      { kind: "feat", label: "Organized sessions", text: "Grouped active sessions by user with device/browser parsing, filters, and one-click revoke." },
+      { kind: "security", label: "Instant revocation", text: "Revoking a session immediately clears the edge cache so access ends right away." },
     ],
   },
   {
     version: "v2.13.0",
     date: "Dec 26, 2026",
-    title: "upgraded trolling toolkit & 100% custom UI controls",
+    title: "Upgraded trolling tools & custom UI controls",
     changes: [
-      {
-        kind: "feat",
-        text: "Rebuilt the Admin Trolling & Pranks panel with a searchable PlayerPicker (avatars, role tags, active troll dots), custom theme-swatched selectors, instant session-cache invalidation, and 5 new high-impact effects: flashbang, bouncing DVD logo, blur pulse, rainbow chaos, and fake lag (260ms).",
-      },
-      {
-        kind: "fix",
-        text: "Fixed forced all_caps/nospace funbox trolls in TypingTest, cranked earthquake/nausea/tiny (9px)/giant (64px)/runaway restart intensity, and upgraded key swap to a 60% vowel scramble.",
-      },
-      {
-        kind: "feat",
-        text: "Replaced every native browser prompt, <select> dropdown, and checkbox across the entire app (Settings, Leaderboard, Race, Profile, Login, and Admin) with custom theme-native CustomSelect, CustomCheckbox, PlayerPicker, and modal components.",
-      },
+      { kind: "feat", label: "Better troll menu", text: "Added searchable PlayerPicker and 5 new effects like flashbang, DVD logo, and fake lag." },
+      { kind: "fix", label: "Stronger effects", text: "Fixed forced funbox trolls and tuned intensity across existing pranks." },
+      { kind: "feat", label: "Custom UI everywhere", text: "Replaced all native dropdowns, checkboxes, and browser prompts with themed controls." },
     ],
   },
   {
     version: "v2.12.0",
     date: "Dec 26, 2026",
-    title: "instant modals & drawer, prefetching & edge caching",
+    title: "Instant modals, prefetching & edge cache",
     changes: [
-      {
-        kind: "feat",
-        text: "Made the Updates drawer, Command Palette, Support, and Changelog modals open synchronously with zero chunk-load delay, removed the heavy full-screen backdrop blur, and tightened transition timings for instant feel.",
-      },
-      {
-        kind: "feat",
-        text: "Added idle/hover route prefetching for core tabs and client stale-while-revalidate caches on Leaderboard and Profile so tab switching renders immediately without loading flashes.",
-      },
-      {
-        kind: "feat",
-        text: "Added bounded server-side isolate caching for sessions (15s), user notifications (15s), leaderboards (20s), and site settings/announcements (5m) with automatic invalidation on edits to cut latency and D1 reads.",
-      },
+      { kind: "feat", label: "Zero-delay modals", text: "Drawer, palette, support, and changelog modals now open instantaneously." },
+      { kind: "feat", label: "Fast tab switching", text: "Added route prefetching and stale-while-revalidate caches for leaderboards and profiles." },
+      { kind: "feat", label: "Edge caching", text: "Cached sessions, notifications, leaderboards, and settings to cut latency and DB reads." },
     ],
   },
   {
     version: "v2.11.3",
     date: "Dec 26, 2026",
-    title: "smoother motion system, drawer exit & staggered reveals",
+    title: "Smoother animations across the app",
     changes: [
-      {
-        kind: "feat",
-        text: "Refined global easing curves and transitions across buttons, inputs, modals, accordions, and theme switching, with full reduced-motion support.",
-      },
-      {
-        kind: "feat",
-        text: "Added smooth exit slide animation to the Updates drawer, gentle vertical glides for focus-mode header/footer/mode pills, zero-jump snippet cross-fades, staggered results reveals, and smooth leaderboard filter transitions.",
-      },
+      { kind: "feat", label: "Refined motion", text: "Tuned easing curves across buttons, modals, accordions, and theme changes." },
+      { kind: "feat", label: "Flowing transitions", text: "Added smooth drawer exits, snippet cross-fades, and staggered result reveals." },
     ],
   },
   {
     version: "v2.11.2",
     date: "Dec 26, 2026",
-    title: "exit race action with host transfer & room cleanup",
+    title: "Exit race button",
     changes: [
-      {
-        kind: "feat",
-        text: "Added an Exit button to live races (/race/[code]) that cleanly removes you from the room, promotes the next player to host if you were hosting, finishes stuck races automatically, and deletes empty rooms from D1.",
-      },
+      { kind: "feat", label: "Clean race exits", text: "Leaving a live race transfers host status and cleans up empty rooms automatically." },
     ],
   },
   {
     version: "v2.11.1",
     date: "Dec 26, 2026",
-    title: "full red flagged rows & wider site layout",
+    title: "Full red flagged rows & wider layout",
     changes: [
-      {
-        kind: "feat",
-        text: "Highlighted flagged runs across entire rows in profile history, admin overview/explorer tables, and as a tinted callout bar on the results screen.",
-      },
-      {
-        kind: "feat",
-        text: "Widened the global layout shell and core pages (typing test, duels, results, leaderboard, profile, settings, about, and admin) for cleaner Monkeytype-like widescreen proportions.",
-      },
+      { kind: "feat", label: "Obvious flagged runs", text: "Highlighted entire flagged rows in red across history, admin tables, and results." },
+      { kind: "feat", label: "Wider layout", text: "Expanded page width across desktop screens for a roomier typing workspace." },
     ],
   },
   {
     version: "v2.11.0",
     date: "Dec 26, 2026",
-    title: "automatic personal inbox/notifications & frameless 1v1 typing UI",
+    title: "Personal inbox & frameless 1v1 duels",
     changes: [
-      {
-        kind: "feat",
-        text: "Added a personal user_notifications system (GET/PATCH/DELETE /api/notifications) with automatic triggers for #1 overall and per-language overtaken alerts (Inbox), head-to-head challenge beaten/attempted notices, rank tier unlocks, newly unlocked achievements, and streak milestones — while keeping global Announcements admin-authored.",
-      },
-      {
-        kind: "feat",
-        text: "Rebuilt live races (/race/[code]) and head-to-head challenges (/challenge/[slug]) around a frameless DuelTypingCanvas matching the main typing UI: syntax highlighting, smooth GPU caret, minimal horizontal top progress bars, and live opponent ghost cursor(s) with floating name tags.",
-      },
+      { kind: "feat", label: "Automatic inbox", text: "Sends automatic alerts for #1 overtakes, challenge results, rank-ups, and achievements." },
+      { kind: "feat", label: "Frameless 1v1 UI", text: "Rebuilt races and challenges to match the main typing canvas with live opponent ghost cursors." },
     ],
   },
   {
     version: "v2.10.1",
     date: "Dec 26, 2026",
-    title: "player avatars & tags in search results",
+    title: "Avatars & tags in player search",
     changes: [
-      {
-        kind: "feat",
-        text: "Added player avatars (with GitHub avatar fallback) and Creator/Admin, typing rank (with #1 RGB champion badge), and custom tags to both Command Palette and Leaderboard player search results.",
-      },
+      { kind: "feat", label: "Richer search", text: "Player search results now show avatars, roles, rank badges, and custom tags." },
     ],
   },
   {
     version: "v2.10.0",
     date: "Dec 26, 2026",
-    title: "announcement categories & tags, player search & anti-bot signup",
+    title: "Notification tabs, player search & anti-bot",
     changes: [
-      {
-        kind: "feat",
-        text: "Added announcement categories (Inbox, Announcements, Notifications) and optional tags with quick presets in Admin Panel, plus a redesigned 3-section notification drawer with unread counters and banner tag pills.",
-      },
-      {
-        kind: "feat",
-        text: "Added live player search (/api/players/search) accessible from the header search icon, command palette (Esc), and the leaderboard sidebar, respecting profile privacy settings.",
-      },
-      {
-        kind: "security",
-        text: "Added anti-bot verification on account registration with signed SHA-256 Proof-of-Work challenges, silent honeypot, minimum dwell time, replay protection, disposable email blocking, and optional Cloudflare Turnstile support.",
-      },
+      { kind: "feat", label: "3-tab drawer", text: "Split updates into Inbox, Announcements, and Notifications with tags and unread counts." },
+      { kind: "feat", label: "Player search", text: "Find players from the header, command palette, or leaderboard sidebar." },
+      { kind: "security", label: "Signup bot shield", text: "Added proof-of-work checks, honeypots, dwell timing, and disposable email blocking." },
     ],
   },
   {
     version: "v2.9.1",
     date: "Dec 26, 2026",
-    title: "fix live race rooms across worker isolates",
+    title: "Fixed live race room discovery",
     changes: [
-      {
-        kind: "fix",
-        text: "Moved live race rooms and participants from per-isolate memory into Cloudflare D1 (race_rooms & race_participants) so newly created rooms are always found immediately when friends join, with adaptive polling and server-clock countdown sync.",
-      },
+      { kind: "fix", label: "Persistent race rooms", text: "Stored race rooms in D1 so friends always find newly created rooms immediately." },
     ],
   },
   {
     version: "v2.9.0",
     date: "Dec 26, 2026",
-    title: "admin supporters editor, donation url & removed collections",
+    title: "Supporters manager & removed collections",
     changes: [
-      {
-        kind: "feat",
-        text: "Added Supporters list management (add, reorder, remove) and a configurable Donation URL directly in Admin Panel -> Site Settings, wired live to /about and the Support modal.",
-      },
-      {
-        kind: "fix",
-        text: "Removed snippet collections routes, UI, navigation links, and dropped the snippet_collections and collection_items database tables.",
-      },
+      { kind: "feat", label: "Supporters editor", text: "Manage supporters and donation link directly from Admin Site Settings." },
+      { kind: "fix", label: "Removed collections", text: "Dropped snippet collections pages and tables to keep the app focused." },
     ],
   },
   {
     version: "v2.8.1",
     date: "Dec 26, 2026",
-    title: "redesigned og banner & github icons",
+    title: "New social preview & GitHub icons",
     changes: [
-      {
-        kind: "fix",
-        text: "Redesigned the 1200x630 OpenGraph preview banner with a crisp live coding preview, Serika Dark palette, mode bar, and cache-busting query string (?v=3).",
-      },
-      {
-        kind: "fix",
-        text: "Replaced the trailing arrow icons on profile links and the code icon in the footer with the GitHub Octocat icon.",
-      },
+      { kind: "fix", label: "Redesigned OG card", text: "Built a crisp 1200×630 Serika Dark social preview card." },
+      { kind: "fix", label: "GitHub icons", text: "Swapped arrow icons for GitHub Octocat marks on profile links and footer." },
     ],
   },
   {
     version: "v2.8.0",
     date: "Dec 26, 2026",
-    title: "custom banners, clearer profile actions & cleaner achievements",
+    title: "Custom banners & clearer profile actions",
     changes: [
-      {
-        kind: "feat",
-        text: "Added custom profile banner uploads (cropped to 960x240, auto-compressed under ~100 KB) stored in a dedicated user_banners table so non-profile routes stay fast and lightweight.",
-      },
-      {
-        kind: "fix",
-        text: "Made clickable links and buttons unmistakable on profiles: external links now show underlines and external arrows, while Share, Card PNG, and Edit profile / Close editor render as compact pill buttons with icons.",
-      },
-      {
-        kind: "fix",
-        text: "Removed the All/Unlocked/Locked achievement filter bar (completed achievements always sit at the top, followed by highest-progress locked ones) and removed the Syntax DNA & progress section from profiles.",
-      },
+      { kind: "feat", label: "Custom banners", text: "Upload and crop your own profile banner with automatic size compression." },
+      { kind: "fix", label: "Clearer buttons", text: "Underlined external links and turned Share, Card PNG, and Edit into distinct pill buttons." },
+      { kind: "fix", label: "Cleaner achievements", text: "Removed filters and always sorted completed achievements to the top." },
     ],
   },
   {
     version: "v2.7.0",
     date: "Dec 26, 2026",
-    title: "og cards, streaks, syntax dna charts, challenges & collections",
+    title: "OG cards, streaks & head-to-head challenges",
     changes: [
-      {
-        kind: "feat",
-        text: "Added pure-TypeScript dynamic 1200x630 OpenGraph PNG cards for profiles (/api/og/profile/[username]), shared results (/r/[id] & /api/og/result/[id]), and challenges (/api/og/challenge/[slug]), plus a Card PNG download link on profiles.",
-      },
-      {
-        kind: "feat",
-        text: "Added daily typing streak tracking in the header, leaderboards, and profile stats, plus optional Resend streak reminder emails (profile toggle and POST /api/cron/streak-reminders).",
-      },
-      {
-        kind: "feat",
-        text: "Upgraded Syntax DNA into an interactive progress tracker with per-symbol accuracy/latency trend charts, hover tooltips, and improvement deltas.",
-      },
-      {
-        kind: "feat",
-        text: "Added head-to-head challenge links (/challenge/[slug]) from finished test results with deterministic snippet replay, ghost pace bar, side-by-side comparison, and challenge leaderboards.",
-      },
-      {
-        kind: "feat",
-        text: "Added custom snippet collections & playlists (/collections) with 3 featured starter packs (TypeScript generics, Rust borrow checker, Python async idioms), playlist builder, and sequential runner.",
-      },
+      { kind: "feat", label: "Dynamic share cards", text: "Generated 1200×630 PNG preview cards for profiles, results, and challenges." },
+      { kind: "feat", label: "Daily streaks", text: "Added streak counters in the header, profiles, and leaderboards with optional reminders." },
+      { kind: "feat", label: "Syntax DNA charts", text: "Added per-symbol accuracy and latency trend charts after tests." },
+      { kind: "feat", label: "Friend challenges", text: "Share a deterministic link to challenge anyone on the exact same snippet." },
+      { kind: "feat", label: "Starter collections", text: "Introduced curated snippet packs (later retired in v2.9.0)." },
     ],
   },
   {
     version: "v2.6.1",
     date: "Dec 26, 2026",
-    title: "smooth profile edit toggle",
+    title: "Smooth profile editor toggle",
     changes: [
-      {
-        kind: "fix",
-        text: "Fixed the Edit profile / Close settings layout jump by moving Share and Edit profile onto a dedicated non-wrapping row with fixed overlapping labels, and animated the edit drawer smoothly with a CSS grid accordion.",
-      },
+      { kind: "fix", label: "No layout jump", text: "Fixed Edit profile / Close editor button shifting and animated the drawer smoothly." },
     ],
   },
   {
     version: "v2.6.0",
     date: "Dec 26, 2026",
-    title: "profile customization, #1 rgb level tag & quiet errors",
+    title: "Profile customization & #1 RGB badge",
     changes: [
-      {
-        kind: "feat",
-        text: "Added rich profile customization with 6 banner presets, curated accent colors, 4 avatar ring styles, keyboard setup, favorite language, website/X links, pinned status quote, and a featured unlocked achievement badge inside a tabbed Edit profile panel with live preview.",
-      },
-      {
-        kind: "feat",
-        text: "Added a smooth RGB cycling level tag for the #1 ranked player on leaderboards (including weekly XP) and their profile page.",
-      },
-      {
-        kind: "fix",
-        text: "Turned off error sounds by default (with a one-time local migration for existing browsers so you can still re-enable them manually in settings).",
-      },
+      { kind: "feat", label: "Custom profiles", text: "Added banner presets, accent colors, avatar rings, keyboard, quote, and featured badge." },
+      { kind: "feat", label: "Champion RGB tag", text: "The #1 leaderboard player gets a cycling RGB level badge." },
+      { kind: "fix", label: "Quiet errors default", text: "Turned error sounds off by default (still toggleable in Settings)." },
     ],
   },
   {
     version: "v2.5.0",
     date: "Dec 26, 2026",
-    title: "profile privacy, email verification codes & reorganized admin",
+    title: "Profile privacy, email codes & admin layout",
     changes: [
-      {
-        kind: "feat",
-        text: "Added per-section profile privacy settings (private profile, hide stats/PBs, activity/runs, achievements, GitHub handle, and leaderboard opt-out), enforced across profile API, OpenGraph metadata, and leaderboards.",
-      },
-      {
-        kind: "feat",
-        text: "Added 2-step 6-digit email verification codes via Resend when registering a new account, with hashed storage, 15-minute expiry, attempt limits, and 45s resend cooldown.",
-      },
-      {
-        kind: "feat",
-        text: "Reorganized the admin panel into a grouped sidebar workspace (Analytics, People, Content, Moderation, System) with quick controls, + Create User, bulk user actions, and a Trolling & Fun suite (presets, upside down, comic sans, runaway restart, key swap, forced theme/funbox, banners, popups).",
-      },
-      {
-        kind: "fix",
-        text: "Removed run playback recordings and dropped the test_recordings table to keep the database minimal and lean.",
-      },
+      { kind: "feat", label: "Privacy controls", text: "Toggle visibility for profile, stats, history, achievements, GitHub, and leaderboards." },
+      { kind: "feat", label: "Email verification", text: "Added 6-digit verification codes via Resend when creating accounts." },
+      { kind: "feat", label: "Organized admin", text: "Grouped admin tools into clear sections with bulk actions and prank presets." },
+      { kind: "fix", label: "Removed playback", text: "Dropped run replay recordings to keep the database fast and lean." },
     ],
   },
   {
     version: "v2.4.0",
     date: "Dec 26, 2026",
-    title: "performance overhaul & pro admin tools",
+    title: "Performance overhaul & admin system tools",
     changes: [
-      {
-        kind: "feat",
-        text: "Eliminated ~2s Cloudflare D1 cold-start DDL overhead, added 60s isolate caches for settings/announcements and 30s for /about stats, added edge cache headers on /api/leaderboard, and added DB indexes for results and sessions.",
-      },
-      {
-        kind: "feat",
-        text: "Made typing snappier by fixing snippet tokenization memoization so non-active lines skip re-rendering, removing per-character CSS color transitions, and lazy-loading ResultsView and closed-by-default global modals.",
-      },
-      {
-        kind: "feat",
-        text: "Added a Tools & System tab in the admin panel with DB latency/table stats, cleanup actions (expired sessions, rate limits, reset tokens, analytics/guest run pruning, cache flush), full Results Explorer, Active Sessions manager, and sanitized JSON backups.",
-      },
+      { kind: "feat", label: "Faster loads", text: "Removed cold-start DDL overhead and added isolate caching plus database indexes." },
+      { kind: "feat", label: "Snappier typing", text: "Memoized untouched lines, removed per-char transitions, and lazy-loaded heavy views." },
+      { kind: "feat", label: "System tab", text: "Added DB latency metrics, cleanup tools, Results Explorer, and JSON backups." },
     ],
   },
   {
     version: "v2.3.1",
     date: "Dec 26, 2026",
-    title: "lower achievement thresholds & unslop profile",
+    title: "Rebalanced ranks & cleaner profiles",
     changes: [
-      {
-        kind: "fix",
-        text: "Lowered coding speed tier brackets (0–115+ wpm instead of 0–170+ wpm) and achievement targets (tests: 5/25/50, speed: 40/60/80/100 wpm, accuracy: 97%, languages: 5, time: 15m) so milestones match real code typing.",
-      },
-      {
-        kind: "fix",
-        text: "Refined the profile page with a single lead accent tag, true 7×12 calendar activity heatmap, hairline personal bests list, monospace weak-symbol keycaps, achievement status filters, and GPU scaleX progress bars.",
-      },
+      { kind: "fix", label: "Realistic thresholds", text: "Lowered rank and achievement targets to match real coding typing speeds." },
+      { kind: "fix", label: "Profile polish", text: "Refined heatmap, personal bests list, weak-symbol keycaps, and progress bars." },
     ],
   },
   {
     version: "v2.3.0",
     date: "Dec 26, 2026",
-    title: "run replay recordings & strict semver versioning",
+    title: "Run replay & strict SemVer versioning",
     changes: [
-      {
-        kind: "feat",
-        text: "Added compact run recording capture (delta-encoded keystrokes in a dedicated test_recordings table, excluding custom and zen modes) with hard per-row byte caps, 30-day retention, and automatic 500-recording pruning.",
-      },
-      {
-        kind: "feat",
-        text: "Added a Recordings tab and interactive Run Replay modal in the admin panel with play/pause, speed controls (0.5x–4x), timeline scrubber, live WPM/accuracy, last-key telemetry, and keystroke rhythm sparkline.",
-      },
-      {
-        kind: "feat",
-        text: "Normalized version history to strict SemVer (MAJOR.MINOR.PATCH), derived APP_VERSION from CHANGELOG_ENTRIES as a single source of truth, and added npm run version:patch|minor|major scripts.",
-      },
+      { kind: "feat", label: "Keystroke replay", text: "Added delta-encoded run recordings and an admin replay modal (retired in v2.5.0)." },
+      { kind: "feat", label: "SemVer releases", text: "Switched to strict MAJOR.MINOR.PATCH versioning with helper bump scripts." },
     ],
   },
   {
     version: "v2.2.1",
     date: "Dec 26, 2026",
-    title: "about credits/supporters & unified analytics bars",
+    title: "About credits & analytics polish",
     changes: [
-      {
-        kind: "fix",
-        text: "Simplified the about page credits and moved supporters into a clean multi-column text grid.",
-      },
-      {
-        kind: "fix",
-        text: "Unified admin analytics bar charts and displayed full country names instead of two-letter codes.",
-      },
+      { kind: "fix", label: "Simpler credits", text: "Streamlined the credits and moved supporters into a clean multi-column list." },
+      { kind: "fix", label: "Cleaner charts", text: "Unified analytics bars and replaced country codes with full names." },
     ],
   },
   {
     version: "v2.2.0",
     date: "Dec 26, 2026",
-    title: "mobile optimization & analytics v2",
+    title: "Mobile typing support & analytics v2",
     changes: [
-      {
-        kind: "fix",
-        text: "Fixed mobile typing on Android Gboard, iOS Safari, and in-app WebViews (including Reddit) by handling IME/Unidentified keystrokes via a unified textarea input, normalizing smart quotes, and preventing iOS focus zoom.",
-      },
-      {
-        kind: "feat",
-        text: "Optimized layout for mobile with a compact responsive header, scaled code font, quick-access code symbol bar, always-accessible restart button, and cleaner leaderboard/settings/results views.",
-      },
-      {
-        kind: "feat",
-        text: "Upgraded analytics with cross-day unique visitors, ephemeral tab sessions, bounce & engagement rates, conversion funnel, hourly/daily trends, top pages, in-app browser detection, and referrer normalization.",
-      },
-      {
-        kind: "feat",
-        text: "Added interactive Admin Overview filters (time range, device, country, language, player type, hide admin traffic) and CSV export.",
-      },
+      { kind: "fix", label: "Mobile keyboards", text: "Fixed Android Gboard, iOS Safari, and Reddit WebView input handling and zoom." },
+      { kind: "feat", label: "Mobile layout", text: "Added compact header, scaled font, quick symbol bar, and easy restart button." },
+      { kind: "feat", label: "Deeper analytics", text: "Added unique visitors, bounce rate, conversion funnel, and hourly/daily trends." },
+      { kind: "feat", label: "Admin filters", text: "Filter overview stats by date, device, country, language, and export CSV." },
     ],
   },
   {
     version: "v2.1.2",
     date: "Dec 25, 2026",
-    title: "{t.c} brand mark & supporter credits",
+    title: "New {t.c} brand mark",
     changes: [
-      {
-        kind: "feat",
-        text: "Replaced the site logo, favicons, app icons, OpenGraph image, and PNG result card mark with the {t.c} keyboard-frame logo.",
-      },
-      {
-        kind: "feat",
-        text: "Added early supporter and playtester acknowledgements on the about page.",
-      },
+      { kind: "feat", label: "{t.c} logo", text: "Updated the logo, favicons, app icons, OG image, and result card mark." },
+      { kind: "feat", label: "Supporter credits", text: "Added early supporters and playtesters to the About page." },
     ],
   },
   {
     version: "v2.1.1",
     date: "Dec 25, 2026",
-    title: "instant 0ms test restarts & github prefetch",
+    title: "Instant 0ms restarts",
     changes: [
-      {
-        kind: "fix",
-        text: "Moved procedural code generation to run synchronously on the client for instant 0ms restarts and added background prefetching for GitHub mode.",
-      },
+      { kind: "fix", label: "Client-side gen", text: "Moved procedural generation to the browser for instant restarts and prefetched GitHub mode." },
     ],
   },
   {
     version: "v2.1.0",
     date: "Dec 25, 2026",
-    title: "live analytics, guest run tracking & high contrast",
+    title: "Live analytics & High Contrast theme",
     changes: [
-      {
-        kind: "feat",
-        text: "Added privacy-friendly analytics tracking unique daily visitors, page views, tests started vs completed, referrers, countries, devices, and browsers without cookies or stored IPs.",
-      },
-      {
-        kind: "feat",
-        text: "Guest completed runs are now persisted anonymously for accurate global stats and admin analytics (excluded from ranked leaderboards).",
-      },
-      {
-        kind: "feat",
-        text: "Expanded the Admin overview with a 14-day trend switcher, traffic breakdowns, modes/sources breakdown, average WPM/accuracy, and a live recent runs feed.",
-      },
-      {
-        kind: "feat",
-        text: "Added a High Contrast toggle (Settings → Appearance or Esc command palette) and a new High Contrast Dark theme for sharper untyped code readability.",
-      },
+      { kind: "feat", label: "Privacy-safe analytics", text: "Tracks visitors, views, starts/completions, and referrers without cookies or stored IPs." },
+      { kind: "feat", label: "Guest run metrics", text: "Counts anonymous runs in global stats while keeping leaderboards account-only." },
+      { kind: "feat", label: "Expanded overview", text: "Added 14-day trend charts, traffic breakdowns, and a live recent runs feed." },
+      { kind: "feat", label: "High contrast", text: "Added a High Contrast toggle and High Contrast Dark theme for easier reading." },
     ],
   },
   {
     version: "v2.0.1",
     date: "Dec 25, 2026",
-    title: "snippet cleaner, zen mode & modal fixes",
+    title: "GitHub cleaner, zen mode & modal fixes",
     changes: [
-      {
-        kind: "feat",
-        text: "GitHub mode now strips license headers, block comments, triple-quoted docstrings, and multi-line comment runs, collapses extra blank lines, and respects the @ comments toggle.",
-      },
-      {
-        kind: "feat",
-        text: "Added Changelog modal (click the version number in the footer) and standalone /changelog page.",
-      },
-      {
-        kind: "fix",
-        text: "Fixed GitHub snippets starting with stray leading spaces on line 1 by enforcing a flush-left line invariant.",
-      },
-      {
-        kind: "fix",
-        text: "Fixed Shift + Enter in zen mode clearing typed text instead of opening the results screen.",
-      },
-      {
-        kind: "fix",
-        text: "Fixed modal dark backdrops getting clipped to the page container instead of covering the full viewport.",
-      },
+      { kind: "feat", label: "Cleaner GitHub code", text: "Strips license headers, block comments, and docstrings, respecting @ comments." },
+      { kind: "feat", label: "Changelog views", text: "Added the footer changelog modal and standalone /changelog page." },
+      { kind: "fix", label: "Flush-left starts", text: "Removed stray leading spaces on line 1 of GitHub snippets." },
+      { kind: "fix", label: "Zen Shift+Enter", text: "Shift + Enter now finishes zen mode and opens your results instead of clearing text." },
+      { kind: "fix", label: "Modal backdrops", text: "Fixed dark overlays getting clipped instead of filling the viewport." },
     ],
   },
   {
     version: "v2.0.0",
     date: "Dec 25, 2026",
-    title: "public launch on typer.codes",
+    title: "Public launch on typer.codes",
     changes: [
-      {
-        kind: "feat",
-        text: "New theme-adaptive t=c logo, favicons, PWA icon, and OpenGraph social card.",
-      },
-      {
-        kind: "feat",
-        text: "Unified solid Monkeytype-style user tags for ranks, roles, and custom labels across leaderboards, profiles, and admin.",
-      },
-      {
-        kind: "feat",
-        text: "Added forgot-password flow with Resend email delivery, single-email registration, password visibility toggles, results shortcuts, and shareable profile links.",
-      },
-      {
-        kind: "security",
-        text: "Hardened admin routes to return 404 to unauthorized users, added optional ADMIN_ALLOWED_USERNAMES allowlisting, persistent D1 rate limiting, stricter CSRF checks, CSP/HSTS headers, and hashed single-use reset tokens.",
-      },
-      {
-        kind: "fix",
-        text: "Fixed stale DB column migration guard during dev reloads and added safe JSON response parsing across client fetches.",
-      },
+      { kind: "feat", label: "Brand launch", text: "Shipped the theme-adaptive t=c mark, favicons, PWA icon, and social card." },
+      { kind: "feat", label: "Unified user tags", text: "Added solid rank, role, and custom tags across profiles and leaderboards." },
+      { kind: "feat", label: "Account essentials", text: "Added password resets via Resend, visibility toggles, shortcuts, and shareable profiles." },
+      { kind: "security", label: "Launch security", text: "Added stealth 404 admin routes, D1 rate limits, CSRF checks, and CSP/HSTS headers." },
+      { kind: "fix", label: "Reliability fixes", text: "Hardened dev DB migrations and JSON response parsing." },
     ],
   },
   {
     version: "v1.1.0",
     date: "Dec 25, 2026",
-    title: "28 languages, profiles & monkeytype-style polish",
+    title: "28 languages, profiles & polish",
     changes: [
-      {
-        kind: "feat",
-        text: "Expanded to 28 programming languages with 185+ procedural snippet archetypes across 20 domains and anti-repeat tracking.",
-      },
-      {
-        kind: "feat",
-        text: "Added interactive profile picture cropper/uploader, typing speed ranks, 15 achievements, and username/bio moderation filter.",
-      },
-      {
-        kind: "feat",
-        text: "Redesigned leaderboard, settings, about stats histogram, Esc command palette, and centered support modal.",
-      },
-      {
-        kind: "fix",
-        text: "Fixed Tab + Enter quick restart tooltip animation and Rules of Hooks render issue.",
-      },
+      { kind: "feat", label: "28 languages", text: "Expanded to 28 languages with procedural snippets across 20 domains." },
+      { kind: "feat", label: "Profiles & ranks", text: "Added avatar cropping, typing speed ranks, achievements, and content moderation." },
+      { kind: "feat", label: "Core pages", text: "Redesigned leaderboard, settings, About histogram, Esc palette, and support modal." },
+      { kind: "fix", label: "Restart tooltip", text: "Fixed Tab + Enter tooltip animation and a minor React hook warning." },
     ],
   },
   {
     version: "v1.0.0",
     date: "Dec 25, 2026",
-    title: "initial release",
+    title: "Initial release",
     changes: [
-      {
-        kind: "feat",
-        text: "Core coding typing engine with smooth caret, live GitHub mode, Syntax DNA symbol tracking, and weak-symbol drills.",
-      },
-      {
-        kind: "feat",
-        text: "Live SSE multiplayer code races, 13 themes, 16 Web Audio sound packs, and Cloudflare Workers + D1 backend.",
-      },
+      { kind: "feat", label: "Typing engine", text: "Built the coding typing test with smooth caret, GitHub mode, and Syntax DNA drills." },
+      { kind: "feat", label: "Multiplayer & themes", text: "Shipped live SSE code races, 13 themes, 16 sound packs, and Cloudflare Workers + D1." },
     ],
   },
 ];

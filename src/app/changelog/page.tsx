@@ -33,13 +33,31 @@ export default function ChangelogPage() {
               <span className="text-xs text-[var(--sub)] sm:ml-auto">{entry.date}</span>
             </div>
 
-            <ul className="flex flex-col gap-2 text-xs text-[var(--text)]/90 leading-relaxed">
+            <ul className="flex flex-col gap-2.5 text-xs text-[var(--text)]/90 leading-relaxed">
               {entry.changes.map((c, idx) => (
-                <li key={idx} className="flex items-start gap-3">
-                  <span className="shrink-0 w-16 text-[0.68rem] text-[var(--sub)] pt-[1px]">
-                    {c.kind}
+                <li key={idx} className="flex items-start gap-2.5">
+                  <span
+                    className={`shrink-0 px-1.5 py-0.5 rounded text-[0.62rem] font-medium uppercase tracking-wide leading-none mt-[2px] ${
+                      c.kind === "feat"
+                        ? "bg-[var(--main)]/15 text-[var(--main)]"
+                        : c.kind === "security"
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : "bg-[var(--bg)] text-[var(--sub)]"
+                    }`}
+                  >
+                    {c.kind === "feat" ? "new" : c.kind === "security" ? "sec" : "fix"}
                   </span>
-                  <span>{c.text}</span>
+                  <span>
+                    {c.label ? (
+                      <>
+                        <strong className="font-medium text-[var(--text)]">{c.label}</strong>
+                        <span className="text-[var(--sub)]"> — </span>
+                        <span className="text-[var(--text)]/85">{c.text}</span>
+                      </>
+                    ) : (
+                      c.text
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

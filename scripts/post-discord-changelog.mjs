@@ -34,27 +34,52 @@ function parseChangelogSource(source) {
   return entries;
 }
 
+function formatBullet(ch) {
+  if (ch.label) {
+    return `• **${ch.label}** — ${ch.text}`;
+  }
+  return `• ${ch.text}`;
+}
+
+function capitalize(str) {
+  if (!str) return "";
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
 function buildEmbed(entry) {
   const feats = [];
   const fixes = [];
   const security = [];
 
   for (const ch of entry.changes || []) {
-    const line = `• ${ch.text}`;
+    const line = formatBullet(ch);
     if (ch.kind === "feat") feats.push(line);
     else if (ch.kind === "fix") fixes.push(line);
     else if (ch.kind === "security") security.push(line);
     else feats.push(line);
   }
 
-  const sections = [];
-  if (feats.length > 0) sections.push(`**✦ What's New**\n${feats.join("\n")}`);
-  if (fixes.length > 0) sections.push(`**🛠 Fixes**\n${fixes.join("\n")}`);
-  if (security.length > 0) sections.push(`**🔒 Security**\n${security.join("\n")}`);
-
-  let description = sections.join("\n\n");
-  if (description.length > 4000) {
-    description = `${description.slice(0, 3990)}…`;
+  const fields = [];
+  if (feats.length > 0) {
+    fields.push({
+      name: "✨ New",
+      value: feats.join("\n").slice(0, 1020),
+      inline: false,
+    });
+  }
+  if (fixes.length > 0) {
+    fields.push({
+      name: "🔧 Fixes",
+      value: fixes.join("\n").slice(0, 1020),
+      inline: false,
+    });
+  }
+  if (security.length > 0) {
+    fields.push({
+      name: "🔒 Security",
+      value: security.join("\n").slice(0, 1020),
+      inline: false,
+    });
   }
 
   return {
@@ -63,11 +88,10 @@ function buildEmbed(entry) {
       url: CHANGELOG_URL,
       icon_url: ICON_URL,
     },
-    title: `${entry.version} — ${entry.title}`,
+    title: `${entry.version} · ${capitalize(entry.title)}`,
     url: CHANGELOG_URL,
     color: 0xe2b714,
-    thumbnail: { url: ICON_URL },
-    description,
+    fields,
     footer: {
       text: `Released ${entry.date} · typer.codes/changelog`,
     },

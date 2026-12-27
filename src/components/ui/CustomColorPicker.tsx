@@ -130,7 +130,7 @@ export function CustomColorPicker({
           aria-label={`${label} hex value`}
           value={draftValue}
           onChange={(e) => onChange(e.target.value)}
-          className="bg-transparent text-[var(--text)] font-mono-code text-xs w-full outline-none"
+          className="bg-transparent text-[var(--text)] font-mono-code text-xs w-full outline-none no-focus-ring"
         />
       </div>
 

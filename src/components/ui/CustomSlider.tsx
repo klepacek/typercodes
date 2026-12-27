@@ -94,7 +94,7 @@ export function CustomSlider({
           onChange(max);
         }
       }}
-      className={`group relative h-6 flex items-center select-none touch-none outline-none focus-visible:ring-1 focus-visible:ring-[var(--main)] rounded-full ${
+      className={`group relative h-6 flex items-center select-none touch-none outline-none no-focus-ring focus-visible:ring-1 focus-visible:ring-[var(--main)] rounded-full ${
         disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
       } ${className}`}
     >
