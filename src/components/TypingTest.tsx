@@ -984,6 +984,9 @@ export function TypingTest() {
               flagReason?: string | null;
               isNewPb?: boolean;
               notificationsCreated?: number;
+              unlockedAchievements?: CompletedTestStats["unlockedAchievements"];
+              rankUp?: CompletedTestStats["rankUp"];
+              streakMilestone?: number | null;
               streak?: { current: number; longest: number };
             } | null>(res, null);
             if (savedData) {
@@ -1008,6 +1011,9 @@ export function TypingTest() {
                         savedData.saved && !savedData.guest
                           ? Boolean(savedData.isNewPb)
                           : prev.isNewPb,
+                      unlockedAchievements: savedData.unlockedAchievements,
+                      rankUp: savedData.rankUp ?? null,
+                      streakMilestone: savedData.streakMilestone ?? null,
                     }
                   : prev
               );

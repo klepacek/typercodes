@@ -1,8 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Target } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Award,
+  Clock,
+  Code2,
+  Cpu,
+  Crown,
+  Flame,
+  GitBranch,
+  Sprout,
+  Target,
+  Terminal,
+  Trophy,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import type {
+  AchievementIconKind,
+  AchievementRarity,
+  TypingTierIconKind,
+} from "@/lib/gamification";
 import {
   formatMetric,
   formatSpeed,
@@ -14,6 +35,20 @@ import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
 import { CustomTooltip } from "./ui/CustomTooltip";
+
+export interface UnlockedAchievementItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: AchievementIconKind;
+  rarity: AchievementRarity;
+}
+
+export interface RankUpAnnouncement {
+  from: string;
+  to: string;
+  icon: TypingTierIconKind;
+}
 
 export interface CompletedTestStats {
   language: LanguageId;
@@ -46,6 +81,41 @@ export interface CompletedTestStats {
   isNewPb?: boolean;
   isFlagged?: boolean;
   flagReason?: string | null;
+  unlockedAchievements?: UnlockedAchievementItem[];
+  rankUp?: RankUpAnnouncement | null;
+  streakMilestone?: number | null;
+}
+
+function renderMilestoneIcon(icon: AchievementIconKind | TypingTierIconKind) {
+  const props = { size: 15, strokeWidth: 2 };
+  switch (icon) {
+    case "zap":
+      return <Zap {...props} />;
+    case "target":
+      return <Target {...props} />;
+    case "trophy":
+      return <Trophy {...props} />;
+    case "flame":
+      return <Flame {...props} />;
+    case "code":
+      return <Code2 {...props} />;
+    case "git":
+      return <GitBranch {...props} />;
+    case "clock":
+      return <Clock {...props} />;
+    case "crown":
+      return <Crown {...props} />;
+    case "award":
+      return <Award {...props} />;
+    case "terminal":
+      return <Terminal {...props} />;
+    case "sprout":
+      return <Sprout {...props} />;
+    case "wrench":
+      return <Wrench {...props} />;
+    case "cpu":
+      return <Cpu {...props} />;
+  }
 }
 
 export function ResultsView({
@@ -418,9 +488,98 @@ export function ResultsView({
 
   const activePoint = hoverIdx !== null ? chart.pts[hoverIdx] : null;
   const canReview = Boolean(stats.targetCode && stats.typedCode && stats.mode !== "zen");
+  const unlockedAchievements = !stats.isFlagged ? (stats.unlockedAchievements ?? []) : [];
+  const rankUp = !stats.isFlagged ? (stats.rankUp ?? null) : null;
+  const streakMilestone = !stats.isFlagged ? (stats.streakMilestone ?? null) : null;
+  const totalUnlocks =
+    unlockedAchievements.length + (rankUp ? 1 : 0) + (streakMilestone ? 1 : 0);
+  const unlockEyebrow =
+    totalUnlocks > 1
+      ? `unlocked · ${totalUnlocks}`
+      : rankUp
+      ? "rank up"
+      : streakMilestone
+      ? "streak milestone"
+      : "achievement unlocked";
 
   return (
     <div className="w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8">
+      {totalUnlocks > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)]/95 border border-[var(--main)]/30 border-l-2 border-l-[var(--main)] px-4 py-3 flex flex-col gap-2.5"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[0.65rem] uppercase tracking-[0.08em] text-[var(--main)] font-medium">
+              {unlockEyebrow}
+            </span>
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+            >
+              <span>view profile</span>
+              <ArrowRight size={12} />
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {rankUp && (
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial">
+                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
+                  {renderMilestoneIcon(rankUp.icon)}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--text)] leading-tight">
+                    Rank up: {rankUp.to}
+                  </div>
+                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
+                    promoted from {rankUp.from}
+                  </div>
+                </div>
+              </div>
+            )}
+            {unlockedAchievements.map((ach) => (
+              <div
+                key={ach.id}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial"
+              >
+                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
+                  {renderMilestoneIcon(ach.icon)}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 leading-tight">
+                    <span className="text-xs font-medium text-[var(--text)]">{ach.title}</span>
+                    {ach.rarity !== "common" && (
+                      <span className="text-[0.62rem] uppercase tracking-[0.04em] text-[var(--main)]/90">
+                        {ach.rarity}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
+                    {ach.description}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {streakMilestone && (
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/70 border border-[var(--sub-alt)]/70 min-w-[200px] flex-1 sm:flex-initial">
+                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
+                  <Flame size={15} strokeWidth={2} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--text)] leading-tight">
+                    {streakMilestone}-day streak
+                  </div>
+                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
+                    daily coding milestone reached
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Top row: Hero WPM/ACC + Chart */}
       <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
