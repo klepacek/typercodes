@@ -12,7 +12,10 @@ const VALID_THEME_IDS = new Set(THEMES.map((t) => t.id));
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
-  return NextResponse.json({ settings: await getSiteSettings() });
+  return NextResponse.json(
+    { settings: await getSiteSettings() },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(req: Request) {
@@ -163,5 +166,8 @@ export async function PATCH(req: Request) {
     effectiveSeason: resolveEffectiveSeason(next.seasonal),
   });
 
-  return NextResponse.json({ settings: next });
+  return NextResponse.json(
+    { settings: next },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

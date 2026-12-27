@@ -805,18 +805,25 @@ export function rowToGithubSource(row: Record<string, unknown>): GithubSourceDTO
 
 export async function getSiteSettings(): Promise<SiteSettingsDTO> {
   const nowMs = Date.now();
-  const cached = globalForDb.__typercodesSettingsCache;
-  if (cached && cached.expiresAt > nowMs) {
-    return cached.data;
-  }
-
   const db = await getDb();
+
+  // D1 is shared across Cloudflare Worker isolates, but this module-level cache is not.
+  // Caching D1 settings can therefore serve different snapshots depending on which
+  // isolate handles a request. Keep the short-lived cache only for local SQLite.
+  if (db.driver === "sqlite") {
+    const cached = globalForDb.__typercodesSettingsCache;
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.data;
+    }
+  }
   const row = await db.first<{ value_json: string }>(
     "SELECT value_json FROM site_settings WHERE key = 'config'"
   );
   if (!row) {
     const fallback = { ...DEFAULT_SITE_SETTINGS };
-    globalForDb.__typercodesSettingsCache = { data: fallback, expiresAt: nowMs + CACHE_TTL_MS };
+    if (db.driver === "sqlite") {
+      globalForDb.__typercodesSettingsCache = { data: fallback, expiresAt: nowMs + CACHE_TTL_MS };
+    }
     return fallback;
   }
   try {
@@ -841,7 +848,9 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
       },
       seasonal: sanitizeSeasonalSettings(parsed.seasonal, DEFAULT_SEASONAL_SETTINGS),
     };
-    globalForDb.__typercodesSettingsCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
+    if (db.driver === "sqlite") {
+      globalForDb.__typercodesSettingsCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
+    }
     return result;
   } catch {
     return { ...DEFAULT_SITE_SETTINGS };
