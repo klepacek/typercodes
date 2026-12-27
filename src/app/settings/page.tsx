@@ -699,7 +699,7 @@ function SettingsContent() {
         <SettingRow
           icon={<Code2 size={13} />}
           title="ide auto-close pairs"
-          description="Automatically complete matching (), {}, [], and quotes while typing."
+          description="Auto-complete matching (), {}, [], and quotes, and let you type past editor-closed delimiters without error or hesitation penalty."
           visible={match("auto-close", "pairs", "brackets", "input")}
         >
           <ToggleButtons

@@ -92,12 +92,15 @@ function weaveSeqLine(
   }
 
   // TypeScript / JavaScript / general C-family drill lines
+  if (safe.includes("`") || safe.includes("${")) {
+    return `const msg_${idx} = \`${entity}:${field}=\${${threshold}}\`;`;
+  }
   if (safe === "=>") return `const map_${idx} = ${col}.filter((x) => x.ok).map((x) => x.${field});`;
   if (safe === "->") return `const arrow_${idx} = "${field} -> ${entity}";`;
   if (safe === "</" || safe === "/>") {
     return `const view_${idx} = <span data-id="${field}">${entity}</span>;`;
   }
-  if (safe === "!=") return `if (item.${field} != null && item.count !== ${threshold}) return true;`;
+  if (safe === "!=") return `if (${col}[0]?.${field} != null && count !== ${threshold}) return true;`;
   if (safe === "==") return `const exact_${idx} = item.status === "${field}" && item.ok == true;`;
   if (safe === "?.") return `const found_${idx} = state?.${col}?.[0]?.${field} ?? "${entity}";`;
   if (safe === "??") return `const limit_${idx} = config.${field} ?? ${threshold};`;

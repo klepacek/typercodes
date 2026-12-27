@@ -282,6 +282,7 @@ export function TypingTest() {
   const totalKeyErrorsRef = useRef<number>(0);
   const dnaMapRef = useRef<Map<string, SyntaxDnaEntry>>(new Map());
   const bigramMapRef = useRef<Map<string, BigramDnaEntry>>(new Map());
+  const autoCloseStackRef = useRef<string[]>([]);
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
@@ -361,6 +362,7 @@ export function TypingTest() {
     lastKeyMsRef.current = 0;
     dnaMapRef.current = new Map();
     bigramMapRef.current = new Map();
+    autoCloseStackRef.current = [];
     timelineRef.current = [];
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
@@ -1014,7 +1016,7 @@ export function TypingTest() {
 
   const recordSymbolEvent = useCallback((expectedChar: string, isError: boolean, prevExpectedChar?: string) => {
     const now = performance.now();
-    const latency = lastKeyMsRef.current > 0 ? Math.min(2000, Math.round(now - lastKeyMsRef.current)) : 120;
+    const latency = lastKeyMsRef.current > 0 ? Math.min(1500, Math.round(now - lastKeyMsRef.current)) : 120;
     if (TRACKED_SYMBOLS.has(expectedChar)) {
       const existing = dnaMapRef.current.get(expectedChar) ?? {
         symbol: expectedChar,
@@ -1067,6 +1069,28 @@ export function TypingTest() {
       ? "letter"
       : "off";
 
+  const OPEN_TO_CLOSE: Record<string, string> = {
+    "(": ")",
+    "{": "}",
+    "[": "]",
+    '"': '"',
+    "'": "'",
+    "`": "`",
+  };
+
+  const countSkippableClosers = (pos: number, targetChar: string): number => {
+    const stack = autoCloseStackRef.current;
+    if (!prefs.autoClosePairs || stack.length === 0) return 0;
+    const maxLookahead = Math.min(3, stack.length, code.length - pos - 1);
+    for (let k = 1; k <= maxLookahead; k++) {
+      const chAtPos = code[pos + k - 1];
+      const expectedCloser = stack[stack.length - k];
+      if (chAtPos !== expectedCloser) break;
+      if (code[pos + k] === targetChar) return k;
+    }
+    return 0;
+  };
+
   const processBackspace = () => {
     if (finished || loading) return;
     const currentTyped = typedRef.current;
@@ -1094,6 +1118,14 @@ export function TypingTest() {
       currentTyped.length > lastNewline + 1
         ? currentTyped.slice(0, lastNewline)
         : currentTyped.slice(0, -1);
+    if (prefs.autoClosePairs && next.length === currentTyped.length - 1) {
+      const deleted = currentTyped[currentTyped.length - 1]!;
+      const expectedCloser = OPEN_TO_CLOSE[deleted];
+      const stack = autoCloseStackRef.current;
+      if (expectedCloser && stack.length > 0 && stack[stack.length - 1] === expectedCloser) {
+        stack.pop();
+      }
+    }
     typedRef.current = next;
     setTyped(next);
     lastKeyMsRef.current = performance.now();
@@ -1124,7 +1156,16 @@ export function TypingTest() {
     }
 
     if (!code) return;
-    const expected = code[currentTyped.length];
+    let workingTyped = currentTyped;
+    let expected = code[workingTyped.length];
+    if (expected !== "\n" && prefs.autoClosePairs) {
+      const skipCount = countSkippableClosers(workingTyped.length, "\n");
+      if (skipCount > 0) {
+        autoCloseStackRef.current.splice(autoCloseStackRef.current.length - skipCount, skipCount);
+        workingTyped += code.slice(workingTyped.length, workingTyped.length + skipCount);
+        expected = code[workingTyped.length];
+      }
+    }
     if (!startedAt) {
       setStartedAt(Date.now());
       setTypingActive(true);
@@ -1133,7 +1174,7 @@ export function TypingTest() {
     const isOk = expected === "\n";
     totalKeystrokesRef.current += 1;
 
-    if (prefs.difficulty === "expert" && currentTokenHasError(currentTyped)) {
+    if (prefs.difficulty === "expert" && currentTokenHasError(workingTyped)) {
       setErrorPulse((n) => n + 1);
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
       setLoadNotice("failed: expert mode (incorrect word submitted)");
@@ -1141,7 +1182,7 @@ export function TypingTest() {
       return;
     }
 
-    if (effectiveStopOnError === "word" && currentTokenHasError(currentTyped)) {
+    if (effectiveStopOnError === "word" && currentTokenHasError(workingTyped)) {
       setErrorPulse((n) => n + 1);
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
       return;
@@ -1165,7 +1206,7 @@ export function TypingTest() {
       playKeySound(prefs.soundPack, "enter", prefs.soundVolume, prefs.soundOnError);
     }
 
-    let nextTyped = currentTyped + "\n";
+    let nextTyped = workingTyped + "\n";
     if (isOk && prefs.autoIndent) {
       let cursor = nextTyped.length;
       while (cursor < code.length && code[cursor] === " ") {
@@ -1218,13 +1259,22 @@ export function TypingTest() {
     }
     markKeying();
 
-    const expected = code[currentTyped.length]!;
-    const prevExpected = currentTyped.length > 0 ? code[currentTyped.length - 1] : undefined;
+    let workingTyped = currentTyped;
+    let expected = code[workingTyped.length]!;
+    if (ch !== expected && prefs.autoClosePairs) {
+      const skipCount = countSkippableClosers(workingTyped.length, ch);
+      if (skipCount > 0) {
+        autoCloseStackRef.current.splice(autoCloseStackRef.current.length - skipCount, skipCount);
+        workingTyped += code.slice(workingTyped.length, workingTyped.length + skipCount);
+        expected = code[workingTyped.length]!;
+      }
+    }
+    const prevExpected = workingTyped.length > 0 ? code[workingTyped.length - 1] : undefined;
     const isOk = ch === expected;
     totalKeystrokesRef.current += 1;
     recordSymbolEvent(expected, !isOk, prevExpected);
 
-    if (ch === " " && prefs.difficulty === "expert" && currentTokenHasError(currentTyped)) {
+    if (ch === " " && prefs.difficulty === "expert" && currentTokenHasError(workingTyped)) {
       setErrorPulse((n) => n + 1);
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
       setLoadNotice("failed: expert mode (incorrect word submitted)");
@@ -1232,7 +1282,7 @@ export function TypingTest() {
       return;
     }
 
-    if (ch === " " && effectiveStopOnError === "word" && currentTokenHasError(currentTyped)) {
+    if (ch === " " && effectiveStopOnError === "word" && currentTokenHasError(workingTyped)) {
       setErrorPulse((n) => n + 1);
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
       return;
@@ -1260,20 +1310,22 @@ export function TypingTest() {
       playKeySound(prefs.soundPack, "ok", prefs.soundVolume, prefs.soundOnError);
     }
 
-    let nextTyped = currentTyped + ch;
-    // Optional IDE auto-close pairs for (), {}, [], "", '', ``
+    let nextTyped = workingTyped + ch;
+    // IDE auto-close pairs for (), {}, [], "", '', `` with smart skip-over & overtype
     if (isOk && prefs.autoClosePairs) {
-      const pairMap: Record<string, string> = {
-        "(": ")",
-        "{": "}",
-        "[": "]",
-        '"': '"',
-        "'": "'",
-        "`": "`",
-      };
-      const closing = pairMap[ch];
-      if (closing && code[nextTyped.length] === closing) {
-        nextTyped += closing;
+      const stack = autoCloseStackRef.current;
+      const poppedCloser = stack.length > 0 && stack[stack.length - 1] === ch;
+      if (poppedCloser) {
+        stack.pop();
+      } else {
+        const closing = OPEN_TO_CLOSE[ch];
+        if (closing) {
+          if (code[nextTyped.length] === closing) {
+            nextTyped += closing;
+          } else {
+            stack.push(closing);
+          }
+        }
       }
     }
     typedRef.current = nextTyped;
@@ -1612,6 +1664,17 @@ export function TypingTest() {
           >
             <span className="text-[0.78rem] font-semibold opacity-85">{"{}"}</span>
             <span>symbols</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => updatePrefs({ autoClosePairs: !prefs.autoClosePairs })}
+            title="IDE auto-close pairs: auto-complete and skip editor-closed delimiters"
+            className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+              prefs.autoClosePairs ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            <span className="text-[0.78rem] font-semibold opacity-85">{"()"}</span>
+            <span>auto-close</span>
           </button>
         </div>
 

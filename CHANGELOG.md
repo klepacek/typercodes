@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.15.1] — 2026-12-27
+
+### Added
+- **Smart IDE Auto-Close Skip-Over**: Upgraded `ide auto-close pairs` with a delimiter stack so typing past editor-closed `)`, `}`, `]`, and quotes (or pressing Enter) skips cleanly with zero error or Syntax DNA hesitation penalty. Added a quick `() auto-close` toggle directly in the top modifier bar.
+- **Backticks & Category Latency Summary**: Added backtick/template-literal sequences (`${`, `` }` ``, `` `$ ``, `` `` ``) to Syntax DNA, expanded single-symbol results to 10 items, added an inline category summary (`braces`, `arrows`, `quotes & backticks`), and highlighted slow-but-accurate symbols (`>= 260ms`).
+
+### Fixed
+- **Latency Cap & Drill Polish**: Capped single-keystroke latency samples at `1500ms` to prevent pause spikes from skewing averages, and cleaned up TypeScript/JavaScript `!=` and backtick drill lines.
+
 ## [v2.15.0] — 2026-12-27
 
 ### Added

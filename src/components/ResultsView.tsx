@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Target } from "lucide-react";
 import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
-import { getSlowestSequences, getWeakSymbols } from "@/lib/scoring";
+import { getSlowestSequences, getSymbolCategoryStats, getWeakSymbols } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
@@ -122,10 +122,14 @@ export function ResultsView({
     }
   };
 
-  const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 6), [stats.syntaxDna]);
+  const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 10), [stats.syntaxDna]);
   const weakKeysWithErrors = useMemo(
     () => weakSymbols.filter((w) => w.errors > 0 || w.accuracy < 96),
     [weakSymbols]
+  );
+  const categoryStats = useMemo(
+    () => getSymbolCategoryStats(stats.syntaxDna, stats.bigrams ?? []),
+    [stats.syntaxDna, stats.bigrams]
   );
   const slowestSequences = useMemo(
     () => getSlowestSequences(stats.bigrams ?? [], 10),
@@ -554,6 +558,19 @@ export function ResultsView({
                   <div className="text-[0.7rem] text-[var(--sub)]">
                     brackets, operators &amp; shift jumps ranked by speed and errors
                   </div>
+                  {categoryStats.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-1 text-[0.7rem] text-[var(--sub)] tabular-nums">
+                      {categoryStats.map((cat, idx) => (
+                        <span key={cat.label} className="inline-flex items-center gap-1">
+                          {idx > 0 && <span className="opacity-45 pr-1">·</span>}
+                          <span>{cat.label}</span>
+                          <span className={idx === 0 ? "text-[var(--main)] font-medium" : "text-[var(--text)]/80"}>
+                            {cat.avgLatencyMs}ms
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -625,6 +642,7 @@ export function ResultsView({
                 <div className="flex flex-wrap items-center gap-2">
                   {weakSymbols.map((entry) => {
                     const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                    const isSlow = entry.avgLatencyMs >= 260;
                     return (
                       <div
                         key={entry.symbol}
@@ -640,7 +658,11 @@ export function ResultsView({
                         <span className={isWeak ? "text-[var(--error)]" : "text-[var(--sub)]"}>
                           {Math.round(entry.accuracy)}%
                         </span>
-                        <span className="text-[var(--sub)] text-[0.68rem]">
+                        <span
+                          className={`text-[0.68rem] tabular-nums ${
+                            isSlow ? "text-[var(--main)]" : "text-[var(--sub)]"
+                          }`}
+                        >
                           {entry.avgLatencyMs}ms
                         </span>
                       </div>

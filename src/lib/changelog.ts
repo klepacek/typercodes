@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.15.1",
+    date: "Dec 27, 2026",
+    title: "smart ide auto-close skip-over, backtick tracking & category latency summary",
+    changes: [
+      {
+        kind: "feat",
+        text: "Upgraded IDE auto-close pairs with a delimiter stack so you can either type through or skip past editor-closed ), }, ], and quotes (including pressing Enter) with zero error or Syntax DNA hesitation penalty, plus a quick '() auto-close' toggle in the top modifier bar.",
+      },
+      {
+        kind: "feat",
+        text: "Added backtick and template-literal (${, }`) sequence tracking, a category latency summary (braces, arrows, quotes & backticks) inside Syntax DNA, and highlighted slow-but-accurate symbols.",
+      },
+      {
+        kind: "fix",
+        text: "Capped per-keystroke latency samples at 1500ms so pauses don't skew symbol averages, and polished the TS/JS != and backtick drill templates.",
+      },
+    ],
+  },
+  {
     version: "v2.15.0",
     date: "Dec 27, 2026",
     title: "syntax dna slowest sequences, line-shape realism, 4-space github functions & mobile symbol row",

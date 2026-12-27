@@ -5,7 +5,7 @@ export const TRACKED_BIGRAMS = new Set([
   "()", "{}", "[]", "({", "})", "([", "])", "){", "]:", "):",
   "</", "/>", ":=", '":', '",', "',", ");", "};", "//", "/*",
   "*/", "**", "+=", "-=", "<<", ">>", ".*", "?.", "..", ": ",
-  ", ", "= ",
+  ", ", "= ", "${", "}`", "`$", "``",
 ]);
 
 export const TRACKED_SYMBOLS = new Set([
@@ -17,7 +17,7 @@ export const TRACKED_SYMBOLS = new Set([
 
 const SHIFT_JUMP_CHARS = new Set([
   "{", "}", "(", ")", "[", "]", "<", ">",
-  ":", ";", '"', "'", "!", "?", "&", "|",
+  ":", ";", '"', "'", "`", "!", "?", "&", "|",
   "+", "*", "=", "^", "$", "@", "#", "~", "_",
 ]);
 
@@ -138,6 +138,51 @@ export function mergeSyntaxDna(
     }
   }
   return Array.from(map.values());
+}
+
+export interface SymbolCategorySummary {
+  label: string;
+  avgLatencyMs: number;
+  attempts: number;
+  errors: number;
+}
+
+const BRACE_CHARS = new Set(["{", "}", "(", ")", "[", "]"]);
+const ARROW_BIGRAMS = new Set(["=>", "->", "<-"]);
+const QUOTE_CHARS = new Set(["`", '"', "'"]);
+
+export function getSymbolCategoryStats(
+  dna: SyntaxDnaEntry[],
+  bigrams: BigramDnaEntry[]
+): SymbolCategorySummary[] {
+  const summarize = (
+    label: string,
+    items: Array<{ attempts: number; errors: number; totalLatencyMs: number }>
+  ): SymbolCategorySummary | null => {
+    let attempts = 0;
+    let errors = 0;
+    let totalLatencyMs = 0;
+    for (const item of items) {
+      attempts += item.attempts;
+      errors += item.errors;
+      totalLatencyMs += item.totalLatencyMs;
+    }
+    if (attempts < 1) return null;
+    return {
+      label,
+      avgLatencyMs: Math.round(totalLatencyMs / attempts),
+      attempts,
+      errors,
+    };
+  };
+
+  const results = [
+    summarize("braces", dna.filter((d) => BRACE_CHARS.has(d.symbol))),
+    summarize("arrows", bigrams.filter((b) => ARROW_BIGRAMS.has(b.bigram))),
+    summarize("quotes & backticks", dna.filter((d) => QUOTE_CHARS.has(d.symbol))),
+  ].filter((x): x is SymbolCategorySummary => x !== null);
+
+  return results.sort((a, b) => b.avgLatencyMs - a.avgLatencyMs);
 }
 
 export function getWeakSymbols(dna: SyntaxDnaEntry[], limit = 6): Array<{
