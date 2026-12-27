@@ -1665,6 +1665,22 @@ function SettingsContent() {
             onChange={(pbConfetti) => updatePrefs({ pbConfetti })}
           />
         </SettingRow>
+
+        <SettingRow
+          icon={<Activity size={13} />}
+          title="show syntax dna"
+          description="Display the expandable slowest-sequences and symbol breakdown on the results screen."
+          visible={match("syntax dna", "dna", "symbols", "sequences", "slowest", "results", "hide")}
+        >
+          <SegmentedButtons<"hide" | "show">
+            value={prefs.showSyntaxDna !== false ? "show" : "hide"}
+            onChange={(v) => updatePrefs({ showSyntaxDna: v === "show" })}
+            options={[
+              { id: "hide", label: "hide" },
+              { id: "show", label: "show" },
+            ]}
+          />
+        </SettingRow>
       </AccordionGroup>
 
       {/* 8. ACCOUNT & DATA */}

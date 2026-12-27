@@ -291,6 +291,7 @@ export interface UserPreferences {
   showOutOfFocusWarning: boolean;
   capsLockWarning: boolean;
   pbConfetti: boolean;
+  showSyntaxDna: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -365,6 +366,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showOutOfFocusWarning: true,
   capsLockWarning: true,
   pbConfetti: true,
+  showSyntaxDna: true,
 };
 
 export interface AnnouncementDTO {
