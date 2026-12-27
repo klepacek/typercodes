@@ -61,6 +61,15 @@ export async function PATCH(req: Request) {
         { status: 400 }
       );
     }
+    if (body.avatarUrl.length > 0 && body.avatarUrl !== auth.user.avatarUrl) {
+      const rl = await checkPersistentRateLimit(`avatar_upload:${auth.user.id}`, 15, 60 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: "Too many avatar uploads. Please wait a bit and try again." },
+          { status: 429 }
+        );
+      }
+    }
     nextAvatar = body.avatarUrl;
   }
 
@@ -205,6 +214,14 @@ export async function DELETE(req: Request) {
   const auth = await requireUser(req);
   if (auth.error) return auth.error;
 
+  const rl = await checkPersistentRateLimit(`acct_delete:${auth.user.id}`, 5, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many deletion attempts. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   let body: { password?: string };
   try {
     body = (await req.json()) as { password?: string };
@@ -229,8 +246,12 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
   }
 
+  await db.run("DELETE FROM user_banners WHERE user_id = ?", [auth.user.id]).catch(() => undefined);
+  await db.run("DELETE FROM user_notifications WHERE user_id = ?", [auth.user.id]).catch(() => undefined);
   await db.run("DELETE FROM sessions WHERE user_id = ?", [auth.user.id]);
   await db.run("DELETE FROM users WHERE id = ?", [auth.user.id]);
+  invalidateSessionCache(auth.user.id);
+  invalidateChampionCache();
 
   const res = NextResponse.json({ ok: true });
   clearSessionCookie(res);

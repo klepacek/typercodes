@@ -95,7 +95,9 @@ export async function POST(req: Request) {
   const charsMissed = Math.max(0, Math.floor(Number(body.charsMissed || 0)));
   const durationSec = round1(Math.max(0, Number(body.durationSec || 0)));
   const dailyDate = mode === "daily" ? new Date().toISOString().slice(0, 10) : null;
-  const syntaxDna = Array.isArray(body.syntaxDna) ? mergeSyntaxDna(body.syntaxDna as SyntaxDnaEntry[]) : [];
+  const syntaxDna = Array.isArray(body.syntaxDna)
+    ? mergeSyntaxDna((body.syntaxDna as SyntaxDnaEntry[]).slice(0, 100))
+    : [];
 
   const user = await getCurrentUser();
   const check = evaluateAntiCheat({
@@ -141,7 +143,16 @@ export async function POST(req: Request) {
         { status: 429 }
       );
     }
-  } else if (isRankedMode && !check.isFlagged) {
+  } else {
+    const rl = await checkPersistentRateLimit(`results_user:${user.id}`, 60, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { saved: false, reason: "rate_limited", isFlagged: check.isFlagged, isNewPb: false },
+        { status: 429 }
+      );
+    }
+  }
+  if (user && isRankedMode && !check.isFlagged) {
     const [prevBest, overallChampRow, langChampRow, aggRow, metaRow] = await Promise.all([
       db.first<{ best_wpm: number | null }>(
         `SELECT MAX(wpm) as best_wpm

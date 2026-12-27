@@ -1,6 +1,81 @@
 import { getDb } from "./db";
+import { getEnvVar } from "./env";
+import { timingSafeEqualStr } from "./auth/crypto";
 import { generateProceduralSnippet } from "./generator";
 import type { LanguageId } from "./types";
+
+export const RACE_GUEST_COOKIE_NAME = "tc_race_guest";
+export const MAX_ROOM_PARTICIPANTS = 12;
+const GUEST_ID_RE = /^guest_[a-zA-Z0-9_-]{6,32}$/;
+
+export function isValidGuestPlayerId(id: string): boolean {
+  return GUEST_ID_RE.test(id);
+}
+
+export function sanitizeRaceUsername(raw: string, fallback = "racer"): string {
+  const cleaned = (raw || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 20);
+  return cleaned || fallback;
+}
+
+async function getRaceSigningKey(): Promise<CryptoKey> {
+  const secret =
+    (await getEnvVar("SESSION_SECRET")) ||
+    "typercodes-dev-race-secret-change-in-production";
+  const enc = new TextEncoder();
+  return crypto.subtle.importKey(
+    "raw",
+    enc.encode(`race_guest:${secret}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+}
+
+function bufToHex(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i]!.toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+export async function signRaceGuestId(guestId: string): Promise<string> {
+  const key = await getRaceSigningKey();
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(guestId));
+  return `${guestId}.${bufToHex(sig)}`;
+}
+
+export async function verifyRaceGuestCookie(
+  cookieHeader: string | null,
+  expectedGuestId: string
+): Promise<boolean> {
+  if (!cookieHeader || !isValidGuestPlayerId(expectedGuestId)) return false;
+  let value = "";
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === RACE_GUEST_COOKIE_NAME) {
+      try {
+        value = decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return false;
+      }
+      break;
+    }
+  }
+  if (!value) return false;
+  const dot = value.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const guestId = value.slice(0, dot);
+  const sig = value.slice(dot + 1);
+  if (guestId !== expectedGuestId || !/^[a-f0-9]{64}$/.test(sig)) return false;
+  const key = await getRaceSigningKey();
+  const expectedSigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(guestId));
+  const expectedSig = bufToHex(expectedSigBuf);
+  return timingSafeEqualStr(sig, expectedSig);
+}
 
 export interface RaceParticipant {
   id: string;
@@ -191,9 +266,9 @@ export async function joinRaceRoom(
   code: string,
   playerId: string,
   username: string
-): Promise<RaceRoom | null> {
+): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
   const clean = normalizeCode(code);
-  if (!clean) return null;
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
   const db = await getDb();
   const now = Date.now();
   const cutoff = now - ROOM_TTL_MS;
@@ -202,18 +277,33 @@ export async function joinRaceRoom(
     "SELECT * FROM race_rooms WHERE code = ? AND updated_at >= ? LIMIT 1",
     [clean, cutoff]
   );
-  if (!row) return null;
+  if (!row) return { room: null, error: "Race room not found or expired.", status: 404 };
 
+  const existing = await db.first<{ player_id: string }>(
+    "SELECT player_id FROM race_participants WHERE room_code = ? AND player_id = ? LIMIT 1",
+    [clean, playerId]
+  );
+  if (!existing) {
+    const countRow = await db.first<{ c: number }>(
+      "SELECT COUNT(*) AS c FROM race_participants WHERE room_code = ?",
+      [clean]
+    );
+    if (Number(countRow?.c ?? 0) >= MAX_ROOM_PARTICIPANTS) {
+      return { room: null, error: "Race room is full (max 12 players).", status: 409 };
+    }
+  }
+
+  const safeName = sanitizeRaceUsername(username, "racer");
   await db.run(
     `INSERT INTO race_participants
      (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
      VALUES (?, ?, ?, 0, 0, 100, NULL, NULL, ?)
      ON CONFLICT(room_code, player_id)
      DO UPDATE SET username = excluded.username, last_seen_at = excluded.last_seen_at`,
-    [clean, playerId, username, now]
+    [clean, playerId, safeName, now]
   );
   await db.run("UPDATE race_rooms SET updated_at = ? WHERE code = ?", [now, clean]);
-  return hydrateRoom(row);
+  return { room: await hydrateRoom(row) };
 }
 
 export async function startRaceRoom(
@@ -259,11 +349,14 @@ export async function updateRaceProgress(params: {
 
   const db = await getDb();
   const now = Date.now();
+  const rawPct = Number(params.progressPct);
+  const rawWpm = Number(params.wpm);
+  const rawAcc = Number(params.accuracy);
   const progressPct = params.finished
     ? 100
-    : Math.max(0, Math.min(100, Number(params.progressPct || 0)));
-  const wpm = Math.max(0, Math.min(300, Math.round(Number(params.wpm || 0))));
-  const accuracy = Math.max(0, Math.min(100, Math.round(Number(params.accuracy || 100))));
+    : Math.max(0, Math.min(100, Number.isFinite(rawPct) ? rawPct : 0));
+  const wpm = Math.max(0, Math.min(300, Math.round(Number.isFinite(rawWpm) ? rawWpm : 0)));
+  const accuracy = Math.max(0, Math.min(100, Math.round(Number.isFinite(rawAcc) ? rawAcc : 100)));
 
   if (params.finished && participant.finishedAt === null) {
     const doneRow = await db.first<{ c: number }>(

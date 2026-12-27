@@ -296,6 +296,7 @@ export async function PATCH(req: Request) {
       "UPDATE users SET granted_achievements_json = ?, revoked_achievements_json = ? WHERE id = ?",
       [JSON.stringify(grantedArr), JSON.stringify(revokedArr), targetId]
     );
+    invalidateSessionCache(targetId);
     await logAdminAction(auth.user.id, `user.${body.action}`, "user", targetId, {
       username: targetName,
       achievementId: achId,
@@ -316,6 +317,11 @@ export async function PATCH(req: Request) {
     const current = resolveTypingTier(bestWpm, String(target.level_override ?? ""));
     const nextId = getNextTierId(current.id) ?? current.id;
     await db.run("UPDATE users SET level_override = ? WHERE id = ?", [nextId, targetId]);
+    invalidateSessionCache(targetId);
+    await Promise.race([
+      syncUserDiscordRoles(targetId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
     await logAdminAction(auth.user.id, "user.level_up", "user", targetId, {
       username: targetName,
       from: current.id,
@@ -521,6 +527,7 @@ export async function DELETE(req: Request) {
   await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
   await db.run("DELETE FROM users WHERE id = ?", [targetId]);
   invalidateSessionCache(targetId);
+  invalidateChampionCache();
 
   await logAdminAction(auth.user.id, "user.delete", "user", targetId, {
     username: targetName,

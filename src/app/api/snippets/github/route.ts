@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isValidLanguage } from "@/lib/languages";
 import { fetchGithubSnippet } from "@/lib/generator/github";
 import { getSiteSettings } from "@/lib/db";
-import { checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
+import { checkPersistentRateLimit, checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 
 export async function GET(req: Request) {
   const ip = getClientIp(req);
@@ -22,6 +22,16 @@ export async function GET(req: Request) {
   const targetLines = Number.isFinite(linesParam) ? Math.max(6, Math.min(40, Math.floor(linesParam))) : 14;
   const customUrl = url.searchParams.get("url")?.trim() || undefined;
   const includeComments = url.searchParams.get("comments") !== "0";
+
+  if (customUrl) {
+    const customRl = await checkPersistentRateLimit(`github_custom:${ip}`, 15, 5 * 60 * 1000);
+    if (!customRl.allowed) {
+      return NextResponse.json(
+        { error: `Custom GitHub fetch rate limit reached. Retry in ${customRl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+  }
 
   const snippet = await fetchGithubSnippet({
     language,

@@ -3,7 +3,10 @@ import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings, invalidateSiteSettingsCa
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { syncAllLinkedDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
+import { THEMES } from "@/lib/themes";
 import type { SiteSettingsDTO } from "@/lib/types";
+
+const VALID_THEME_IDS = new Set(THEMES.map((t) => t.id));
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
@@ -49,15 +52,33 @@ export async function PATCH(req: Request) {
     const rawUrl = body.donationUrl.trim().slice(0, 300);
     if (!rawUrl) {
       donationUrl = "";
-    } else if (/^(https?:\/\/|mailto:)/i.test(rawUrl)) {
-      donationUrl = rawUrl;
     } else {
-      return NextResponse.json(
-        { error: "Donation URL must start with https://, http://, or mailto:." },
-        { status: 400 }
-      );
+      let validDonation = false;
+      try {
+        const parsed = new URL(rawUrl);
+        validDonation =
+          parsed.protocol === "https:" ||
+          parsed.protocol === "http:" ||
+          parsed.protocol === "mailto:";
+      } catch {
+        validDonation = false;
+      }
+      if (validDonation) {
+        donationUrl = rawUrl;
+      } else {
+        return NextResponse.json(
+          { error: "Donation URL must start with https://, http://, or mailto:." },
+          { status: 400 }
+        );
+      }
     }
   }
+
+  const candidateTheme = typeof body.defaultTheme === "string" ? body.defaultTheme.trim() : "";
+  const defaultTheme =
+    candidateTheme && VALID_THEME_IDS.has(candidateTheme)
+      ? candidateTheme
+      : current.defaultTheme;
 
   const next: SiteSettingsDTO = {
     siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,
@@ -67,7 +88,7 @@ export async function PATCH(req: Request) {
     bannerEnabled: typeof body.bannerEnabled === "boolean" ? body.bannerEnabled : current.bannerEnabled,
     githubFetcherEnabled: typeof body.githubFetcherEnabled === "boolean" ? body.githubFetcherEnabled : current.githubFetcherEnabled,
     defaultLanguage: isValidLanguage(body.defaultLanguage) ? body.defaultLanguage : current.defaultLanguage,
-    defaultTheme: typeof body.defaultTheme === "string" && body.defaultTheme.trim() ? body.defaultTheme.trim() : current.defaultTheme,
+    defaultTheme,
     enabledLanguages: enabledLanguages.length > 0 ? enabledLanguages : DEFAULT_SITE_SETTINGS.enabledLanguages,
     supporters,
     donationUrl,

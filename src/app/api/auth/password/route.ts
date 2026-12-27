@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { hashPassword, sha256, verifyPassword } from "@/lib/auth/crypto";
-import { extractTokenFromRequest, requireUser } from "@/lib/auth/session";
+import { extractTokenFromRequest, invalidateSessionCache, requireUser } from "@/lib/auth/session";
 import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 
 export async function POST(req: Request) {
@@ -53,6 +53,7 @@ export async function POST(req: Request) {
   } else {
     await db.run("DELETE FROM sessions WHERE user_id = ?", [auth.user.id]);
   }
+  invalidateSessionCache(auth.user.id);
 
   return NextResponse.json({ ok: true });
 }

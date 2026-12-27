@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { timingSafeEqualStr } from "@/lib/auth/crypto";
 import { getCurrentUser, invalidateSessionCache } from "@/lib/auth/session";
 import { DISCORD_API, getDiscordConfig, syncUserDiscordRoles } from "@/lib/discord";
 
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
 
   const jar = await cookies();
   const expectedState = jar.get(STATE_COOKIE)?.value || "";
-  if (!code || !state || !expectedState || state !== expectedState) {
+  if (!code || !state || !expectedState || !timingSafeEqualStr(state, expectedState)) {
     return redirectWith(origin, "error");
   }
 

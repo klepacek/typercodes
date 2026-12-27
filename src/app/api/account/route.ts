@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
-import { getDb, rowToPublicUser } from "@/lib/db";
+import { getDb, invalidateChampionCache, rowToPublicUser } from "@/lib/db";
 import { hashPassword, sha256, verifyPassword } from "@/lib/auth/crypto";
-import { extractTokenFromRequest, requireUser } from "@/lib/auth/session";
+import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
+import { extractTokenFromRequest, invalidateSessionCache, requireUser } from "@/lib/auth/session";
+import { syncUserDiscordRoles } from "@/lib/discord";
 import { validateAvatarDataUrl, validateBio } from "@/lib/moderation/contentFilter";
+
+function csvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
 
 export async function GET(req: Request) {
   const auth = await requireUser(req);
@@ -17,7 +25,10 @@ export async function GET(req: Request) {
       "SELECT COUNT(*) as c FROM sessions WHERE user_id = ? AND expires_at > ?",
       [auth.user.id, now]
     );
-    return NextResponse.json({ activeSessions: Number(row?.c ?? 1) });
+    return NextResponse.json(
+      { activeSessions: Number(row?.c ?? 1) },
+      { headers: { "Cache-Control": "no-store, private" } }
+    );
   }
 
   const format = url.searchParams.get("export") || "json";
@@ -33,12 +44,13 @@ export async function GET(req: Request) {
         r.id, r.language, r.mode, r.sub_mode, r.source,
         r.wpm, r.raw_wpm, r.cpm, r.accuracy, r.consistency,
         r.duration_sec, r.is_flagged, r.created_at,
-      ].join(",")
+      ].map(csvCell).join(",")
     );
     return new Response([header, ...lines].join("\n"), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="typercodes-${auth.user.username}.csv"`,
+        "Cache-Control": "no-store, private",
       },
     });
   }
@@ -47,6 +59,7 @@ export async function GET(req: Request) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="typercodes-${auth.user.username}.json"`,
+      "Cache-Control": "no-store, private",
     },
   });
 }
@@ -75,6 +88,13 @@ export async function PATCH(req: Request) {
   }
 
   if (body.newPassword !== undefined) {
+    const rl = await checkPersistentRateLimit(`pw_change:${auth.user.id}`, 6, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many password change attempts. Try again in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
     if (!body.currentPassword || !(await verifyPassword(body.currentPassword, String(existing.password_hash ?? "")))) {
       return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
     }
@@ -85,6 +105,17 @@ export async function PATCH(req: Request) {
       await hashPassword(body.newPassword),
       auth.user.id,
     ]);
+    const currentToken = extractTokenFromRequest(req);
+    if (currentToken) {
+      const currentHash = await sha256(currentToken);
+      await db.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [
+        auth.user.id,
+        currentHash,
+      ]);
+    } else {
+      await db.run("DELETE FROM sessions WHERE user_id = ?", [auth.user.id]);
+    }
+    invalidateSessionCache(auth.user.id);
   } else {
     const bio = typeof body.bio === "string" ? body.bio.trim().slice(0, 220) : String(existing.bio ?? "");
     const bioCheck = validateBio(bio);
@@ -93,8 +124,11 @@ export async function PATCH(req: Request) {
     }
     const githubHandle =
       typeof body.githubHandle === "string"
-        ? body.githubHandle.trim().replace(/^@/, "").slice(0, 40)
+        ? body.githubHandle.trim().replace(/^@/, "").slice(0, 39)
         : String(existing.github_handle ?? "");
+    if (githubHandle && !/^[a-zA-Z0-9-]{1,39}$/.test(githubHandle)) {
+      return NextResponse.json({ error: "Invalid GitHub username format." }, { status: 400 });
+    }
     let avatarUrl = String(existing.avatar_url ?? "");
     if (typeof body.avatarUrl === "string") {
       if (!validateAvatarDataUrl(body.avatarUrl)) {
@@ -108,6 +142,7 @@ export async function PATCH(req: Request) {
       avatarUrl,
       auth.user.id,
     ]);
+    invalidateSessionCache(auth.user.id);
   }
 
   const updated = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [auth.user.id]);
@@ -129,11 +164,17 @@ export async function DELETE(req: Request) {
       "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
       [auth.user.id, currentHash]
     );
+    invalidateSessionCache(auth.user.id);
     return NextResponse.json({ ok: true, revoked: res.changes });
   }
 
   if (scope === "history") {
     const res = await db.run("DELETE FROM test_results WHERE user_id = ?", [auth.user.id]);
+    invalidateChampionCache();
+    await Promise.race([
+      syncUserDiscordRoles(auth.user.id).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]);
     return NextResponse.json({ ok: true, deleted: res.changes });
   }
 

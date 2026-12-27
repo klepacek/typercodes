@@ -1,10 +1,30 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { newId } from "@/lib/auth/crypto";
+import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage } from "@/lib/languages";
-import { createRaceRoom, serializeRoom } from "@/lib/race";
+import {
+  createRaceRoom,
+  RACE_GUEST_COOKIE_NAME,
+  sanitizeRaceUsername,
+  serializeRoom,
+  signRaceGuestId,
+} from "@/lib/race";
 
 export async function POST(req: Request) {
+  if (!verifyCsrfOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
+  const ip = getClientIp(req);
+  const rl = await checkPersistentRateLimit(`race_create:${ip}`, 15, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many rooms created. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   let body: { language?: string; lines?: number; username?: string } = {};
   try {
     body = (await req.json()) as { language?: string; lines?: number; username?: string };
@@ -14,9 +34,9 @@ export async function POST(req: Request) {
 
   const user = await getCurrentUser();
   const language = isValidLanguage(body.language) ? body.language : "typescript";
-  const hostId = user?.id || `guest_${newId().slice(0, 8)}`;
-  const rawName = (body.username || user?.username || "host").trim().slice(0, 20);
-  const hostUsername = rawName || "host";
+  const isGuest = !user;
+  const hostId = user ? user.id : `guest_${newId().replace(/-/g, "").slice(0, 12)}`;
+  const hostUsername = sanitizeRaceUsername(body.username || user?.username || "host", "host");
 
   const room = await createRaceRoom({
     hostId,
@@ -25,7 +45,7 @@ export async function POST(req: Request) {
     lines: Number(body.lines || 10),
   });
 
-  return NextResponse.json(
+  const res = NextResponse.json(
     {
       room: serializeRoom(room),
       playerId: hostId,
@@ -33,4 +53,17 @@ export async function POST(req: Request) {
     },
     { status: 201, headers: { "Cache-Control": "no-store" } }
   );
+
+  if (isGuest) {
+    const signed = await signRaceGuestId(hostId);
+    res.cookies.set(RACE_GUEST_COOKIE_NAME, signed, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7200,
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
+
+  return res;
 }

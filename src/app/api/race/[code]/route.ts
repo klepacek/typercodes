@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { checkPersistentRateLimit, checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import {
   getRaceRoom,
+  isValidGuestPlayerId,
   joinRaceRoom,
   leaveRaceRoom,
+  RACE_GUEST_COOKIE_NAME,
   rematchRaceRoom,
+  sanitizeRaceUsername,
   serializeRoom,
+  signRaceGuestId,
   startRaceRoom,
   updateRaceProgress,
+  verifyRaceGuestCookie,
 } from "@/lib/race";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -30,6 +37,10 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ code: string }> }
 ) {
+  if (!verifyCsrfOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403, headers: NO_STORE });
+  }
+
   const { code } = await context.params;
 
   let body: {
@@ -47,21 +58,78 @@ export async function POST(
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400, headers: NO_STORE });
   }
 
-  const playerId = (body.playerId || "").trim().slice(0, 64);
+  const ip = getClientIp(req);
+  if (body.action === "progress") {
+    const rl = checkRateLimit(`race_prog:${ip}`, 240, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Too many updates." }, { status: 429, headers: NO_STORE });
+    }
+  } else {
+    const rl = await checkPersistentRateLimit(`race_act:${ip}`, 60, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many race actions. Retry in ${rl.retryAfterSec}s.` },
+        { status: 429, headers: NO_STORE }
+      );
+    }
+  }
+
+  const user = await getCurrentUser();
+  const rawPlayerId = typeof body.playerId === "string" ? body.playerId.trim().slice(0, 64) : "";
+  const playerId = user ? user.id : rawPlayerId;
+
   if (!playerId) {
     return NextResponse.json({ error: "playerId is required" }, { status: 400, headers: NO_STORE });
   }
 
+  let cookieOk = false;
+  if (!user) {
+    if (!isValidGuestPlayerId(playerId)) {
+      return NextResponse.json({ error: "Invalid guest player id." }, { status: 403, headers: NO_STORE });
+    }
+    cookieOk = await verifyRaceGuestCookie(req.headers.get("cookie"), playerId);
+    if (body.action !== "join" && !cookieOk) {
+      return NextResponse.json({ error: "Invalid player session." }, { status: 403, headers: NO_STORE });
+    }
+  }
+
   if (body.action === "join") {
-    const cleanName = (body.username || "racer").trim().slice(0, 20) || "racer";
-    const room = await joinRaceRoom(code, playerId, cleanName);
-    if (!room) {
+    const cleanName = user
+      ? user.username
+      : sanitizeRaceUsername(body.username || "racer", "racer");
+
+    if (!user && !cookieOk) {
+      const existingRoom = await getRaceRoom(code);
+      if (!existingRoom) {
+        return NextResponse.json(
+          { error: "Race room not found or expired." },
+          { status: 404, headers: NO_STORE }
+        );
+      }
+      if (existingRoom.participants[playerId]) {
+        return NextResponse.json({ error: "Invalid player session." }, { status: 403, headers: NO_STORE });
+      }
+    }
+
+    const joined = await joinRaceRoom(code, playerId, cleanName);
+    if (!joined.room) {
       return NextResponse.json(
-        { error: "Race room not found or expired." },
-        { status: 404, headers: NO_STORE }
+        { error: joined.error || "Race room not found or expired." },
+        { status: joined.status || 404, headers: NO_STORE }
       );
     }
-    return NextResponse.json({ room: serializeRoom(room) }, { headers: NO_STORE });
+    const res = NextResponse.json({ room: serializeRoom(joined.room) }, { headers: NO_STORE });
+    if (!user && !cookieOk) {
+      const signed = await signRaceGuestId(playerId);
+      res.cookies.set(RACE_GUEST_COOKIE_NAME, signed, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 7200,
+        secure: process.env.NODE_ENV === "production",
+      });
+    }
+    return res;
   }
 
   if (body.action === "start") {

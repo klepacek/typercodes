@@ -7,15 +7,82 @@ import { generateProceduralSnippet } from "./index";
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 const ALLOWED_HOSTS = new Set(["github.com", "raw.githubusercontent.com", "api.github.com"]);
+const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
+const BRANCH_RE = /^[A-Za-z0-9._/-]{1,120}$/;
+const MAX_FETCH_BYTES = 200_000;
 
-async function githubHeaders(): Promise<Record<string, string>> {
+function isSafeRepoSegment(owner: string, repo: string): boolean {
+  return OWNER_RE.test(owner) && REPO_RE.test(repo) && repo !== "." && repo !== "..";
+}
+
+function isSafeBranch(branch: string): boolean {
+  if (!BRANCH_RE.test(branch)) return false;
+  if (branch.startsWith("/") || branch.endsWith("/")) return false;
+  const parts = branch.split("/");
+  return parts.every((p) => p.length > 0 && p !== "." && p !== "..");
+}
+
+function isSafeFilePath(segments: string[]): boolean {
+  if (segments.length === 0) return false;
+  let total = 0;
+  for (const seg of segments) {
+    if (!seg || seg === "." || seg === "..") return false;
+    if (/[%\\\u0000-\u001f\u007f]/.test(seg)) return false;
+    total += seg.length + 1;
+  }
+  return total <= 300;
+}
+
+async function readResponseTextCapped(res: Response, maxBytes = MAX_FETCH_BYTES): Promise<string | null> {
+  const clHeader = res.headers.get("content-length");
+  if (clHeader) {
+    const cl = Number(clHeader);
+    if (Number.isFinite(cl) && cl > maxBytes) {
+      return null;
+    }
+  }
+  if (!res.body) {
+    const txt = await res.text();
+    return txt.length <= maxBytes ? txt : null;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}
+
+async function githubHeaders(useAuthToken = true): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     "User-Agent": "typer.codes/1.0",
     Accept: "application/vnd.github+json",
   };
-  const token = await getEnvVar("GITHUB_TOKEN");
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (useAuthToken) {
+    const token = await getEnvVar("GITHUB_TOKEN");
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
   return headers;
 }
@@ -28,12 +95,15 @@ export function parseCustomGithubUrl(rawUrl: string): {
   htmlUrl: string;
 } | null {
   const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 512) return null;
   // Support shorthand owner/repo (e.g. "encode/httpx")
   if (/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
+    const [owner, repo] = trimmed.split("/") as [string, string];
+    if (!isSafeRepoSegment(owner, repo)) return null;
     return {
       kind: "repo",
-      repo: trimmed,
-      htmlUrl: `https://github.com/${trimmed}`,
+      repo: `${owner}/${repo}`,
+      htmlUrl: `https://github.com/${owner}/${repo}`,
     };
   }
 
@@ -43,39 +113,54 @@ export function parseCustomGithubUrl(rawUrl: string): {
   } catch {
     return null;
   }
-  if (parsed.protocol !== "https:" || !ALLOWED_HOSTS.has(parsed.hostname)) {
+  if (
+    parsed.protocol !== "https:" ||
+    !ALLOWED_HOSTS.has(parsed.hostname) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port
+  ) {
     return null;
   }
 
   if (parsed.hostname === "raw.githubusercontent.com") {
     const segs = parsed.pathname.split("/").filter(Boolean);
     if (segs.length < 4) return null;
-    const [owner, repo, branch, ...rest] = segs;
+    const [owner, repo, branch, ...rest] = segs as [string, string, string, ...string[]];
+    if (!isSafeRepoSegment(owner, repo) || !isSafeBranch(branch) || !isSafeFilePath(rest)) {
+      return null;
+    }
+    const encodedPath = rest.map(encodeURIComponent).join("/");
     const filePath = rest.join("/");
     return {
       kind: "file",
-      rawFetchUrl: parsed.toString(),
+      rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${encodedPath}`,
       repo: `${owner}/${repo}`,
       filePath,
-      htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${filePath}`,
+      htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${encodedPath}`,
     };
   }
 
   if (parsed.hostname === "github.com") {
     const segs = parsed.pathname.split("/").filter(Boolean);
     if (segs.length >= 5 && segs[2] === "blob") {
-      const [owner, repo, , branch, ...rest] = segs;
+      const [owner, repo, , branch, ...rest] = segs as [string, string, string, string, ...string[]];
+      if (!isSafeRepoSegment(owner, repo) || !isSafeBranch(branch) || !isSafeFilePath(rest)) {
+        return null;
+      }
+      const encodedPath = rest.map(encodeURIComponent).join("/");
       const filePath = rest.join("/");
       return {
         kind: "file",
-        rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filePath}`,
+        rawFetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${encodedPath}`,
         repo: `${owner}/${repo}`,
         filePath,
-        htmlUrl: parsed.toString(),
+        htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${encodedPath}`,
       };
     }
     if (segs.length === 2) {
-      const [owner, repo] = segs;
+      const [owner, repo] = segs as [string, string];
+      if (!isSafeRepoSegment(owner, repo)) return null;
       return {
         kind: "repo",
         repo: `${owner}/${repo}`,
@@ -549,7 +634,8 @@ export function extractCleanWindow(
 export async function fetchFromSource(
   source: GithubSourceDTO,
   targetLines: number,
-  includeComments = true
+  includeComments = true,
+  useAuthToken = true
 ): Promise<{ code: string; filePath: string; url: string; sha: string } | null> {
   const langMeta = LANGUAGE_MAP[source.language];
   const exts = langMeta?.extensions ?? [];
@@ -558,7 +644,7 @@ export async function fetchFromSource(
   )}?recursive=1`;
 
   const treeRes = await fetch(treeUrl, {
-    headers: await githubHeaders(),
+    headers: await githubHeaders(useAuthToken),
     signal: AbortSignal.timeout(8000),
   });
   if (!treeRes.ok) return null;
@@ -584,10 +670,12 @@ export async function fetchFromSource(
     const rawUrl = `https://raw.githubusercontent.com/${source.repo}/${source.branch}/${chosen.path}`;
     const rawRes = await fetch(rawUrl, {
       headers: { "User-Agent": "typer.codes/1.0" },
+      redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
     if (!rawRes.ok) continue;
-    const text = await rawRes.text();
+    const text = await readResponseTextCapped(rawRes, MAX_FETCH_BYTES);
+    if (!text) continue;
     const cleaned = extractCleanWindow(text, targetLines, { includeComments });
     if (cleaned) {
       return {
@@ -611,7 +699,7 @@ export async function fetchGithubSnippet(params: {
   const targetLines = Math.max(6, Math.min(40, params.targetLines ?? 14));
   const includeComments = params.includeComments ?? true;
 
-  // Custom user-supplied GitHub URL or owner/repo path
+  // Custom user-supplied GitHub URL or owner/repo path (never forward GITHUB_TOKEN)
   if (params.customUrl) {
     const parsed = parseCustomGithubUrl(params.customUrl);
     if (!parsed) {
@@ -626,13 +714,31 @@ export async function fetchGithubSnippet(params: {
     try {
       if (parsed.kind === "repo") {
         const metaRes = await fetch(`https://api.github.com/repos/${parsed.repo}`, {
-          headers: await githubHeaders(),
+          headers: await githubHeaders(false),
           signal: AbortSignal.timeout(8000),
         });
-        const metaData = metaRes.ok
-          ? ((await metaRes.json()) as { default_branch?: string })
-          : { default_branch: "main" };
-        const branch = metaData.default_branch || "main";
+        if (!metaRes.ok) {
+          return {
+            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            meta: {
+              source: "procedural",
+              fallbackReason: `github responded with status ${metaRes.status}`,
+            },
+          };
+        }
+        const metaData = (await metaRes.json()) as { default_branch?: string; private?: boolean };
+        if (metaData.private === true) {
+          return {
+            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            meta: {
+              source: "procedural",
+              fallbackReason: "only public github repositories are supported",
+            },
+          };
+        }
+        const branch = metaData.default_branch && isSafeBranch(metaData.default_branch)
+          ? metaData.default_branch
+          : "main";
         const fetched = await fetchFromSource(
           {
             id: "custom",
@@ -645,7 +751,8 @@ export async function fetchGithubSnippet(params: {
             createdAt: new Date().toISOString(),
           },
           targetLines,
-          includeComments
+          includeComments,
+          false
         );
         if (!fetched) {
           return {
@@ -670,6 +777,7 @@ export async function fetchGithubSnippet(params: {
 
       const res = await fetch(parsed.rawFetchUrl!, {
         headers: { "User-Agent": "typer.codes/1.0" },
+        redirect: "error",
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) {
@@ -681,7 +789,16 @@ export async function fetchGithubSnippet(params: {
           },
         };
       }
-      const text = await res.text();
+      const text = await readResponseTextCapped(res, MAX_FETCH_BYTES);
+      if (!text) {
+        return {
+          ...generateProceduralSnippet({ language: params.language, targetLines }),
+          meta: {
+            source: "procedural",
+            fallbackReason: "that file is too large to load safely",
+          },
+        };
+      }
       const cleaned = extractCleanWindow(text, targetLines, { includeComments });
       if (!cleaned) {
         return {

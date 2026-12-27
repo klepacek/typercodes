@@ -1,11 +1,21 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { generateToken, hashPassword, newId } from "@/lib/auth/crypto";
+import { getDb, getSiteSettings } from "@/lib/db";
+import { generateToken, hashPassword, newId, timingSafeEqualStr } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession } from "@/lib/auth/session";
 import { getEnvVar } from "@/lib/env";
 import { validateUsername } from "@/lib/moderation/contentFilter";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
+
+function clearStateCookie(res: NextResponse, secure: boolean): void {
+  res.cookies.set("tc_oauth_state", "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+    secure,
+  });
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -25,8 +35,10 @@ export async function GET(req: Request) {
 
   const cookieStore = await cookies();
   const expectedState = cookieStore.get("tc_oauth_state")?.value;
-  if (!code || !state || !expectedState || state !== expectedState) {
-    return NextResponse.redirect(new URL("/login?error=oauth_state", baseUrl));
+  if (!code || !state || !expectedState || !timingSafeEqualStr(state, expectedState)) {
+    const res = NextResponse.redirect(new URL("/login?error=oauth_state", baseUrl));
+    clearStateCookie(res, baseUrl.startsWith("https://"));
+    return res;
   }
 
   try {
@@ -52,13 +64,16 @@ export async function GET(req: Request) {
       return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));
     }
 
-    let email = profile.email?.toLowerCase() || "";
-    if (!email) {
-      const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
+    let verifiedEmail = "";
+    const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
+    if (emailsRes.ok) {
       const emails = (await emailsRes.json()) as Array<{ email: string; primary?: boolean; verified?: boolean }>;
-      const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
-      email = picked?.email?.toLowerCase() || `${profile.id}@users.noreply.github.com`;
+      if (Array.isArray(emails)) {
+        const picked = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
+        verifiedEmail = picked?.email?.toLowerCase() || "";
+      }
     }
+    const email = verifiedEmail || `${profile.id}@users.noreply.github.com`;
 
     const db = await getDb();
     const providerUserId = String(profile.id);
@@ -77,10 +92,12 @@ export async function GET(req: Request) {
         return NextResponse.redirect(new URL("/login?error=account_banned", baseUrl));
       }
     } else {
-      const byEmail = await db.first<{ id: string; role: string; is_banned: number }>(
-        "SELECT id, role, is_banned FROM users WHERE email = ? LIMIT 1",
-        [email]
-      );
+      const byEmail = verifiedEmail
+        ? await db.first<{ id: string; role: string; is_banned: number }>(
+            "SELECT id, role, is_banned FROM users WHERE email = ? LIMIT 1",
+            [verifiedEmail]
+          )
+        : null;
       if (byEmail) {
         if (byEmail.is_banned) {
           return NextResponse.redirect(new URL("/login?error=account_banned", baseUrl));
@@ -91,6 +108,12 @@ export async function GET(req: Request) {
         }
         userId = byEmail.id;
       } else {
+        const settings = await getSiteSettings();
+        if (!settings.registrationOpen) {
+          const res = NextResponse.redirect(new URL("/login?error=registration_closed", baseUrl));
+          clearStateCookie(res, baseUrl.startsWith("https://"));
+          return res;
+        }
         userId = newId();
         let candidate = profile.login.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 18) || "dev";
         if (!validateUsername(candidate).ok) {
@@ -124,11 +147,7 @@ export async function GET(req: Request) {
     const { token, expiresAt } = await createSession(userId, true, req.headers.get("user-agent") ?? "");
     const res = NextResponse.redirect(new URL("/", baseUrl));
     attachSessionCookie(res, token, expiresAt);
-    res.cookies.set("tc_oauth_state", "", {
-      path: "/",
-      maxAge: 0,
-      secure: baseUrl.startsWith("https://"),
-    });
+    clearStateCookie(res, baseUrl.startsWith("https://"));
     return res;
   } catch {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", baseUrl));

@@ -159,9 +159,14 @@ export function verifyCsrfOrigin(req: Request): boolean {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
 
   const secFetchSite = req.headers.get("sec-fetch-site")?.toLowerCase();
-  if (secFetchSite === "cross-site") return false;
+  if (secFetchSite === "cross-site" || secFetchSite === "same-site") return false;
 
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  let host: string | null = null;
+  try {
+    host = new URL(req.url).host;
+  } catch {
+    host = req.headers.get("host");
+  }
   if (!host) return false;
 
   const origin = req.headers.get("origin");
@@ -184,12 +189,7 @@ export function verifyCsrfOrigin(req: Request): boolean {
     }
   }
 
-  const secFetchMode = req.headers.get("sec-fetch-mode")?.toLowerCase();
-  if ((secFetchMode === "cors" || secFetchMode === "navigate") && secFetchSite !== "same-origin") {
-    return false;
-  }
-
-  return true;
+  return secFetchSite === "same-origin";
 }
 
 export async function isAuthorizedAdmin(user: PublicUser | null): Promise<boolean> {

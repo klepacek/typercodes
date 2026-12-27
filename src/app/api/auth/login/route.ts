@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "@/lib/db";
-import { verifyPassword } from "@/lib/auth/crypto";
+import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/auth/crypto";
 import {
   attachSessionCookie,
   createSession,
@@ -58,7 +58,9 @@ export async function POST(req: Request) {
     [identifier, identifier]
   );
 
-  const valid = row ? await verifyPassword(password, String(row.password_hash ?? "")) : false;
+  const valid = row
+    ? await verifyPassword(password, String(row.password_hash ?? ""))
+    : (await verifyPassword(password, DUMMY_PASSWORD_HASH), false);
   if (!row || !valid) {
     await checkPersistentRateLimit(acctKey, 6, 15 * 60 * 1000);
     if (row && row.role === "admin") {

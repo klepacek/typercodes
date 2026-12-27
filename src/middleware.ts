@@ -16,32 +16,45 @@ export function middleware(req: NextRequest) {
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-DNS-Prefetch-Control", "off");
+  res.headers.set("X-Permitted-Cross-Domain-Policies", "none");
+  res.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 
-  if (req.nextUrl.protocol === "https:") {
+  const isHttps =
+    req.nextUrl.protocol === "https:" ||
+    req.headers.get("x-forwarded-proto") === "https";
+  if (isHttps) {
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
 
   const scriptSrc = isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
-  const csp = [
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com"
+    : "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com";
+  const cspParts = [
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://github.com https://avatars.githubusercontent.com",
-    "connect-src 'self'",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
+    "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-  ].join("; ");
-  res.headers.set("Content-Security-Policy", csp);
+    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ];
+  res.headers.set("Content-Security-Policy", cspParts.join("; "));
 
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/api/admin") ||
     pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/account") ||
+    pathname.startsWith("/api/profile/me") ||
+    pathname.startsWith("/api/notifications") ||
+    pathname.startsWith("/api/results") ||
+    pathname.startsWith("/api/settings") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/forgot-password")
   ) {

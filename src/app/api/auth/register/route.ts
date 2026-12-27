@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, getSiteSettings, rowToPublicUser } from "@/lib/db";
-import { hashPassword, newId, sha256 } from "@/lib/auth/crypto";
+import { hashPassword, newId, sha256, timingSafeEqualStr } from "@/lib/auth/crypto";
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { validateUsername } from "@/lib/moderation/contentFilter";
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
   }
 
   const expectedHash = await sha256(`${email}:${code}`);
-  if (expectedHash !== codeRow.code_hash) {
+  if (!timingSafeEqualStr(expectedHash, codeRow.code_hash)) {
     await db.run(
       "UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ?",
       [codeRow.id]

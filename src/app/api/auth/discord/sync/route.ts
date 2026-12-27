@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 import { syncUserDiscordRoles } from "@/lib/discord";
 
 export async function POST(req: Request) {
@@ -9,6 +10,14 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const rl = await checkPersistentRateLimit(`discord_sync:${user.id}`, 6, 5 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many sync requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
   }
 
   const result = await syncUserDiscordRoles(user.id);

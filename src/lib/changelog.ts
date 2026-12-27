@@ -12,6 +12,33 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.15.2",
+    date: "Dec 27, 2026",
+    title: "platform security hardening & safer integrations",
+    changes: [
+      {
+        kind: "security",
+        text: "Tightened CSRF origin validation, HTTP security headers (CSP, COOP, HSTS behind proxy), and private no-store caching across sensitive account and API routes.",
+      },
+      {
+        kind: "security",
+        text: "Hardened authentication, password reset, and OAuth flows with constant-time token and login verification, immediate session cache invalidation, verified-email checks, and safe redirect handling.",
+      },
+      {
+        kind: "security",
+        text: "Protected live code race rooms with origin checks, signed guest session cookies, participant caps, and stricter input and rate-limit enforcement.",
+      },
+      {
+        kind: "security",
+        text: "Hardened external GitHub snippet fetching with strict path validation, response size caps, redirect blocking, and unauthenticated custom URL lookups.",
+      },
+      {
+        kind: "security",
+        text: "Added CSV formula-injection protection on data exports, stricter theme/URL/profile validation, and additional rate limits across account, Discord sync, and result submission endpoints.",
+      },
+    ],
+  },
+  {
     version: "v2.15.1",
     date: "Dec 27, 2026",
     title: "smart ide auto-close skip-over, backtick tracking & category latency summary",

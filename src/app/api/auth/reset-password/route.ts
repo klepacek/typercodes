@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { hashPassword, sha256 } from "@/lib/auth/crypto";
-import { verifyCsrfOrigin } from "@/lib/auth/session";
+import { invalidateSessionCache, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 
 export async function POST(req: Request) {
@@ -60,6 +60,7 @@ export async function POST(req: Request) {
   await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, row.user_id]);
   await db.run("UPDATE password_reset_tokens SET used_at = ? WHERE id = ?", [now, row.id]);
   await db.run("DELETE FROM sessions WHERE user_id = ?", [row.user_id]);
+  invalidateSessionCache(row.user_id);
 
   return NextResponse.json({ ok: true });
 }

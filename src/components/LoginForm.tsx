@@ -48,11 +48,17 @@ async function solvePow(noncePrefix: string, difficulty: number): Promise<string
   return String(nonce);
 }
 
+function safeNextPath(raw: string | null): string {
+  if (!raw) return "/";
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
+  return raw;
+}
+
 export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser, siteSettings } = useApp();
-  const nextUrl = searchParams.get("next") || "/";
+  const nextUrl = safeNextPath(searchParams.get("next"));
   const oauthError = searchParams.get("error");
 
   // Register state (2-step email verification code)
@@ -248,7 +254,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         return;
       }
       setUser(data.user);
-      router.push(nextUrl.startsWith("/") ? nextUrl : "/");
+      router.push(nextUrl);
       router.refresh();
     } catch {
       setRegError("Network error while creating account.");
@@ -277,7 +283,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         return;
       }
       setUser(data.user);
-      router.push(nextUrl.startsWith("/") ? nextUrl : "/");
+      router.push(nextUrl);
       router.refresh();
     } catch {
       setLoginError("Network error while signing in.");
@@ -514,6 +520,8 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
               ? "This account has been suspended."
               : oauthError === "admin_oauth_disabled"
               ? "Admin accounts must sign in with email and password."
+              : oauthError === "registration_closed"
+              ? "New registrations are currently closed by admin."
               : "GitHub sign-in could not be completed. Try again."}
           </p>
         )}
