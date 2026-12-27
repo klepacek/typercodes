@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowRight,
   Bell,
   Crown,
   Flame,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
+import { CustomTooltip } from "./ui/CustomTooltip";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
@@ -187,7 +187,7 @@ export function Header() {
   return (
     <header
       aria-hidden={isTypingActive}
-      className={`pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
+      className={`relative z-30 pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
         isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
@@ -257,7 +257,7 @@ export function Header() {
       </nav>
 
       {/* Right: Search + Bell + optional Admin + User */}
-      <div className="relative sm:static order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
+      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
         <button
           type="button"
           onClick={() => openPalette("players")}
@@ -267,7 +267,43 @@ export function Header() {
         >
           <Search size={17} strokeWidth={2.1} />
         </button>
-        <div className="sm:relative flex items-center">
+        <div className="flex items-center gap-2">
+          {showUnreadPeek && latestUnread && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] ring-1 ring-[var(--main)]/20 pl-2.5 pr-1.5 py-1 text-[0.72rem] leading-none tc-stagger-1"
+            >
+              <CustomTooltip
+                heading={latestUnread.title.toLowerCase()}
+                detail={latestUnread.message}
+              >
+                <button
+                  type="button"
+                  onClick={handleOpenUpdates}
+                  className="group inline-flex items-center gap-1.5 text-left cursor-pointer"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
+                  <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate max-w-[175px] xl:max-w-[235px]">
+                    {latestUnread.title.toLowerCase()}
+                  </span>
+                  {unreadCount > 1 && (
+                    <span className="text-[0.66rem] text-[var(--sub)] tabular-nums shrink-0">
+                      +{unreadCount - 1}
+                    </span>
+                  )}
+                </button>
+              </CustomTooltip>
+              <button
+                type="button"
+                onClick={handleDismissPeek}
+                aria-label="dismiss notification preview"
+                className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={handleOpenUpdates}
@@ -280,58 +316,6 @@ export function Header() {
               <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
             )}
           </button>
-
-          {showUnreadPeek && latestUnread && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="absolute right-0 top-[calc(100%+10px)] z-40 w-[280px] sm:w-[300px] max-w-[calc(100vw-2rem)] tc-stagger-1"
-            >
-              <span
-                aria-hidden="true"
-                className="hidden sm:block absolute -top-1.5 right-2.5 w-3 h-3 rotate-45 bg-[var(--bg-alt)] border-l border-t border-[var(--sub-alt)]"
-              />
-              <div className="relative rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] shadow-xl overflow-hidden">
-                <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-1">
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
-                    <span className="text-[0.65rem] uppercase tracking-[0.06em] text-[var(--main)] truncate">
-                      {latestUnread.tag}
-                    </span>
-                    {unreadCount > 1 && (
-                      <span className="text-[0.65rem] text-[var(--sub)] shrink-0">
-                        +{unreadCount - 1} more
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleDismissPeek}
-                    aria-label="dismiss notification preview"
-                    className="p-0.5 -mr-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenUpdates}
-                  className="group w-full text-left px-3 pb-2.5 pt-0.5 cursor-pointer hover:bg-[var(--bg)]/40 transition-colors"
-                >
-                  <div className="text-xs font-medium text-[var(--text)] line-clamp-1">
-                    {latestUnread.title}
-                  </div>
-                  <div className="text-[0.72rem] text-[var(--sub)] line-clamp-2 mt-0.5 leading-snug">
-                    {latestUnread.message}
-                  </div>
-                  <div className="mt-1.5 inline-flex items-center gap-1 text-[0.66rem] text-[var(--sub)] group-hover:text-[var(--main)] transition-colors">
-                    <span>open updates</span>
-                    <ArrowRight size={11} />
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
         {user?.role === "admin" && (
@@ -407,6 +391,38 @@ export function Header() {
           </Link>
         )}
       </div>
+
+      {showUnreadPeek && latestUnread && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex lg:hidden order-4 w-full items-center justify-between gap-2 rounded-lg bg-[var(--bg-alt)]/80 ring-1 ring-[var(--main)]/20 px-2.5 py-1.5 text-[0.72rem] leading-none tc-stagger-1"
+        >
+          <button
+            type="button"
+            onClick={handleOpenUpdates}
+            className="group flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
+            <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate">
+              {latestUnread.title.toLowerCase()}
+            </span>
+            {unreadCount > 1 && (
+              <span className="text-[0.66rem] text-[var(--sub)] tabular-nums shrink-0">
+                +{unreadCount - 1}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleDismissPeek}
+            aria-label="dismiss notification preview"
+            className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
     </header>
   );
 }
