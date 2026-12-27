@@ -142,10 +142,6 @@ export function ResultsView({
     () => getSlowestSequences(stats.bigrams ?? [], 10),
     [stats.bigrams]
   );
-  const maxSeqLatencyMs = useMemo(
-    () => Math.max(1, ...slowestSequences.map((s) => s.avgLatencyMs)),
-    [slowestSequences]
-  );
 
   const chart = useMemo(() => {
     const W = 720;
@@ -658,10 +654,9 @@ export function ResultsView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="flex flex-wrap items-stretch gap-2">
                 {slowestSequences.map((entry, idx) => {
                   const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                  const barPct = Math.max(10, Math.round((entry.avgLatencyMs / maxSeqLatencyMs) * 100));
                   const displaySeq = entry.sequence.replace(/ /g, "·");
                   const accRounded = Math.round(entry.accuracy);
                   return (
@@ -673,10 +668,16 @@ export function ResultsView({
                       <button
                         type="button"
                         onClick={() => onDrillWeak([entry.sequence])}
-                        className="relative w-full overflow-hidden rounded-md bg-[var(--bg-alt)]/65 hover:bg-[var(--bg-alt)] px-3 py-2 flex items-baseline justify-between gap-2 text-xs tabular-nums transition-colors cursor-pointer"
+                        className={`min-w-[66px] px-3 py-2 rounded-lg bg-[var(--bg-alt)] hover:bg-[var(--sub-alt)]/55 border border-[var(--sub-alt)]/50 border-b-2 transition-all duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
+                          isWeak
+                            ? "border-b-[var(--error)]/60"
+                            : idx === 0
+                            ? "border-b-[var(--main)]/65"
+                            : "border-b-[var(--sub-alt)]"
+                        }`}
                       >
                         <span
-                          className={`font-mono-code font-medium truncate ${
+                          className={`text-[0.92rem] font-mono-code font-medium leading-none ${
                             isWeak
                               ? "text-[var(--error)]"
                               : idx === 0
@@ -686,25 +687,17 @@ export function ResultsView({
                         >
                           {displaySeq}
                         </span>
-                        <span className="inline-flex items-baseline gap-1.5 shrink-0">
-                          {accRounded < 100 && (
-                            <span className="text-[0.68rem] text-[var(--error)]">
-                              {accRounded}%
-                            </span>
+                        <span className="text-[0.64rem] leading-none text-[var(--sub)] whitespace-nowrap">
+                          {accRounded < 100 ? (
+                            <>
+                              <span className="text-[var(--error)]">{accRounded}%</span>
+                              <span className="opacity-45"> · </span>
+                              {entry.avgLatencyMs}ms
+                            </>
+                          ) : (
+                            `${entry.avgLatencyMs}ms`
                           )}
-                          <span className="text-[0.7rem] text-[var(--sub)]">
-                            {entry.avgLatencyMs}ms
-                          </span>
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 bottom-0 h-[2px] transition-[width] duration-300 ease-out"
-                          style={{
-                            width: `${barPct}%`,
-                            backgroundColor: isWeak ? "var(--error)" : "var(--main)",
-                            opacity: isWeak ? 0.65 : 0.45,
-                          }}
-                        />
                       </button>
                     </CustomTooltip>
                   );
