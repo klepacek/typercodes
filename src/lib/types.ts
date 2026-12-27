@@ -164,6 +164,7 @@ export interface PublicUser {
   discordUsername?: string;
   discordLinkedAt?: string;
   discordRolesSyncedAt?: string;
+  totpEnabled?: boolean;
   createdAt: string;
 }
 

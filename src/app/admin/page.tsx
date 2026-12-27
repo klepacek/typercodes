@@ -1,12 +1,16 @@
 import { notFound } from "next/navigation";
-import { getCurrentUser, isAuthorizedAdmin } from "@/lib/auth/session";
+import { getCurrentSessionAuth, isAuthorizedAdmin } from "@/lib/auth/session";
 import { AdminDashboard } from "@/components/AdminDashboard";
 
 export default async function AdminPage() {
-  const user = await getCurrentUser();
-  if (!user || !(await isAuthorizedAdmin(user))) {
+  const sessionAuth = await getCurrentSessionAuth();
+  if (
+    !sessionAuth ||
+    !(await isAuthorizedAdmin(sessionAuth.user)) ||
+    (sessionAuth.user.totpEnabled && !sessionAuth.mfaVerified)
+  ) {
     notFound();
   }
 
-  return <AdminDashboard currentAdminId={user.id} />;
+  return <AdminDashboard currentAdminId={sessionAuth.user.id} />;
 }

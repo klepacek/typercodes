@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
+import { AdminMfaCard } from "./AdminMfaCard";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
@@ -3673,6 +3674,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
             )}
           </div>
+
+          {/* Two-Factor Authentication (Admin TOTP) */}
+          <AdminMfaCard />
 
           {/* Support / Donation URL */}
           <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-2.5">

@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS users (
   discord_username TEXT NOT NULL DEFAULT '',
   discord_linked_at TEXT NOT NULL DEFAULT '',
   discord_roles_synced_at TEXT NOT NULL DEFAULT '',
+  totp_secret TEXT NOT NULL DEFAULT '',
+  totp_enabled INTEGER NOT NULL DEFAULT 0,
+  totp_recovery_hashes_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL,
   last_login_at TEXT
 );
@@ -37,7 +40,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  user_agent TEXT NOT NULL DEFAULT ''
+  user_agent TEXT NOT NULL DEFAULT '',
+  mfa_verified INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS test_results (

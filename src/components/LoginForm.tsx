@@ -149,6 +149,9 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     script.defer = true;
     script.onload = renderWidget;
     document.head.appendChild(script);
+    return () => {
+      turnstileWidgetIdRef.current = null;
+    };
   }, [regStep, turnstileSiteKey]);
 
   const handleRunHumanCheck = async () => {
@@ -169,6 +172,8 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -268,6 +273,23 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     setLoginError(null);
     setLoginLoading(true);
     try {
+      if (mfaToken) {
+        const res = await fetch("/api/auth/login/mfa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mfaToken, code: mfaCode.trim() }),
+        });
+        const data = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
+        if (!res.ok || !data.user) {
+          setLoginError(data.error || "Invalid verification code.");
+          return;
+        }
+        setUser(data.user);
+        router.push(nextUrl);
+        router.refresh();
+        return;
+      }
+
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -277,7 +299,17 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           rememberMe,
         }),
       });
-      const data = await safeJson<{ user?: PublicUser; error?: string }>(res, {});
+      const data = await safeJson<{
+        user?: PublicUser;
+        mfaRequired?: boolean;
+        mfaToken?: string;
+        error?: string;
+      }>(res, {});
+      if (res.ok && data.mfaRequired && data.mfaToken) {
+        setMfaToken(data.mfaToken);
+        setMfaCode("");
+        return;
+      }
       if (!res.ok || !data.user) {
         setLoginError(data.error || "Invalid credentials.");
         return;
@@ -490,91 +522,134 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       {/* Right column: Login */}
       <form onSubmit={handleLogin} className="flex flex-col gap-3">
         <div className="flex items-center gap-2 text-sm text-[var(--text)] mb-1">
-          <LogIn size={15} className="text-[var(--sub)]" />
-          <span>login</span>
+          {mfaToken ? (
+            <ShieldCheck size={15} className="text-[var(--main)]" />
+          ) : (
+            <LogIn size={15} className="text-[var(--sub)]" />
+          )}
+          <span>{mfaToken ? "two-factor auth" : "login"}</span>
         </div>
 
-        {githubOAuthEnabled && (
+        {mfaToken ? (
           <>
-            <a
-              href="/api/auth/github"
-              className="tc-btn-subtle w-full text-xs flex items-center justify-center gap-2"
-            >
-              <GitBranch size={14} />
-              <span>continue with github</span>
-            </a>
-
-            <div className="flex items-center gap-3 text-[0.7rem] text-[var(--sub)] my-0.5">
-              <span className="flex-1 h-px bg-[var(--sub-alt)]" />
-              <span>or</span>
-              <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+            <p className="text-xs text-[var(--sub)] leading-relaxed">
+              Enter the 6-digit code from your authenticator app, or a single-use recovery code.
+            </p>
+            <input
+              type="text"
+              inputMode="text"
+              autoComplete="one-time-code"
+              placeholder="000000 or XXXX-XXXX"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              required
+              autoFocus
+              className="tc-input text-center font-mono-code text-base tracking-[0.2em]"
+            />
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaToken(null);
+                  setMfaCode("");
+                  setLoginError(null);
+                }}
+                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                back to login
+              </button>
             </div>
+            {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
+            <button type="submit" disabled={loginLoading || !mfaCode.trim()} className="tc-btn-subtle w-full">
+              <ShieldCheck size={15} />
+              <span>{loginLoading ? "verifying..." : "verify & sign in"}</span>
+            </button>
+          </>
+        ) : (
+          <>
+            {githubOAuthEnabled && (
+              <>
+                <a
+                  href="/api/auth/github"
+                  className="tc-btn-subtle w-full text-xs flex items-center justify-center gap-2"
+                >
+                  <GitBranch size={14} />
+                  <span>continue with github</span>
+                </a>
+
+                <div className="flex items-center gap-3 text-[0.7rem] text-[var(--sub)] my-0.5">
+                  <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                  <span>or</span>
+                  <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                </div>
+              </>
+            )}
+
+            {oauthError && (
+              <p className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
+                {oauthError === "github_unconfigured"
+                  ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
+                  : oauthError === "account_banned"
+                  ? "This account has been suspended."
+                  : oauthError === "admin_oauth_disabled"
+                  ? "Admin accounts must sign in with email and password."
+                  : oauthError === "registration_closed"
+                  ? "New registrations are currently closed by admin."
+                  : "GitHub sign-in could not be completed. Try again."}
+              </p>
+            )}
+
+            <input
+              type="text"
+              placeholder="email or username"
+              value={loginIdentifier}
+              onChange={(e) => setLoginIdentifier(e.target.value)}
+              required
+              autoComplete="username"
+              className="tc-input"
+            />
+            <div className="relative">
+              <input
+                type={showLoginPw ? "text" : "password"}
+                placeholder="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                className="tc-input pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowLoginPw((v) => !v)}
+                aria-label={showLoginPw ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                {showLoginPw ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 py-1 text-xs">
+              <CustomCheckbox
+                checked={rememberMe}
+                onChange={setRememberMe}
+                label="remember me"
+              />
+              <Link
+                href="/forgot-password"
+                className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+              >
+                forgot password?
+              </Link>
+            </div>
+
+            {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
+
+            <button type="submit" disabled={loginLoading} className="tc-btn-subtle w-full">
+              <LogIn size={15} />
+              <span>{loginLoading ? "signing in..." : "sign in"}</span>
+            </button>
           </>
         )}
-
-        {oauthError && (
-          <p className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
-            {oauthError === "github_unconfigured"
-              ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
-              : oauthError === "account_banned"
-              ? "This account has been suspended."
-              : oauthError === "admin_oauth_disabled"
-              ? "Admin accounts must sign in with email and password."
-              : oauthError === "registration_closed"
-              ? "New registrations are currently closed by admin."
-              : "GitHub sign-in could not be completed. Try again."}
-          </p>
-        )}
-
-        <input
-          type="text"
-          placeholder="email or username"
-          value={loginIdentifier}
-          onChange={(e) => setLoginIdentifier(e.target.value)}
-          required
-          autoComplete="username"
-          className="tc-input"
-        />
-        <div className="relative">
-          <input
-            type={showLoginPw ? "text" : "password"}
-            placeholder="password"
-            value={loginPassword}
-            onChange={(e) => setLoginPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-            className="tc-input pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => setShowLoginPw((v) => !v)}
-            aria-label={showLoginPw ? "Hide password" : "Show password"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-          >
-            {showLoginPw ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 py-1 text-xs">
-          <CustomCheckbox
-            checked={rememberMe}
-            onChange={setRememberMe}
-            label="remember me"
-          />
-          <Link
-            href="/forgot-password"
-            className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
-          >
-            forgot password?
-          </Link>
-        </div>
-
-        {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
-
-        <button type="submit" disabled={loginLoading} className="tc-btn-subtle w-full">
-          <LogIn size={15} />
-          <span>{loginLoading ? "signing in..." : "sign in"}</span>
-        </button>
       </form>
     </div>
   );

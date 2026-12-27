@@ -12,6 +12,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.16.0",
+    date: "Dec 27, 2026",
+    title: "admin 2fa, turnstile, waf, zero trust & csp nonces",
+    changes: [
+      {
+        kind: "security",
+        text: "Added optional TOTP two-factor authentication (QR enrollment + single-use recovery codes) for admin accounts in Admin → Settings.",
+      },
+      {
+        kind: "security",
+        text: "Enabled Cloudflare Turnstile managed bot protection on registration alongside Cloudflare WAF custom rules, edge rate limiting, and Zero Trust Access on admin routes.",
+      },
+      {
+        kind: "security",
+        text: "Migrated to Next.js 16 proxy.ts convention with per-request CSP script nonces, removing 'unsafe-inline' from script-src.",
+      },
+      {
+        kind: "security",
+        text: "Enabled automated repository security with Dependabot, CodeQL scanning, secret scanning with push protection, and main branch protection.",
+      },
+    ],
+  },
+  {
     version: "v2.15.2",
     date: "Dec 27, 2026",
     title: "platform security hardening & safer integrations",

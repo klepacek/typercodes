@@ -235,7 +235,7 @@ export async function verifyBotChallenge(params: {
       };
       if (
         !result.success ||
-        (result.action && result.action !== "signup") ||
+        result.action !== "signup" ||
         (allowedHostnames.size > 0 && (!result.hostname || !allowedHostnames.has(result.hostname)))
       ) {
         return {

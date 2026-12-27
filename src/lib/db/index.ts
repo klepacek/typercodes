@@ -700,6 +700,7 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     discordUsername: String(row.discord_username ?? ""),
     discordLinkedAt: String(row.discord_linked_at ?? ""),
     discordRolesSyncedAt: String(row.discord_roles_synced_at ?? ""),
+    totpEnabled: Boolean(row.totp_enabled),
     createdAt: String(row.created_at),
   };
 }

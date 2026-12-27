@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -90,12 +91,14 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [user, settings, announcements, globalTroll] = await Promise.all([
+  const [user, settings, announcements, globalTroll, headerStore] = await Promise.all([
     getCurrentUser(),
     getSiteSettings(),
     getActiveAnnouncements(),
     getGlobalTroll(),
+    headers(),
   ]);
+  const nonce = headerStore.get("x-nonce") || undefined;
   const initialUserNotifications = user
     ? await getUserNotifications(user.id, 40).catch(() => [])
     : [];
@@ -112,6 +115,7 @@ export default async function RootLayout({
     >
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -154,6 +158,7 @@ export default async function RootLayout({
         />
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",

@@ -15,7 +15,10 @@ const SESSION_CACHE_TTL_MS = 15_000;
 const SESSION_CACHE_MAX = 200;
 
 const globalForSession = globalThis as typeof globalThis & {
-  __typercodesSessionCache?: Map<string, { user: PublicUser | null; expiresAt: number }>;
+  __typercodesSessionCache?: Map<
+    string,
+    { user: PublicUser | null; mfaVerified: boolean; expiresAt: number }
+  >;
 };
 
 function getSessionCache() {
@@ -45,7 +48,8 @@ export function invalidateSessionCache(userId?: string, tokenHash?: string): voi
 export async function createSession(
   userId: string,
   rememberMe: boolean,
-  userAgent: string
+  userAgent: string,
+  mfaVerified = false
 ): Promise<{ token: string; expiresAt: Date }> {
   const db = await getDb();
   const userRow = await db.first<{ role: string }>("SELECT role FROM users WHERE id = ?", [userId]);
@@ -62,9 +66,17 @@ export async function createSession(
   const expiresAt = new Date(now.getTime() + ttlMs);
 
   await db.run(
-    `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [newId(), userId, tokenHash, expiresAt.toISOString(), now.toISOString(), userAgent.slice(0, 240)]
+    `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, user_agent, mfa_verified)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      newId(),
+      userId,
+      tokenHash,
+      expiresAt.toISOString(),
+      now.toISOString(),
+      userAgent.slice(0, 240),
+      mfaVerified ? 1 : 0,
+    ]
   );
 
   await db.run("UPDATE users SET last_login_at = ? WHERE id = ?", [now.toISOString(), userId]);
@@ -102,20 +114,22 @@ export async function destroySession(token: string | undefined): Promise<void> {
   await db.run("DELETE FROM sessions WHERE token_hash = ?", [tokenHash]);
 }
 
-export async function getUserBySessionToken(token: string | undefined): Promise<PublicUser | null> {
+export async function getSessionAuthByToken(
+  token: string | undefined
+): Promise<{ user: PublicUser; mfaVerified: boolean } | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const cache = getSessionCache();
   const nowMs = Date.now();
   const cached = cache.get(tokenHash);
   if (cached && cached.expiresAt > nowMs) {
-    return cached.user;
+    return cached.user ? { user: cached.user, mfaVerified: cached.mfaVerified } : null;
   }
 
   const db = await getDb();
   const now = new Date(nowMs).toISOString();
   const row = await db.first<Record<string, unknown>>(
-    `SELECT u.*
+    `SELECT u.*, s.mfa_verified AS session_mfa_verified
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?
@@ -125,18 +139,29 @@ export async function getUserBySessionToken(token: string | undefined): Promise<
     [tokenHash, now]
   );
   const user = row ? rowToPublicUser(row) : null;
+  const mfaVerified = row ? Boolean(row.session_mfa_verified) : false;
   if (cache.size >= SESSION_CACHE_MAX) {
     const firstKey = cache.keys().next().value;
     if (firstKey) cache.delete(firstKey);
   }
-  cache.set(tokenHash, { user, expiresAt: nowMs + SESSION_CACHE_TTL_MS });
-  return user;
+  cache.set(tokenHash, { user, mfaVerified, expiresAt: nowMs + SESSION_CACHE_TTL_MS });
+  return user ? { user, mfaVerified } : null;
+}
+
+export async function getUserBySessionToken(token: string | undefined): Promise<PublicUser | null> {
+  const auth = await getSessionAuthByToken(token);
+  return auth?.user ?? null;
+}
+
+export async function getCurrentSessionAuth(): Promise<{ user: PublicUser; mfaVerified: boolean } | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  return getSessionAuthByToken(token);
 }
 
 export async function getCurrentUser(): Promise<PublicUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return getUserBySessionToken(token);
+  const auth = await getCurrentSessionAuth();
+  return auth?.user ?? null;
 }
 
 export function extractTokenFromRequest(req: Request): string | undefined {
@@ -254,8 +279,8 @@ export async function requireAdmin(req: Request): Promise<
   }
 
   const token = extractTokenFromRequest(req);
-  const user = await getUserBySessionToken(token);
-  if (!user) {
+  const sessionAuth = await getSessionAuthByToken(token);
+  if (!sessionAuth) {
     await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
     await logAdminAction("system", "security.admin_denied", "endpoint", pathname, {
       reason: "unauthenticated",
@@ -265,10 +290,22 @@ export async function requireAdmin(req: Request): Promise<
     return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
+  const { user, mfaVerified } = sessionAuth;
   if (!(await isAuthorizedAdmin(user))) {
     await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
     await logAdminAction(user.id, "security.admin_denied", "endpoint", pathname, {
       reason: "unauthorized_role",
+      username: user.username,
+      ip,
+      method: req.method,
+    }).catch(() => undefined);
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  }
+
+  if (user.totpEnabled && !mfaVerified) {
+    await checkPersistentRateLimit(probeKey, 10, 15 * 60 * 1000);
+    await logAdminAction(user.id, "security.admin_denied", "endpoint", pathname, {
+      reason: "mfa_required",
       username: user.username,
       ip,
       method: req.method,

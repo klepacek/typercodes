@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "@/lib/db";
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/auth/crypto";
+import { signMfaChallenge } from "@/lib/auth/totp";
 import {
   attachSessionCookie,
   createSession,
@@ -86,7 +87,16 @@ export async function POST(req: Request) {
 
   await clearPersistentRateLimit(acctKey);
   const user = rowToPublicUser(row);
-  const { token, expiresAt } = await createSession(user.id, rememberMe, req.headers.get("user-agent") ?? "");
+
+  if (Number(row.totp_enabled) === 1) {
+    const mfaToken = await signMfaChallenge(user.id, rememberMe);
+    return NextResponse.json(
+      { mfaRequired: true, mfaToken },
+      { headers: { "Cache-Control": "no-store, private" } }
+    );
+  }
+
+  const { token, expiresAt } = await createSession(user.id, rememberMe, req.headers.get("user-agent") ?? "", false);
   const res = NextResponse.json({ user });
   attachSessionCookie(res, token, expiresAt);
   return res;
