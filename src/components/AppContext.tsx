@@ -217,6 +217,7 @@ export function AppProvider({
       }
 
       if (e.key === "Escape") {
+        if (e.defaultPrevented) return;
         if (changelogOpen) {
           setChangelogOpen(false);
           return;

@@ -1,18 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowRight,
   Award,
+  Check,
   ChevronRight,
   Clock,
   Code2,
+  Copy,
   Cpu,
   Crown,
+  Download,
   Flame,
   GitBranch,
+  Link2,
   Play,
+  Share2,
   Sprout,
   Swords,
   Target,
@@ -147,6 +153,59 @@ export function ResultsView({
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
   const [showOwnReplay, setShowOwnReplay] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareBtnRef = useRef<HTMLButtonElement | null>(null);
+  const shareMenuRef = useRef<HTMLDivElement | null>(null);
+  const [sharePos, setSharePos] = useState<{ left: number; bottom: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!shareOpen) {
+      setSharePos(null);
+      return;
+    }
+    const updatePos = () => {
+      const el = shareBtnRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setSharePos(null);
+        return;
+      }
+      const width = 224;
+      const bottom = Math.round(window.innerHeight - rect.top + 8);
+      const left = Math.max(
+        12,
+        Math.min(
+          window.innerWidth - width - 12,
+          Math.round(rect.left + rect.width / 2 - width / 2)
+        )
+      );
+      setSharePos({ left, bottom, width });
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (shareBtnRef.current?.contains(target)) return;
+      if (shareMenuRef.current?.contains(target)) return;
+      setShareOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setShareOpen(false);
+      }
+    };
+    updatePos();
+    window.addEventListener("resize", updatePos, { passive: true });
+    window.addEventListener("scroll", updatePos, { passive: true });
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("resize", updatePos);
+      window.removeEventListener("scroll", updatePos);
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+    };
+  }, [shareOpen]);
   const mountedAtRef = useRef<number>(Date.now());
   const confettiFiredRef = useRef(false);
   const confettiCleanupRef = useRef<(() => void) | null>(null);
@@ -1128,67 +1187,157 @@ export function ResultsView({
         {canReview && (
           <button
             type="button"
+            aria-pressed={showReview}
             onClick={() => setShowReview((v) => !v)}
-            className="tc-btn-subtle text-xs px-3.5 py-2.5"
+            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
+              showReview ? "text-[var(--main)] border-[var(--main)]/45" : ""
+            }`}
           >
-            {showReview ? "hide mistakes" : "review mistakes"}
-          </button>
-        )}
-        <button type="button" onClick={handleCopy} className="tc-btn-subtle text-xs px-3.5 py-2.5">
-          {copied ? "copied" : "copy result"}
-        </button>
-        {stats.resultId && !stats.isFlagged && (
-          <button
-            type="button"
-            onClick={() => void handleShareResult()}
-            className="tc-btn-subtle text-xs px-3.5 py-2.5"
-          >
-            {shareCopied ? "link copied" : "share link"}
+            mistakes
           </button>
         )}
         {stats.hasReplay && stats.resultId && !stats.isFlagged && (
-          <>
-            <button
-              type="button"
-              onClick={() => setShowOwnReplay(true)}
-              className="tc-btn-subtle text-xs px-3.5 py-2.5"
-            >
-              <Play size={13} />
-              <span>watch replay</span>
-            </button>
-            <Link
-              href={`/race/ghost/${encodeURIComponent(stats.resultId)}`}
-              className="tc-btn-subtle text-xs px-3.5 py-2.5"
-            >
-              <Swords size={13} />
-              <span>race your ghost</span>
-            </Link>
-          </>
-        )}
-        {canChallenge && (
           <button
             type="button"
-            disabled={challengeState === "creating"}
-            onClick={() => void handleChallengeFriend()}
+            onClick={() => setShowOwnReplay(true)}
             className="tc-btn-subtle text-xs px-3.5 py-2.5"
           >
-            {challengeState === "creating"
-              ? "creating..."
-              : challengeState === "copied"
-              ? "challenge link copied"
-              : challengeState === "err"
-              ? "failed"
-              : "challenge a friend"}
+            <Play size={12} />
+            <span>replay</span>
           </button>
         )}
         <button
+          ref={shareBtnRef}
           type="button"
-          onClick={handleDownloadPng}
-          className="tc-btn-subtle text-xs px-3.5 py-2.5"
+          aria-expanded={shareOpen}
+          aria-haspopup="menu"
+          onClick={() => setShareOpen((v) => !v)}
+          className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
+            shareOpen ? "text-[var(--main)] border-[var(--main)]/45" : ""
+          }`}
         >
-          download png
+          {copied && !shareOpen ? (
+            <>
+              <Check size={13} className="text-[var(--main)]" />
+              <span className="text-[var(--main)]">copied</span>
+            </>
+          ) : (
+            <>
+              <Share2 size={13} />
+              <span>share</span>
+            </>
+          )}
         </button>
       </div>
+
+      {shareOpen &&
+        sharePos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={shareMenuRef}
+            role="menu"
+            style={{ left: sharePos.left, bottom: sharePos.bottom, width: sharePos.width }}
+            className="fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-0.5 tc-modal-panel"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleCopy()}
+              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                {copied ? (
+                  <Check size={13} className="text-[var(--main)]" />
+                ) : (
+                  <Copy size={13} className="text-[var(--sub)]" />
+                )}
+                <span className={copied ? "text-[var(--main)]" : ""}>
+                  {copied ? "copied" : "copy summary"}
+                </span>
+              </span>
+              <span className="text-[0.68rem] text-[var(--sub)]">c</span>
+            </button>
+
+            {stats.resultId && !stats.isFlagged && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleShareResult()}
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  {shareCopied ? (
+                    <Check size={13} className="text-[var(--main)]" />
+                  ) : (
+                    <Link2 size={13} className="text-[var(--sub)]" />
+                  )}
+                  <span className={shareCopied ? "text-[var(--main)]" : ""}>
+                    {shareCopied ? "link copied" : "copy result link"}
+                  </span>
+                </span>
+              </button>
+            )}
+
+            {canChallenge && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={challengeState === "creating"}
+                onClick={() => void handleChallengeFriend()}
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Swords
+                    size={13}
+                    className={
+                      challengeState === "copied" ? "text-[var(--main)]" : "text-[var(--sub)]"
+                    }
+                  />
+                  <span className={challengeState === "copied" ? "text-[var(--main)]" : ""}>
+                    {challengeState === "creating"
+                      ? "creating..."
+                      : challengeState === "copied"
+                      ? "link copied"
+                      : challengeState === "err"
+                      ? "failed"
+                      : "challenge a friend"}
+                  </span>
+                </span>
+              </button>
+            )}
+
+            {stats.hasReplay && stats.resultId && !stats.isFlagged && (
+              <Link
+                role="menuitem"
+                href={`/race/ghost/${encodeURIComponent(stats.resultId)}`}
+                onClick={() => setShareOpen(false)}
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Swords size={13} className="text-[var(--sub)]" />
+                  <span>race your ghost</span>
+                </span>
+              </Link>
+            )}
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                handleDownloadPng();
+                setShareOpen(false);
+              }}
+              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Download size={13} className="text-[var(--sub)]" />
+                <span>download png</span>
+              </span>
+            </button>
+          </div>,
+          document.body
+        )}
 
       <div className="hidden sm:flex flex-wrap items-center justify-center gap-3 text-[0.7rem] text-[var(--sub)] select-none">
         <span>
