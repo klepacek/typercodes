@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.27.1",
+    date: "Dec 27, 2026",
+    title: "Declutter results action bar with compact share menu",
+    changes: [
+      { kind: "impr", prefix: "impr(results)", text: "replaced the crowded 9-button results action strip with a balanced 4–5 button bar (next test, repeat, mistakes, optional replay, and share) and moved copy summary, copy result link, challenge a friend, race your ghost, and download png into an upward share popover menu", commit: "10d3fdf" },
+      { kind: "nerd", prefix: "fix(ui)", text: "switched ReplayModal and the share popover Escape handlers to capture phase with e.preventDefault() and guarded AppContext against defaultPrevented so closing overlays never opens the command palette", commit: "10d3fdf" },
+    ],
+  },
+  {
     version: "v2.27.0",
     date: "Dec 27, 2026",
     title: "Leaderboard replays, solo ghost racing & site-wide maintenance mode",

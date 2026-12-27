@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.27.1] — Dec 27, 2026
+*Declutter results action bar with compact share menu*
+
+### Improvements
+- impr(results): replaced the crowded 9-button results action strip with a balanced 4–5 button bar (next test, repeat, mistakes, optional replay, and share) and moved copy summary, copy result link, challenge a friend, race your ghost, and download png into an upward share popover menu ([@klepacek](https://github.com/klepacek)) ([`10d3fdf`](https://github.com/klepacek/typercodes/commit/10d3fdf))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- fix(ui): switched ReplayModal and the share popover Escape handlers to capture phase with e.preventDefault() and guarded AppContext against defaultPrevented so closing overlays never opens the command palette ([@klepacek](https://github.com/klepacek)) ([`10d3fdf`](https://github.com/klepacek/typercodes/commit/10d3fdf))
+
 ## [v2.27.0] — Dec 27, 2026
 *Leaderboard replays, solo ghost racing & site-wide maintenance mode*
 
