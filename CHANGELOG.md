@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.21.0] — Dec 27, 2026
+*Result-screen achievement unlocks & bell unread preview card*
+
+### Features
+- feat(results): added an unlock announcement strip on the results screen for newly earned achievements, rank-ups, and streak milestones — never shown while typing ([@klepacek](https://github.com/klepacek)) ([`1e42434`](https://github.com/klepacek/typercodes/commit/1e42434))
+- feat(header): added a compact floating peek card near the bell icon displaying the latest unread notification with a +N more counter, click-to-open updates drawer, and per-item dismiss ([@klepacek](https://github.com/klepacek)) ([`d0c6cc3`](https://github.com/klepacek/typercodes/commit/d0c6cc3))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(api): returned unlockedAchievements, rankUp, and streakMilestone directly from POST /api/results by reusing the existing notification calculations with zero extra DB queries ([@klepacek](https://github.com/klepacek)) ([`a295705`](https://github.com/klepacek/typercodes/commit/a295705))
+- refactor(header): gated the bell peek card behind a client hydration flag, persisted dismissed notification keys in localStorage, hid it whenever isTypingActive or drawerOpen is true, and anchored with relative sm:static + sm:relative for clean mobile/desktop alignment ([@klepacek](https://github.com/klepacek)) ([`d0c6cc3`](https://github.com/klepacek/typercodes/commit/d0c6cc3))
+
 ## [v2.20.2] — Dec 27, 2026
 *Compact tactile keycap ribbon for Syntax DNA*
 

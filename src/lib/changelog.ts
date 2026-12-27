@@ -17,6 +17,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.21.0",
+    date: "Dec 27, 2026",
+    title: "Result-screen achievement unlocks & bell unread preview card",
+    changes: [
+      { kind: "feat", prefix: "feat(results)", text: "added an unlock announcement strip on the results screen for newly earned achievements, rank-ups, and streak milestones — never shown while typing", commit: "1e42434" },
+      { kind: "feat", prefix: "feat(header)", text: "added a compact floating peek card near the bell icon displaying the latest unread notification with a +N more counter, click-to-open updates drawer, and per-item dismiss", commit: "d0c6cc3" },
+      { kind: "nerd", prefix: "feat(api)", text: "returned unlockedAchievements, rankUp, and streakMilestone directly from POST /api/results by reusing the existing notification calculations with zero extra DB queries", commit: "a295705" },
+      { kind: "nerd", prefix: "refactor(header)", text: "gated the bell peek card behind a client hydration flag, persisted dismissed notification keys in localStorage, hid it whenever isTypingActive or drawerOpen is true, and anchored with relative sm:static + sm:relative for clean mobile/desktop alignment", commit: "d0c6cc3" },
+    ],
+  },
+  {
     version: "v2.20.2",
     date: "Dec 27, 2026",
     title: "Compact tactile keycap ribbon for Syntax DNA",
