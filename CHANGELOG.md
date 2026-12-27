@@ -7,6 +7,22 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.26.5] — Dec 27, 2026
+*Instant PB celebration & animated Syntax DNA redesign*
+
+### Improvements
+- impr(results): redesigned the Syntax DNA panel with a flat theme-native card, inline recessed token preview, uniform 5-column transition grid, hairline latency bars, and a clean symbols row ([@klepacek](https://github.com/klepacek)) ([`0f23401`](https://github.com/klepacek/typercodes/commit/0f23401))
+- impr(ui): added smooth expand/collapse accordion animation with inner glide, chevron rotation, fade-out preview, and staggered bar sweeps when opening Syntax DNA (respects prefers-reduced-motion) ([@klepacek](https://github.com/klepacek)) ([`0f23401`](https://github.com/klepacek/typercodes/commit/0f23401))
+
+### Fixes
+- perf(results): eliminated the ~1s delay before the 'new pb' badge and confetti fireworks appear by preloading user PBs, evaluating anti-cheat locally for instant feedback, preloading the ResultsView chunk, and moving Discord role sync into Cloudflare Workers waitUntil() ([@klepacek](https://github.com/klepacek)) ([`3261b80`](https://github.com/klepacek/typercodes/commit/3261b80))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- feat(api): added GET /api/results?pbs=1 returning grouped ranked personal bests per language/mode/sub-mode and exported runInBackground() in src/lib/env.ts ([@klepacek](https://github.com/klepacek)) ([`3261b80`](https://github.com/klepacek/typercodes/commit/3261b80))
+- fix(results): guarded PB confetti with a mount-lifetime ref so background result reconciliation never cancels or replays the burst ([@klepacek](https://github.com/klepacek)) ([`3261b80`](https://github.com/klepacek/typercodes/commit/3261b80))
+
 ## [v2.26.4] — Dec 27, 2026
 *Security hardening & CodeQL alert fixes*
 

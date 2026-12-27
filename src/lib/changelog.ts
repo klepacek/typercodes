@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.26.5",
+    date: "Dec 27, 2026",
+    title: "Instant PB celebration & animated Syntax DNA redesign",
+    changes: [
+      { kind: "fix", prefix: "perf(results)", text: "eliminated the ~1s delay before the 'new pb' badge and confetti fireworks appear by preloading user PBs, evaluating anti-cheat locally for instant feedback, preloading the ResultsView chunk, and moving Discord role sync into Cloudflare Workers waitUntil()", commit: "3261b80" },
+      { kind: "impr", prefix: "impr(results)", text: "redesigned the Syntax DNA panel with a flat theme-native card, inline recessed token preview, uniform 5-column transition grid, hairline latency bars, and a clean symbols row", commit: "0f23401" },
+      { kind: "impr", prefix: "impr(ui)", text: "added smooth expand/collapse accordion animation with inner glide, chevron rotation, fade-out preview, and staggered bar sweeps when opening Syntax DNA (respects prefers-reduced-motion)", commit: "0f23401" },
+      { kind: "nerd", prefix: "feat(api)", text: "added GET /api/results?pbs=1 returning grouped ranked personal bests per language/mode/sub-mode and exported runInBackground() in src/lib/env.ts", commit: "3261b80" },
+      { kind: "nerd", prefix: "fix(results)", text: "guarded PB confetti with a mount-lifetime ref so background result reconciliation never cancels or replays the burst", commit: "3261b80" },
+    ],
+  },
+  {
     version: "v2.26.4",
     date: "Dec 27, 2026",
     title: "Security hardening & CodeQL alert fixes",
