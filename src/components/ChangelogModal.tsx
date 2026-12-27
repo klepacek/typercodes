@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GitBranch, X } from "lucide-react";
 import { useApp } from "./AppContext";
 import { APP_VERSION, CHANGELOG_ENTRIES } from "@/lib/changelog";
+import { ChangelogList } from "./ChangelogList";
 
 export function ChangelogModal() {
   const { changelogOpen, setChangelogOpen } = useApp();
@@ -42,7 +43,7 @@ export function ChangelogModal() {
         role="dialog"
         aria-modal="true"
         aria-label="typer.codes changelog"
-        className={`w-full max-w-[720px] max-h-[80vh] flex flex-col rounded-2xl bg-[var(--bg)] border-[3px] border-[var(--bg-alt)] shadow-[0_24px_70px_rgba(0,0,0,0.55)] overflow-hidden ${
+        className={`w-full max-w-[780px] max-h-[82vh] flex flex-col rounded-2xl bg-[var(--bg)] border-[3px] border-[var(--bg-alt)] shadow-[0_24px_70px_rgba(0,0,0,0.55)] overflow-hidden ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}
@@ -52,7 +53,7 @@ export function ChangelogModal() {
           <div className="flex items-center gap-2.5">
             <GitBranch size={18} className="text-[var(--main)]" />
             <h2 className="text-lg font-medium text-[var(--text)]">changelog</h2>
-            <span className="text-xs text-[var(--sub)]">{APP_VERSION}</span>
+            <span className="text-xs text-[var(--sub)] font-mono-code">{APP_VERSION}</span>
           </div>
           <div className="flex items-center gap-4">
             <Link
@@ -74,46 +75,8 @@ export function ChangelogModal() {
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto px-7 py-6 flex flex-col gap-7">
-          {CHANGELOG_ENTRIES.map((entry) => (
-            <article key={entry.version} className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <span className="text-sm font-medium text-[var(--main)] tabular-nums">
-                  {entry.version}
-                </span>
-                <span className="text-sm text-[var(--text)]">{entry.title}</span>
-                <span className="text-[0.7rem] text-[var(--sub)] ml-auto">{entry.date}</span>
-              </div>
-              <ul className="flex flex-col gap-2 text-xs text-[var(--text)]/88 leading-relaxed">
-                {entry.changes.map((c, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span
-                      className={`shrink-0 px-1.5 py-0.5 rounded text-[0.6rem] font-medium uppercase tracking-wide leading-none mt-[2px] ${
-                        c.kind === "feat"
-                          ? "bg-[var(--main)]/15 text-[var(--main)]"
-                          : c.kind === "security"
-                          ? "bg-emerald-500/15 text-emerald-400"
-                          : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                      }`}
-                    >
-                      {c.kind === "feat" ? "new" : c.kind === "security" ? "sec" : "fix"}
-                    </span>
-                    <span>
-                      {c.label ? (
-                        <>
-                          <strong className="font-medium text-[var(--text)]">{c.label}</strong>
-                          <span className="text-[var(--sub)]"> — </span>
-                          <span className="text-[var(--text)]/82">{c.text}</span>
-                        </>
-                      ) : (
-                        c.text
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+        <div className="overflow-y-auto px-7 py-6">
+          <ChangelogList entries={CHANGELOG_ENTRIES} compact />
         </div>
       </div>
     </div>
