@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 import { useApp } from "./AppContext";
 import type { ActiveSeasonId } from "@/lib/types";
 
-interface Particle {
+type SpriteKind = "snowflake" | "ghost" | "bat" | "heart" | "flower" | "petal" | "sun" | "wave";
+
+interface Sprite {
   x: number;
   y: number;
   vx: number;
@@ -15,156 +17,312 @@ interface Particle {
   rot: number;
   vrot: number;
   color: string;
-  kind: "dot" | "petal" | "heart" | "star";
+  kind: SpriteKind;
 }
 
-function createParticles(season: ActiveSeasonId, w: number, h: number): Particle[] {
-  const count =
-    season === "christmas" ? 32 : season === "new-year" ? 28 : season === "spring" ? 22 : 24;
+interface FireworkSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  len: number;
+}
 
-  const palette = ((): string[] => {
-    switch (season) {
-      case "christmas":
-        return ["#e8f2fa", "#cfe3f5", "#ffffff"];
-      case "new-year":
-        return ["#f3cf7a", "#7ee8fa", "#e879f9", "#ffffff"];
-      case "halloween":
-        return ["#ff8c24", "#c084fc", "#f59e0b"];
-      case "summer":
-        return ["#fde047", "#ff9e5e", "#5eead4"];
-      case "spring":
-        return ["#f4a7b9", "#fbcfe8", "#fde2e4"];
-      case "valentines":
-        return ["#fb7185", "#f9a8d4", "#fda4af"];
-    }
-  })();
+interface FireworkRocket {
+  x: number;
+  y: number;
+  targetY: number;
+  vy: number;
+  color: string;
+  exploded: boolean;
+  sparks: FireworkSpark[];
+}
 
-  return Array.from({ length: count }, () => {
-    const color = palette[Math.floor(Math.random() * palette.length)]!;
-    const phase = Math.random() * Math.PI * 2;
-    if (season === "christmas") {
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: 0.35 + Math.random() * 0.65,
-        size: 1.5 + Math.random() * 2.4,
-        alpha: 0.16 + Math.random() * 0.2,
-        phase,
-        rot: 0,
-        vrot: 0,
-        color,
-        kind: "dot",
-      };
-    }
-    if (season === "new-year") {
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.12,
-        vy: -0.08 + Math.random() * 0.16,
-        size: 1.4 + Math.random() * 2.2,
-        alpha: 0.14 + Math.random() * 0.22,
-        phase,
-        rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 0.015,
-        color,
-        kind: "star",
-      };
-    }
-    if (season === "halloween") {
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.28,
-        vy: -(0.22 + Math.random() * 0.45),
-        size: 1.6 + Math.random() * 2.8,
-        alpha: 0.14 + Math.random() * 0.2,
-        phase,
-        rot: 0,
-        vrot: 0,
-        color,
-        kind: "dot",
-      };
-    }
-    if (season === "summer") {
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.2,
-        vy: -(0.12 + Math.random() * 0.24),
-        size: 2 + Math.random() * 3.4,
-        alpha: 0.12 + Math.random() * 0.18,
-        phase,
-        rot: 0,
-        vrot: 0,
-        color,
-        kind: "dot",
-      };
-    }
-    if (season === "spring") {
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: 0.28 + Math.random() * 0.42,
-        vy: 0.35 + Math.random() * 0.55,
-        size: 3 + Math.random() * 3,
-        alpha: 0.16 + Math.random() * 0.18,
-        phase,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.03,
-        color,
-        kind: "petal",
-      };
-    }
-    // valentines
-    return {
+function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
+  if (season === "christmas") {
+    const colors = ["#e8f2fa", "#cfe3f5", "#ffffff"];
+    return Array.from({ length: 22 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.18,
-      vy: -(0.18 + Math.random() * 0.3),
-      size: 2.6 + Math.random() * 2.8,
-      alpha: 0.14 + Math.random() * 0.18,
-      phase,
-      rot: 0,
-      vrot: 0,
-      color,
-      kind: Math.random() < 0.35 ? "heart" : "dot",
-    };
-  });
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, size: number) {
-  const s = size * 0.6;
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.7);
-  ctx.bezierCurveTo(-s * 1.4, -s * 0.2, -s * 1.1, -s * 1.4, 0, -s * 0.4);
-  ctx.bezierCurveTo(s * 1.1, -s * 1.4, s * 1.4, -s * 0.2, 0, s * 0.7);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawStar(ctx: CanvasRenderingContext2D, size: number) {
-  const outer = size;
-  const inner = size * 0.32;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const angle = (i * Math.PI) / 4;
-    const px = Math.cos(angle) * r;
-    const py = Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: 0.4 + Math.random() * 0.65,
+      size: 6 + Math.random() * 5,
+      alpha: 0.16 + Math.random() * 0.18,
+      phase: Math.random() * Math.PI * 2,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.012,
+      color: colors[Math.floor(Math.random() * colors.length)]!,
+      kind: "snowflake",
+    }));
   }
+
+  if (season === "halloween") {
+    return Array.from({ length: 16 }, () => {
+      const isGhost = Math.random() < 0.65;
+      if (isGhost) {
+        return {
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.22,
+          vy: -(0.18 + Math.random() * 0.28),
+          size: 11 + Math.random() * 7,
+          alpha: 0.16 + Math.random() * 0.14,
+          phase: Math.random() * Math.PI * 2,
+          rot: 0,
+          vrot: 0,
+          color: Math.random() < 0.5 ? "#ece6f8" : "#d9cff2",
+          kind: "ghost",
+        };
+      }
+      const goRight = Math.random() < 0.5;
+      return {
+        x: Math.random() * w,
+        y: Math.random() * h * 0.75,
+        vx: (goRight ? 1 : -1) * (0.65 + Math.random() * 0.55),
+        vy: (Math.random() - 0.5) * 0.12,
+        size: 10 + Math.random() * 5,
+        alpha: 0.2 + Math.random() * 0.14,
+        phase: Math.random() * Math.PI * 2,
+        rot: 0,
+        vrot: 0,
+        color: Math.random() < 0.7 ? "#b78bfa" : "#ff8c24",
+        kind: "bat",
+      };
+    });
+  }
+
+  if (season === "valentines") {
+    const colors = ["#fb7185", "#f9a8d4", "#fda4af"];
+    return Array.from({ length: 20 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.16,
+      vy: -(0.28 + Math.random() * 0.36),
+      size: 7 + Math.random() * 6,
+      alpha: 0.17 + Math.random() * 0.17,
+      phase: Math.random() * Math.PI * 2,
+      rot: (Math.random() - 0.5) * 0.35,
+      vrot: (Math.random() - 0.5) * 0.008,
+      color: colors[Math.floor(Math.random() * colors.length)]!,
+      kind: "heart",
+    }));
+  }
+
+  if (season === "spring") {
+    const colors = ["#f4a7b9", "#fbcfe8", "#ffe4e9"];
+    return Array.from({ length: 22 }, () => {
+      const isFlower = Math.random() < 0.6;
+      return {
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: 0.28 + Math.random() * 0.4,
+        vy: 0.32 + Math.random() * 0.5,
+        size: isFlower ? 7 + Math.random() * 4 : 5 + Math.random() * 3.5,
+        alpha: 0.18 + Math.random() * 0.16,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * (isFlower ? 0.015 : 0.03),
+        color: colors[Math.floor(Math.random() * colors.length)]!,
+        kind: isFlower ? "flower" : "petal",
+      };
+    });
+  }
+
+  if (season === "summer") {
+    return Array.from({ length: 16 }, () => {
+      const isSun = Math.random() < 0.55;
+      return {
+        x: Math.random() * w,
+        y: isSun ? Math.random() * h * 0.72 : h * 0.22 + Math.random() * h * 0.7,
+        vx: isSun ? (Math.random() - 0.5) * 0.14 : 0.28 + Math.random() * 0.32,
+        vy: isSun ? (Math.random() - 0.5) * 0.1 : Math.sin(Math.random() * Math.PI) * 0.06,
+        size: isSun ? 8 + Math.random() * 5 : 14 + Math.random() * 8,
+        alpha: 0.16 + Math.random() * 0.15,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: isSun ? 0.005 : 0,
+        color: isSun
+          ? Math.random() < 0.5 ? "#fde047" : "#ff9e5e"
+          : Math.random() < 0.5 ? "#2dd4bf" : "#7dd3fc",
+        kind: isSun ? "sun" : "wave",
+      };
+    });
+  }
+
+  return [];
+}
+
+function drawSnowflake(ctx: CanvasRenderingContext2D, r: number, color: string) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, r * 0.14);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r);
+    // Symmetric V-branches along arm
+    const b1 = r * 0.52;
+    const b2 = r * 0.76;
+    ctx.moveTo(0, -b1);
+    ctx.lineTo(-r * 0.26, -(b1 + r * 0.22));
+    ctx.moveTo(0, -b1);
+    ctx.lineTo(r * 0.26, -(b1 + r * 0.22));
+    ctx.moveTo(0, -b2);
+    ctx.lineTo(-r * 0.18, -(b2 + r * 0.16));
+    ctx.moveTo(0, -b2);
+    ctx.lineTo(r * 0.18, -(b2 + r * 0.16));
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawGhost(ctx: CanvasRenderingContext2D, s: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.2, s * 0.65, Math.PI, 0, false);
+  ctx.lineTo(s * 0.65, s * 0.58);
+  // 3 soft scalloped waves at bottom
+  ctx.quadraticCurveTo(s * 0.44, s * 0.36, s * 0.22, s * 0.58);
+  ctx.quadraticCurveTo(0, s * 0.36, -s * 0.22, s * 0.58);
+  ctx.quadraticCurveTo(-s * 0.44, s * 0.36, -s * 0.65, s * 0.58);
   ctx.closePath();
   ctx.fill();
+
+  // Subtle dark oval eyes
+  ctx.fillStyle = "rgba(18, 14, 29, 0.75)";
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.22, -s * 0.2, s * 0.11, s * 0.15, 0, 0, Math.PI * 2);
+  ctx.ellipse(s * 0.22, -s * 0.2, s * 0.11, s * 0.15, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBat(ctx: CanvasRenderingContext2D, s: number, flap: number, color: string) {
+  ctx.fillStyle = color;
+  const wingLift = flap * s * 0.38;
+  // Body + ears
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 0.22, s * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.16, -s * 0.2);
+  ctx.lineTo(-s * 0.24, -s * 0.48);
+  ctx.lineTo(-s * 0.02, -s * 0.26);
+  ctx.moveTo(s * 0.16, -s * 0.2);
+  ctx.lineTo(s * 0.24, -s * 0.48);
+  ctx.lineTo(s * 0.02, -s * 0.26);
+  ctx.fill();
+  // Left wing
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.14, -s * 0.05);
+  ctx.quadraticCurveTo(-s * 0.7, -s * 0.6 - wingLift, -s * 1.15, -s * 0.08 - wingLift);
+  ctx.quadraticCurveTo(-s * 0.78, s * 0.05 - wingLift * 0.4, -s * 0.52, s * 0.22);
+  ctx.quadraticCurveTo(-s * 0.34, s * 0.05, -s * 0.14, s * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  // Right wing
+  ctx.beginPath();
+  ctx.moveTo(s * 0.14, -s * 0.05);
+  ctx.quadraticCurveTo(s * 0.7, -s * 0.6 - wingLift, s * 1.15, -s * 0.08 - wingLift);
+  ctx.quadraticCurveTo(s * 0.78, s * 0.05 - wingLift * 0.4, s * 0.52, s * 0.22);
+  ctx.quadraticCurveTo(s * 0.34, s * 0.05, s * 0.14, s * 0.16);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawHeart(ctx: CanvasRenderingContext2D, size: number, color: string) {
+  ctx.fillStyle = color;
+  const s = size * 0.72;
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.85);
+  ctx.bezierCurveTo(-s * 1.45, -s * 0.1, -s * 1.15, -s * 1.35, 0, -s * 0.38);
+  ctx.bezierCurveTo(s * 1.15, -s * 1.35, s * 1.45, -s * 0.1, 0, s * 0.85);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFlower(ctx: CanvasRenderingContext2D, s: number, color: string) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI * 2) / 5);
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.56, s * 0.32, s * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPetal(ctx: CanvasRenderingContext2D, s: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.8);
+  ctx.quadraticCurveTo(s * 0.65, -s * 0.15, 0, s * 0.8);
+  ctx.quadraticCurveTo(-s * 0.65, -s * 0.15, 0, -s * 0.8);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawSun(ctx: CanvasRenderingContext2D, r: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.2, r * 0.14);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * r * 0.68, Math.sin(angle) * r * 0.68);
+    ctx.lineTo(Math.cos(angle) * r * 1.0, Math.sin(angle) * r * 1.0);
+    ctx.stroke();
+  }
+}
+
+function drawWave(ctx: CanvasRenderingContext2D, s: number, color: string) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  for (const dy of [-3, 3]) {
+    ctx.beginPath();
+    ctx.moveTo(-s, dy);
+    ctx.quadraticCurveTo(-s * 0.5, dy - 4.2, 0, dy);
+    ctx.quadraticCurveTo(s * 0.5, dy + 4.2, s, dy);
+    ctx.stroke();
+  }
+}
+
+const FIREWORK_COLORS = ["#f3cf7a", "#7ee8fa", "#e879f9", "#ffffff"];
+
+function spawnRocket(w: number, h: number): FireworkRocket {
+  return {
+    x: w * (0.1 + Math.random() * 0.8),
+    y: h + 10,
+    targetY: h * (0.15 + Math.random() * 0.4),
+    vy: -(4.2 + Math.random() * 2.2),
+    color: FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)]!,
+    exploded: false,
+    sparks: [],
+  };
 }
 
 export function SeasonalOverlay() {
-  const { siteSettings, isTypingActive } = useApp();
+  const { siteSettings, prefs, isTypingActive } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const season = siteSettings.seasonal?.activeSeason ?? "none";
-  const enabled = season !== "none" && Boolean(siteSettings.seasonal?.ambientEffects);
+  const enabled =
+    season !== "none" &&
+    Boolean(siteSettings.seasonal?.ambientEffects) &&
+    prefs.seasonalEffects !== false;
 
   useEffect(() => {
     if (!enabled || isTypingActive) return;
@@ -178,14 +336,16 @@ export function SeasonalOverlay() {
 
     let w = (canvas.width = window.innerWidth);
     let h = (canvas.height = window.innerHeight);
-    let particles = createParticles(season, w, h);
+    let sprites = createSprites(season, w, h);
+    let rockets: FireworkRocket[] = season === "new-year" ? [spawnRocket(w, h)] : [];
+    let nextLaunchAt = performance.now() + 900;
     let raf = 0;
     let running = !document.hidden;
 
     const onResize = () => {
       w = canvas.width = window.innerWidth;
       h = canvas.height = window.innerHeight;
-      particles = createParticles(season, w, h);
+      sprites = createSprites(season, w, h);
     };
 
     const drawFrame = (now: number) => {
@@ -193,53 +353,131 @@ export function SeasonalOverlay() {
       ctx.clearRect(0, 0, w, h);
       const t = now * 0.001;
 
-      for (const p of particles) {
-        const sway =
-          season === "christmas"
-            ? Math.sin(t * 0.9 + p.phase) * 0.35
-            : season === "spring"
-            ? Math.sin(t * 1.1 + p.phase) * 0.4
-            : Math.sin(t * 0.7 + p.phase) * 0.16;
-
-        p.x += p.vx + sway;
-        p.y += p.vy;
-        p.rot += p.vrot;
-
-        if (p.y > h + 14) {
-          p.y = -14;
-          p.x = Math.random() * w;
-        } else if (p.y < -14) {
-          p.y = h + 14;
-          p.x = Math.random() * w;
+      if (season === "new-year") {
+        if (rockets.length < 3 && now >= nextLaunchAt) {
+          rockets.push(spawnRocket(w, h));
+          nextLaunchAt = now + 1200 + Math.random() * 1000;
         }
-        if (p.x > w + 14) p.x = -14;
-        else if (p.x < -14) p.x = w + 14;
+        rockets = rockets.filter((rocket) => {
+          if (!rocket.exploded) {
+            rocket.y += rocket.vy;
+            ctx.save();
+            ctx.strokeStyle = rocket.color;
+            ctx.globalAlpha = 0.28;
+            ctx.lineWidth = 2;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(rocket.x, rocket.y);
+            ctx.lineTo(rocket.x, rocket.y + 18);
+            ctx.stroke();
+            ctx.restore();
+            if (rocket.y <= rocket.targetY) {
+              rocket.exploded = true;
+              const sparkCount = 14 + Math.floor(Math.random() * 5);
+              rocket.sparks = Array.from({ length: sparkCount }, (_, idx) => {
+                const angle = (idx / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+                const speed = 1.4 + Math.random() * 1.9;
+                return {
+                  x: rocket.x,
+                  y: rocket.y,
+                  vx: Math.cos(angle) * speed,
+                  vy: Math.sin(angle) * speed,
+                  life: 0,
+                  maxLife: 48 + Math.random() * 26,
+                  color: rocket.color,
+                  len: 5 + Math.random() * 4,
+                };
+              });
+            }
+            return true;
+          }
 
-        const twinkle =
-          season === "new-year" || season === "summer"
-            ? 0.55 + 0.45 * Math.sin(t * 2.1 + p.phase)
-            : 1;
+          rocket.sparks = rocket.sparks.filter((sp) => {
+            sp.life += 1;
+            if (sp.life >= sp.maxLife) return false;
+            const prevX = sp.x;
+            const prevY = sp.y;
+            sp.x += sp.vx;
+            sp.y += sp.vy;
+            sp.vx *= 0.965;
+            sp.vy = sp.vy * 0.965 + 0.032;
+            const alpha = (1 - sp.life / sp.maxLife) * 0.34;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = sp.color;
+            ctx.lineWidth = 1.8;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(prevX, prevY);
+            ctx.lineTo(sp.x, sp.y);
+            ctx.stroke();
+            ctx.restore();
+            return true;
+          });
+          return rocket.sparks.length > 0;
+        });
+      } else {
+        for (const p of sprites) {
+          const sway =
+            p.kind === "snowflake"
+              ? Math.sin(t * 0.85 + p.phase) * 0.42
+              : p.kind === "ghost"
+              ? Math.sin(t * 1.1 + p.phase) * 0.3
+              : p.kind === "heart"
+              ? Math.sin(t * 1.2 + p.phase) * 0.32
+              : p.kind === "flower" || p.kind === "petal"
+              ? Math.sin(t * 1.0 + p.phase) * 0.42
+              : p.kind === "bat"
+              ? 0
+              : Math.sin(t * 0.65 + p.phase) * 0.14;
 
-        ctx.save();
-        ctx.globalAlpha = Math.max(0.06, p.alpha * twinkle);
-        ctx.translate(p.x, p.y);
-        if (p.rot) ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
+          p.x += p.vx + sway;
+          p.y += p.vy + (p.kind === "bat" ? Math.sin(t * 3.5 + p.phase) * 0.25 : 0);
+          p.rot += p.vrot;
 
-        if (p.kind === "petal") {
-          ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 0.85, p.size * 0.42, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.kind === "heart") {
-          drawHeart(ctx, p.size);
-        } else if (p.kind === "star") {
-          drawStar(ctx, p.size);
-        } else {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
+          if (p.y > h + 24) {
+            p.y = -24;
+            p.x = Math.random() * w;
+          } else if (p.y < -24) {
+            p.y = h + 24;
+            p.x = Math.random() * w;
+          }
+          if (p.x > w + 28) p.x = -28;
+          else if (p.x < -28) p.x = w + 28;
+
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          if (p.rot) ctx.rotate(p.rot);
+
+          switch (p.kind) {
+            case "snowflake":
+              drawSnowflake(ctx, p.size, p.color);
+              break;
+            case "ghost":
+              drawGhost(ctx, p.size, p.color);
+              break;
+            case "bat":
+              drawBat(ctx, p.size, Math.sin(t * 5 + p.phase), p.color);
+              break;
+            case "heart":
+              drawHeart(ctx, p.size, p.color);
+              break;
+            case "flower":
+              drawFlower(ctx, p.size, p.color);
+              break;
+            case "petal":
+              drawPetal(ctx, p.size, p.color);
+              break;
+            case "sun":
+              drawSun(ctx, p.size, p.color);
+              break;
+            case "wave":
+              drawWave(ctx, p.size, p.color);
+              break;
+          }
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       raf = requestAnimationFrame(drawFrame);

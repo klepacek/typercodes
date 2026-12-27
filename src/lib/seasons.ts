@@ -23,7 +23,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "pine, frost & fireside palettes with soft drifting snow",
     accent: "#d9534f",
     confettiColors: ["#d9534f", "#3f9c6b", "#f0c869", "#eef4f8"],
-    ambientLabel: "falling snow",
+    ambientLabel: "crystalline snowflakes",
   },
   {
     id: "new-year",
@@ -32,7 +32,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "champagne, firework neon & aurora themes with gentle stardust",
     accent: "#f3cf7a",
     confettiColors: ["#f3cf7a", "#7ee8fa", "#e879f9", "#ffffff"],
-    ambientLabel: "champagne stardust",
+    ambientLabel: "mini fireworks",
   },
   {
     id: "halloween",
@@ -41,7 +41,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "jack-o'-lantern, witching hour & crimson crypt with rising embers",
     accent: "#ff8c24",
     confettiColors: ["#ff8c24", "#a855f7", "#e11d48", "#f7f1e3"],
-    ambientLabel: "ember wisps",
+    ambientLabel: "drifting ghosts & bats",
   },
   {
     id: "summer",
@@ -50,7 +50,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "palm sunset, lagoon & citrus light with warm firefly bokeh",
     accent: "#ff9e5e",
     confettiColors: ["#ff9e5e", "#2dd4bf", "#fde047", "#fff7ed"],
-    ambientLabel: "summer fireflies",
+    ambientLabel: "suns & coastal waves",
   },
   {
     id: "spring",
@@ -59,7 +59,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "sakura dusk & matcha blossom with tumbling petals",
     accent: "#f4a7b9",
     confettiColors: ["#f4a7b9", "#a7f3d0", "#fde68a", "#fff1f2"],
-    ambientLabel: "sakura petals",
+    ambientLabel: "sakura flowers & petals",
   },
   {
     id: "valentines",
@@ -68,7 +68,7 @@ export const SEASONS: SeasonDefinition[] = [
     description: "velvet rose & rose quartz with subtle floating hearts",
     accent: "#fb7185",
     confettiColors: ["#fb7185", "#f9a8d4", "#fecdd3", "#ffe4e6"],
-    ambientLabel: "rose bokeh & hearts",
+    ambientLabel: "floating hearts",
   },
 ];
 

@@ -292,6 +292,7 @@ export interface UserPreferences {
   capsLockWarning: boolean;
   pbConfetti: boolean;
   showSyntaxDna: boolean;
+  seasonalEffects: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -367,6 +368,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   capsLockWarning: true,
   pbConfetti: true,
   showSyntaxDna: true,
+  seasonalEffects: true,
 };
 
 export interface AnnouncementDTO {

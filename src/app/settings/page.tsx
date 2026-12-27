@@ -1766,6 +1766,18 @@ function SettingsContent() {
             ]}
           />
         </SettingRow>
+
+        <SettingRow
+          icon={<Eye size={13} />}
+          title="seasonal effects"
+          description="Show themed on-screen seasonal animations when a site event is active."
+          visible={match("seasonal effects", "effects", "particles", "snow", "fireworks", "halloween", "hide")}
+        >
+          <ToggleButtons
+            value={prefs.seasonalEffects !== false}
+            onChange={(seasonalEffects) => updatePrefs({ seasonalEffects })}
+          />
+        </SettingRow>
       </AccordionGroup>
 
       {/* 8. ACCOUNT & DATA */}
