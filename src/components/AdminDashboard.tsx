@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Award,
@@ -10,9 +11,13 @@ import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Download,
   Eraser,
+  Eye,
+  Flag,
   Flower2,
   Ghost,
   GitBranch,
@@ -61,6 +66,7 @@ import {
   isCreatorUsername,
   resolveTypingTier,
 } from "@/lib/gamification";
+import { parseFlagReason, type FlagSeverity } from "@/lib/scoring";
 import { UserTag } from "./UserTag";
 import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
@@ -280,6 +286,7 @@ interface OverviewData {
   }>;
   flaggedResults: Array<{
     id: string;
+    userId: string | null;
     username: string;
     language: string;
     mode: string;
@@ -287,8 +294,15 @@ interface OverviewData {
     wpm: number;
     rawWpm: number;
     accuracy: number;
+    consistency: number;
+    charsCorrect: number;
+    charsIncorrect: number;
+    charsExtra: number;
+    charsMissed: number;
     durationSec: number;
     flagReason: string;
+    cleanAvgWpm: number | null;
+    flaggedCount: number;
     createdAt: string;
   }>;
   auditLogs: Array<{
@@ -404,6 +418,69 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [supporterDraft, setSupporterDraft] = useState("");
   const [donationUrlDraft, setDonationUrlDraft] = useState("");
   const [scheduleDraft, setScheduleDraft] = useState<SeasonalSchedule>(DEFAULT_SEASONAL_SCHEDULE);
+  const [modSearch, setModSearch] = useState("");
+  const [modSeverity, setModSeverity] = useState<"all" | FlagSeverity>("all");
+  const [modPlayerType, setModPlayerType] = useState<"all" | "users" | "guests">("all");
+  const [reviewResultId, setReviewResultId] = useState<string | null>(null);
+  const [reviewQueueIds, setReviewQueueIds] = useState<string[]>([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewReasonDraft, setReviewReasonDraft] = useState("");
+  const [confirmBanInReview, setConfirmBanInReview] = useState(false);
+  const [reviewData, setReviewData] = useState<{
+    result: {
+      id: string;
+      userId: string | null;
+      username: string;
+      isGuest: boolean;
+      language: string;
+      mode: string;
+      subMode: string;
+      source: string;
+      wpm: number;
+      rawWpm: number;
+      cpm: number;
+      accuracy: number;
+      consistency: number;
+      charsCorrect: number;
+      charsIncorrect: number;
+      charsExtra: number;
+      charsMissed: number;
+      durationSec: number;
+      isFlagged: boolean;
+      flagReason: string | null;
+      createdAt: string;
+    };
+    player: {
+      id: string;
+      username: string;
+      role: string;
+      isBanned: boolean;
+      createdAt: string;
+      cleanTests: number;
+      cleanAvgWpm: number;
+      cleanBestWpm: number;
+      cleanAvgAcc: number;
+      flaggedCount: number;
+      recentClean: Array<{
+        id: string;
+        language: string;
+        mode: string;
+        subMode: string;
+        wpm: number;
+        accuracy: number;
+        consistency: number;
+        durationSec: number;
+        createdAt: string;
+      }>;
+    } | null;
+  } | null>(null);
+  const [flagModalTarget, setFlagModalTarget] = useState<{
+    id: string;
+    username: string;
+    wpm: number;
+    language: string;
+  } | null>(null);
+  const [flagReasonDraft, setFlagReasonDraft] = useState("suspected macro / bot");
   const [sessionsList, setSessionsList] = useState<AdminSessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
@@ -754,20 +831,159 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, [expFlagged, expLang, expMinWpm, expMode, expPlayer, expSearch]);
 
-  const handleToggleFlagResult = async (id: string, nextFlag: boolean) => {
+  const handleToggleFlagResult = async (
+    id: string,
+    nextFlag: boolean,
+    reason?: string
+  ) => {
     const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         isFlagged: nextFlag,
-        flagReason: nextFlag ? "flagged by admin" : null,
+        flagReason: nextFlag ? reason?.trim() || "flagged by admin" : null,
       }),
     });
     if (res.ok) {
-      notify("ok", nextFlag ? "Result flagged." : "Result approved.");
+      notify("ok", nextFlag ? "Result flagged" : "Result approved");
       await Promise.all([loadExplorerResults(), loadOverview()]);
     } else {
-      notify("err", "Failed to update result.");
+      notify("err", "Failed to update result");
+    }
+  };
+
+  const openResultReview = useCallback(async (id: string, queueIds: string[] = []) => {
+    setReviewResultId(id);
+    if (queueIds.length > 0) setReviewQueueIds(queueIds);
+    setReviewLoading(true);
+    setConfirmBanInReview(false);
+    try {
+      const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!res.ok) {
+        notify("err", "Could not load result details");
+        setReviewResultId(null);
+        return;
+      }
+      const data = await safeJson<typeof reviewData>(res, null);
+      if (!data) {
+        setReviewResultId(null);
+        return;
+      }
+      setReviewData(data);
+      setReviewReasonDraft(
+        data.result.flagReason ? parseFlagReason(data.result.flagReason).summary : ""
+      );
+    } catch {
+      notify("err", "Network error loading result");
+      setReviewResultId(null);
+    } finally {
+      setReviewLoading(false);
+    }
+  }, [notify]);
+
+  const navigateReviewQueue = useCallback(
+    (delta: number) => {
+      if (!reviewResultId || reviewQueueIds.length < 2) return;
+      const idx = reviewQueueIds.indexOf(reviewResultId);
+      if (idx === -1) return;
+      const nextIdx = (idx + delta + reviewQueueIds.length) % reviewQueueIds.length;
+      const nextId = reviewQueueIds[nextIdx];
+      if (nextId) void openResultReview(nextId);
+    },
+    [openResultReview, reviewQueueIds, reviewResultId]
+  );
+
+  useEffect(() => {
+    if (!reviewResultId) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
+      if (e.key === "Escape") {
+        setReviewResultId(null);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        navigateReviewQueue(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        navigateReviewQueue(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigateReviewQueue, reviewResultId]);
+
+  const handleReviewAction = async (
+    action: "approve" | "delete" | "update_reason" | "delete_and_ban"
+  ) => {
+    if (!reviewData) return;
+    const id = reviewData.result.id;
+
+    if (action === "update_reason") {
+      const reason = reviewReasonDraft.trim();
+      if (!reason) {
+        notify("err", "Enter a flag reason");
+        return;
+      }
+      const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFlagged: true, flagReason: reason }),
+      });
+      if (res.ok) {
+        notify("ok", "Flag reason updated");
+        await Promise.all([loadOverview(), openResultReview(id)]);
+      } else {
+        notify("err", "Failed to update flag reason");
+      }
+      return;
+    }
+
+    if (action === "approve") {
+      const res = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFlagged: false, notifyUser: true }),
+      });
+      if (!res.ok) {
+        notify("err", "Failed to approve result");
+        return;
+      }
+      notify("ok", "Result approved");
+    } else if (action === "delete" || action === "delete_and_ban") {
+      const delRes = await fetch(`/api/admin/results/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!delRes.ok) {
+        notify("err", "Failed to delete result");
+        return;
+      }
+      if (action === "delete_and_ban" && reviewData.player && reviewData.player.role !== "admin") {
+        await fetch("/api/admin/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: reviewData.player.id,
+            action: "ban",
+            reason: reviewReasonDraft.trim() || "anti-cheat violation",
+          }),
+        });
+        notify("ok", `Deleted result and banned ${reviewData.player.username}`);
+      } else {
+        notify("ok", "Result deleted");
+      }
+    }
+
+    const remaining = reviewQueueIds.filter((qId) => qId !== id);
+    setReviewQueueIds(remaining);
+    setSelectedFlagged((prev) => prev.filter((x) => x !== id));
+    await Promise.all([loadOverview(), ...(tab === "results" ? [loadExplorerResults()] : [])]);
+    if (remaining.length > 0) {
+      const prevIdx = reviewQueueIds.indexOf(id);
+      const nextId = remaining[Math.min(Math.max(0, prevIdx), remaining.length - 1)];
+      if (nextId) void openResultReview(nextId, remaining);
+    } else {
+      setReviewResultId(null);
+      setReviewData(null);
     }
   };
 
@@ -1023,17 +1239,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   };
 
-  const handleBulkModerate = async (action: "approve" | "delete") => {
-    if (selectedFlagged.length === 0) return;
+  const handleBulkModerate = async (action: "approve" | "delete", overrideIds?: string[]) => {
+    const ids = overrideIds ?? selectedFlagged;
+    if (ids.length === 0) return;
     const res = await fetch("/api/admin/results/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, ids: selectedFlagged }),
+      body: JSON.stringify({ action, ids }),
     });
     if (res.ok) {
       const data = await safeJson<{ count?: number }>(res, {});
-      notify("ok", `${action === "approve" ? "Approved" : "Deleted"} ${data.count ?? 0} results.`);
-      setSelectedFlagged([]);
+      notify("ok", `${action === "approve" ? "Approved" : "Deleted"} ${data.count ?? 0} results`);
+      setSelectedFlagged((prev) => prev.filter((id) => !ids.includes(id)));
       await loadOverview();
     }
   };
@@ -2621,7 +2838,31 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             <div className="inline-flex items-center gap-2.5">
                               <button
                                 type="button"
-                                onClick={() => void handleToggleFlagResult(r.id, !r.isFlagged)}
+                                onClick={() =>
+                                  void openResultReview(
+                                    r.id,
+                                    explorerResults.map((x) => x.id)
+                                  )
+                                }
+                                className="text-[var(--main)] hover:underline cursor-pointer"
+                              >
+                                review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (r.isFlagged) {
+                                    void handleToggleFlagResult(r.id, false);
+                                  } else {
+                                    setFlagReasonDraft("suspected macro / bot");
+                                    setFlagModalTarget({
+                                      id: r.id,
+                                      username: r.username,
+                                      wpm: r.wpm,
+                                      language: r.language,
+                                    });
+                                  }
+                                }}
                                 className="text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
                               >
                                 {r.isFlagged ? "approve" : "flag"}
@@ -4973,143 +5214,717 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       )}
 
       {/* MODERATION & AUDIT TAB */}
-      {tab === "moderation" && overview && (
-        <div className="flex flex-col gap-6">
-          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <div className="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[var(--sub)]">flagged test results</span>
-              {selectedFlagged.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleBulkModerate("approve")}
-                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--main)]"
-                  >
-                    approve ({selectedFlagged.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBulkModerate("delete")}
-                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--error)]"
-                  >
-                    delete ({selectedFlagged.length})
-                  </button>
+      {tab === "moderation" && overview && (() => {
+        const parsedFlagged = overview.flaggedResults.map((r) => ({
+          ...r,
+          parsed: parseFlagReason(r.flagReason),
+        }));
+        const highCount = parsedFlagged.filter((r) => r.parsed.severity === "high").length;
+        const medCount = parsedFlagged.filter((r) => r.parsed.severity === "medium").length;
+        const guestFlaggedIds = parsedFlagged.filter((r) => !r.userId).map((r) => r.id);
+        const userFlaggedCount = parsedFlagged.length - guestFlaggedIds.length;
+
+        const q = modSearch.trim().toLowerCase();
+        const filteredFlagged = parsedFlagged.filter((r) => {
+          if (modSeverity !== "all" && r.parsed.severity !== modSeverity) return false;
+          if (modPlayerType === "users" && !r.userId) return false;
+          if (modPlayerType === "guests" && r.userId) return false;
+          if (q) {
+            const hay = `${r.username} ${r.language} ${r.flagReason}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const severityPillClass = (sev: FlagSeverity) => {
+          switch (sev) {
+            case "high":
+              return "bg-[var(--error)]/18 text-[var(--error)] ring-1 ring-[var(--error)]/30";
+            case "medium":
+              return "bg-[var(--main)]/15 text-[var(--main)] ring-1 ring-[var(--main)]/25";
+            case "manual":
+              return "bg-[var(--text)]/10 text-[var(--text)] ring-1 ring-[var(--sub-alt)]";
+            case "low":
+            default:
+              return "bg-[var(--bg)] text-[var(--sub)]";
+          }
+        };
+
+        const formatAuditDetails = (raw: string) => {
+          try {
+            const obj = JSON.parse(raw) as Record<string, unknown>;
+            const parts: string[] = [];
+            for (const [k, v] of Object.entries(obj)) {
+              if (v === null || v === undefined || v === "") continue;
+              parts.push(`${k}: ${String(v).slice(0, 60)}`);
+            }
+            return parts.length > 0 ? parts.join(" · ") : "—";
+          } catch {
+            return "—";
+          }
+        };
+
+        return (
+          <div className="flex flex-col gap-6">
+            {/* Queue summary KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">flagged queue</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {parsedFlagged.length}
+                </span>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">high risk</span>
+                <span className="text-2xl font-medium text-[var(--error)] tabular-nums leading-none">
+                  {highCount}
+                </span>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">medium risk</span>
+                <span className="text-2xl font-medium text-[var(--main)] tabular-nums leading-none">
+                  {medCount}
+                </span>
+              </div>
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
+                <span className="text-xs text-[var(--sub)]">users / guests</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {userFlaggedCount} / {guestFlaggedIds.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Filter bar */}
+            <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={modSearch}
+                  onChange={(e) => setModSearch(e.target.value)}
+                  placeholder="search player or signal"
+                  className="tc-input bg-[var(--bg)] text-xs py-1.5 px-3 w-48"
+                />
+                <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
+                  {(["all", "high", "medium", "low", "manual"] as const).map((sev) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      onClick={() => setModSeverity(sev)}
+                      className={`px-2 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
+                        modSeverity === sev
+                          ? "bg-[var(--bg-alt)] text-[var(--main)]"
+                          : "text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {sev}
+                    </button>
+                  ))}
                 </div>
+                <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
+                  {(["all", "users", "guests"] as const).map((pt) => (
+                    <button
+                      key={pt}
+                      type="button"
+                      onClick={() => setModPlayerType(pt)}
+                      className={`px-2 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
+                        modPlayerType === pt
+                          ? "bg-[var(--bg-alt)] text-[var(--main)]"
+                          : "text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {pt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {guestFlaggedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleBulkModerate("delete", guestFlaggedIds)}
+                  className="px-2.5 py-1.5 rounded-md bg-[var(--bg)] text-[var(--error)] hover:bg-[var(--error)]/15 transition-colors cursor-pointer text-[0.7rem]"
+                >
+                  delete guest flagged ({guestFlaggedIds.length})
+                </button>
               )}
             </div>
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                  <th className="py-2.5 px-4 font-normal w-8">
-                    <CustomCheckbox
-                      ariaLabel="Select all flagged results"
-                      checked={overview.flaggedResults.length > 0 && selectedFlagged.length === overview.flaggedResults.length}
-                      onChange={(checked) =>
-                        setSelectedFlagged(
-                          checked ? overview.flaggedResults.map((r) => r.id) : []
-                        )
-                      }
-                    />
-                  </th>
-                  <th className="py-2.5 px-4 font-normal">user</th>
-                  <th className="py-2.5 px-4 font-normal">lang</th>
-                  <th className="py-2.5 px-4 font-normal text-right">wpm</th>
-                  <th className="py-2.5 px-4 font-normal">reason</th>
-                  <th className="py-2.5 px-4 font-normal text-right">actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.flaggedResults.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[var(--sub)]">
-                      no flagged results right now.
-                    </td>
+
+            <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+              <div className="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--sub)] tabular-nums">
+                  flagged test results ({filteredFlagged.length})
+                </span>
+                {selectedFlagged.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkModerate("approve")}
+                      className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--main)]"
+                    >
+                      approve ({selectedFlagged.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkModerate("delete")}
+                      className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--error)]"
+                    >
+                      delete ({selectedFlagged.length})
+                    </button>
+                  </div>
+                )}
+              </div>
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                    <th className="py-2.5 px-4 font-normal w-8">
+                      <CustomCheckbox
+                        ariaLabel="Select all visible flagged results"
+                        checked={
+                          filteredFlagged.length > 0 &&
+                          filteredFlagged.every((r) => selectedFlagged.includes(r.id))
+                        }
+                        onChange={(checked) =>
+                          setSelectedFlagged(checked ? filteredFlagged.map((r) => r.id) : [])
+                        }
+                      />
+                    </th>
+                    <th className="py-2.5 px-3 font-normal">player</th>
+                    <th className="py-2.5 px-3 font-normal">lang / mode</th>
+                    <th className="py-2.5 px-3 font-normal text-right">wpm / raw</th>
+                    <th className="hidden md:table-cell py-2.5 px-3 font-normal text-right">acc / cons</th>
+                    <th className="py-2.5 px-3 font-normal">risk &amp; signals</th>
+                    <th className="hidden lg:table-cell py-2.5 px-3 font-normal text-right">when</th>
+                    <th className="py-2.5 px-4 font-normal text-right">actions</th>
                   </tr>
-                ) : (
-                  overview.flaggedResults.map((r) => (
-                    <tr key={r.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
-                      <td className="py-2.5 px-4">
-                        <CustomCheckbox
-                          ariaLabel={`Select flagged result by ${r.username}`}
-                          checked={selectedFlagged.includes(r.id)}
-                          onChange={(checked) =>
-                            setSelectedFlagged((prev) =>
-                              checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
-                            )
-                          }
-                        />
+                </thead>
+                <tbody>
+                  {filteredFlagged.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-[var(--sub)]">
+                        {parsedFlagged.length === 0
+                          ? "no flagged results right now"
+                          : "no flagged results match these filters"}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--text)]">{r.username}</td>
-                      <td className="py-2.5 px-4 text-[var(--sub)]">{r.language}</td>
-                      <td className="py-2.5 px-4 text-right text-[var(--error)]">{Math.round(r.wpm)}</td>
-                      <td className="py-2.5 px-4 text-[var(--sub)]">{r.flagReason}</td>
-                      <td className="py-2.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-3">
+                    </tr>
+                  ) : (
+                    filteredFlagged.map((r) => (
+                      <tr
+                        key={r.id}
+                        className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35 transition-colors"
+                      >
+                        <td className="py-2.5 px-4">
+                          <CustomCheckbox
+                            ariaLabel={`Select flagged result by ${r.username}`}
+                            checked={selectedFlagged.includes(r.id)}
+                            onChange={(checked) =>
+                              setSelectedFlagged((prev) =>
+                                checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className={r.userId ? "text-[var(--text)]" : "text-[var(--sub)]"}>
+                              {r.username}
+                            </span>
+                            {r.userId && r.flaggedCount >= 2 && (
+                              <span className="text-[0.62rem] px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] tabular-nums">
+                                {r.flaggedCount} flags
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="text-[var(--text)]">{r.language}</div>
+                          <div className="text-[0.66rem] text-[var(--sub)]">
+                            {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
+                          <div className="text-[var(--error)]">
+                            {Math.round(r.wpm)}{" "}
+                            <span className="text-[var(--sub)]">/ {Math.round(r.rawWpm)}</span>
+                          </div>
+                          {r.cleanAvgWpm !== null && r.cleanAvgWpm > 0 && (
+                            <div className="text-[0.66rem] text-[var(--sub)]">
+                              avg {Math.round(r.cleanAvgWpm)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="hidden md:table-cell py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
+                          <div className="text-[var(--text)]">{Math.round(r.accuracy)}%</div>
+                          <div className="text-[0.66rem] text-[var(--sub)]">
+                            {Math.round(r.consistency)}%
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 max-w-[260px]">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                            <span
+                              className={`text-[0.62rem] px-1.5 py-0.5 rounded leading-none tabular-nums ${severityPillClass(
+                                r.parsed.severity
+                              )}`}
+                            >
+                              {r.parsed.severity}
+                              {r.parsed.score !== null ? ` · ${r.parsed.score}` : ""}
+                            </span>
+                          </div>
+                          <div className="text-[0.68rem] text-[var(--sub)] truncate">
+                            {r.parsed.summary}
+                          </div>
+                        </td>
+                        <td className="hidden lg:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap tabular-nums">
+                          {new Date(r.createdAt).toLocaleString([], {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void openResultReview(
+                                  r.id,
+                                  filteredFlagged.map((x) => x.id)
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[var(--text)] hover:text-[var(--main)] cursor-pointer"
+                            >
+                              <Eye size={12} />
+                              <span>review</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleModerateResult(r.id, "approve")}
+                              className="inline-flex items-center gap-1 text-[var(--main)] hover:underline cursor-pointer"
+                            >
+                              <CheckCircle2 size={12} />
+                              <span>approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleModerateResult(r.id, "delete")}
+                              className="text-[var(--error)] hover:underline cursor-pointer"
+                            >
+                              delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+              <div className="px-4 pt-4 pb-2 flex items-center justify-between text-xs">
+                <span className="text-[var(--sub)]">admin audit log</span>
+                <button
+                  type="button"
+                  onClick={exportAuditJson}
+                  className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                >
+                  export json
+                </button>
+              </div>
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
+                    <th className="py-2.5 px-4 font-normal">action</th>
+                    <th className="py-2.5 px-3 font-normal">admin</th>
+                    <th className="py-2.5 px-3 font-normal">target</th>
+                    <th className="hidden md:table-cell py-2.5 px-3 font-normal">details</th>
+                    <th className="py-2.5 px-4 font-normal text-right">time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.auditLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[var(--sub)]">
+                        audit log is empty
+                      </td>
+                    </tr>
+                  ) : (
+                    overview.auditLogs.map((l) => (
+                      <tr key={l.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
+                        <td className="py-2.5 px-4 text-[var(--main)] whitespace-nowrap">{l.action}</td>
+                        <td className="py-2.5 px-3 text-[var(--text)] whitespace-nowrap">{l.adminUsername}</td>
+                        <td className="py-2.5 px-3 text-[var(--sub)] whitespace-nowrap">
+                          {l.targetType}
+                        </td>
+                        <td className="hidden md:table-cell py-2.5 px-3 text-[0.68rem] text-[var(--sub)] max-w-[320px] truncate">
+                          {formatAuditDetails(l.details)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-[var(--sub)] whitespace-nowrap tabular-nums">
+                          {new Date(l.createdAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* RESULT REVIEW MODAL */}
+      {reviewResultId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 bg-black/65 tc-modal-backdrop overflow-y-auto"
+          onMouseDown={() => setReviewResultId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review test result"
+            className="w-full max-w-[740px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-6 flex flex-col gap-5 tc-modal-panel my-auto"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle size={16} className="text-[var(--main)]" />
+                <span className="text-sm font-medium text-[var(--text)]">review result</span>
+                {reviewQueueIds.length > 1 && (
+                  <span className="text-xs text-[var(--sub)] tabular-nums">
+                    {reviewQueueIds.indexOf(reviewResultId) + 1} / {reviewQueueIds.length}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {reviewQueueIds.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigateReviewQueue(-1)}
+                      aria-label="Previous result"
+                      className="p-1.5 rounded-md bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateReviewQueue(1)}
+                      aria-label="Next result"
+                      className="p-1.5 rounded-md bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReviewResultId(null)}
+                  aria-label="Close review modal"
+                  className="p-1.5 rounded-md bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+
+            {reviewLoading || !reviewData ? (
+              <div className="py-12 text-center text-xs text-[var(--sub)]">
+                loading result details...
+              </div>
+            ) : (() => {
+              const res = reviewData.result;
+              const player = reviewData.player;
+              const parsed = parseFlagReason(res.flagReason);
+              const expectedWpm =
+                res.durationSec > 0 ? Math.round((res.charsCorrect / 5) / (res.durationSec / 60)) : 0;
+              const deltaAvg =
+                player && player.cleanAvgWpm > 0
+                  ? Math.round(res.wpm - player.cleanAvgWpm)
+                  : null;
+              const presets = [
+                "suspected macro / bot",
+                "paste / script injection",
+                "impossible speed burst",
+                "shared / boosted account",
+              ];
+
+              return (
+                <>
+                  {/* Signals & Risk summary */}
+                  {res.isFlagged && (
+                    <div className="rounded-lg bg-[var(--error)]/10 ring-1 ring-[var(--error)]/25 p-4 flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-[var(--error)] font-medium">
+                          {parsed.severity} risk
+                          {parsed.score !== null ? ` · score ${parsed.score}` : ""}
+                        </span>
+                        <span className="text-[var(--sub)] tabular-nums">
+                          expected wpm from chars: {expectedWpm}
+                          {deltaAvg !== null
+                            ? ` · ${deltaAvg >= 0 ? "+" : ""}${deltaAvg} vs avg`
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {parsed.reasons.map((sig, i) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded bg-[var(--bg)] text-[0.7rem] text-[var(--text)]"
+                          >
+                            {sig}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Full run metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    {[
+                      { label: "wpm / raw", val: `${Math.round(res.wpm)} / ${Math.round(res.rawWpm)}`, accent: true },
+                      { label: "accuracy", val: `${res.accuracy.toFixed(1)}%` },
+                      { label: "consistency", val: `${res.consistency.toFixed(1)}%` },
+                      { label: "duration", val: `${res.durationSec.toFixed(1)}s` },
+                      { label: "cpm", val: String(Math.round(res.cpm)) },
+                      { label: "chars (c/i/e/m)", val: `${res.charsCorrect}/${res.charsIncorrect}/${res.charsExtra}/${res.charsMissed}` },
+                      { label: "language", val: res.language },
+                      { label: "mode / source", val: `${res.mode} ${res.subMode} · ${res.source}` },
+                    ].map((m) => (
+                      <div key={m.label} className="rounded-lg bg-[var(--bg-alt)] p-3 flex flex-col gap-0.5">
+                        <span className="text-[0.66rem] text-[var(--sub)]">{m.label}</span>
+                        <span
+                          className={`text-xs font-medium tabular-nums truncate ${
+                            m.accent ? "text-[var(--main)]" : "text-[var(--text)]"
+                          }`}
+                        >
+                          {m.val}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Player baseline */}
+                  <div className="rounded-lg bg-[var(--bg-alt)] p-4 flex flex-col gap-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[var(--text)] font-medium">
+                        player: {res.username}
+                        {player?.isBanned ? " (banned)" : ""}
+                      </span>
+                      <span className="text-[0.68rem] text-[var(--sub)]">
+                        {player
+                          ? `${player.cleanTests} clean · ${player.flaggedCount} flagged`
+                          : "guest run — no account history"}
+                      </span>
+                    </div>
+
+                    {player && (
+                      <>
+                        <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
+                          <div className="rounded bg-[var(--bg)] px-3 py-2">
+                            <div className="text-[0.66rem] text-[var(--sub)]">clean avg</div>
+                            <div className="text-[var(--text)] font-medium">
+                              {Math.round(player.cleanAvgWpm)} wpm
+                            </div>
+                          </div>
+                          <div className="rounded bg-[var(--bg)] px-3 py-2">
+                            <div className="text-[0.66rem] text-[var(--sub)]">clean best</div>
+                            <div className="text-[var(--main)] font-medium">
+                              {Math.round(player.cleanBestWpm)} wpm
+                            </div>
+                          </div>
+                          <div className="rounded bg-[var(--bg)] px-3 py-2">
+                            <div className="text-[0.66rem] text-[var(--sub)]">avg acc</div>
+                            <div className="text-[var(--text)] font-medium">
+                              {player.cleanAvgAcc.toFixed(1)}%
+                            </div>
+                          </div>
+                        </div>
+
+                        {player.recentClean.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {player.recentClean.map((rc) => (
+                              <span
+                                key={rc.id}
+                                className="px-2 py-1 rounded bg-[var(--bg)] text-[0.68rem] text-[var(--sub)] tabular-nums"
+                              >
+                                <span className="text-[var(--text)]">{Math.round(rc.wpm)}</span> wpm ·{" "}
+                                {Math.round(rc.accuracy)}% · {rc.language}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Flag reason editor */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {presets.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setReviewReasonDraft(p)}
+                          className="px-2 py-1 rounded bg-[var(--bg-alt)] text-[0.66rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={180}
+                        value={reviewReasonDraft}
+                        onChange={(e) => setReviewReasonDraft(e.target.value)}
+                        placeholder="flag reason"
+                        className="tc-input bg-[var(--bg-alt)] text-xs py-2 flex-1"
+                      />
+                      {res.isFlagged && (
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewAction("update_reason")}
+                          className="tc-btn-subtle text-xs py-2 px-3 shrink-0"
+                        >
+                          update reason
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Action bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--bg-alt)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleReviewAction("approve")}
+                        className="tc-btn-primary text-xs py-2 px-4"
+                      >
+                        {res.isFlagged ? "approve & notify" : "keep approved"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleReviewAction("delete")}
+                        className="tc-btn-subtle text-xs py-2 px-3.5 text-[var(--error)]"
+                      >
+                        delete result
+                      </button>
+                    </div>
+                    {player && player.role !== "admin" && !player.isBanned && (
+                      confirmBanInReview ? (
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => handleModerateResult(r.id, "approve")}
-                            className="inline-flex items-center gap-1 text-[var(--main)] hover:underline cursor-pointer"
+                            onClick={() => void handleReviewAction("delete_and_ban")}
+                            className="px-3 py-2 rounded-lg bg-[var(--error)] text-white text-xs font-medium cursor-pointer"
                           >
-                            <CheckCircle2 size={12} />
-                            approve
+                            confirm ban
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleModerateResult(r.id, "delete")}
-                            className="text-[var(--error)] hover:underline cursor-pointer"
+                            onClick={() => setConfirmBanInReview(false)}
+                            className="tc-btn-subtle text-xs py-2 px-2.5"
                           >
-                            delete
+                            cancel
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmBanInReview(true)}
+                          className="tc-btn-subtle text-xs py-2 px-3 text-[var(--error)]"
+                        >
+                          delete &amp; ban user
+                        </button>
+                      )
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
+        </div>
+      )}
 
-          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <div className="px-4 pt-4 pb-2 flex items-center justify-between text-xs">
-              <span className="text-[var(--sub)]">admin audit log</span>
+      {/* MANUAL FLAG REASON MODAL */}
+      {flagModalTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/65 tc-modal-backdrop"
+          onMouseDown={() => setFlagModalTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Flag test result"
+            className="w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-6 flex flex-col gap-4 tc-modal-panel"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flag size={15} className="text-[var(--error)]" />
+                <span className="text-sm font-medium text-[var(--text)]">flag result</span>
+              </div>
               <button
                 type="button"
-                onClick={exportAuditJson}
-                className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                onClick={() => setFlagModalTarget(null)}
+                aria-label="Close flag dialog"
+                className="p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
               >
-                export json
+                <X size={14} />
               </button>
             </div>
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                  <th className="py-2.5 px-4 font-normal">action</th>
-                  <th className="py-2.5 px-4 font-normal">admin</th>
-                  <th className="py-2.5 px-4 font-normal">target</th>
-                  <th className="py-2.5 px-4 font-normal text-right">time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.auditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-[var(--sub)]">
-                      audit log is empty.
-                    </td>
-                  </tr>
-                ) : (
-                  overview.auditLogs.map((l) => (
-                    <tr key={l.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
-                      <td className="py-2.5 px-4 text-[var(--main)]">{l.action}</td>
-                      <td className="py-2.5 px-4 text-[var(--text)]">{l.adminUsername}</td>
-                      <td className="py-2.5 px-4 text-[var(--sub)]">{l.targetType}</td>
-                      <td className="py-2.5 px-4 text-right text-[var(--sub)]">
-                        {new Date(l.createdAt).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <p className="text-xs text-[var(--sub)]">
+              {flagModalTarget.username} · {Math.round(flagModalTarget.wpm)} wpm ·{" "}
+              {flagModalTarget.language}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "suspected macro / bot",
+                "paste / script injection",
+                "impossible speed burst",
+                "shared / boosted account",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setFlagReasonDraft(preset)}
+                  className={`px-2 py-1 rounded text-[0.68rem] cursor-pointer transition-colors ${
+                    flagReasonDraft === preset
+                      ? "bg-[var(--error)]/18 text-[var(--error)]"
+                      : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              maxLength={180}
+              value={flagReasonDraft}
+              onChange={(e) => setFlagReasonDraft(e.target.value)}
+              placeholder="reason for flagging"
+              className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setFlagModalTarget(null)}
+                className="tc-btn-subtle text-xs py-2 px-3"
+              >
+                cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = flagModalTarget;
+                  setFlagModalTarget(null);
+                  await handleToggleFlagResult(target.id, true, flagReasonDraft);
+                }}
+                className="px-4 py-2 rounded-lg bg-[var(--error)] text-white text-xs font-medium cursor-pointer"
+              >
+                flag result
+              </button>
+            </div>
           </div>
         </div>
       )}
