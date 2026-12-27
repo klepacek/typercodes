@@ -1,0 +1,36 @@
+name: Post Changelog to Discord
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/lib/changelog.ts"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Specific version to post (e.g. v2.14.0). Leave empty for latest diff."
+        required: false
+        type: string
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Post changelog embed to Discord
+        env:
+          DISCORD_CHANGELOG_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK_URL }}
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            node scripts/post-discord-changelog.mjs --version "${{ inputs.version }}"
+          else
+            node scripts/post-discord-changelog.mjs --auto
+          fi
