@@ -135,7 +135,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 16;
+const SCHEMA_MIGRATION_VERSION = 17;
 
 const CACHE_TTL_MS = 300_000;
 const TROLL_CACHE_TTL_MS = 60_000;
@@ -215,6 +215,11 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN streak_reminded_day TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE announcements ADD COLUMN category TEXT NOT NULL DEFAULT 'announcement'",
     "ALTER TABLE announcements ADD COLUMN tag TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN discord_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN discord_username TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN discord_linked_at TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN discord_roles_synced_at TEXT NOT NULL DEFAULT ''",
+    "CREATE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id)",
   ];
   for (const sql of statements) {
     try {
@@ -691,6 +696,10 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     streakLongest: Math.max(0, Number(row.streak_longest ?? 0)),
     streakLastDay: String(row.streak_last_day ?? ""),
     streakReminders: Boolean(row.streak_reminders),
+    discordId: String(row.discord_id ?? ""),
+    discordUsername: String(row.discord_username ?? ""),
+    discordLinkedAt: String(row.discord_linked_at ?? ""),
+    discordRolesSyncedAt: String(row.discord_roles_synced_at ?? ""),
     createdAt: String(row.created_at),
   };
 }

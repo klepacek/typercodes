@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.14.0] — 2026-12-27
+
+### Added
+- **Discord Account Linking & Role Sync**: Connect your Discord account in **Edit Profile → Profile & Links** to automatically sync `Creator`, `#1 Champion`, `Supporter`, and WPM tier roles (`60+`–`150+ WPM`) on the official `typer.codes` Discord. Roles re-sync automatically on ranked PBs and `#1` overtakes.
+- **Discord Social Links**: Added `discord.gg/tvscv9AXXz` with a monochrome Discord icon to the footer and `/about` contact grid.
+
+### Changed
+- **Decluttered Footer**: Removed redundant header navigation links (`leaderboard`, `about`, `settings`) from the footer so contact, socials, and legal links breathe cleanly.
+
 ## [v2.13.5] — 2026-12-27
 
 ### Added

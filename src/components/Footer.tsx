@@ -2,21 +2,18 @@
 
 import Link from "next/link";
 import {
-  Crown,
   FileText,
   GitBranch,
-  Info,
   LifeBuoy,
   Lock,
   Mail,
   Palette,
-  Settings,
   Shield,
   ShieldCheck,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
-import { InstagramIcon, TikTokIcon } from "./SocialIcons";
+import { DiscordIcon, InstagramIcon, TikTokIcon } from "./SocialIcons";
 import { THEME_MAP } from "@/lib/themes";
 import { APP_VERSION } from "@/lib/changelog";
 
@@ -71,6 +68,15 @@ export function Footer() {
             <span>github</span>
           </a>
           <a
+            href="https://discord.gg/tvscv9AXXz"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <DiscordIcon size={13} />
+            <span>discord</span>
+          </a>
+          <a
             href="https://www.tiktok.com/@typer.codes"
             target="_blank"
             rel="noreferrer"
@@ -88,27 +94,6 @@ export function Footer() {
             <InstagramIcon size={13} />
             <span>instagram</span>
           </a>
-          <Link
-            href="/leaderboard"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
-          >
-            <Crown size={13} />
-            <span>leaderboard</span>
-          </Link>
-          <Link
-            href="/about"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
-          >
-            <Info size={13} />
-            <span>about</span>
-          </Link>
-          <Link
-            href="/settings"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
-          >
-            <Settings size={13} />
-            <span>settings</span>
-          </Link>
           <Link
             href="/terms"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"

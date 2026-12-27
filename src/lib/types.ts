@@ -160,6 +160,10 @@ export interface PublicUser {
   streakLongest?: number;
   streakLastDay?: string;
   streakReminders?: boolean;
+  discordId?: string;
+  discordUsername?: string;
+  discordLinkedAt?: string;
+  discordRolesSyncedAt?: string;
   createdAt: string;
 }
 

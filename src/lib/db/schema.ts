@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS users (
   streak_last_day TEXT NOT NULL DEFAULT '',
   streak_reminders INTEGER NOT NULL DEFAULT 0,
   streak_reminded_day TEXT NOT NULL DEFAULT '',
+  discord_id TEXT NOT NULL DEFAULT '',
+  discord_username TEXT NOT NULL DEFAULT '',
+  discord_linked_at TEXT NOT NULL DEFAULT '',
+  discord_roles_synced_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   last_login_at TEXT
 );

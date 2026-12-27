@@ -38,6 +38,7 @@ import {
 import { UserTag } from "./UserTag";
 import { CustomSelect } from "./ui/CustomSelect";
 import { GithubIcon } from "./GithubIcon";
+import { DiscordIcon } from "./SocialIcons";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { BannerCropperModal } from "./BannerCropperModal";
 import { useApp } from "./AppContext";
@@ -77,6 +78,9 @@ interface ProfilePayload {
     role: string;
     bio: string;
     githubHandle: string;
+    discordUsername?: string;
+    discordLinked?: boolean;
+    discordRolesSyncedAt?: string;
     avatarUrl: string;
     bannerUrl?: string;
     customTag: string;
@@ -247,6 +251,108 @@ export function ProfileView({ username }: { username: string }) {
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [shared, setShared] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
+  const [discordBusy, setDiscordBusy] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const status = sp.get("discord");
+    if (!status) return;
+    const messages: Record<string, { kind: "ok" | "err"; text: string }> = {
+      connected: { kind: "ok", text: "Discord connected & roles synced!" },
+      not_in_guild: {
+        kind: "ok",
+        text: "Discord connected! Join discord.gg/tvscv9AXXz then click Sync roles.",
+      },
+      already_linked: {
+        kind: "err",
+        text: "That Discord account is already linked to another typer.codes profile.",
+      },
+      unconfigured: {
+        kind: "err",
+        text: "Discord OAuth is not configured yet on the server.",
+      },
+      error: { kind: "err", text: "Could not link Discord account. Please try again." },
+    };
+    setMsg(messages[status] ?? { kind: "err", text: "Discord connection update failed." });
+    setManageOpen(true);
+    setEditTab("profile");
+    sp.delete("discord");
+    const nextUrl = `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", nextUrl);
+  }, []);
+
+  const handleDiscordSync = async () => {
+    setDiscordBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/auth/discord/sync", { method: "POST" });
+      const j = await safeJson<{
+        ok?: boolean;
+        synced?: boolean;
+        inGuild?: boolean;
+        roles?: string[];
+        syncedAt?: string;
+        error?: string;
+      }>(res, {});
+      if (!res.ok) {
+        setMsg({ kind: "err", text: j.error || "Could not sync Discord roles" });
+        return;
+      }
+      if (!j.inGuild) {
+        setMsg({
+          kind: "err",
+          text: "You aren't in the typer.codes Discord server yet — join via discord.gg/tvscv9AXXz first.",
+        });
+        return;
+      }
+      if (j.syncedAt) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                profile: { ...prev.profile, discordRolesSyncedAt: j.syncedAt },
+              }
+            : prev
+        );
+      }
+      const list = j.roles && j.roles.length > 0 ? j.roles.join(", ") : "no special roles yet";
+      setMsg({ kind: "ok", text: `Discord roles synced: ${list}` });
+    } finally {
+      setDiscordBusy(false);
+    }
+  };
+
+  const handleDiscordDisconnect = async () => {
+    setDiscordBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/auth/discord/disconnect", { method: "POST" });
+      if (!res.ok) {
+        setMsg({ kind: "err", text: "Could not disconnect Discord" });
+        return;
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                discordLinked: false,
+                discordUsername: "",
+                discordRolesSyncedAt: "",
+              },
+            }
+          : prev
+      );
+      if (user) {
+        setUser({ ...user, discordId: "", discordUsername: "", discordRolesSyncedAt: "" });
+      }
+      setMsg({ kind: "ok", text: "Discord disconnected and synced roles removed." });
+    } finally {
+      setDiscordBusy(false);
+    }
+  };
 
   const handleShareProfile = async () => {
     if (!data) return;
@@ -785,6 +891,18 @@ export function ProfileView({ username }: { username: string }) {
                       <span>github.com/{data.profile.githubHandle}</span>
                     </a>
                   )}
+                  {data.profile.discordUsername && (
+                    <a
+                      href="https://discord.gg/tvscv9AXXz"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                      title="Linked Discord account"
+                    >
+                      <DiscordIcon size={12} className="shrink-0" />
+                      <span>@{data.profile.discordUsername}</span>
+                    </a>
+                  )}
                   {custom.twitterHandle && (
                     <a
                       href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
@@ -1115,6 +1233,62 @@ export function ProfileView({ username }: { username: string }) {
                           ]}
                         />
                       </div>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-medium">
+                        <DiscordIcon size={14} className="shrink-0" />
+                        <span>Discord role sync</span>
+                      </span>
+                      <span className="text-[0.68rem] text-[var(--sub)]">
+                        {data.profile.discordLinked && data.profile.discordUsername
+                          ? `Linked as @${data.profile.discordUsername}${
+                              data.profile.discordRolesSyncedAt
+                                ? ` · synced ${new Date(data.profile.discordRolesSyncedAt).toLocaleDateString()}`
+                                : ""
+                            }`
+                          : "Auto-sync your WPM tier, #1 Champion, and Supporter roles on the typer.codes Discord."}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {data.profile.discordLinked ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={discordBusy}
+                            onClick={handleDiscordSync}
+                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                          >
+                            {discordBusy ? "Syncing..." : "Sync roles"}
+                          </button>
+                          <a
+                            href="https://discord.gg/tvscv9AXXz"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                          >
+                            Join server
+                          </a>
+                          <button
+                            type="button"
+                            disabled={discordBusy}
+                            onClick={handleDiscordDisconnect}
+                            className="px-3 py-1.5 rounded-md border border-[var(--error)]/40 text-[var(--error)] hover:bg-[var(--error)]/10 text-xs transition-colors duration-150 cursor-pointer"
+                          >
+                            Disconnect
+                          </button>
+                        </>
+                      ) : (
+                        <a
+                          href="/api/auth/discord/connect"
+                          className="tc-btn-primary text-xs py-1.5 px-3.5 inline-flex items-center gap-1.5"
+                        >
+                          <DiscordIcon size={13} />
+                          <span>Connect Discord</span>
+                        </a>
+                      )}
                     </div>
                   </div>
 

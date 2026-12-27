@@ -21,7 +21,8 @@ export async function GET(
       `SELECT u.id, u.username, u.role, u.bio, u.github_handle, u.avatar_url, u.custom_tag,
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
-              u.streak_last_day, u.streak_reminders, u.created_at,
+              u.streak_last_day, u.streak_reminders, u.discord_id, u.discord_username,
+              u.discord_roles_synced_at, u.created_at,
               COALESCE(b.data_url, '') AS banner_url
        FROM users u
        LEFT JOIN user_banners b ON b.user_id = u.id
@@ -167,6 +168,13 @@ export async function GET(
         role: String(userRow.role),
         bio: String(userRow.bio ?? ""),
         githubHandle: visibility.showGithub ? String(userRow.github_handle ?? "") : "",
+        discordUsername: visibility.showGithub ? String(userRow.discord_username ?? "") : "",
+        ...(canViewAll
+          ? {
+              discordLinked: Boolean(userRow.discord_id),
+              discordRolesSyncedAt: String(userRow.discord_roles_synced_at ?? ""),
+            }
+          : {}),
         avatarUrl: String(userRow.avatar_url ?? ""),
         bannerUrl: String(userRow.banner_url ?? ""),
         customTag: String(userRow.custom_tag ?? ""),

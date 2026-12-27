@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.14.0",
+    date: "Dec 27, 2026",
+    title: "discord account linking, automatic role sync & cleaner footer",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added Discord OAuth2 account linking on profiles with automatic role syncing for WPM tiers (60+ through 150+), #1 Champion, Supporter, and Creator roles.",
+      },
+      {
+        kind: "feat",
+        text: "Added the official typer.codes Discord invite to the footer and About page contact grid, and decluttered redundant footer nav links.",
+      },
+      {
+        kind: "feat",
+        text: "Upgraded the Discord server with emoji┃channel formatting, Community Onboarding language/ping roles, and live GitHub push/release updates.",
+      },
+    ],
+  },
+  {
     version: "v2.13.5",
     date: "Dec 27, 2026",
     title: "added tiktok & instagram social links",

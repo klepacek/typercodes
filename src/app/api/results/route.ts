@@ -6,6 +6,7 @@ import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
 import { computeAchievements, getTypingTier, parseIdList } from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
+import { syncUserDiscordRoles } from "@/lib/discord";
 import { evaluateAntiCheat, mergeSyntaxDna, round1 } from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
@@ -439,6 +440,17 @@ export async function POST(req: Request) {
       }
     } catch {
       // Never fail saving a test result due to notification errors
+    }
+
+    // Best-effort automatic Discord role sync on ranked PB or #1 overtake
+    const tookOverallFirst = Boolean(
+      prevOverallChamp && prevOverallChamp.user_id !== user.id && wpm > Number(prevOverallChamp.wpm)
+    );
+    if (isNewPb || tookOverallFirst) {
+      void syncUserDiscordRoles(user.id).catch(() => {});
+      if (tookOverallFirst && prevOverallChamp?.user_id) {
+        void syncUserDiscordRoles(prevOverallChamp.user_id).catch(() => {});
+      }
     }
   }
 
