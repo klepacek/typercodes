@@ -143,6 +143,15 @@ export function ResultsView({
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
   const mountedAtRef = useRef<number>(Date.now());
+  const confettiFiredRef = useRef(false);
+  const confettiCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      confettiCleanupRef.current?.();
+      confettiCleanupRef.current = null;
+    };
+  }, []);
 
   const canChallenge =
     stats.mode !== "zen" &&
@@ -259,9 +268,11 @@ export function ResultsView({
 
   // Subtle palette-matched PB confetti burst
   useEffect(() => {
+    if (confettiFiredRef.current) return;
     if (!stats.isNewPb || stats.discardReason || !prefs.pbConfetti || stats.mode === "custom" || stats.mode === "zen") return;
     if (typeof window === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    confettiFiredRef.current = true;
 
     const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
     const canvas = document.createElement("canvas");
@@ -322,12 +333,14 @@ export function ResultsView({
         raf = requestAnimationFrame(tick);
       } else {
         canvas.remove();
+        confettiCleanupRef.current = null;
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => {
+    confettiCleanupRef.current = () => {
       cancelAnimationFrame(raf);
       canvas.remove();
+      confettiCleanupRef.current = null;
     };
   }, [stats.isNewPb, stats.discardReason, stats.mode, prefs.pbConfetti, prefs.theme, siteSettings.seasonal]);
 
@@ -600,7 +613,7 @@ export function ResultsView({
                 {prefs.typingSpeedUnit}
               </span>
               {stats.isNewPb && !stats.discardReason && stats.mode !== "custom" && stats.mode !== "zen" && (
-                <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold">
+                <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold tc-tooltip-in">
                   new pb
                 </span>
               )}

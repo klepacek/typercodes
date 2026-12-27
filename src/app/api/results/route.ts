@@ -14,6 +14,7 @@ import {
 } from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
 import { syncUserDiscordRoles } from "@/lib/discord";
+import { runInBackground } from "@/lib/env";
 import {
   evaluateAntiCheat,
   getIncompleteTestReason,
@@ -42,8 +43,27 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
   const url = new URL(req.url);
-  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 30)));
   const db = await getDb();
+  if (url.searchParams.get("pbs") === "1") {
+    const rows = await db.all<{
+      language: string;
+      mode: string;
+      sub_mode: string;
+      best_wpm: number;
+    }>(
+      `SELECT language, mode, sub_mode, MAX(wpm) AS best_wpm
+       FROM test_results
+       WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+       GROUP BY language, mode, sub_mode`,
+      [user.id]
+    );
+    const pbs: Record<string, number> = {};
+    for (const r of rows) {
+      pbs[`${r.language}:${r.mode}:${r.sub_mode}`] = Number(r.best_wpm);
+    }
+    return NextResponse.json({ pbs }, { headers: { "Cache-Control": "no-store" } });
+  }
+  const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 30)));
   const rows = await db.all<Record<string, unknown>>(
     "SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
     [user.id, limit]
@@ -578,10 +598,7 @@ export async function POST(req: Request) {
       }
     }
     if (syncTasks.length > 0) {
-      await Promise.race([
-        Promise.allSettled(syncTasks),
-        new Promise((r) => setTimeout(r, 2500)),
-      ]);
+      await runInBackground(Promise.allSettled(syncTasks));
     }
   }
 

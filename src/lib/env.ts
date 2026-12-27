@@ -89,3 +89,20 @@ export async function isGithubOAuthConfigured(): Promise<boolean> {
   ]);
   return Boolean(clientId && clientSecret);
 }
+
+export async function runInBackground(promise: Promise<unknown>): Promise<void> {
+  const safe = promise.catch(() => undefined);
+  try {
+    const modName = "cloudflare:workers";
+    const cf = (await import(/* @vite-ignore */ modName)) as {
+      waitUntil?: (p: Promise<unknown>) => void;
+    };
+    if (cf && typeof cf.waitUntil === "function") {
+      cf.waitUntil(safe);
+      return;
+    }
+  } catch {
+    // Plain Node.js runtime — promise continues detached on the event loop
+  }
+  void safe;
+}

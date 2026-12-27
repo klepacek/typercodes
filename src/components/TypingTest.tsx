@@ -27,6 +27,7 @@ import {
   calcCpm,
   calcRawWpm,
   calcWpm,
+  evaluateAntiCheat,
   formatMetric,
   formatSpeed,
   getIncompleteTestReason,
@@ -307,6 +308,8 @@ export function TypingTest() {
   const bigramMapRef = useRef<Map<string, BigramDnaEntry>>(new Map());
   const autoCloseStackRef = useRef<string[]>([]);
   const timelineRef = useRef<Array<{ sec: number; wpm: number; raw: number; errors: number }>>([]);
+  const userPbsRef = useRef<Record<string, number>>({});
+  const userPbsLoadedRef = useRef<boolean>(false);
   const telemetryRef = useRef<{
     untrustedEvents: number;
     pasteAttempts: number;
@@ -942,21 +945,70 @@ export function TypingTest() {
             })
           : null;
 
-      // Local guest PB tracking (ranked modes only)
+      const tel = telemetryRef.current;
+      const samples = tel.intervals;
+      let intervalMeanMs: number | undefined;
+      let intervalStdDevMs: number | undefined;
+      let intervalMinMs: number | undefined;
+      if (samples.length > 0) {
+        const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+        const variance = samples.reduce((a, v) => a + (v - mean) ** 2, 0) / samples.length;
+        intervalMeanMs = Math.round(mean);
+        intervalStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
+        intervalMinMs = Math.round(Math.min(...samples));
+      }
+      const telemetryPayload = {
+        untrustedEvents: tel.untrustedEvents,
+        pasteAttempts: tel.pasteAttempts,
+        maxBurstChars: tel.maxBurstChars,
+        intervalSampleCount: samples.length,
+        ...(intervalMeanMs !== undefined ? { intervalMeanMs } : {}),
+        ...(intervalStdDevMs !== undefined ? { intervalStdDevMs } : {}),
+        ...(intervalMinMs !== undefined ? { intervalMinMs } : {}),
+      };
+
+      const pbKey = `${prefs.language}:${prefs.mode}:${subMode}`;
+
+      // Local guest PB tracking & optimistic user PB check (ranked modes only)
       let localNewPb = false;
+      let optimisticUserPb = false;
       if (prefs.mode !== "zen" && prefs.mode !== "custom" && !discardReason) {
-        try {
-          const key = "typercodes:pbs";
-          const map = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, number>;
-          const pbKey = `${prefs.language}:${prefs.mode}:${subMode}`;
-          const prev = map[pbKey];
-          if (prev === undefined || wpm > prev) {
-            localNewPb = true;
-            map[pbKey] = wpm;
-            localStorage.setItem(key, JSON.stringify(map));
+        if (!user) {
+          try {
+            const key = "typercodes:pbs";
+            const map = JSON.parse(localStorage.getItem(key) || "{}") as Record<string, number>;
+            const prev = map[pbKey];
+            if (prev === undefined || wpm > prev) {
+              localNewPb = true;
+              map[pbKey] = wpm;
+              localStorage.setItem(key, JSON.stringify(map));
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
+        } else {
+          const localCheck = evaluateAntiCheat({
+            wpm,
+            rawWpm,
+            cpm,
+            accuracy,
+            consistency,
+            charsCorrect: charStats.correct,
+            charsIncorrect: charStats.incorrect,
+            charsExtra: charStats.extra,
+            charsMissed: charStats.missed,
+            durationSec,
+            mode: prefs.mode,
+            subMode,
+            timeline,
+            telemetry: telemetryPayload,
+          });
+          const prevUserBest = userPbsRef.current[pbKey];
+          optimisticUserPb =
+            !localCheck.isFlagged &&
+            (userPbsLoadedRef.current
+              ? prevUserBest === undefined || wpm > prevUserBest
+              : prevUserBest !== undefined && wpm > prevUserBest);
         }
       }
 
@@ -981,7 +1033,7 @@ export function TypingTest() {
         bigrams,
         targetCode: code,
         typedCode: finalTyped,
-        isNewPb: !user && !discardReason ? localNewPb : false,
+        isNewPb: !discardReason ? (user ? optimisticUserPb : localNewPb) : false,
         discardReason,
         snippetSeed: meta.seed,
         targetLines: targetLinesForMode,
@@ -1003,32 +1055,12 @@ export function TypingTest() {
 
       if (prefs.mode !== "zen" && !discardReason) {
         try {
-          const tel = telemetryRef.current;
-          const samples = tel.intervals;
-          let intervalMeanMs: number | undefined;
-          let intervalStdDevMs: number | undefined;
-          let intervalMinMs: number | undefined;
-          if (samples.length > 0) {
-            const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
-            const variance = samples.reduce((a, v) => a + (v - mean) ** 2, 0) / samples.length;
-            intervalMeanMs = Math.round(mean);
-            intervalStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
-            intervalMinMs = Math.round(Math.min(...samples));
-          }
           const res = await fetch("/api/results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...payload,
-              telemetry: {
-                untrustedEvents: tel.untrustedEvents,
-                pasteAttempts: tel.pasteAttempts,
-                maxBurstChars: tel.maxBurstChars,
-                intervalSampleCount: samples.length,
-                ...(intervalMeanMs !== undefined ? { intervalMeanMs } : {}),
-                ...(intervalStdDevMs !== undefined ? { intervalStdDevMs } : {}),
-                ...(intervalMinMs !== undefined ? { intervalMinMs } : {}),
-              },
+              telemetry: telemetryPayload,
             }),
           });
           if (res.ok) {
@@ -1046,6 +1078,23 @@ export function TypingTest() {
               streak?: { current: number; longest: number };
             } | null>(res, null);
             if (savedData) {
+              if (
+                user &&
+                savedData.saved &&
+                !savedData.guest &&
+                !savedData.isFlagged &&
+                prefs.mode !== "custom"
+              ) {
+                userPbsRef.current[pbKey] = Math.max(userPbsRef.current[pbKey] ?? 0, wpm);
+                try {
+                  localStorage.setItem(
+                    `typercodes:pbs:${user.id}`,
+                    JSON.stringify(userPbsRef.current)
+                  );
+                } catch {
+                  // ignore storage errors
+                }
+              }
               if (
                 runSeqRef.current === thisRunSeq &&
                 savedData.id &&
@@ -1209,6 +1258,57 @@ export function TypingTest() {
       appendingMoreRef.current = false;
     }
   }, [code.length, finished, prefs.includeComments, prefs.includeTypes, prefs.language, prefs.mode, prefs.symbolBoost, typed.length]);
+
+  // Preload lazy ResultsView chunk so finishing a test renders instantaneously
+  useEffect(() => {
+    if (startedAt) {
+      void import("./ResultsView");
+      return;
+    }
+    const id = window.setTimeout(() => {
+      void import("./ResultsView");
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [startedAt]);
+
+  // Preload & cache logged-in user's PB map for instant new-PB detection & confetti
+  useEffect(() => {
+    if (!user?.id) {
+      userPbsRef.current = {};
+      userPbsLoadedRef.current = false;
+      return;
+    }
+    const storageKey = `typercodes:pbs:${user.id}`;
+    try {
+      const cached = localStorage.getItem(storageKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          userPbsRef.current = parsed as Record<string, number>;
+          userPbsLoadedRef.current = true;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    let cancelled = false;
+    fetch("/api/results?pbs=1", { cache: "no-store" })
+      .then((r) => (r.ok ? safeJson<{ pbs?: Record<string, number> } | null>(r, null) : null))
+      .then((data) => {
+        if (cancelled || !data?.pbs || typeof data.pbs !== "object") return;
+        userPbsRef.current = data.pbs;
+        userPbsLoadedRef.current = true;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(data.pbs));
+        } catch {
+          // ignore storage errors
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   // Fetch user's PB WPM for the current language when paceCaret === "pb"
   useEffect(() => {
