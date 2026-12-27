@@ -1561,7 +1561,7 @@ function SettingsContent() {
               return (
               <div className="flex flex-col gap-2">
                 <div className="text-xs text-[var(--main)]">
-                  limited · {SEASON_MAP[activeSeason].name}
+                  {SEASON_MAP[activeSeason].name} (limited)
                 </div>
                 <div
                   className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
@@ -1588,7 +1588,7 @@ function SettingsContent() {
                           className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
                             active
                               ? "ring-2 ring-[var(--main)]"
-                              : "ring-1 ring-[var(--main)]/25 hover:ring-[var(--main)]/60"
+                              : "hover:ring-1 hover:ring-[var(--sub)]"
                           }`}
                           style={{ backgroundColor: theme.bgAlt, color: theme.text }}
                         >

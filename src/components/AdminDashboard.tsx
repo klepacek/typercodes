@@ -1376,10 +1376,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </span>
                     {t.badge && t.badge > 0 ? (
                       <span
-                        className={`px-1.5 py-0.2 rounded text-[0.62rem] tabular-nums ${
-                          t.warn
-                            ? "bg-[var(--error)]/20 text-[var(--error)]"
-                            : "bg-[var(--main)]/20 text-[var(--main)]"
+                        className={`text-[0.68rem] tabular-nums ${
+                          t.warn ? "text-[var(--error)]" : "text-[var(--main)]"
                         }`}
                       >
                         {t.badge}
@@ -3945,16 +3943,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-[var(--text)]">seasonal events</span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[0.68rem] leading-none ${
-                          effectiveDef
-                            ? "bg-[var(--main)]/15 text-[var(--main)] ring-1 ring-[var(--main)]/25"
-                            : "bg-[var(--bg)] text-[var(--sub)]"
+                        className={`text-xs ${
+                          effectiveDef ? "text-[var(--main)]" : "text-[var(--sub)]"
                         }`}
                       >
                         {seasonal.autoSchedule
-                          ? `auto · ${effectiveDef ? effectiveDef.name : "none today"}`
+                          ? effectiveDef
+                            ? `auto (${effectiveDef.name})`
+                            : "auto (none today)"
                           : effectiveDef
-                          ? `live · ${effectiveDef.name}`
+                          ? effectiveDef.name
                           : "off"}
                       </span>
                     </div>
@@ -4088,8 +4086,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               <span style={{ color: def.accent }}>{seasonIcon(sId)}</span>
                               <span className="text-xs text-[var(--text)]">{def.name}</span>
                               {isToday && (
-                                <span className="text-[0.62rem] px-1.5 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)] leading-none">
-                                  active now
+                                <span className="text-[0.68rem] text-[var(--main)] leading-none">
+                                  active
                                 </span>
                               )}
                             </div>
@@ -5236,17 +5234,17 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           return true;
         });
 
-        const severityPillClass = (sev: FlagSeverity) => {
+        const severityTextClass = (sev: FlagSeverity) => {
           switch (sev) {
             case "high":
-              return "bg-[var(--error)]/18 text-[var(--error)] ring-1 ring-[var(--error)]/30";
+              return "text-[var(--error)]";
             case "medium":
-              return "bg-[var(--main)]/15 text-[var(--main)] ring-1 ring-[var(--main)]/25";
+              return "text-[var(--main)]";
             case "manual":
-              return "bg-[var(--text)]/10 text-[var(--text)] ring-1 ring-[var(--sub-alt)]";
+              return "text-[var(--text)]";
             case "low":
             default:
-              return "bg-[var(--bg)] text-[var(--sub)]";
+              return "text-[var(--sub)]";
           }
         };
 
@@ -5428,8 +5426,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               {r.username}
                             </span>
                             {r.userId && r.flaggedCount >= 2 && (
-                              <span className="text-[0.62rem] px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] tabular-nums">
-                                {r.flaggedCount} flags
+                              <span className="text-[0.68rem] text-[var(--error)] tabular-nums">
+                                ({r.flaggedCount} flags)
                               </span>
                             )}
                           </div>
@@ -5460,12 +5458,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         <td className="py-2.5 px-3 max-w-[260px]">
                           <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                             <span
-                              className={`text-[0.62rem] px-1.5 py-0.5 rounded leading-none tabular-nums ${severityPillClass(
+                              className={`text-[0.68rem] leading-none tabular-nums ${severityTextClass(
                                 r.parsed.severity
                               )}`}
                             >
                               {r.parsed.severity}
-                              {r.parsed.score !== null ? ` · ${r.parsed.score}` : ""}
+                              {r.parsed.score !== null ? ` (${r.parsed.score})` : ""}
                             </span>
                           </div>
                           <div className="text-[0.68rem] text-[var(--sub)] truncate">
@@ -5651,11 +5649,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 <>
                   {/* Signals & Risk summary */}
                   {res.isFlagged && (
-                    <div className="rounded-lg bg-[var(--error)]/10 ring-1 ring-[var(--error)]/25 p-4 flex flex-col gap-2">
+                    <div className="rounded-lg bg-[var(--bg-alt)] border-l-2 border-[var(--error)] p-4 flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[var(--error)] font-medium">
                           {parsed.severity === "manual" ? "manual flag" : `${parsed.severity} risk`}
-                          {parsed.score !== null ? ` · score ${parsed.score}` : ""}
+                          {parsed.score !== null ? ` (${parsed.score})` : ""}
                         </span>
                         <span className="text-[var(--sub)] tabular-nums">
                           expected wpm from chars: {expectedWpm}

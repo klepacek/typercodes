@@ -282,7 +282,7 @@ export function Header() {
             <div
               role="status"
               aria-live="polite"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] ring-1 ring-[var(--main)]/20 pl-2.5 pr-1.5 py-1 text-[0.72rem] leading-none tc-stagger-1"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] pl-2.5 pr-1.5 py-1 text-[0.72rem] leading-none tc-stagger-1"
             >
               <CustomTooltip
                 heading={latestUnread.title.toLowerCase()}
@@ -293,7 +293,6 @@ export function Header() {
                   onClick={handleOpenUpdates}
                   className="group inline-flex items-center gap-1.5 text-left cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
                   <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate max-w-[175px] xl:max-w-[235px]">
                     {latestUnread.title.toLowerCase()}
                   </span>
@@ -350,9 +349,7 @@ export function Header() {
                     : `${userStreak.current}-day streak`
                 }
                 className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] tabular-nums transition-colors ${
-                  userStreak.atRisk
-                    ? "text-[var(--text)] ring-1 ring-[var(--main)]/40"
-                    : "text-[var(--main)]"
+                  userStreak.atRisk ? "text-[var(--text)]" : "text-[var(--main)]"
                 }`}
               >
                 <Flame size={12} strokeWidth={2.2} />
@@ -406,14 +403,13 @@ export function Header() {
         <div
           role="status"
           aria-live="polite"
-          className="flex lg:hidden order-4 w-full items-center justify-between gap-2 rounded-lg bg-[var(--bg-alt)]/80 ring-1 ring-[var(--main)]/20 px-2.5 py-1.5 text-[0.72rem] leading-none tc-stagger-1"
+          className="flex lg:hidden order-4 w-full items-center justify-between gap-2 rounded-lg bg-[var(--bg-alt)]/80 px-2.5 py-1.5 text-[0.72rem] leading-none tc-stagger-1"
         >
           <button
             type="button"
             onClick={handleOpenUpdates}
             className="group flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
             <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors truncate">
               {latestUnread.title.toLowerCase()}
             </span>

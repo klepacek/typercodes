@@ -504,7 +504,7 @@ export function ResultsView({
     unlockedAchievements.length + (rankUp ? 1 : 0) + (streakMilestone ? 1 : 0);
   const unlockEyebrow =
     totalUnlocks > 1
-      ? `unlocked · ${totalUnlocks}`
+      ? `${totalUnlocks} unlocked`
       : rankUp
       ? "rank up"
       : streakMilestone
@@ -517,7 +517,7 @@ export function ResultsView({
         <div
           role="status"
           aria-live="polite"
-          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)] ring-1 ring-[var(--main)]/20 px-4 py-3 flex flex-col gap-2.5"
+          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)] px-4 py-3 flex flex-col gap-2.5"
         >
           <div className="flex items-center justify-between gap-3">
             <span className="text-[0.68rem] tracking-[0.04em] text-[var(--main)] font-medium">

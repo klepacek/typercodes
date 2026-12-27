@@ -126,8 +126,8 @@ export function NotificationDrawer() {
             )}
             <span>{item.title}</span>
             {item.tag && (
-              <span className="text-[0.65rem] font-normal px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] border border-[var(--sub-alt)]/60">
-                {item.tag}
+              <span className="text-[0.68rem] font-normal text-[var(--main)]">
+                {item.tag.toLowerCase()}
               </span>
             )}
           </h3>
