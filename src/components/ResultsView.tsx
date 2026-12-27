@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
+  ChevronRight,
   Clock,
   Code2,
   Cpu,
@@ -137,6 +138,7 @@ export function ResultsView({
   const [shareCopied, setShareCopied] = useState(false);
   const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
   const [showReview, setShowReview] = useState(false);
+  const [dnaExpanded, setDnaExpanded] = useState(false);
   const mountedAtRef = useRef<number>(Date.now());
 
   const canChallenge =
@@ -784,139 +786,205 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Syntax DNA: Minimalist frameless strip */}
-      {(slowestSequences.length > 0 || weakSymbols.length > 0) && (
-        <div className="tc-stagger-2 pt-5 border-t border-[var(--sub-alt)]/35 flex flex-col gap-3.5">
-          {slowestSequences.length > 0 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className="text-[var(--sub)]">syntax dna</span>
-                  {categoryStats.map((cat) => (
-                    <span
-                      key={cat.label}
-                      className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)]/75 tabular-nums"
-                    >
-                      <span className="opacity-45">·</span>
-                      <span>{cat.label}</span>
-                      <span className="text-[var(--text)]/75">{cat.avgLatencyMs}ms</span>
+      {/* Syntax DNA: Compact expandable strip (hidden if disabled in settings) */}
+      {prefs.showSyntaxDna !== false &&
+        (slowestSequences.length > 0 || weakSymbols.length > 0) && (
+          <div className="tc-stagger-2 rounded-lg bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/40 transition-colors">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <button
+                type="button"
+                aria-expanded={dnaExpanded}
+                onClick={() => setDnaExpanded((v) => !v)}
+                className="flex-1 min-w-0 flex items-center gap-2.5 text-left text-xs cursor-pointer group"
+              >
+                <ChevronRight
+                  size={13}
+                  className={`shrink-0 text-[var(--sub)] group-hover:text-[var(--text)] transition-transform duration-150 ${
+                    dnaExpanded ? "rotate-90 text-[var(--main)]" : ""
+                  }`}
+                />
+                <span className="text-[var(--text)] group-hover:text-[var(--main)] transition-colors shrink-0">
+                  syntax dna
+                </span>
+                {!dnaExpanded && (
+                  <>
+                    <span className="hidden sm:inline-flex items-center gap-2 text-[0.72rem] text-[var(--sub)] truncate tabular-nums">
+                      <span>slowest:</span>
+                      {(slowestSequences.length > 0
+                        ? slowestSequences.slice(0, 3).map((entry) => ({
+                            key: entry.sequence,
+                            label: entry.sequence.replace(/ /g, "·"),
+                            accuracy: entry.accuracy,
+                            latencyMs: entry.avgLatencyMs,
+                          }))
+                        : weakSymbols.slice(0, 3).map((entry) => ({
+                            key: entry.symbol,
+                            label: entry.symbol,
+                            accuracy: entry.accuracy,
+                            latencyMs: entry.avgLatencyMs,
+                          }))
+                      ).map((item, idx) => {
+                        const accRounded = Math.round(item.accuracy);
+                        return (
+                          <span key={item.key} className="inline-flex items-center gap-1.5 shrink-0">
+                            {idx > 0 && <span className="opacity-45">·</span>}
+                            <span
+                              className={`font-mono-code ${
+                                accRounded < 100 ? "text-[var(--error)]" : "text-[var(--text)]/85"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                            <span className={accRounded < 100 ? "text-[var(--error)]/85" : ""}>
+                              {accRounded < 100 ? `${accRounded}%` : `${item.latencyMs}ms`}
+                            </span>
+                          </span>
+                        );
+                      })}
                     </span>
-                  ))}
-                </div>
+                    <span className="sm:hidden text-[0.72rem] text-[var(--sub)] tabular-nums">
+                      {slowestSequences.length || weakSymbols.length} tracked
+                    </span>
+                  </>
+                )}
+              </button>
+
+              {(slowestSequences.length > 0 || weakKeysWithErrors.length > 0) && (
                 <button
                   type="button"
-                  onClick={() => onDrillWeak(slowestSequences.map((s) => s.sequence))}
+                  onClick={() =>
+                    onDrillWeak(
+                      slowestSequences.length > 0
+                        ? slowestSequences.map((s) => s.sequence)
+                        : weakKeysWithErrors.map((w) => w.symbol)
+                    )
+                  }
                   className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
                 >
                   <Target size={12} />
-                  <span>drill slowest</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-stretch gap-2">
-                {slowestSequences.map((entry, idx) => {
-                  const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                  const displaySeq = entry.sequence.replace(/ /g, "·");
-                  const accRounded = Math.round(entry.accuracy);
-                  return (
-                    <CustomTooltip
-                      key={entry.sequence}
-                      heading={displaySeq}
-                      detail={`${entry.avgLatencyMs}ms · ${accRounded}% acc · click to drill`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onDrillWeak([entry.sequence])}
-                        className={`min-w-[66px] px-3 py-2 rounded-lg bg-[var(--bg-alt)] hover:bg-[var(--sub-alt)]/55 border border-[var(--sub-alt)]/50 border-b-2 transition-all duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
-                          isWeak
-                            ? "border-b-[var(--error)]/60"
-                            : idx === 0
-                            ? "border-b-[var(--main)]/65"
-                            : "border-b-[var(--sub-alt)]"
-                        }`}
-                      >
-                        <span
-                          className={`text-[0.92rem] font-mono-code font-medium leading-none ${
-                            isWeak
-                              ? "text-[var(--error)]"
-                              : idx === 0
-                              ? "text-[var(--main)]"
-                              : "text-[var(--text)]"
-                          }`}
-                        >
-                          {displaySeq}
-                        </span>
-                        <span className="text-[0.64rem] leading-none text-[var(--sub)] whitespace-nowrap">
-                          {accRounded < 100 ? (
-                            <>
-                              <span className="text-[var(--error)]">{accRounded}%</span>
-                              <span className="opacity-45"> · </span>
-                              {entry.avgLatencyMs}ms
-                            </>
-                          ) : (
-                            `${entry.avgLatencyMs}ms`
-                          )}
-                        </span>
-                      </button>
-                    </CustomTooltip>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          {weakSymbols.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs tabular-nums">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                <span className="text-[0.72rem] text-[var(--sub)]/70">symbols</span>
-                {weakSymbols.map((entry) => {
-                  const isWeak = entry.errors > 0 || entry.accuracy < 92;
-                  const accRounded = Math.round(entry.accuracy);
-                  return (
-                    <CustomTooltip
-                      key={entry.symbol}
-                      heading={entry.symbol}
-                      detail={`${accRounded}% acc · ${entry.avgLatencyMs}ms · click to drill`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onDrillWeak([entry.symbol])}
-                        className="inline-flex items-baseline gap-1.5 hover:text-[var(--main)] transition-colors cursor-pointer"
-                      >
-                        <span
-                          className={`font-mono-code font-medium ${
-                            isWeak ? "text-[var(--error)]" : "text-[var(--text)]"
-                          }`}
-                        >
-                          {entry.symbol}
-                        </span>
-                        <span
-                          className={`text-[0.68rem] ${
-                            accRounded < 100 ? "text-[var(--error)]/85" : "text-[var(--sub)]/75"
-                          }`}
-                        >
-                          {accRounded < 100 ? `${accRounded}%` : `${entry.avgLatencyMs}ms`}
-                        </span>
-                      </button>
-                    </CustomTooltip>
-                  );
-                })}
-              </div>
-
-              {slowestSequences.length === 0 && weakKeysWithErrors.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onDrillWeak(weakKeysWithErrors.map((w) => w.symbol))}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer shrink-0"
-                >
-                  <Target size={12} />
-                  <span>drill weak</span>
+                  <span>{slowestSequences.length > 0 ? "drill slowest" : "drill weak"}</span>
                 </button>
               )}
             </div>
-          )}
-        </div>
-      )}
+
+            {dnaExpanded && (
+              <div className="px-3.5 pb-3.5 pt-3 border-t border-[var(--sub-alt)]/35 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[0.72rem] text-[var(--sub)]">
+                  <span>slowest key transitions &amp; symbols — click any to drill</span>
+                  {categoryStats.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
+                      {categoryStats.map((cat) => (
+                        <span key={cat.label} className="inline-flex items-center gap-1 text-[var(--sub)]/80">
+                          <span>{cat.label}</span>
+                          <span className="text-[var(--text)]/80">{cat.avgLatencyMs}ms</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {slowestSequences.length > 0 && (
+                  <div className="flex flex-wrap items-stretch gap-1.5">
+                    {slowestSequences.map((entry, idx) => {
+                      const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                      const displaySeq = entry.sequence.replace(/ /g, "·");
+                      const accRounded = Math.round(entry.accuracy);
+                      return (
+                        <CustomTooltip
+                          key={entry.sequence}
+                          heading={displaySeq}
+                          detail={`${entry.avgLatencyMs}ms · ${accRounded}% acc · click to drill`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onDrillWeak([entry.sequence])}
+                            className={`min-w-[58px] px-2.5 py-1.5 rounded-md bg-[var(--bg)]/80 hover:bg-[var(--sub-alt)]/45 border border-[var(--sub-alt)]/50 border-b-2 transition-all duration-125 active:translate-y-[1px] flex flex-col items-center justify-center gap-1 cursor-pointer tabular-nums ${
+                              isWeak
+                                ? "border-b-[var(--error)]/60"
+                                : idx === 0
+                                ? "border-b-[var(--main)]/65"
+                                : "border-b-[var(--sub-alt)]"
+                            }`}
+                          >
+                            <span
+                              className={`text-[0.88rem] font-mono-code font-medium leading-none ${
+                                isWeak
+                                  ? "text-[var(--error)]"
+                                  : idx === 0
+                                  ? "text-[var(--main)]"
+                                  : "text-[var(--text)]"
+                              }`}
+                            >
+                              {displaySeq}
+                            </span>
+                            <span className="text-[0.64rem] leading-none text-[var(--sub)] whitespace-nowrap">
+                              {accRounded < 100 ? (
+                                <>
+                                  <span className="text-[var(--error)]">{accRounded}%</span>
+                                  <span className="opacity-45"> · </span>
+                                  {entry.avgLatencyMs}ms
+                                </>
+                              ) : (
+                                `${entry.avgLatencyMs}ms`
+                              )}
+                            </span>
+                          </button>
+                        </CustomTooltip>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {weakSymbols.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
+                    <span className="text-[0.72rem] text-[var(--sub)]/70">symbols</span>
+                    {weakSymbols.map((entry) => {
+                      const isWeak = entry.errors > 0 || entry.accuracy < 92;
+                      const accRounded = Math.round(entry.accuracy);
+                      return (
+                        <CustomTooltip
+                          key={entry.symbol}
+                          heading={entry.symbol}
+                          detail={`${accRounded}% acc · ${entry.avgLatencyMs}ms · click to drill`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onDrillWeak([entry.symbol])}
+                            className="inline-flex items-baseline gap-1.5 hover:text-[var(--main)] transition-colors cursor-pointer"
+                          >
+                            <span
+                              className={`font-mono-code font-medium ${
+                                isWeak ? "text-[var(--error)]" : "text-[var(--text)]"
+                              }`}
+                            >
+                              {entry.symbol}
+                            </span>
+                            <span
+                              className={`text-[0.68rem] ${
+                                accRounded < 100 ? "text-[var(--error)]/85" : "text-[var(--sub)]/75"
+                              }`}
+                            >
+                              {accRounded < 100 ? `${accRounded}%` : `${entry.avgLatencyMs}ms`}
+                            </span>
+                          </button>
+                        </CustomTooltip>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <Link
+                    href="/settings#hide"
+                    className="text-[0.68rem] text-[var(--sub)]/70 hover:text-[var(--text)] transition-colors"
+                  >
+                    hide in settings
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Optional inline mistake review */}
       {showReview && canReview && stats.targetCode && stats.typedCode && (
