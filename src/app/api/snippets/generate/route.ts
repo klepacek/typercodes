@@ -51,6 +51,10 @@ export async function GET(req: Request) {
     excludeDomains,
     seed,
     daily,
+    season:
+      settings.seasonal.activeSeason !== "none" && settings.seasonal.seasonalSnippets
+        ? settings.seasonal.activeSeason
+        : "none",
   });
 
   return NextResponse.json(snippet, {

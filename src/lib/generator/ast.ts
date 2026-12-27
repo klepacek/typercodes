@@ -1,7 +1,8 @@
-import type { LanguageId } from "../types";
+import type { LanguageId, SeasonId } from "../types";
 import { createRng, cryptoSeed, dailySeed, type Rng } from "./prng";
 import {
   DOMAIN_PACKS,
+  SEASONAL_DOMAIN_PACKS,
   type AbstractType,
   type DomainField,
   type DomainPack,
@@ -18,6 +19,7 @@ export interface GenerateOptions {
   excludeDomains?: string[];
   seed?: number;
   daily?: boolean;
+  season?: SeasonId;
 }
 
 export interface ModuleField {
@@ -150,7 +152,14 @@ export function buildProceduralModule(options: GenerateOptions): ProceduralModul
   const rng = createRng(seed);
   const excludeDomains = options.daily ? [] : (options.excludeDomains ?? []);
   const availablePacks = DOMAIN_PACKS.filter((p) => !excludeDomains.includes(p.name));
-  const pack = rng.pick(availablePacks.length > 0 ? availablePacks : DOMAIN_PACKS);
+  const seasonalPack =
+    options.season && options.season !== "none" && !options.daily
+      ? SEASONAL_DOMAIN_PACKS[options.season]
+      : undefined;
+  const pack =
+    seasonalPack && !excludeDomains.includes(seasonalPack.name) && rng.next() < 0.4
+      ? seasonalPack
+      : rng.pick(availablePacks.length > 0 ? availablePacks : DOMAIN_PACKS);
   const [entityWords, altEntityWords] = rng.pickN(pack.entities, 2) as [string[], string[]];
   const collectionWords = rng.pick(pack.collections);
   const targetLines = Math.max(4, Math.min(60, Math.floor(options.targetLines ?? 14)));

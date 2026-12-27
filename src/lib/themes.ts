@@ -1,4 +1,4 @@
-import type { CustomThemeColors } from "./types";
+import type { ActiveSeasonId, CustomThemeColors, SeasonalSettings, SeasonId } from "./types";
 import { DEFAULT_CUSTOM_THEME } from "./types";
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -22,6 +22,7 @@ export interface ThemeDefinition {
   id: string;
   name: string;
   isLight?: boolean;
+  season?: ActiveSeasonId;
   bg: string;
   bgAlt: string;
   main: string;
@@ -41,7 +42,7 @@ export interface ThemeDefinition {
   synOp: string;
 }
 
-export const THEMES: ThemeDefinition[] = [
+export const CORE_THEMES: ThemeDefinition[] = [
   {
     id: "high-contrast-dark",
     name: "high contrast dark",
@@ -487,9 +488,400 @@ export const THEMES: ThemeDefinition[] = [
   },
 ];
 
+export const SEASONAL_THEMES: ThemeDefinition[] = [
+  // Christmas (3)
+  {
+    id: "christmas-pine",
+    name: "pine & gold",
+    season: "christmas",
+    bg: "#14201a",
+    bgAlt: "#0f1914",
+    main: "#e6b85c",
+    caret: "#e6b85c",
+    sub: "#577063",
+    subAlt: "#22342b",
+    text: "#e9efe9",
+    error: "#e05d5d",
+    errorExtra: "#632222",
+    synKw: "#e05d5d",
+    synType: "#e6b85c",
+    synFn: "#7bc494",
+    synStr: "#c6e0b8",
+    synNum: "#f0a967",
+    synCmt: "#8ca497",
+    synOp: "#b6cbbd",
+  },
+  {
+    id: "christmas-frost",
+    name: "frostbite",
+    season: "christmas",
+    bg: "#151d28",
+    bgAlt: "#101720",
+    main: "#93d5f7",
+    caret: "#93d5f7",
+    sub: "#5b718a",
+    subAlt: "#233042",
+    text: "#edf4fa",
+    error: "#f26b7a",
+    errorExtra: "#69232c",
+    synKw: "#93d5f7",
+    synType: "#c3e4f9",
+    synFn: "#e2f1fc",
+    synStr: "#98d8b8",
+    synNum: "#f5c47a",
+    synCmt: "#92a6bd",
+    synOp: "#b8d0e6",
+  },
+  {
+    id: "christmas-cocoa",
+    name: "fireside cocoa",
+    season: "christmas",
+    bg: "#231a18",
+    bgAlt: "#1b1412",
+    main: "#d95b52",
+    caret: "#f0b96e",
+    sub: "#745e58",
+    subAlt: "#362825",
+    text: "#f3e8e0",
+    error: "#ff6b6b",
+    errorExtra: "#732323",
+    synKw: "#d95b52",
+    synType: "#f0b96e",
+    synFn: "#8fbf8f",
+    synStr: "#e8c499",
+    synNum: "#f29b6b",
+    synCmt: "#ab928a",
+    synOp: "#d1b8ac",
+  },
+
+  // New Year's (3)
+  {
+    id: "newyear-midnight",
+    name: "midnight champagne",
+    season: "new-year",
+    bg: "#12131c",
+    bgAlt: "#0c0d14",
+    main: "#f2cf7e",
+    caret: "#f2cf7e",
+    sub: "#5b5e73",
+    subAlt: "#222436",
+    text: "#f4efe4",
+    error: "#f06878",
+    errorExtra: "#6a202a",
+    synKw: "#f2cf7e",
+    synType: "#d8c4ff",
+    synFn: "#fff3cc",
+    synStr: "#9be0c8",
+    synNum: "#f5b076",
+    synCmt: "#8e92a8",
+    synOp: "#c9c4b8",
+  },
+  {
+    id: "newyear-firework",
+    name: "firework neon",
+    season: "new-year",
+    bg: "#10111a",
+    bgAlt: "#0a0b12",
+    main: "#e879f9",
+    caret: "#67e8f9",
+    sub: "#565a75",
+    subAlt: "#212338",
+    text: "#f2f4ff",
+    error: "#fb7185",
+    errorExtra: "#6e1d2b",
+    synKw: "#e879f9",
+    synType: "#67e8f9",
+    synFn: "#fde047",
+    synStr: "#86efac",
+    synNum: "#fdba74",
+    synCmt: "#8e94b5",
+    synOp: "#c4b5fd",
+  },
+  {
+    id: "newyear-aurora",
+    name: "winter aurora",
+    season: "new-year",
+    bg: "#0e1a21",
+    bgAlt: "#091318",
+    main: "#5eead4",
+    caret: "#5eead4",
+    sub: "#4e6d78",
+    subAlt: "#1b2e38",
+    text: "#e3f5f2",
+    error: "#fb7185",
+    errorExtra: "#66202c",
+    synKw: "#5eead4",
+    synType: "#a78bfa",
+    synFn: "#7dd3fc",
+    synStr: "#bef264",
+    synNum: "#fcd34d",
+    synCmt: "#80a3af",
+    synOp: "#99f6e4",
+  },
+
+  // Halloween (3)
+  {
+    id: "halloween-pumpkin",
+    name: "jack-o'-lantern",
+    season: "halloween",
+    bg: "#1b161a",
+    bgAlt: "#141013",
+    main: "#ff8c24",
+    caret: "#ff8c24",
+    sub: "#6e5c68",
+    subAlt: "#2f262c",
+    text: "#f4e8d8",
+    error: "#ff4d6d",
+    errorExtra: "#6b1929",
+    synKw: "#ff8c24",
+    synType: "#c084fc",
+    synFn: "#facc15",
+    synStr: "#a3e635",
+    synNum: "#fb923c",
+    synCmt: "#9e8896",
+    synOp: "#e2c9b0",
+  },
+  {
+    id: "halloween-witch",
+    name: "witching hour",
+    season: "halloween",
+    bg: "#181326",
+    bgAlt: "#120e1d",
+    main: "#b78bfa",
+    caret: "#86efac",
+    sub: "#625680",
+    subAlt: "#292140",
+    text: "#eee9fa",
+    error: "#ff5c7c",
+    errorExtra: "#6b1d2c",
+    synKw: "#b78bfa",
+    synType: "#86efac",
+    synFn: "#f9a8d4",
+    synStr: "#fde68a",
+    synNum: "#fb923c",
+    synCmt: "#9688b5",
+    synOp: "#c4b5fd",
+  },
+  {
+    id: "halloween-vampire",
+    name: "crimson crypt",
+    season: "halloween",
+    bg: "#171113",
+    bgAlt: "#100c0d",
+    main: "#e13f52",
+    caret: "#e13f52",
+    sub: "#695156",
+    subAlt: "#2b1f22",
+    text: "#f2e6e8",
+    error: "#ff6b6b",
+    errorExtra: "#6b1d1d",
+    synKw: "#e13f52",
+    synType: "#d4a5a5",
+    synFn: "#f5c2a8",
+    synStr: "#b9c49d",
+    synNum: "#f08a6c",
+    synCmt: "#9c8086",
+    synOp: "#cfb4b8",
+  },
+
+  // Summer (3)
+  {
+    id: "summer-sunset",
+    name: "palm sunset",
+    season: "summer",
+    bg: "#231926",
+    bgAlt: "#1a121d",
+    main: "#ff9e5e",
+    caret: "#ffd166",
+    sub: "#745c7a",
+    subAlt: "#36273b",
+    text: "#fceee4",
+    error: "#ff5d73",
+    errorExtra: "#6e1c29",
+    synKw: "#ff7e6b",
+    synType: "#ffd166",
+    synFn: "#5eead4",
+    synStr: "#fde68a",
+    synNum: "#f472b6",
+    synCmt: "#a98eb0",
+    synOp: "#f2c6a0",
+  },
+  {
+    id: "summer-lagoon",
+    name: "tropical lagoon",
+    season: "summer",
+    bg: "#102126",
+    bgAlt: "#0b181c",
+    main: "#2dd4bf",
+    caret: "#fde047",
+    sub: "#4e757e",
+    subAlt: "#1c363e",
+    text: "#e6f7f6",
+    error: "#ff6b6b",
+    errorExtra: "#6b2323",
+    synKw: "#2dd4bf",
+    synType: "#fde047",
+    synFn: "#7dd3fc",
+    synStr: "#bef264",
+    synNum: "#fdba74",
+    synCmt: "#7fa6b0",
+    synOp: "#99f6e4",
+  },
+  {
+    id: "summer-citrus",
+    name: "citrus light",
+    isLight: true,
+    season: "summer",
+    bg: "#fff9ec",
+    bgAlt: "#f6ecd4",
+    main: "#d96b00",
+    caret: "#d96b00",
+    sub: "#9e9278",
+    subAlt: "#e6d8b8",
+    text: "#3a3122",
+    error: "#cf3442",
+    errorExtra: "#f5c2c6",
+    synKw: "#d96b00",
+    synType: "#0f8a7d",
+    synFn: "#2563eb",
+    synStr: "#4d7c0f",
+    synNum: "#c2410c",
+    synCmt: "#7d7158",
+    synOp: "#5c4d35",
+  },
+
+  // Spring (2)
+  {
+    id: "spring-sakura",
+    name: "sakura dusk",
+    season: "spring",
+    bg: "#211b24",
+    bgAlt: "#19141c",
+    main: "#f4a7b9",
+    caret: "#f4a7b9",
+    sub: "#6e5d75",
+    subAlt: "#332938",
+    text: "#f7eef2",
+    error: "#f25f70",
+    errorExtra: "#6b202b",
+    synKw: "#f4a7b9",
+    synType: "#b6e2d3",
+    synFn: "#fde2b8",
+    synStr: "#c5e1a5",
+    synNum: "#f7b29c",
+    synCmt: "#a290a8",
+    synOp: "#e3cad5",
+  },
+  {
+    id: "spring-meadow",
+    name: "matcha blossom",
+    isLight: true,
+    season: "spring",
+    bg: "#f4f7f0",
+    bgAlt: "#e7eee0",
+    main: "#4c7c45",
+    caret: "#c95b7a",
+    sub: "#8a9984",
+    subAlt: "#d2deca",
+    text: "#2c3829",
+    error: "#c4455d",
+    errorExtra: "#ecc0c9",
+    synKw: "#4c7c45",
+    synType: "#c95b7a",
+    synFn: "#3d6b8e",
+    synStr: "#5f7f38",
+    synNum: "#b5693c",
+    synCmt: "#6d7d67",
+    synOp: "#475743",
+  },
+
+  // Valentine's (2)
+  {
+    id: "valentines-velvet",
+    name: "velvet rose",
+    season: "valentines",
+    bg: "#22141c",
+    bgAlt: "#190e14",
+    main: "#fb7185",
+    caret: "#fda4af",
+    sub: "#745463",
+    subAlt: "#36212c",
+    text: "#fcecf0",
+    error: "#ff4d6d",
+    errorExtra: "#6e1828",
+    synKw: "#fb7185",
+    synType: "#f9a8d4",
+    synFn: "#fde68a",
+    synStr: "#fecdd3",
+    synNum: "#fda4af",
+    synCmt: "#ab8798",
+    synOp: "#e6b8c6",
+  },
+  {
+    id: "valentines-blush",
+    name: "rose quartz",
+    isLight: true,
+    season: "valentines",
+    bg: "#fdf2f5",
+    bgAlt: "#f7e4ea",
+    main: "#be3455",
+    caret: "#be3455",
+    sub: "#a1808c",
+    subAlt: "#e8ccd5",
+    text: "#3f2630",
+    error: "#b91c1c",
+    errorExtra: "#f3c1c6",
+    synKw: "#be3455",
+    synType: "#9333ea",
+    synFn: "#b45309",
+    synStr: "#0f766e",
+    synNum: "#c2410c",
+    synCmt: "#805e6a",
+    synOp: "#633c4b",
+  },
+];
+
+export const THEMES: ThemeDefinition[] = [...CORE_THEMES, ...SEASONAL_THEMES];
+
 export const THEME_MAP: Record<string, ThemeDefinition> = Object.fromEntries(
   THEMES.map((t) => [t.id, t])
 );
+
+export function getSeasonalThemesFor(season: SeasonId): ThemeDefinition[] {
+  if (season === "none") return [];
+  return SEASONAL_THEMES.filter((t) => t.season === season);
+}
+
+export function getVisibleThemes(seasonal?: SeasonalSettings | null): ThemeDefinition[] {
+  if (seasonal && seasonal.activeSeason !== "none" && seasonal.limitedThemes) {
+    return [...CORE_THEMES, ...getSeasonalThemesFor(seasonal.activeSeason)];
+  }
+  return CORE_THEMES;
+}
+
+export function isThemeAccessible(
+  themeId: string,
+  seasonal?: SeasonalSettings | null
+): boolean {
+  const theme = THEME_MAP[themeId];
+  if (!theme) return false;
+  if (!theme.season) return true;
+  return Boolean(
+    seasonal &&
+      seasonal.activeSeason === theme.season &&
+      seasonal.limitedThemes
+  );
+}
+
+export function resolveAccessibleThemeId(
+  themeId: string,
+  seasonal?: SeasonalSettings | null,
+  fallback = "serika-dark"
+): string {
+  if (isThemeAccessible(themeId, seasonal)) return themeId;
+  if (isThemeAccessible(fallback, seasonal)) return fallback;
+  return "serika-dark";
+}
 
 export function applyThemeToDom(themeId: string): ThemeDefinition {
   const theme = THEME_MAP[themeId] ?? THEMES[0]!;

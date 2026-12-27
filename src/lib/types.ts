@@ -468,6 +468,37 @@ export interface SnippetResponse {
   };
 }
 
+export type SeasonId =
+  | "none"
+  | "christmas"
+  | "new-year"
+  | "halloween"
+  | "summer"
+  | "spring"
+  | "valentines";
+
+export type ActiveSeasonId = Exclude<SeasonId, "none">;
+
+export interface SeasonalSettings {
+  activeSeason: SeasonId;
+  limitedThemes: boolean;
+  ambientEffects: boolean;
+  festiveConfetti: boolean;
+  headerBadge: boolean;
+  seasonalSnippets: boolean;
+  customLabel: string;
+}
+
+export const DEFAULT_SEASONAL_SETTINGS: SeasonalSettings = {
+  activeSeason: "none",
+  limitedThemes: true,
+  ambientEffects: true,
+  festiveConfetti: true,
+  headerBadge: true,
+  seasonalSnippets: false,
+  customLabel: "",
+};
+
 export interface SiteSettingsDTO {
   siteName: string;
   tagline: string;
@@ -486,4 +517,5 @@ export interface SiteSettingsDTO {
     symbolBoost: boolean;
     defaultLines: number;
   };
+  seasonal: SeasonalSettings;
 }
