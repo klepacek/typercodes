@@ -1,6 +1,8 @@
 import {
+  DEFAULT_SEASONAL_SCHEDULE,
   DEFAULT_SEASONAL_SETTINGS,
   type ActiveSeasonId,
+  type SeasonalSchedule,
   type SeasonalSettings,
   type SeasonId,
 } from "./types";
@@ -85,12 +87,121 @@ export function isValidSeasonId(value: unknown): value is SeasonId {
   return typeof value === "string" && VALID_SEASON_IDS.has(value as SeasonId);
 }
 
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTH_NAMES = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+
+const SCHEDULE_PRIORITY: ActiveSeasonId[] = [
+  "new-year",
+  "christmas",
+  "halloween",
+  "valentines",
+  "spring",
+  "summer",
+];
+
+export function isValidMonthDay(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const m = value.trim().match(/^(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  if (month < 1 || month > 12) return false;
+  return day >= 1 && day <= MONTH_DAYS[month - 1]!;
+}
+
+export function isMonthDayInRange(mmdd: string, start: string, end: string): boolean {
+  if (start <= end) {
+    return mmdd >= start && mmdd <= end;
+  }
+  // Wraps across year boundary (e.g. 12-30 -> 01-04)
+  return mmdd >= start || mmdd <= end;
+}
+
+export function getUtcMonthDay(now: Date = new Date()): string {
+  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(now.getUTCDate()).padStart(2, "0");
+  return `${mm}-${dd}`;
+}
+
+export function formatMonthDay(mmdd: string): string {
+  if (!isValidMonthDay(mmdd)) return mmdd;
+  const [mStr, dStr] = mmdd.split("-");
+  const month = Number(mStr);
+  const day = Number(dStr);
+  return `${MONTH_NAMES[month - 1]} ${day}`;
+}
+
+export function getScheduledSeason(
+  schedule: SeasonalSchedule,
+  now: Date = new Date()
+): SeasonId {
+  const today = getUtcMonthDay(now);
+  for (const id of SCHEDULE_PRIORITY) {
+    const win = schedule[id];
+    if (win?.enabled && isValidMonthDay(win.start) && isValidMonthDay(win.end)) {
+      if (isMonthDayInRange(today, win.start, win.end)) {
+        return id;
+      }
+    }
+  }
+  return "none";
+}
+
+export function resolveEffectiveSeason(
+  seasonal?: SeasonalSettings | null,
+  now: Date = new Date()
+): SeasonId {
+  if (!seasonal) return "none";
+  if (seasonal.autoSchedule) {
+    return getScheduledSeason(seasonal.schedule ?? DEFAULT_SEASONAL_SCHEDULE, now);
+  }
+  return seasonal.activeSeason;
+}
+
+function sanitizeSchedule(
+  raw: unknown,
+  fallback: SeasonalSchedule
+): SeasonalSchedule {
+  const src = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const result = {} as SeasonalSchedule;
+  for (const s of SEASONS) {
+    const id = s.id;
+    const fb = fallback[id] ?? DEFAULT_SEASONAL_SCHEDULE[id];
+    const entry =
+      src[id] && typeof src[id] === "object"
+        ? (src[id] as Record<string, unknown>)
+        : {};
+    result[id] = {
+      enabled: typeof entry.enabled === "boolean" ? entry.enabled : fb.enabled,
+      start: isValidMonthDay(entry.start) ? entry.start.trim() : fb.start,
+      end: isValidMonthDay(entry.end) ? entry.end.trim() : fb.end,
+    };
+  }
+  return result;
+}
+
 export function sanitizeSeasonalSettings(
   raw: unknown,
   fallback: SeasonalSettings = DEFAULT_SEASONAL_SETTINGS
 ): SeasonalSettings {
   if (!raw || typeof raw !== "object") {
-    return { ...fallback };
+    return {
+      ...fallback,
+      schedule: sanitizeSchedule(fallback.schedule, DEFAULT_SEASONAL_SCHEDULE),
+    };
   }
   const obj = raw as Record<string, unknown>;
   const activeSeason = isValidSeasonId(obj.activeSeason)
@@ -102,6 +213,9 @@ export function sanitizeSeasonalSettings(
       : fallback.customLabel;
   return {
     activeSeason,
+    autoSchedule:
+      typeof obj.autoSchedule === "boolean" ? obj.autoSchedule : fallback.autoSchedule,
+    schedule: sanitizeSchedule(obj.schedule, fallback.schedule ?? DEFAULT_SEASONAL_SCHEDULE),
     limitedThemes:
       typeof obj.limitedThemes === "boolean" ? obj.limitedThemes : fallback.limitedThemes,
     ambientEffects:

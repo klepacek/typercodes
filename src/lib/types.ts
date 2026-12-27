@@ -481,8 +481,27 @@ export type SeasonId =
 
 export type ActiveSeasonId = Exclude<SeasonId, "none">;
 
+export interface SeasonalScheduleWindow {
+  enabled: boolean;
+  start: string; // "MM-DD"
+  end: string;   // "MM-DD"
+}
+
+export type SeasonalSchedule = Record<ActiveSeasonId, SeasonalScheduleWindow>;
+
+export const DEFAULT_SEASONAL_SCHEDULE: SeasonalSchedule = {
+  valentines: { enabled: true, start: "02-10", end: "02-16" },
+  spring: { enabled: true, start: "04-01", end: "04-21" },
+  summer: { enabled: true, start: "07-01", end: "07-21" },
+  halloween: { enabled: true, start: "10-20", end: "11-01" },
+  christmas: { enabled: true, start: "12-15", end: "12-29" },
+  "new-year": { enabled: true, start: "12-30", end: "01-04" },
+};
+
 export interface SeasonalSettings {
   activeSeason: SeasonId;
+  autoSchedule: boolean;
+  schedule: SeasonalSchedule;
   limitedThemes: boolean;
   ambientEffects: boolean;
   festiveConfetti: boolean;
@@ -493,6 +512,15 @@ export interface SeasonalSettings {
 
 export const DEFAULT_SEASONAL_SETTINGS: SeasonalSettings = {
   activeSeason: "none",
+  autoSchedule: false,
+  schedule: {
+    valentines: { ...DEFAULT_SEASONAL_SCHEDULE.valentines },
+    spring: { ...DEFAULT_SEASONAL_SCHEDULE.spring },
+    summer: { ...DEFAULT_SEASONAL_SCHEDULE.summer },
+    halloween: { ...DEFAULT_SEASONAL_SCHEDULE.halloween },
+    christmas: { ...DEFAULT_SEASONAL_SCHEDULE.christmas },
+    "new-year": { ...DEFAULT_SEASONAL_SCHEDULE["new-year"] },
+  },
   limitedThemes: true,
   ambientEffects: true,
   festiveConfetti: true,

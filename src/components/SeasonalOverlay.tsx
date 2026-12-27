@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useApp } from "./AppContext";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 import type { ActiveSeasonId } from "@/lib/types";
 
 type SpriteKind = "snowflake" | "ghost" | "bat" | "heart" | "flower" | "petal" | "sun" | "wave";
@@ -330,7 +331,7 @@ function spawnRocket(w: number, h: number): FireworkRocket {
 export function SeasonalOverlay() {
   const { siteSettings, prefs, isTypingActive } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const season = siteSettings.seasonal?.activeSeason ?? "none";
+  const season = resolveEffectiveSeason(siteSettings.seasonal);
   const enabled =
     season !== "none" &&
     Boolean(siteSettings.seasonal?.ambientEffects) &&

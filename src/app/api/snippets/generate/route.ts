@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isValidLanguage } from "@/lib/languages";
 import { generateProceduralSnippet } from "@/lib/generator";
 import { getSiteSettings } from "@/lib/db";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -51,10 +52,12 @@ export async function GET(req: Request) {
     excludeDomains,
     seed,
     daily,
-    season:
-      settings.seasonal.activeSeason !== "none" && settings.seasonal.seasonalSnippets
-        ? settings.seasonal.activeSeason
-        : "none",
+    season: (() => {
+      const activeSeason = resolveEffectiveSeason(settings.seasonal);
+      return activeSeason !== "none" && settings.seasonal.seasonalSnippets
+        ? activeSeason
+        : "none";
+    })(),
   });
 
   return NextResponse.json(snippet, {

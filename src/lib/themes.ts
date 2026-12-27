@@ -1,5 +1,6 @@
 import type { ActiveSeasonId, CustomThemeColors, SeasonalSettings, SeasonId } from "./types";
 import { DEFAULT_CUSTOM_THEME } from "./types";
+import { resolveEffectiveSeason } from "./seasons";
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -853,8 +854,9 @@ export function getSeasonalThemesFor(season: SeasonId): ThemeDefinition[] {
 }
 
 export function getVisibleThemes(seasonal?: SeasonalSettings | null): ThemeDefinition[] {
-  if (seasonal && seasonal.activeSeason !== "none" && seasonal.limitedThemes) {
-    return [...CORE_THEMES, ...getSeasonalThemesFor(seasonal.activeSeason)];
+  const activeSeason = resolveEffectiveSeason(seasonal);
+  if (seasonal && activeSeason !== "none" && seasonal.limitedThemes) {
+    return [...CORE_THEMES, ...getSeasonalThemesFor(activeSeason)];
   }
   return CORE_THEMES;
 }
@@ -866,11 +868,8 @@ export function isThemeAccessible(
   const theme = THEME_MAP[themeId];
   if (!theme) return false;
   if (!theme.season) return true;
-  return Boolean(
-    seasonal &&
-      seasonal.activeSeason === theme.season &&
-      seasonal.limitedThemes
-  );
+  const activeSeason = resolveEffectiveSeason(seasonal);
+  return Boolean(seasonal && activeSeason === theme.season && seasonal.limitedThemes);
 }
 
 export function resolveAccessibleThemeId(

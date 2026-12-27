@@ -44,7 +44,7 @@ import { CustomNumberInput } from "@/components/ui/CustomNumberInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomSlider } from "@/components/ui/CustomSlider";
 import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, getVisibleThemes, sanitizeHexColor } from "@/lib/themes";
-import { SEASON_MAP } from "@/lib/seasons";
+import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
@@ -1555,10 +1555,13 @@ function SettingsContent() {
               </div>
             )}
 
-            {seasonalThemes.length > 0 && siteSettings.seasonal.activeSeason !== "none" && (
+            {seasonalThemes.length > 0 && (() => {
+              const activeSeason = resolveEffectiveSeason(siteSettings.seasonal);
+              if (activeSeason === "none") return null;
+              return (
               <div className="flex flex-col gap-2">
                 <div className="text-xs text-[var(--main)]">
-                  limited · {SEASON_MAP[siteSettings.seasonal.activeSeason].name}
+                  limited · {SEASON_MAP[activeSeason].name}
                 </div>
                 <div
                   className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
@@ -1624,7 +1627,8 @@ function SettingsContent() {
                     })}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             <div
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"

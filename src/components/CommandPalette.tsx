@@ -35,6 +35,7 @@ import { useApp } from "./AppContext";
 import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { CODE_FONTS, applyFontFamilyToDom, ensureFontLoaded } from "@/lib/fonts";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 import { scorePaletteItem } from "@/lib/fuzzy";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
@@ -576,7 +577,7 @@ export function CommandPalette() {
 
   const rootItems: PaletteItem[] = useMemo(() => {
     const activeSeasonal =
-      siteSettings.seasonal?.activeSeason !== "none" &&
+      resolveEffectiveSeason(siteSettings.seasonal) !== "none" &&
       Boolean(siteSettings.seasonal?.ambientEffects);
 
     const base: PaletteItem[] = [

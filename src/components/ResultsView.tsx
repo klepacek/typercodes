@@ -35,7 +35,7 @@ import {
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
 import { THEME_MAP } from "@/lib/themes";
-import { SEASON_MAP } from "@/lib/seasons";
+import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 
 export interface UnlockedAchievementItem {
@@ -274,7 +274,7 @@ export function ResultsView({
       return;
     }
 
-    const activeSeason = siteSettings.seasonal?.activeSeason ?? "none";
+    const activeSeason = resolveEffectiveSeason(siteSettings.seasonal);
     const palette =
       activeSeason !== "none" && siteSettings.seasonal?.festiveConfetti
         ? [...SEASON_MAP[activeSeason].confettiColors]

@@ -3,7 +3,7 @@ import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings, invalidateSiteSettingsCa
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { syncAllLinkedDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
-import { sanitizeSeasonalSettings } from "@/lib/seasons";
+import { resolveEffectiveSeason, sanitizeSeasonalSettings } from "@/lib/seasons";
 import { isThemeAccessible, THEMES } from "@/lib/themes";
 import type { SiteSettingsDTO } from "@/lib/types";
 
@@ -77,7 +77,16 @@ export async function PATCH(req: Request) {
 
   const seasonal =
     body.seasonal !== undefined
-      ? sanitizeSeasonalSettings({ ...current.seasonal, ...body.seasonal }, current.seasonal)
+      ? sanitizeSeasonalSettings(
+          {
+            ...current.seasonal,
+            ...body.seasonal,
+            schedule: body.seasonal.schedule
+              ? { ...current.seasonal.schedule, ...body.seasonal.schedule }
+              : current.seasonal.schedule,
+          },
+          current.seasonal
+        )
       : current.seasonal;
 
   const candidateTheme = typeof body.defaultTheme === "string" ? body.defaultTheme.trim() : "";
@@ -150,6 +159,8 @@ export async function PATCH(req: Request) {
     supportersCount: next.supporters.length,
     hasDonationUrl: Boolean(next.donationUrl),
     activeSeason: next.seasonal.activeSeason,
+    autoSchedule: next.seasonal.autoSchedule,
+    effectiveSeason: resolveEffectiveSeason(next.seasonal),
   });
 
   return NextResponse.json({ settings: next });

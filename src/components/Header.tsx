@@ -20,6 +20,7 @@ import {
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
 import { CustomTooltip } from "./ui/CustomTooltip";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
@@ -202,7 +203,7 @@ export function Header() {
           height={26}
           season={
             siteSettings.seasonal?.headerBadge
-              ? siteSettings.seasonal.activeSeason
+              ? resolveEffectiveSeason(siteSettings.seasonal)
               : "none"
           }
           className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
