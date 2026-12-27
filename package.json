@@ -33,7 +33,7 @@
     "react-dom": "latest"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1",
+    "@cloudflare/vite-plugin": "2",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/qrcode": "^1.5.6",
