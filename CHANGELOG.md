@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or admin tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.14.3] — 2026-12-27
+
+### Added
+- **Silent Background Discord Role Auto-Sync**: Added `syncAllLinkedDiscordRoles()` with no-op diff skipping and a scheduled background cron endpoint (`POST /api/cron/discord-roles`, every 30 min via GitHub Actions) that keeps every linked member's roles updated automatically.
+- **Instant Silent Event Hooks**: Roles now also re-sync silently on ranked PBs, `#1` overtakes, supporter list edits, and admin role/ban/score-wipe updates.
+
 ## [v2.14.2] — 2026-12-27
 
 ### Fixed

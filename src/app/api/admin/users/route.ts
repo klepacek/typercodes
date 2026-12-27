@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDb, parseTroll } from "@/lib/db";
+import { getDb, invalidateChampionCache, parseTroll } from "@/lib/db";
+import { syncUserDiscordRoles } from "@/lib/discord";
 import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { invalidateSessionCache, logAdminAction, requireAdmin } from "@/lib/auth/session";
 import {
@@ -200,10 +201,20 @@ export async function PATCH(req: Request) {
         await db.run("UPDATE users SET is_banned = 1, ban_reason = 'bulk ban by admin' WHERE id = ?", [uid]);
         await db.run("DELETE FROM sessions WHERE user_id = ?", [uid]);
         invalidateSessionCache(uid);
+        invalidateChampionCache();
+        await Promise.race([
+          syncUserDiscordRoles(uid).catch(() => {}),
+          new Promise((r) => setTimeout(r, 2500)),
+        ]);
         affected++;
       } else if (body.bulkAction === "unban") {
         await db.run("UPDATE users SET is_banned = 0, ban_reason = '' WHERE id = ?", [uid]);
         invalidateSessionCache(uid);
+        invalidateChampionCache();
+        await Promise.race([
+          syncUserDiscordRoles(uid).catch(() => {}),
+          new Promise((r) => setTimeout(r, 2500)),
+        ]);
         affected++;
       } else if (body.bulkAction === "kick_sessions") {
         if (row.id === auth.user.id) continue;
@@ -251,6 +262,11 @@ export async function PATCH(req: Request) {
 
   if (body.action === "wipe_scores") {
     const res = await db.run("DELETE FROM test_results WHERE user_id = ?", [targetId]);
+    invalidateChampionCache();
+    await Promise.race([
+      syncUserDiscordRoles(targetId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
     await logAdminAction(auth.user.id, "user.wipe_scores", "user", targetId, {
       username: targetName,
       deleted: res.changes,
@@ -439,6 +455,14 @@ export async function PATCH(req: Request) {
 
   if (nextBanned === 1) {
     await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
+  }
+
+  if (nextRole !== target.role || nextBanned !== Number(target.is_banned ?? 0)) {
+    invalidateChampionCache();
+    await Promise.race([
+      syncUserDiscordRoles(targetId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
   }
 
   await logAdminAction(auth.user.id, "user.update", "user", targetId, {

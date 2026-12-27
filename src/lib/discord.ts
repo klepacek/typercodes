@@ -74,13 +74,41 @@ export function computeDesiredDiscordRoleNames(opts: {
   return desired;
 }
 
+function sameRoleSet(a: string[], b: string[]): boolean {
+  const sa = Array.from(new Set(a)).sort();
+  const sb = Array.from(new Set(b)).sort();
+  if (sa.length !== sb.length) return false;
+  for (let i = 0; i < sa.length; i++) {
+    if (sa[i] !== sb[i]) return false;
+  }
+  return true;
+}
+
+async function discordFetch(url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status === 429) {
+    let waitMs = 1200;
+    try {
+      const body = (await res.clone().json()) as { retry_after?: number };
+      if (typeof body.retry_after === "number" && body.retry_after > 0) {
+        waitMs = Math.min(4000, Math.ceil(body.retry_after * 1000) + 150);
+      }
+    } catch {
+      // ignore JSON parse errors
+    }
+    await new Promise((r) => setTimeout(r, waitMs));
+    return fetch(url, init);
+  }
+  return res;
+}
+
 async function getGuildRoleMap(guildId: string, botToken: string): Promise<Map<string, string>> {
   const now = Date.now();
   const cached = globalForDiscord.__typercodesDiscordRolesCache;
   if (cached && cached.guildId === guildId && cached.expiresAt > now) {
     return cached.map;
   }
-  const res = await fetch(`${DISCORD_API}/guilds/${guildId}/roles`, {
+  const res = await discordFetch(`${DISCORD_API}/guilds/${guildId}/roles`, {
     headers: {
       Authorization: `Bot ${botToken}`,
       "User-Agent": "typercodes-role-sync/1.0",
@@ -106,8 +134,19 @@ export interface DiscordSyncResult {
   ok: boolean;
   synced: boolean;
   inGuild: boolean;
+  unchanged?: boolean;
   roles: string[];
   syncedAt?: string;
+  reason?: string;
+}
+
+export interface DiscordBulkSyncResult {
+  ok: boolean;
+  checked: number;
+  updated: number;
+  unchanged: number;
+  notInGuild: number;
+  failed: number;
   reason?: string;
 }
 
@@ -175,7 +214,7 @@ export async function syncUserDiscordRoles(
     "User-Agent": "typercodes-role-sync/1.0",
   };
 
-  const memberRes = await fetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
+  const memberRes = await discordFetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
     headers: {
       Authorization: `Bot ${cfg.botToken}`,
       "User-Agent": "typercodes-role-sync/1.0",
@@ -184,7 +223,7 @@ export async function syncUserDiscordRoles(
 
   if (memberRes.status === 404) {
     if (opts?.accessToken) {
-      const joinRes = await fetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
+      const joinRes = await discordFetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
         method: "PUT",
         headers,
         body: JSON.stringify({
@@ -209,10 +248,17 @@ export async function syncUserDiscordRoles(
   }
 
   const member = (await memberRes.json()) as { roles?: string[] };
-  const keptRoles = (member.roles ?? []).filter((rid) => !managedIdSet.has(rid));
+  const currentRoles = member.roles ?? [];
+  const keptRoles = currentRoles.filter((rid) => !managedIdSet.has(rid));
   const nextRoles = Array.from(new Set([...keptRoles, ...desiredIds]));
 
-  const patchRes = await fetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
+  if (sameRoleSet(currentRoles, nextRoles)) {
+    const syncedAt = new Date().toISOString();
+    await db.run("UPDATE users SET discord_roles_synced_at = ? WHERE id = ?", [syncedAt, userId]);
+    return { ok: true, synced: true, inGuild: true, unchanged: true, roles: desiredNames, syncedAt };
+  }
+
+  const patchRes = await discordFetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
     method: "PATCH",
     headers,
     body: JSON.stringify({ roles: nextRoles }),
@@ -226,7 +272,143 @@ export async function syncUserDiscordRoles(
 
   const syncedAt = new Date().toISOString();
   await db.run("UPDATE users SET discord_roles_synced_at = ? WHERE id = ?", [syncedAt, userId]);
-  return { ok: true, synced: true, inGuild: true, roles: desiredNames, syncedAt };
+  return { ok: true, synced: true, inGuild: true, unchanged: false, roles: desiredNames, syncedAt };
+}
+
+export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult> {
+  const cfg = await getDiscordConfig();
+  if (!cfg.botToken || !cfg.guildId) {
+    return {
+      ok: false,
+      checked: 0,
+      updated: 0,
+      unchanged: 0,
+      notInGuild: 0,
+      failed: 0,
+      reason: "unconfigured",
+    };
+  }
+
+  const db = await getDb();
+  const [linkedUsers, champId, settings, roleMap] = await Promise.all([
+    db.all<{
+      id: string;
+      username: string;
+      role: string;
+      is_banned: number;
+      discord_id: string;
+      best_wpm: number | null;
+    }>(
+      `SELECT u.id, u.username, u.role, u.is_banned, u.discord_id,
+              MAX(r.wpm) AS best_wpm
+       FROM users u
+       LEFT JOIN test_results r
+         ON r.user_id = u.id
+        AND r.is_flagged = 0
+        AND r.mode NOT IN ('custom', 'zen')
+       WHERE u.discord_id != ''
+       GROUP BY u.id`
+    ),
+    getLeaderboardChampionUserId().catch(() => null),
+    getSiteSettings(),
+    getGuildRoleMap(cfg.guildId, cfg.botToken),
+  ]);
+
+  const managedIdSet = new Set<string>();
+  for (const name of MANAGED_DISCORD_ROLES) {
+    const rid = roleMap.get(name);
+    if (rid) managedIdSet.add(rid);
+  }
+
+  const authHeaders = {
+    Authorization: `Bot ${cfg.botToken}`,
+    "User-Agent": "typercodes-role-sync/1.0",
+  };
+  const patchHeaders = {
+    ...authHeaders,
+    "Content-Type": "application/json",
+  };
+
+  let updated = 0;
+  let unchanged = 0;
+  let notInGuild = 0;
+  let failed = 0;
+
+  for (let i = 0; i < linkedUsers.length; i++) {
+    const u = linkedUsers[i]!;
+    if (i > 0) {
+      await new Promise((r) => setTimeout(r, 120));
+    }
+
+    const discordId = String(u.discord_id);
+    const bestWpm = u.is_banned ? 0 : Number(u.best_wpm ?? 0);
+    const isChampion = !u.is_banned && Boolean(champId && champId === u.id);
+    const desiredNames = u.is_banned
+      ? []
+      : computeDesiredDiscordRoleNames({
+          username: String(u.username),
+          role: String(u.role),
+          bestWpm,
+          isChampion,
+          supporters: settings.supporters ?? [],
+        });
+    const desiredIds = desiredNames
+      .map((name) => roleMap.get(name))
+      .filter((id): id is string => Boolean(id));
+
+    try {
+      const memberRes = await discordFetch(
+        `${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`,
+        { headers: authHeaders }
+      );
+      if (memberRes.status === 404) {
+        notInGuild += 1;
+        continue;
+      }
+      if (!memberRes.ok) {
+        failed += 1;
+        continue;
+      }
+      const member = (await memberRes.json()) as { roles?: string[] };
+      const currentRoles = member.roles ?? [];
+      const keptRoles = currentRoles.filter((rid) => !managedIdSet.has(rid));
+      const nextRoles = Array.from(new Set([...keptRoles, ...desiredIds]));
+
+      if (sameRoleSet(currentRoles, nextRoles)) {
+        unchanged += 1;
+        continue;
+      }
+
+      const patchRes = await discordFetch(
+        `${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`,
+        {
+          method: "PATCH",
+          headers: patchHeaders,
+          body: JSON.stringify({ roles: nextRoles }),
+        }
+      );
+      if (!patchRes.ok) {
+        failed += 1;
+        continue;
+      }
+      await db.run("UPDATE users SET discord_roles_synced_at = ? WHERE id = ?", [
+        new Date().toISOString(),
+        u.id,
+      ]);
+      updated += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return {
+    ok: true,
+    checked: linkedUsers.length,
+    updated,
+    unchanged,
+    notInGuild,
+    failed,
+  };
 }
 
 export async function clearUserDiscordManagedRoles(discordId: string): Promise<void> {
@@ -242,7 +424,7 @@ export async function clearUserDiscordManagedRoles(discordId: string): Promise<v
     }
     if (managedIdSet.size === 0) return;
 
-    const memberRes = await fetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
+    const memberRes = await discordFetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
       headers: {
         Authorization: `Bot ${cfg.botToken}`,
         "User-Agent": "typercodes-role-sync/1.0",
@@ -251,7 +433,7 @@ export async function clearUserDiscordManagedRoles(discordId: string): Promise<v
     if (!memberRes.ok) return;
     const member = (await memberRes.json()) as { roles?: string[] };
     const nextRoles = (member.roles ?? []).filter((rid) => !managedIdSet.has(rid));
-    await fetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
+    await discordFetch(`${DISCORD_API}/guilds/${cfg.guildId}/members/${discordId}`, {
       method: "PATCH",
       headers: {
         Authorization: `Bot ${cfg.botToken}`,

@@ -1244,11 +1244,7 @@ export function ProfileView({ username }: { username: string }) {
                       </span>
                       <span className="text-[0.68rem] text-[var(--sub)]">
                         {data.profile.discordLinked && data.profile.discordUsername
-                          ? `Linked as @${data.profile.discordUsername}${
-                              data.profile.discordRolesSyncedAt
-                                ? ` · synced ${new Date(data.profile.discordRolesSyncedAt).toLocaleDateString()}`
-                                : ""
-                            }`
+                          ? `Linked as @${data.profile.discordUsername} · auto-syncs in background`
                           : "Auto-sync your WPM tier, #1 Champion, and Supporter roles on the typer.codes Discord."}
                       </span>
                     </div>

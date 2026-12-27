@@ -1,0 +1,22 @@
+name: Silent Discord Role Sync
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync all linked Discord roles silently
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET not set — skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "https://typer.codes/api/cron/discord-roles" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "User-Agent: Mozilla/5.0 (compatible; typercodes-cron/1.0)"

@@ -442,15 +442,27 @@ export async function POST(req: Request) {
       // Never fail saving a test result due to notification errors
     }
 
-    // Best-effort automatic Discord role sync on ranked PB or #1 overtake
+    // Best-effort silent automatic Discord role sync on ranked PB or #1 overtake
     const tookOverallFirst = Boolean(
       prevOverallChamp && prevOverallChamp.user_id !== user.id && wpm > Number(prevOverallChamp.wpm)
     );
-    if (isNewPb || tookOverallFirst) {
-      void syncUserDiscordRoles(user.id).catch(() => {});
-      if (tookOverallFirst && prevOverallChamp?.user_id) {
-        void syncUserDiscordRoles(prevOverallChamp.user_id).catch(() => {});
+    const syncTasks: Promise<unknown>[] = [];
+    if (isNewPb && user.discordId) {
+      syncTasks.push(syncUserDiscordRoles(user.id).catch(() => {}));
+    }
+    if (tookOverallFirst) {
+      if (user.discordId) {
+        syncTasks.push(syncUserDiscordRoles(user.id).catch(() => {}));
       }
+      if (prevOverallChamp?.user_id) {
+        syncTasks.push(syncUserDiscordRoles(prevOverallChamp.user_id).catch(() => {}));
+      }
+    }
+    if (syncTasks.length > 0) {
+      await Promise.race([
+        Promise.allSettled(syncTasks),
+        new Promise((r) => setTimeout(r, 2500)),
+      ]);
     }
   }
 

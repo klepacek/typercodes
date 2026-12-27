@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_SITE_SETTINGS, getDb, getSiteSettings, invalidateSiteSettingsCache } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { syncAllLinkedDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
 import type { SiteSettingsDTO } from "@/lib/types";
 
@@ -100,6 +101,16 @@ export async function PATCH(req: Request) {
   );
 
   invalidateSiteSettingsCache();
+
+  const supportersChanged =
+    JSON.stringify(current.supporters.map((s) => s.toLowerCase()).sort()) !==
+    JSON.stringify(next.supporters.map((s) => s.toLowerCase()).sort());
+  if (supportersChanged) {
+    await Promise.race([
+      syncAllLinkedDiscordRoles().catch(() => {}),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]);
+  }
 
   await logAdminAction(auth.user.id, "settings.update", "site_settings", "config", {
     maintenanceMode: next.maintenanceMode,

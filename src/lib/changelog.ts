@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.14.3",
+    date: "Dec 27, 2026",
+    title: "silent background discord role auto-sync for everyone",
+    changes: [
+      {
+        kind: "feat",
+        text: "Added a silent background bulk sync job (/api/cron/discord-roles) that keeps every linked member's Creator, #1 Champion, Supporter, and WPM tier roles automatically up to date every 30 minutes with smart diff skipping.",
+      },
+      {
+        kind: "feat",
+        text: "Added silent instant role sync hooks on ranked PBs, #1 overtakes, supporter list updates, and admin moderation actions (role changes, bans, score wipes).",
+      },
+    ],
+  },
+  {
     version: "v2.14.2",
     date: "Dec 27, 2026",
     title: "logo & test icon reset from results screen",
