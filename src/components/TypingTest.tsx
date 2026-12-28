@@ -530,6 +530,17 @@ export function TypingTest() {
     replayFramesRef.current = [];
   }, [setTypingActive]);
 
+  const resumePausedSession = () => {
+    const pausedAt = pauseStartedAtRef.current;
+    if (pausedAt !== null) {
+      const pausedDuration = Math.max(0, Date.now() - pausedAt);
+      pauseStartedAtRef.current = null;
+      setStartedAt((current) => current === null ? null : current + pausedDuration);
+    }
+    pageActiveRef.current = true;
+    setPageActive(true);
+  };
+
   // Caps Lock indicator listener
   useEffect(() => {
     const syncCaps = (e: KeyboardEvent) => {
@@ -854,13 +865,22 @@ export function TypingTest() {
         return;
       }
 
-      if (e.key === "Escape" && prefs.quickRestart === "esc" && (!isFormField || isTypingInput)) {
+      if (e.key === "Escape" && (!isFormField || isTypingInput)) {
         e.preventDefault();
-        if (prefs.mode === "custom") {
-          resetSessionState();
-          inputRef.current?.focus();
-        } else {
-          void fetchSnippet({ weak: activeWeakDrill });
+        if (startedAt && !finished && pageActiveRef.current) {
+          pauseStartedAtRef.current = Date.now();
+          pageActiveRef.current = false;
+          setPageActive(false);
+          setFocused(false);
+          setTypingActive(false);
+          inputRef.current?.blur();
+        } else if (!startedAt && prefs.quickRestart === "esc") {
+          if (prefs.mode === "custom") {
+            resetSessionState();
+            inputRef.current?.focus();
+          } else {
+            void fetchSnippet({ weak: activeWeakDrill });
+          }
         }
         return;
       }
@@ -882,7 +902,7 @@ export function TypingTest() {
     };
     window.addEventListener("keydown", onWindowKey);
     return () => window.removeEventListener("keydown", onWindowKey);
-  }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState]);
+  }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, startedAt, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState, setTypingActive]);
 
   // Pre-compute tokenized lines only when snippet or language changes (not on every keypress!)
   const sourceForLines = prefs.mode === "zen" ? typed : code;
@@ -2432,6 +2452,7 @@ export function TypingTest() {
           onClick={() => {
             setRestartFocused(false);
             if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
+            resumePausedSession();
             inputRef.current?.focus();
             setFocused(true);
           }}
@@ -2455,6 +2476,7 @@ export function TypingTest() {
             onKeyDown={handleKeyDown}
             onFocus={(e) => {
               e.currentTarget.value = INPUT_SENTINEL;
+              resumePausedSession();
               setFocused(true);
               setRestartFocused(false);
             }}
