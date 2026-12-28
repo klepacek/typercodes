@@ -9,6 +9,11 @@ const projectRoot = path.resolve(
 );
 const clientRoot = path.join(projectRoot, "dist", "client");
 const manifestPath = path.join(clientRoot, ".vite", "manifest.json");
+const recoveryScriptPath = path.join(clientRoot, "chunk-load-recovery.js");
+
+await access(recoveryScriptPath).catch(() => {
+  throw new Error("Missing chunk recovery script in dist/client");
+});
 
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 const entries = Object.entries(manifest);
