@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { ActiveSeasonId } from "@/lib/types";
 import { SEASON_MAP } from "@/lib/seasons";
 
@@ -69,7 +69,7 @@ export function SeasonalBurst({ burst }: { burst: SeasonalBurstState | null }) {
             "--tc-burst-x": particle.dx,
             "--tc-burst-y": particle.dy,
             "--tc-burst-rotation": particle.rotation,
-          } as React.CSSProperties}
+          } as CSSProperties}
         >
           {particle.glyph}
         </span>
