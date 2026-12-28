@@ -900,8 +900,8 @@ export function TypingTest() {
         setFocused(true);
       }
     };
-    window.addEventListener("keydown", onWindowKey);
-    return () => window.removeEventListener("keydown", onWindowKey);
+    window.addEventListener("keydown", onWindowKey, true);
+    return () => window.removeEventListener("keydown", onWindowKey, true);
   }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, startedAt, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState, setTypingActive]);
 
   // Pre-compute tokenized lines only when snippet or language changes (not on every keypress!)
