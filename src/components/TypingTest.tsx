@@ -262,6 +262,7 @@ export function TypingTest() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedWholeSec, setElapsedWholeSec] = useState<number>(0);
   const [focused, setFocused] = useState(false);
+  const [pageActive, setPageActive] = useState(true);
   const [finished, setFinished] = useState(false);
   const [completedStats, setCompletedStats] = useState<CompletedTestStats | null>(null);
   const [activeWeakDrill, setActiveWeakDrill] = useState<string[]>([]);
@@ -278,6 +279,8 @@ export function TypingTest() {
 
   // Refs for DOM-measured GPU caret & high-frequency stats
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const pauseStartedAtRef = useRef<number | null>(null);
+  const pageActiveRef = useRef(true);
   const restartBtnRef = useRef<HTMLButtonElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
@@ -430,6 +433,49 @@ export function TypingTest() {
   }, []);
 
   useEffect(() => {
+    const pauseForFocusLoss = () => {
+      if (!pageActiveRef.current) return;
+      pageActiveRef.current = false;
+      if (startedAt && !finished && pauseStartedAtRef.current === null) {
+        pauseStartedAtRef.current = Date.now();
+      }
+      setPageActive(false);
+      setFocused(false);
+      setTypingActive(false);
+    };
+
+    const resumeAfterFocus = () => {
+      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+      pageActiveRef.current = true;
+      const pausedAt = pauseStartedAtRef.current;
+      if (pausedAt !== null) {
+        const pausedDuration = Math.max(0, Date.now() - pausedAt);
+        pauseStartedAtRef.current = null;
+        if (startedAt && !finished) {
+          setStartedAt((current) => current === null ? null : current + pausedDuration);
+          setFocused(true);
+          requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+        }
+      }
+      setPageActive(true);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") pauseForFocusLoss();
+      else resumeAfterFocus();
+    };
+
+    window.addEventListener("blur", pauseForFocusLoss);
+    window.addEventListener("focus", resumeAfterFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("blur", pauseForFocusLoss);
+      window.removeEventListener("focus", resumeAfterFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [finished, setTypingActive, startedAt]);
+
+  useEffect(() => {
     const mq = window.matchMedia("(max-width: 640px)");
     const sync = () => setIsCompactViewport(mq.matches);
     sync();
@@ -453,6 +499,7 @@ export function TypingTest() {
     setTyped("");
     typedRef.current = "";
     setStartedAt(null);
+    pauseStartedAtRef.current = null;
     setElapsedWholeSec(0);
     setFinished(false);
     setCompletedStats(null);
@@ -482,6 +529,17 @@ export function TypingTest() {
     replayLastPerfRef.current = 0;
     replayFramesRef.current = [];
   }, [setTypingActive]);
+
+  const resumePausedSession = () => {
+    const pausedAt = pauseStartedAtRef.current;
+    if (pausedAt !== null) {
+      const pausedDuration = Math.max(0, Date.now() - pausedAt);
+      pauseStartedAtRef.current = null;
+      setStartedAt((current) => current === null ? null : current + pausedDuration);
+    }
+    pageActiveRef.current = true;
+    setPageActive(true);
+  };
 
   // Caps Lock indicator listener
   useEffect(() => {
@@ -807,15 +865,29 @@ export function TypingTest() {
         return;
       }
 
-      if (e.key === "Escape" && prefs.quickRestart === "esc" && (!isFormField || isTypingInput)) {
-        e.preventDefault();
-        if (prefs.mode === "custom") {
-          resetSessionState();
-          inputRef.current?.focus();
-        } else {
-          void fetchSnippet({ weak: activeWeakDrill });
+      if (e.key === "Escape" && (!isFormField || isTypingInput)) {
+        if (startedAt && !finished && pageActiveRef.current) {
+          // Pause the active run, then let AppContext handle its usual Escape
+          // action (opening the search/command menu when quick-restart is not Esc).
+          pauseStartedAtRef.current = Date.now();
+          pageActiveRef.current = false;
+          setPageActive(false);
+          setFocused(false);
+          setTypingActive(false);
+          inputRef.current?.blur();
+          return;
         }
-        return;
+
+        if (!startedAt && prefs.quickRestart === "esc") {
+          e.preventDefault();
+          if (prefs.mode === "custom") {
+            resetSessionState();
+            inputRef.current?.focus();
+          } else {
+            void fetchSnippet({ weak: activeWeakDrill });
+          }
+          return;
+        }
       }
 
       if (isFormField && !isTypingInput) return;
@@ -833,9 +905,9 @@ export function TypingTest() {
         setFocused(true);
       }
     };
-    window.addEventListener("keydown", onWindowKey);
-    return () => window.removeEventListener("keydown", onWindowKey);
-  }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState]);
+    window.addEventListener("keydown", onWindowKey, true);
+    return () => window.removeEventListener("keydown", onWindowKey, true);
+  }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, startedAt, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState, setTypingActive]);
 
   // Pre-compute tokenized lines only when snippet or language changes (not on every keypress!)
   const sourceForLines = prefs.mode === "zen" ? typed : code;
@@ -1150,7 +1222,7 @@ export function TypingTest() {
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
   useEffect(() => {
-    if (!startedAt || finished) return;
+    if (!startedAt || finished || !pageActive) return;
     const id = window.setInterval(() => {
       const elapsedSec = (Date.now() - startedAt) / 1000;
       const wholeSec = Math.floor(elapsedSec);
@@ -1206,7 +1278,7 @@ export function TypingTest() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, prefs.playTimeWarning, prefs.soundVolume, resetSessionState, startedAt]);
+  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, pageActive, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, prefs.playTimeWarning, prefs.soundVolume, resetSessionState, startedAt]);
 
   // In time mode, seamlessly append another snippet when nearing the end
   useEffect(() => {
@@ -1472,7 +1544,7 @@ export function TypingTest() {
   };
 
   const processBackspace = () => {
-    if (finished || loading) return;
+    if (!pageActiveRef.current || finished || loading) return;
     const currentTyped = typedRef.current;
 
     if (prefs.mode === "zen") {
@@ -1514,7 +1586,7 @@ export function TypingTest() {
   };
 
   const processEnter = (shiftKey = false) => {
-    if (finished || loading) return;
+    if (!pageActiveRef.current || finished || loading) return;
     const currentTyped = typedRef.current;
 
     if (prefs.mode === "zen") {
@@ -1616,7 +1688,7 @@ export function TypingTest() {
   };
 
   const processChar = (rawChar: string) => {
-    if (finished || loading) return;
+    if (!pageActiveRef.current || finished || loading) return;
     let ch = normalizeMobileChar(rawChar);
     if (!ch || ch.length !== 1) return;
     if (activeTroll?.swapKeys && Math.random() < 0.6) {
@@ -1748,7 +1820,7 @@ export function TypingTest() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (finished || loading) return;
+    if (!pageActiveRef.current || finished || loading) return;
     if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
       telemetryRef.current.untrustedEvents += 1;
     }
@@ -1852,7 +1924,7 @@ export function TypingTest() {
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.currentTarget.value;
     e.currentTarget.value = INPUT_SENTINEL;
-    if (finished || loading) return;
+    if (!pageActiveRef.current || finished || loading) return;
     if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
       telemetryRef.current.untrustedEvents += 1;
     }
@@ -2385,6 +2457,7 @@ export function TypingTest() {
           onClick={() => {
             setRestartFocused(false);
             if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
+            resumePausedSession();
             inputRef.current?.focus();
             setFocused(true);
           }}
@@ -2408,6 +2481,7 @@ export function TypingTest() {
             onKeyDown={handleKeyDown}
             onFocus={(e) => {
               e.currentTarget.value = INPUT_SENTINEL;
+              resumePausedSession();
               setFocused(true);
               setRestartFocused(false);
             }}

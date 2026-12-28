@@ -739,3 +739,40 @@ html.tc-troll-rainbow body {
     cursor: not-allowed;
   }
 }
+
+
+/* Short-lived seasonal burst emitted from the brand accessory. */
+@keyframes tc-seasonal-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  12% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform:
+      translate(-50%, -50%)
+      translate(var(--tc-burst-x), var(--tc-burst-y))
+      rotate(var(--tc-burst-rotation))
+      scale(0.7);
+  }
+}
+
+.tc-seasonal-burst-particle {
+  line-height: 1;
+  text-shadow: 0 1px 5px color-mix(in srgb, currentColor 24%, transparent);
+  animation: tc-seasonal-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-seasonal-burst-particle {
+    display: none;
+    animation: none !important;
+  }
+}

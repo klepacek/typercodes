@@ -19,12 +19,12 @@ jobs:
     environment: production
     steps:
       - name: Checkout exact commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -44,12 +44,13 @@ jobs:
           set -euo pipefail
           test -f dist/server/wrangler.json
           test -s dist/server/index.js
-          if ! grep -R -q --include='*.js' 'v2.27.3' dist/client/_next/static; then
-            echo "Expected changelog version v2.27.3 was not found in client assets."
+          APP_VERSION="$(node -p "require('./package.json').version")"
+          if ! grep -R -Fq --include='*.js' "v${APP_VERSION}" dist/client/_next/static; then
+            echo "Expected changelog version v${APP_VERSION} was not found in client assets."
             exit 1
           fi
-          if ! grep -R -q --include='*.js' 'v2.27.3' dist/server/ssr/_next/static; then
-            echo "Expected changelog version v2.27.3 was not found in SSR assets."
+          if ! grep -R -Fq --include='*.js' "v${APP_VERSION}" dist/server/ssr/_next/static; then
+            echo "Expected changelog version v${APP_VERSION} was not found in SSR assets."
             exit 1
           fi
           node -e "const c=require('./dist/server/wrangler.json'); if(c.name!=='typercodes') process.exit(1); console.log('Verified Worker:', c.name)"

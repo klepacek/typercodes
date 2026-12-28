@@ -7,6 +7,21 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.28.0] — Dec 28, 2026
+
+*Seasonal celebrations & focus-aware typing*
+
+### Added
+- **Seasonal logo celebration:** clicking the active seasonal logo accessory releases a short-lived burst of 30 season-themed particles using the existing seasonal color palette; the effect respects reduced-motion preferences.
+- **Focus-aware typing pause:** an active test pauses when the browser tab or window loses focus. Time away is excluded from elapsed time and WPM calculations, and typing resumes when the user returns.
+
+### Fixed
+- **Escape behavior:** Escape pauses an active typing run while preserving the existing command/search menu behavior and configured quick-restart behavior.
+
+### Nerd stuff
+- Restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable rather than shell interpolation.
+- Updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4. Kept project dependency majors unchanged rather than merging unvalidated breaking upgrades.
+
 ## [v2.27.3] — Dec 28, 2026
 *Custom GitHub repository access*
 

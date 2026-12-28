@@ -13,24 +13,28 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
 
       - name: Post changelog embed to Discord
         env:
           DISCORD_CHANGELOG_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK_URL }}
+          CHANGELOG_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            node scripts/post-discord-changelog.mjs --version "${{ inputs.version }}"
+          if [ -n "$CHANGELOG_VERSION" ]; then
+            node scripts/post-discord-changelog.mjs --version "$CHANGELOG_VERSION"
           else
             node scripts/post-discord-changelog.mjs --auto
           fi
