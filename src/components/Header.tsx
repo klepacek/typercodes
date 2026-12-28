@@ -250,7 +250,7 @@ export function Header() {
             onClick={handleSeasonalBurst}
             aria-label={`Celebrate ${logoSeason} with themed confetti`}
             title={`celebrate ${logoSeason}`}
-            className={`absolute -top-1 z-10 h-4 w-4 cursor-pointer rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--main)] ${["christmas", "halloween", "new-year"].includes(logoSeason) ? "-left-1" : "-right-1"}`}
+            className={`absolute -top-2.5 z-10 h-4 w-4 cursor-pointer rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--main)] ${["christmas", "halloween", "new-year"].includes(logoSeason) ? "left-0" : "-right-1"}`}
           />
         )}
         <SeasonalBurst burst={seasonalBurst} />
