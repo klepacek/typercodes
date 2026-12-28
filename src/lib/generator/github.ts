@@ -696,7 +696,7 @@ export async function fetchFromSource(
     const chosen = files[Math.floor(Math.random() * files.length)]!;
     const rawUrl = `https://raw.githubusercontent.com/${source.repo}/${source.branch}/${chosen.path}`;
     const rawRes = await fetch(rawUrl, {
-      headers: { "User-Agent": "typer.codes/1.0" },
+      headers: await githubHeaders(useAuthToken),
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
@@ -726,7 +726,7 @@ export async function fetchGithubSnippet(params: {
   const targetLines = Math.max(6, Math.min(40, params.targetLines ?? 14));
   const includeComments = params.includeComments ?? true;
 
-  // Custom user-supplied GitHub URL or owner/repo path (never forward GITHUB_TOKEN)
+  // Custom repository access stays server-side; the token is only sent to GitHub-owned API/raw hosts.
   if (params.customUrl) {
     const parsed = parseCustomGithubUrl(params.customUrl);
     if (!parsed) {
@@ -741,7 +741,7 @@ export async function fetchGithubSnippet(params: {
     try {
       if (parsed.kind === "repo") {
         const metaRes = await fetch(`https://api.github.com/repos/${parsed.repo}`, {
-          headers: await githubHeaders(false),
+          headers: await githubHeaders(true),
           signal: AbortSignal.timeout(8000),
         });
         if (!metaRes.ok) {
@@ -749,7 +749,12 @@ export async function fetchGithubSnippet(params: {
             ...generateProceduralSnippet({ language: params.language, targetLines }),
             meta: {
               source: "procedural",
-              fallbackReason: `github responded with status ${metaRes.status}`,
+              fallbackReason:
+                metaRes.status === 404
+                  ? "repository not found or inaccessible — check the owner/repo and ensure GITHUB_TOKEN has read access if it is private"
+                  : metaRes.status === 401 || metaRes.status === 403
+                    ? "GitHub denied access or rate-limited the request — check GITHUB_TOKEN permissions and rate limits"
+                    : `github responded with status ${metaRes.status}`,
             },
           };
         }
@@ -779,7 +784,7 @@ export async function fetchGithubSnippet(params: {
           },
           targetLines,
           includeComments,
-          false
+          true
         );
         if (!fetched) {
           return {
@@ -819,7 +824,12 @@ export async function fetchGithubSnippet(params: {
           ...generateProceduralSnippet({ language: params.language, targetLines }),
           meta: {
             source: "procedural",
-            fallbackReason: `github responded with status ${res.status}`,
+            fallbackReason:
+              res.status === 404
+                ? "GitHub could not find that file or branch — check the URL and branch name"
+                : res.status === 401 || res.status === 403
+                  ? "GitHub denied access or rate-limited the request — check GITHUB_TOKEN permissions and rate limits"
+                  : `github responded with status ${res.status}`,
           },
         };
       }
