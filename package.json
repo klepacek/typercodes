@@ -22,7 +22,9 @@
     "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
     "version:patch": "node scripts/bump-version.mjs patch",
     "version:minor": "node scripts/bump-version.mjs minor",
-    "version:major": "node scripts/bump-version.mjs major"
+    "version:major": "node scripts/bump-version.mjs major",
+    "test": "node --test tests/*.test.mjs",
+    "verify:client-assets": "node scripts/verify-client-assets.mjs"
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",
