@@ -13,6 +13,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -28,9 +31,10 @@ jobs:
       - name: Post changelog embed to Discord
         env:
           DISCORD_CHANGELOG_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK_URL }}
+          CHANGELOG_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            node scripts/post-discord-changelog.mjs --version "${{ inputs.version }}"
+          if [ -n "$CHANGELOG_VERSION" ]; then
+            node scripts/post-discord-changelog.mjs --version "$CHANGELOG_VERSION"
           else
             node scripts/post-discord-changelog.mjs --auto
           fi
