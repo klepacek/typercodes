@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.27.3",
+    date: "Dec 28, 2026",
+    title: "Custom GitHub repository access",
+    changes: [
+      { kind: "fix", prefix: "fix(github)", text: "allow custom repository imports to use the server-side GITHUB_TOKEN for private repositories and return actionable errors for inaccessible repositories, missing files, and rate limits", commit: "c6b6d14" },
+      { kind: "nerd", prefix: "fix(race)", text: "corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets", commit: "c6b6d14" },
+    ],
+  },
+  {
     version: "v2.27.2",
     date: "Dec 27, 2026",
     title: "Consistent supporter settings across workers",
