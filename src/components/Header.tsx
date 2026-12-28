@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
+import { SeasonalBurst, type SeasonalBurstState } from "./SeasonalBurst";
 import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
 import { resolveEffectiveSeason } from "@/lib/seasons";
 import { resolveEffectiveStreak } from "@/lib/streaks";
@@ -29,6 +30,8 @@ export function Header() {
   const router = useRouter();
   const lastNotifRefreshRef = useRef(0);
   const bellButtonRef = useRef<HTMLButtonElement | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const burstIdRef = useRef(0);
   const {
     user,
     setUser,
@@ -46,6 +49,12 @@ export function Header() {
 
   const [hydrated, setHydrated] = useState(false);
   const [dismissedPeekKey, setDismissedPeekKey] = useState<string | null>(null);
+  const [seasonalBurst, setSeasonalBurst] = useState<SeasonalBurstState | null>(null);
+  const logoSeason = siteSettings.seasonal?.headerBadge
+    ? resolveEffectiveSeason(siteSettings.seasonal)
+    : "none";
+  const canCelebrate =
+    logoSeason !== "none" && Boolean(siteSettings.seasonal?.festiveConfetti);
 
   useEffect(() => {
     try {
@@ -55,6 +64,22 @@ export function Header() {
     }
     setHydrated(true);
   }, []);
+
+  useEffect(() => () => {
+    if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+  }, []);
+
+  const handleSeasonalBurst = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setSeasonalBurst({
+      id: ++burstIdRef.current,
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      season: logoSeason === "none" ? "christmas" : logoSeason,
+    });
+    if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => setSeasonalBurst(null), 1500);
+  };
 
   // Warm core tab routes once idle so switching tabs feels instant
   useEffect(() => {
@@ -203,25 +228,33 @@ export function Header() {
       }`}
     >
       {/* Left: Brand mark + wordmark */}
-      <Link
-        href="/"
-        onClick={handleGoHome}
-        className="order-1 flex items-center gap-2 sm:gap-2.5 group no-focus-ring shrink-0"
-      >
-        <BrandLogo
-          width={40}
-          height={26}
-          season={
-            siteSettings.seasonal?.headerBadge
-              ? resolveEffectiveSeason(siteSettings.seasonal)
-              : "none"
-          }
-          className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
-        />
-        <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
-          {siteSettings.siteName || "typer.codes"}
-        </span>
-      </Link>
+      <div className="order-1 relative shrink-0">
+        <Link
+          href="/"
+          onClick={handleGoHome}
+          className="flex items-center gap-2 sm:gap-2.5 group no-focus-ring"
+        >
+          <BrandLogo
+            width={40}
+            height={26}
+            season={logoSeason}
+            className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
+          />
+          <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
+            {siteSettings.siteName || "typer.codes"}
+          </span>
+        </Link>
+        {canCelebrate && (
+          <button
+            type="button"
+            onClick={handleSeasonalBurst}
+            aria-label={`Celebrate ${logoSeason} with themed confetti`}
+            title={`celebrate ${logoSeason}`}
+            className={`absolute -top-1 z-10 h-4 w-4 cursor-pointer rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--main)] ${["christmas", "halloween", "new-year"].includes(logoSeason) ? "-left-1" : "-right-1"}`}
+          />
+        )}
+        <SeasonalBurst burst={seasonalBurst} />
+      </div>
 
       {/* Main nav: full-width compact pill bar on mobile, inline beside brand on desktop */}
       <nav
