@@ -31,3 +31,9 @@ jobs:
 
       - name: Build Cloudflare Worker bundle (vinext)
         run: npm run build:vinext
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Verify client asset manifest
+        run: npm run verify:client-assets
