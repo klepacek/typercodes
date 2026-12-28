@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.28.0",
+    date: "Dec 28, 2026",
+    title: "Seasonal celebrations & focus-aware typing",
+    changes: [
+      { kind: "feat", prefix: "feat(seasons)", text: "made the active seasonal logo accessory clickable, emitting a short-lived burst of 30 season-themed particles using the existing seasonal palette and respecting reduced-motion preferences" },
+      { kind: "feat", prefix: "feat(typing)", text: "paused active typing tests when the browser tab or window loses focus, excluding away time from elapsed-time and WPM calculations while resuming cleanly on return" },
+      { kind: "fix", prefix: "fix(typing)", text: "made Escape pause an active run while preserving the existing command/search menu behavior and configured quick-restart behavior" },
+      { kind: "nerd", prefix: "sec(ci)", text: "restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable instead of shell interpolation" },
+      { kind: "nerd", prefix: "chore(ci)", text: "updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4; retained compatible project dependency majors rather than accepting unvalidated major upgrades" },
+    ],
+  },
+  {
     version: "v2.27.3",
     date: "Dec 28, 2026",
     title: "Custom GitHub repository access",
