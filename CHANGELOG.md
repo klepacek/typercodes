@@ -7,7 +7,7 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
-## [v2.28.0] — 2026-12-28
+## [v2.28.0] — Dec 28, 2026
 
 *Seasonal celebrations & focus-aware typing*
 
