@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.28.1] — Dec 28, 2026
+
+*Resilient client chunk recovery*
+
+### Fixed
+- **Stale client chunks after deploys or rollbacks:** added a one-time automatic page reload when Vite reports a failed dynamic-import preload, allowing an open tab to recover onto the active release instead of remaining broken.
+- **Reload-loop protection:** limits automatic recovery to one attempt per tab within 30 seconds and avoids reloading when session storage is unavailable.
+
+### Nerd stuff
+- Added unit tests for chunk-recovery behavior and a production-build check that validates every Vite client manifest file, CSS/asset reference, and static/dynamic import edge exists before deployment.
+
 ## [v2.28.0] — Dec 28, 2026
 
 *Seasonal celebrations & focus-aware typing*
