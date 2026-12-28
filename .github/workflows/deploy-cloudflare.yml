@@ -48,8 +48,8 @@ jobs:
             echo "Expected changelog version v2.27.3 was not found in client assets."
             exit 1
           fi
-          if ! grep -q 'v2.27.3' dist/server/index.js; then
-            echo "Expected changelog version v2.27.3 was not found in the Worker bundle."
+          if ! grep -R -q --include='*.js' 'v2.27.3' dist/server/ssr/_next/static; then
+            echo "Expected changelog version v2.27.3 was not found in SSR assets."
             exit 1
           fi
           node -e "const c=require('./dist/server/wrangler.json'); if(c.name!=='typercodes') process.exit(1); console.log('Verified Worker:', c.name)"
