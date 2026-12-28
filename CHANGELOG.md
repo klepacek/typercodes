@@ -11,12 +11,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 *Custom GitHub repository access*
 
 ### Fixes
-- fix(github): allow custom repository imports to use the server-side GITHUB_TOKEN for private repositories and return actionable errors for inaccessible repositories, missing files, and rate limits ([@klepacek](https://github.com/klepacek)) ([`89fbbff`](https://github.com/klepacek/typercodes/commit/89fbbff))
+- fix(github): allow custom repository imports to use the server-side GITHUB_TOKEN for private repositories and return actionable errors for inaccessible repositories, missing files, and rate limits ([@klepacek](https://github.com/klepacek)) ([`805ba6f`](https://github.com/klepacek/typercodes/commit/805ba6f))
 
 ### Nerd stuff
 These changes will not be visible to users, but are included for completeness and to credit contributors.
 
-- fix(race): corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets ([@klepacek](https://github.com/klepacek)) ([`89fbbff`](https://github.com/klepacek/typercodes/commit/89fbbff))
+- fix(race): corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets ([@klepacek](https://github.com/klepacek)) ([`805ba6f`](https://github.com/klepacek/typercodes/commit/805ba6f))
 
 ## [v2.27.2] — Dec 27, 2026
 *Consistent supporter settings across workers*
