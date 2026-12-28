@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.28.1",
+    date: "Dec 28, 2026",
+    title: "Resilient client chunk recovery",
+    changes: [
+      { kind: "fix", prefix: "fix(runtime)", text: "automatically reload once when Vite reports a failed dynamic-import preload so tabs holding stale client code can recover onto the active release" },
+      { kind: "fix", prefix: "fix(runtime)", text: "guarded chunk recovery with a 30-second per-tab cooldown and avoided automatic reloads when session storage is unavailable" },
+      { kind: "nerd", prefix: "test(ci)", text: "added unit coverage for chunk recovery and production-build verification of every Vite client manifest asset and static/dynamic import reference" },
+    ],
+  },
+  {
     version: "v2.28.0",
     date: "Dec 28, 2026",
     title: "Seasonal celebrations & focus-aware typing",
