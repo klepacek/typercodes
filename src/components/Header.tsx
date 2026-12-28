@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -69,7 +69,7 @@ export function Header() {
     if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
   }, []);
 
-  const handleSeasonalBurst = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const handleSeasonalBurst = (event: MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     setSeasonalBurst({
       id: ++burstIdRef.current,
