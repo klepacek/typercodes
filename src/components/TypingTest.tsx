@@ -866,23 +866,28 @@ export function TypingTest() {
       }
 
       if (e.key === "Escape" && (!isFormField || isTypingInput)) {
-        e.preventDefault();
         if (startedAt && !finished && pageActiveRef.current) {
+          // Pause the active run, then let AppContext handle its usual Escape
+          // action (opening the search/command menu when quick-restart is not Esc).
           pauseStartedAtRef.current = Date.now();
           pageActiveRef.current = false;
           setPageActive(false);
           setFocused(false);
           setTypingActive(false);
           inputRef.current?.blur();
-        } else if (!startedAt && prefs.quickRestart === "esc") {
+          return;
+        }
+
+        if (!startedAt && prefs.quickRestart === "esc") {
+          e.preventDefault();
           if (prefs.mode === "custom") {
             resetSessionState();
             inputRef.current?.focus();
           } else {
             void fetchSnippet({ weak: activeWeakDrill });
           }
+          return;
         }
-        return;
       }
 
       if (isFormField && !isTypingInput) return;
