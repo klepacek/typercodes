@@ -133,6 +133,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <script src="/chunk-load-recovery.js" nonce={nonce} />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
