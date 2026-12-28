@@ -806,7 +806,7 @@ export async function fetchGithubSnippet(params: {
         throw new Error("Blocked host");
       }
       const res = await fetch(safeFetchUrl.toString(), {
-        headers: { "User-Agent": "typer.codes/1.0" },
+        headers: await githubHeaders(true),
         redirect: "error",
         signal: AbortSignal.timeout(8000),
       });
