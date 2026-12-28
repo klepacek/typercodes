@@ -759,15 +759,6 @@ export async function fetchGithubSnippet(params: {
           };
         }
         const metaData = (await metaRes.json()) as { default_branch?: string; private?: boolean };
-        if (metaData.private === true) {
-          return {
-            ...generateProceduralSnippet({ language: params.language, targetLines }),
-            meta: {
-              source: "procedural",
-              fallbackReason: "only public github repositories are supported",
-            },
-          };
-        }
         const branch = metaData.default_branch && isSafeBranch(metaData.default_branch)
           ? metaData.default_branch
           : "main";
