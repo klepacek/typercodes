@@ -78,7 +78,8 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const nextUrl = safeNextPath(searchParams.get("next"));
   const oauthError = searchParams.get("error");
 
-  const [mobileTab, setMobileTab] = useState<"login" | "register">("login");
+  const initialTab = searchParams.get("tab") === "register" ? "register" : "login";
+  const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
 
   // Register state (2-step email verification code)
   const [regStep, setRegStep] = useState<"details" | "verify">("details");
@@ -474,28 +475,34 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   };
 
   const cardCls =
-    "rounded-2xl bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-3.5";
+    "rounded-2xl bg-[var(--bg-alt)]/75 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-3.5";
 
   return (
-    <div className="w-full max-w-[840px] mx-auto py-6 sm:py-10 flex flex-col gap-7">
+    <div className="w-full max-w-[440px] mx-auto py-8 sm:py-12 flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col items-center text-center gap-2">
         <BrandLogo width={42} height={27} />
         <h1 className="text-xl sm:text-2xl font-medium text-[var(--text)] tracking-[-0.02em]">
           welcome to typer.codes
         </h1>
-        <p className="text-xs sm:text-[0.82rem] text-[var(--sub)] max-w-md">
+        <p className="text-xs sm:text-[0.82rem] text-[var(--sub)] max-w-sm">
           save runs, track syntax dna, climb leaderboards, and race 1v1
         </p>
       </div>
 
-      {/* Mobile tab switcher */}
-      <div className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-alt)] text-xs">
+      {/* Unified segmented tab switcher */}
+      <div
+        role="tablist"
+        aria-label="Account access"
+        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 text-xs"
+      >
         <button
           type="button"
-          onClick={() => setMobileTab("login")}
-          className={`py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-            mobileTab === "login"
+          role="tab"
+          aria-selected={authTab === "login"}
+          onClick={() => setAuthTab("login")}
+          className={`py-2.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            authTab === "login"
               ? "bg-[var(--bg)] text-[var(--main)]"
               : "text-[var(--sub)] hover:text-[var(--text)]"
           }`}
@@ -504,9 +511,11 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         </button>
         <button
           type="button"
-          onClick={() => setMobileTab("register")}
-          className={`py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-            mobileTab === "register"
+          role="tab"
+          aria-selected={authTab === "register"}
+          onClick={() => setAuthTab("register")}
+          className={`py-2.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            authTab === "register"
               ? "bg-[var(--bg)] text-[var(--main)]"
               : "text-[var(--sub)] hover:text-[var(--text)]"
           }`}
@@ -515,11 +524,11 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+      <div className="w-full">
         {/* Register card */}
         <form
           onSubmit={handleRegister}
-          className={`${cardCls} ${mobileTab === "register" ? "flex tc-auth-step" : "hidden md:flex"}`}
+          className={`${cardCls} ${authTab === "register" ? "flex tc-auth-step" : "hidden"}`}
         >
           <div className="flex items-center justify-between gap-2 mb-0.5">
             <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
@@ -777,7 +786,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         {/* Login card */}
         <form
           onSubmit={handleLogin}
-          className={`${cardCls} ${mobileTab === "login" ? "flex tc-auth-step" : "hidden md:flex"}`}
+          className={`${cardCls} ${authTab === "login" ? "flex tc-auth-step" : "hidden"}`}
         >
           <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)] mb-0.5">
             {mfaToken ? (
