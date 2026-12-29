@@ -23,6 +23,7 @@ export function CustomSelect({
   ariaLabel,
   className = "",
   buttonClassName = "",
+  surface = "bg",
   disabled = false,
 }: {
   value: string;
@@ -34,6 +35,7 @@ export function CustomSelect({
   ariaLabel?: string;
   className?: string;
   buttonClassName?: string;
+  surface?: "bg" | "alt";
   disabled?: boolean;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -176,8 +178,10 @@ export function CustomSelect({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={handleKeyNav}
-        className={`w-full flex items-center justify-between gap-2 rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 text-xs border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-          open ? "border-[var(--main)]" : "border-transparent hover:border-[var(--sub-alt)]"
+        className={`w-full flex items-center justify-between gap-2 rounded-lg ${
+          surface === "alt" ? "bg-[var(--bg-alt)]" : "bg-[var(--bg)]"
+        } text-[var(--text)] px-3 py-2 text-xs border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+          open ? "border-[var(--main)]" : "border-[var(--sub-alt)]/55 hover:border-[var(--sub)]"
         } ${buttonClassName}`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">

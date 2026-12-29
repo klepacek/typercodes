@@ -1202,24 +1202,43 @@ export function ProfileView({ username }: { username: string }) {
 
               {editTab === "profile" && (
                 <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-3">
+                  {/* Dedicated full-width Avatar row matching Discord role sync bar */}
+                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/55 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-full bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
+                        {avatarSrc ? (
+                          <img src={avatarSrc} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <User size={16} />
+                        )}
+                      </span>
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="text-[var(--text)] font-medium">Profile avatar</span>
+                        <span className="text-[0.68rem] text-[var(--sub)]">
+                          PNG, JPEG, or WebP cropped to 1:1
+                        </span>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setAvatarOpen(true)}
-                      className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 justify-center"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 hover:bg-[var(--text)] hover:text-[var(--bg)] px-3.5 py-2 text-xs text-[var(--text)] transition-colors duration-150 cursor-pointer shrink-0"
                     >
-                      <Camera size={15} strokeWidth={1.5} />
-                      <span>Upload & crop avatar</span>
+                      <Camera size={14} strokeWidth={1.6} />
+                      <span>Upload &amp; crop</span>
                     </button>
+                  </div>
+
+                  <div className="flex flex-col gap-3">
                     <label className="flex flex-col gap-1">
                       <span className="text-[var(--sub)]">Bio</span>
                       <textarea
                         value={bioDraft}
                         onChange={(e) => setBioDraft(e.target.value)}
-                        rows={2}
+                        rows={3}
                         maxLength={220}
                         placeholder="Short bio"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
@@ -1232,7 +1251,7 @@ export function ProfileView({ username }: { username: string }) {
                           setStyleDraft((s) => ({ ...s, pinnedQuote: e.target.value }))
                         }
                         placeholder="e.g. shipping clean Rust nightly"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
@@ -1244,8 +1263,8 @@ export function ProfileView({ username }: { username: string }) {
                         onChange={(e) =>
                           setStyleDraft((s) => ({ ...s, keyboard: e.target.value }))
                         }
-                        placeholder="e.g. HHKB Hybrid · 45g Topre"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        placeholder="e.g. HHKB Hybrid, 45g Topre"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                   </div>
@@ -1258,7 +1277,7 @@ export function ProfileView({ username }: { username: string }) {
                         value={ghDraft}
                         onChange={(e) => setGhDraft(e.target.value)}
                         placeholder="octocat"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
@@ -1271,7 +1290,7 @@ export function ProfileView({ username }: { username: string }) {
                           setStyleDraft((s) => ({ ...s, website: e.target.value }))
                         }
                         placeholder="https://example.com"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
@@ -1284,7 +1303,7 @@ export function ProfileView({ username }: { username: string }) {
                           setStyleDraft((s) => ({ ...s, twitterHandle: e.target.value }))
                         }
                         placeholder="@handle"
-                        className="tc-input bg-[var(--bg)] text-xs py-2"
+                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
                       />
                     </label>
                     <div className={`grid grid-cols-1 ${data.profile.isOg ? "sm:grid-cols-2" : ""} gap-3`}>
@@ -1322,7 +1341,7 @@ export function ProfileView({ username }: { username: string }) {
                             className={`rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 border cursor-pointer transition-colors ${
                               privacyDraft.showOgTag
                                 ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
-                                : "bg-[var(--bg)] border-[var(--sub-alt)]/70 text-[var(--sub)]"
+                                : "bg-[var(--bg)] border-[var(--sub-alt)]/55 text-[var(--sub)]"
                             }`}
                           >
                             <span className="text-xs truncate">
@@ -1343,7 +1362,7 @@ export function ProfileView({ username }: { username: string }) {
                     </div>
                   </div>
 
-                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/55 p-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-medium">
                         <DiscordIcon size={14} className="shrink-0" />
@@ -1351,7 +1370,7 @@ export function ProfileView({ username }: { username: string }) {
                       </span>
                       <span className="text-[0.68rem] text-[var(--sub)]">
                         {data.profile.discordLinked && data.profile.discordUsername
-                          ? `Linked as @${data.profile.discordUsername} · auto-syncs in background`
+                          ? `Linked as @${data.profile.discordUsername} — auto-syncs in background`
                           : "Auto-sync your WPM tier, #1 Champion, and Supporter roles on the typer.codes Discord."}
                       </span>
                     </div>
@@ -1362,7 +1381,7 @@ export function ProfileView({ username }: { username: string }) {
                             type="button"
                             disabled={discordBusy}
                             onClick={handleDiscordSync}
-                            className="tc-mt-btn border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
                           >
                             {discordBusy ? "Syncing..." : "Sync roles"}
                           </button>
@@ -1370,7 +1389,7 @@ export function ProfileView({ username }: { username: string }) {
                             href="https://discord.gg/tvscv9AXXz"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="tc-mt-btn border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
+                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
                           >
                             Join server
                           </a>

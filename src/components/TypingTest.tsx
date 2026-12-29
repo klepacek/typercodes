@@ -2391,7 +2391,7 @@ export function TypingTest() {
               </button>
             </CustomTooltip>
           ))}
-          <CustomTooltip heading="more modes" detail="Switch to unranked zen or custom code modes.">
+          <CustomTooltip disabled={moreModesOpen} heading="more modes" detail="Switch to unranked zen or custom code modes.">
             <button
               ref={moreModesBtnRef}
               type="button"

@@ -259,6 +259,7 @@ export function AdminScoreModal({
               searchable
               searchPlaceholder="language..."
               onChange={setLanguage}
+              surface="alt"
               buttonClassName="py-2 text-xs"
               options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
             />
@@ -269,6 +270,7 @@ export function AdminScoreModal({
               ariaLabel="Score mode"
               value={testMode}
               onChange={setTestMode}
+              surface="alt"
               buttonClassName="py-2 text-xs"
               options={MODE_OPTIONS}
             />

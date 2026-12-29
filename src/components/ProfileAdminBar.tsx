@@ -521,6 +521,7 @@ export function ProfileAdminBar({
                     ariaLabel="Message category"
                     value={dmCategory}
                     onChange={(v) => setDmCategory(v as "inbox" | "notification")}
+                    surface="alt"
                     buttonClassName="py-2 text-xs"
                     options={[
                       { value: "inbox", label: "inbox" },
@@ -761,6 +762,7 @@ export function ProfileAdminBar({
                     ariaLabel="Rank override"
                     value={tierDraft}
                     onChange={setTierDraft}
+                    surface="alt"
                     buttonClassName="py-2 text-xs"
                     options={[
                       { value: "", label: "auto" },

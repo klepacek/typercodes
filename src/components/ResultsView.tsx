@@ -1441,7 +1441,7 @@ export function ResultsView({
             </button>
           </CustomTooltip>
         )}
-        <CustomTooltip heading="share result" detail="Copy link, challenge a friend, or save a PNG card.">
+        <CustomTooltip disabled={shareOpen} heading="share result" detail="Copy link, challenge a friend, or save a PNG card.">
           <button
             ref={shareBtnRef}
             type="button"

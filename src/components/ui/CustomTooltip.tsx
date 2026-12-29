@@ -7,11 +7,13 @@ export function CustomTooltip({
   heading,
   detail,
   className = "inline-flex items-center",
+  disabled = false,
   children,
 }: {
   heading: string;
   detail?: string;
   className?: string;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -53,6 +55,10 @@ export function CustomTooltip({
   }, [open, updatePos]);
 
   useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
     window.addEventListener("scroll", close, true);
@@ -66,14 +72,20 @@ export function CustomTooltip({
   return (
     <span
       ref={anchorRef}
-      onMouseEnter={() => setOpen(true)}
+      onMouseEnter={() => {
+        if (!disabled) setOpen(true);
+      }}
       onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
+      onMouseDown={() => setOpen(false)}
+      onFocus={() => {
+        if (!disabled) setOpen(true);
+      }}
       onBlur={() => setOpen(false)}
       className={className}
     >
       {children}
       {open &&
+        !disabled &&
         typeof document !== "undefined" &&
         createPortal(
           <div

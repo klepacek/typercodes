@@ -4416,7 +4416,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 placeholder="username"
                 value={newUserName}
                 onChange={(e) => setNewUserName(e.target.value)}
-                className="tc-input text-xs py-2"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
               />
               <input
                 type="email"
@@ -4424,7 +4424,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 placeholder="email"
                 value={newUserEmail}
                 onChange={(e) => setNewUserEmail(e.target.value)}
-                className="tc-input text-xs py-2"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
               />
               <input
                 type="password"
@@ -4433,7 +4433,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 placeholder="password (8+)"
                 value={newUserPw}
                 onChange={(e) => setNewUserPw(e.target.value)}
-                className="tc-input text-xs py-2"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
               />
               <CustomSelect
                 ariaLabel="New user role"
@@ -4449,7 +4449,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 placeholder="custom tag (opt)"
                 value={newUserTag}
                 onChange={(e) => setNewUserTag(e.target.value)}
-                className="tc-input text-xs py-2"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
               />
               <button type="submit" className="tc-btn-primary text-xs py-2">
                 create
@@ -5093,6 +5093,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           onChange={(v) =>
                             setStyleDraft((s) => ({ ...s, bannerPreset: v as ProfileBannerPreset }))
                           }
+                          surface="alt"
                           buttonClassName="py-2 text-xs"
                           options={["none", "accent", "dots", "grid", "horizon", "code"].map((p) => ({
                             value: p,
@@ -5108,6 +5109,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           onChange={(v) =>
                             setStyleDraft((s) => ({ ...s, avatarRing: v as ProfileAvatarRing }))
                           }
+                          surface="alt"
                           buttonClassName="py-2 text-xs"
                           options={["subtle", "accent", "double", "none"].map((p) => ({
                             value: p,
@@ -5136,6 +5138,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           onChange={(v) =>
                             setStyleDraft((s) => ({ ...s, favoriteLang: v as LanguageId | "" }))
                           }
+                          surface="alt"
                           buttonClassName="py-2 text-xs"
                           options={[
                             { value: "", label: "none" },
