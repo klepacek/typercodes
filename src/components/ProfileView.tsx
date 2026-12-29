@@ -35,6 +35,8 @@ import {
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { CustomTooltip } from "./ui/CustomTooltip";
+import { formatLastActive, isUserRecentlyActive } from "@/lib/activity";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -1040,20 +1042,35 @@ export function ProfileView({ username }: { username: string }) {
                     />
                   )}
                 </div>
-                {isAdminViewer && data.adminMeta && (data.adminMeta.isBanned || data.adminMeta.isPrivate) && (
-                  <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
-                    {data.adminMeta.isBanned && (
-                      <span className="text-[var(--error)]">
-                        banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
-                      </span>
-                    )}
-                    {data.adminMeta.isPrivate && (
-                      <span className="text-[var(--sub)]">
-                        private profile (visible to admins)
-                      </span>
-                    )}
-                  </div>
-                )}
+                {isAdminViewer && data.adminMeta && (() => {
+                  const online = isUserRecentlyActive(data.adminMeta.lastActiveAt);
+                  const rel = formatLastActive(data.adminMeta.lastActiveAt);
+                  const exact = data.adminMeta.lastActiveAt
+                    ? `Last seen ${new Date(data.adminMeta.lastActiveAt).toLocaleString()}`
+                    : "No recorded activity yet.";
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
+                      <CustomTooltip
+                        heading="user activity (admin only)"
+                        detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
+                      >
+                        <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
+                          {online ? "active now" : `last active ${rel}`}
+                        </span>
+                      </CustomTooltip>
+                      {data.adminMeta.isBanned && (
+                        <span className="text-[var(--error)]">
+                          banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
+                        </span>
+                      )}
+                      {data.adminMeta.isPrivate && (
+                        <span className="text-[var(--sub)]">
+                          private profile (visible to admins)
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
                 {msg && !manageOpen && (
                   <div
                     className={`text-xs pt-1 ${

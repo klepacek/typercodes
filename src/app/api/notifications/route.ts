@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { touchUserActivity } from "@/lib/db";
 import {
   clearReadUserNotifications,
   deleteUserNotification,
@@ -14,6 +15,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ notifications: [], unreadCount: 0 }, { headers: NO_STORE });
   }
+  touchUserActivity(user.id);
   const notifications = await getUserNotifications(user.id, 40);
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   return NextResponse.json({ notifications, unreadCount }, { headers: NO_STORE });

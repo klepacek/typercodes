@@ -287,6 +287,22 @@ export function AppProvider({
     }
   }, []);
 
+  // Keep notifications fresh and signed-in activity heartbeat updated while tab is visible
+  useEffect(() => {
+    if (!user) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") {
+        void refreshNotifications();
+      }
+    };
+    const intervalId = window.setInterval(ping, 120_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [refreshNotifications, user]);
+
   const setUser = useCallback(
     (u: PublicUser | null) => {
       setUserState(u);

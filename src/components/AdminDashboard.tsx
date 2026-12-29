@@ -79,6 +79,8 @@ import { UserTag } from "./UserTag";
 import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
+import { CustomTooltip } from "./ui/CustomTooltip";
+import { formatLastActive, isUserRecentlyActive } from "@/lib/activity";
 import { PlayerPicker } from "./ui/PlayerPicker";
 import {
   DEFAULT_PROFILE_CUSTOMIZATION,
@@ -287,6 +289,7 @@ interface AdminUserRow {
   bestWpm: number;
   createdAt: string;
   lastLoginAt: string | null;
+  lastActiveAt?: string | null;
 }
 
 let regionDisplayNames: Intl.DisplayNames | null = null;
@@ -459,7 +462,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins" | "og">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "admins" | "og">("all");
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
   const [manageTab, setManageTab] = useState<
     "profile" | "appearance" | "badges" | "scores" | "messages" | "moderation"
@@ -603,7 +606,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "", filter: "all" | "active" | "banned" | "admins" | "og" = "all") => {
+  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "admins" | "og" = "all") => {
     const res = await fetch(
       `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
       { cache: "no-store" }
@@ -4341,7 +4344,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 />
               </div>
               <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
-                {(["all", "active", "banned", "admins", "og"] as const).map((f) => (
+                {(["all", "online", "active", "banned", "admins", "og"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -4607,9 +4610,23 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               </span>
                             )}
                           </div>
-                        ) : (
-                          <span className="text-[var(--sub)]">active</span>
-                        )}
+                        ) : (() => {
+                          const online = isUserRecentlyActive(u.lastActiveAt);
+                          const rel = formatLastActive(u.lastActiveAt);
+                          const exact = u.lastActiveAt
+                            ? `Last seen ${new Date(u.lastActiveAt).toLocaleString()}`
+                            : "No recorded activity yet.";
+                          return (
+                            <CustomTooltip
+                              heading="user activity (admin only)"
+                              detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
+                            >
+                              <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
+                                {online ? "active now" : rel === "never" ? "offline" : `seen ${rel}`}
+                              </span>
+                            </CustomTooltip>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">

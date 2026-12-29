@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { getDb, touchUserActivity } from "@/lib/db";
 import { getEnvVar } from "@/lib/env";
 import { newId, sha256 } from "@/lib/auth/crypto";
 import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
@@ -152,6 +152,9 @@ export async function POST(req: Request) {
     const visitorHash = fullHash.slice(0, 16);
 
     const [db, user] = await Promise.all([getDb(), getCurrentUser().catch(() => null)]);
+    if (user) {
+      touchUserActivity(user.id);
+    }
     const isAdmin = user?.role === "admin" ? 1 : 0;
 
     await db.run(

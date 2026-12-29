@@ -23,7 +23,7 @@ export async function GET(
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
               u.streak_last_day, u.streak_reminders, u.discord_id, u.discord_username,
-              u.discord_roles_synced_at, u.created_at,
+              u.discord_roles_synced_at, u.created_at, u.last_active_at,
               COALESCE(b.data_url, '') AS banner_url
        FROM users u
        LEFT JOIN user_banners b ON b.user_id = u.id
@@ -187,6 +187,7 @@ export async function GET(
       hasTroll: boolean;
       messageCount: number;
       totpEnabled: boolean;
+      lastActiveAt: string | null;
     } | undefined;
     if (isAdminViewer) {
       const nowIso = new Date().toISOString();
@@ -212,6 +213,7 @@ export async function GET(
         ),
         messageCount: Number(msgRow?.c ?? 0),
         totpEnabled: Boolean(userRow.totp_enabled),
+        lastActiveAt: userRow.last_active_at ? String(userRow.last_active_at) : null,
       };
     }
 

@@ -1,6 +1,6 @@
 import { SCHEMA_SQL } from "./schema";
 import { hashPassword, newId } from "../auth/crypto";
-import { getRuntimeEnv, type D1DatabaseLike } from "../env";
+import { getRuntimeEnv, runInBackground, type D1DatabaseLike } from "../env";
 import type {
   AnnouncementDTO,
   GithubSourceDTO,
@@ -249,6 +249,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN discord_linked_at TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN discord_roles_synced_at TEXT NOT NULL DEFAULT ''",
     "CREATE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id)",
+    "ALTER TABLE users ADD COLUMN last_active_at TEXT",
+    "CREATE INDEX IF NOT EXISTS idx_users_last_active_at ON users(last_active_at)",
   ];
   for (const sql of statements) {
     try {
@@ -889,4 +891,36 @@ export async function getActiveAnnouncements(): Promise<AnnouncementDTO[]> {
   const result = rows.map(rowToAnnouncement);
   globalForDb.__typercodesAnnCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
   return result;
+}
+
+const ACTIVITY_THROTTLE_MS = 60_000;
+const ACTIVITY_CACHE_MAX = 500;
+const globalForActivity = globalThis as typeof globalThis & {
+  __typercodesActivityTouchMap?: Map<string, number>;
+};
+
+export function touchUserActivity(userId: string): void {
+  if (!userId) return;
+  if (!globalForActivity.__typercodesActivityTouchMap) {
+    globalForActivity.__typercodesActivityTouchMap = new Map();
+  }
+  const map = globalForActivity.__typercodesActivityTouchMap;
+  const nowMs = Date.now();
+  const prev = map.get(userId);
+  if (prev && nowMs - prev < ACTIVITY_THROTTLE_MS) {
+    return;
+  }
+  if (map.size >= ACTIVITY_CACHE_MAX) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey) map.delete(oldestKey);
+  }
+  map.set(userId, nowMs);
+
+  const iso = new Date(nowMs).toISOString();
+  void runInBackground(
+    (async () => {
+      const db = await getDb();
+      await db.run("UPDATE users SET last_active_at = ? WHERE id = ?", [iso, userId]);
+    })().catch(() => undefined)
+  );
 }

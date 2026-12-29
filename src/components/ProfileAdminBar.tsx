@@ -37,6 +37,7 @@ export interface ProfileAdminMeta {
   hasTroll: boolean;
   messageCount: number;
   totpEnabled: boolean;
+  lastActiveAt?: string | null;
 }
 
 interface AdminMessageItem {

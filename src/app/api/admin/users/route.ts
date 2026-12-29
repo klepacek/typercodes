@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, invalidateChampionCache, parsePrivacy, parseProfileStyle, parseTroll } from "@/lib/db";
+import { ACTIVE_WINDOW_MS } from "@/lib/activity";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { invalidateSessionCache, logAdminAction, requireAdmin } from "@/lib/auth/session";
@@ -59,6 +60,9 @@ export async function GET(req: Request) {
     where.push("u.is_banned = 1");
   } else if (filter === "active") {
     where.push("u.is_banned = 0");
+  } else if (filter === "online") {
+    where.push("u.last_active_at >= ?");
+    params.push(new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString());
   } else if (filter === "admins") {
     where.push("u.role = 'admin'");
   } else if (filter === "og") {
@@ -76,7 +80,7 @@ export async function GET(req: Request) {
             u.discord_id, u.discord_username, u.discord_roles_synced_at,
             u.privacy_json, u.profile_style_json, u.totp_enabled,
             COALESCE(b.data_url, '') AS banner_url,
-            u.created_at, u.last_login_at,
+            u.created_at, u.last_login_at, u.last_active_at,
             COUNT(DISTINCT r.id) as test_count,
             SUM(CASE WHEN r.is_flagged = 1 THEN 1 ELSE 0 END) as flagged_count,
             COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) as best_wpm,
@@ -128,6 +132,7 @@ export async function GET(req: Request) {
       hasTroll: Boolean(parseTroll(typeof u.troll_json === "string" ? u.troll_json : null)),
       createdAt: String(u.created_at),
       lastLoginAt: u.last_login_at ? String(u.last_login_at) : null,
+      lastActiveAt: u.last_active_at ? String(u.last_active_at) : null,
     })),
   });
   } catch (err) {
