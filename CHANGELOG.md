@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.32.4] — Dec 29, 2026
+*Hover tooltips across controls, remove copy summary & admin-only activity indicator*
+
+### Features
+- feat(admin): added an admin-only live user activity indicator (active now / last active) on profiles and in Admin Users, plus an online filter tab powered by throttled background heartbeats ([@klepacek](https://github.com/klepacek)) ([`487c69e`](https://github.com/klepacek/typercodes/commit/487c69e))
+
+### Improvements
+- impr(ui): removed the redundant copy summary option, rebound the c shortcut to copy result link (or daily card in daily mode), made the Share menu compact, and added explanatory hover tooltips across Results actions, Share items, mode bar buttons, and import repo ([@klepacek](https://github.com/klepacek)) ([`7d55866`](https://github.com/klepacek/typercodes/commit/7d55866))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- chore(db,tests): added indexed users.last_active_at auto-migration, isolate-throttled touchUserActivity helper via runInBackground, visibility-aware 2-minute notification refresh in AppContext, and unit tests in tests/activity.test.mjs ([@klepacek](https://github.com/klepacek)) ([`487c69e`](https://github.com/klepacek/typercodes/commit/487c69e))
+
 ## [v2.32.3] — Dec 29, 2026
 *Cleaner Results share menu with clear descriptions*
 

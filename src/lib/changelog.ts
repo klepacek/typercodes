@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.32.4",
+    date: "Dec 29, 2026",
+    title: "Hover tooltips across controls, remove copy summary & admin-only activity indicator",
+    changes: [
+      { kind: "feat", prefix: "feat(admin)", text: "added an admin-only live user activity indicator (active now / last active) on profiles and in Admin Users, plus an online filter tab powered by throttled background heartbeats", commit: "487c69e" },
+      { kind: "impr", prefix: "impr(ui)", text: "removed the redundant copy summary option, rebound the c shortcut to copy result link (or daily card in daily mode), made the Share menu compact, and added explanatory hover tooltips across Results actions, Share items, mode bar buttons, and import repo", commit: "7d55866" },
+      { kind: "nerd", prefix: "chore(db,tests)", text: "added indexed users.last_active_at auto-migration, isolate-throttled touchUserActivity helper via runInBackground, visibility-aware 2-minute notification refresh in AppContext, and unit tests in tests/activity.test.mjs", commit: "487c69e" },
+    ],
+  },
+  {
     version: "v2.32.3",
     date: "Dec 29, 2026",
     title: "Cleaner Results share menu with clear descriptions",
