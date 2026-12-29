@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.33.1] — Dec 29, 2026
+*Fix stale chunk crashes after deploys & stop caching chunk 404s*
+
+### Fixes
+- fix(deploy): prevented missing /_next/static/* asset 404 responses from being cached immutably for 1 year by returning Cache-Control: no-store from the Worker entrypoint ([@klepacek](https://github.com/klepacek)) ([`71eb922`](https://github.com/klepacek/typercodes/commit/71eb922))
+- fix(recovery): upgraded chunk-load-recovery.js and added automatic single-reload recovery to error.tsx and global-error.tsx for Safari, Chromium, and Firefox dynamic import errors after new deploys ([@klepacek](https://github.com/klepacek)) ([`71eb922`](https://github.com/klepacek/typercodes/commit/71eb922))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- test(recovery): expanded tests/chunk-load-recovery.test.mjs with Safari unhandledrejection, Chromium unhandledrejection, capture-phase script error, and __tcRecoverChunkError retry-window tests ([@klepacek](https://github.com/klepacek)) ([`71eb922`](https://github.com/klepacek/typercodes/commit/71eb922))
+
 ## [v2.33.0] — Dec 29, 2026
 *Upgraded streak system, polished profile page & UI surface fixes*
 

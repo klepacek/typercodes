@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.33.1",
+    date: "Dec 29, 2026",
+    title: "Fix stale chunk crashes after deploys & stop caching chunk 404s",
+    changes: [
+      { kind: "fix", prefix: "fix(deploy)", text: "prevented missing /_next/static/* asset 404 responses from being cached immutably for 1 year by returning Cache-Control: no-store from the Worker entrypoint", commit: "71eb922" },
+      { kind: "fix", prefix: "fix(recovery)", text: "upgraded chunk-load-recovery.js and added automatic single-reload recovery to error.tsx and global-error.tsx for Safari, Chromium, and Firefox dynamic import errors after new deploys", commit: "71eb922" },
+      { kind: "nerd", prefix: "test(recovery)", text: "expanded tests/chunk-load-recovery.test.mjs with Safari unhandledrejection, Chromium unhandledrejection, capture-phase script error, and __tcRecoverChunkError retry-window tests", commit: "71eb922" },
+    ],
+  },
+  {
     version: "v2.33.0",
     date: "Dec 29, 2026",
     title: "Upgraded streak system, polished profile page & UI surface fixes",
