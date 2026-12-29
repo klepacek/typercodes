@@ -114,7 +114,7 @@ function FlashbangOverlay({ active }: { active: boolean }) {
 }
 
 export function TrollOverlay() {
-  const { activeTroll, prefs } = useApp();
+  const { activeTroll, prefs, partnerThemeDefs } = useApp();
   const [dismissedNonce, setDismissedNonce] = useState<string>("");
 
   useEffect(() => {
@@ -137,22 +137,23 @@ export function TrollOverlay() {
     else root.classList.remove("tc-troll-rainbow");
 
     if (activeTroll?.forceTheme) {
-      applyThemeToDom(activeTroll.forceTheme);
+      applyThemeToDom(activeTroll.forceTheme, partnerThemeDefs);
     } else {
-      applyThemeToDom(prefs.theme);
+      applyThemeToDom(prefs.theme, partnerThemeDefs);
     }
 
     return () => {
       root.classList.remove("tc-troll-upside-down");
       root.classList.remove("tc-troll-comic");
       root.classList.remove("tc-troll-rainbow");
-      applyThemeToDom(prefs.theme);
+      applyThemeToDom(prefs.theme, partnerThemeDefs);
     };
   }, [
     activeTroll?.comicFont,
     activeTroll?.forceTheme,
     activeTroll?.rainbowChaos,
     activeTroll?.upsideDown,
+    partnerThemeDefs,
     prefs.theme,
   ]);
 

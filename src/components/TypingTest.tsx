@@ -251,6 +251,7 @@ export function TypingTest() {
     supportOpen,
     changelogOpen,
     siteSettings,
+    partnerThemeDefs,
     activeTroll,
   } = useApp();
   const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -647,7 +648,7 @@ export function TypingTest() {
         prefs.randomTheme !== "off" &&
         prefs.themeMode !== "custom"
       ) {
-        const visibleThemes = getVisibleThemes(siteSettings.seasonal);
+        const visibleThemes = getVisibleThemes(siteSettings.seasonal, partnerThemeDefs);
         const pool =
           prefs.randomTheme === "dark"
             ? visibleThemes.filter((t) => !t.isLight)
@@ -658,7 +659,7 @@ export function TypingTest() {
             : visibleThemes;
         if (pool.length > 0) {
           const picked = pool[Math.floor(Math.random() * pool.length)]!;
-          applyThemeToDom(picked.id);
+          applyThemeToDom(picked.id, partnerThemeDefs);
         }
       }
       hasLoadedInitialSnippetRef.current = true;
@@ -672,7 +673,7 @@ export function TypingTest() {
         inputRef.current?.focus();
       });
     },
-    [activeTroll?.forceFunbox, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState, siteSettings.seasonal]
+    [activeTroll?.forceFunbox, partnerThemeDefs, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState, siteSettings.seasonal]
   );
 
   const prefetchGithub = useCallback((ghKey: string, url: string) => {

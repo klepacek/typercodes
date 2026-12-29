@@ -12,6 +12,7 @@ import {
   ExternalLink,
   LogOut,
   Mail,
+  Palette,
   Plus,
   RefreshCw,
   Shield,
@@ -31,6 +32,7 @@ export interface ProfileAdminMeta {
   userId: string;
   email: string;
   isBanned: boolean;
+  isPartner?: boolean;
   banReason: string;
   isPrivate: boolean;
   activeSessions: number;
@@ -110,7 +112,7 @@ export function ProfileAdminBar({
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const menuWidth = 208;
-      const estHeight = 204;
+      const estHeight = 240;
       const openUp = window.innerHeight - rect.bottom < estHeight && rect.top > estHeight;
       const left = Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
       setMenuPos({
@@ -167,6 +169,7 @@ export function ProfileAdminBar({
   const [emailDraft, setEmailDraft] = useState(adminMeta.email);
   const [tagDraft, setTagDraft] = useState(customTag);
   const [ogDraft, setOgDraft] = useState(isOg);
+  const [partnerDraft, setPartnerDraft] = useState(Boolean(adminMeta.isPartner));
   const [ghDraft, setGhDraft] = useState(githubHandle);
   const [bioDraft, setBioDraft] = useState(bio);
   const [tierDraft, setTierDraft] = useState(levelOverride);
@@ -224,6 +227,7 @@ export function ProfileAdminBar({
     setEmailDraft(adminMeta.email);
     setTagDraft(customTag);
     setOgDraft(isOg);
+    setPartnerDraft(Boolean(adminMeta.isPartner));
     setGhDraft(githubHandle);
     setBioDraft(bio);
     setTierDraft(levelOverride);
@@ -236,6 +240,7 @@ export function ProfileAdminBar({
     username,
     adminMeta.email,
     adminMeta.banReason,
+    adminMeta.isPartner,
     customTag,
     isOg,
     githubHandle,
@@ -445,6 +450,23 @@ export function ProfileAdminBar({
             >
               <Award size={13} />
               <span>{isOg ? "Revoke OG" : "Grant OG"}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={busy}
+              onClick={() => {
+                setMenuOpen(false);
+                const nextPartner = !adminMeta.isPartner;
+                void patchUser(
+                  { isPartner: nextPartner },
+                  nextPartner ? "Partner Theme Studio access granted." : "Partner access revoked."
+                );
+              }}
+              className={menuItemCls}
+            >
+              <Palette size={13} />
+              <span>{adminMeta.isPartner ? "Revoke partner" : "Grant partner"}</span>
             </button>
             <div className="border-t border-[var(--sub-alt)]/50 my-1" />
             <Link
@@ -825,6 +847,11 @@ export function ProfileAdminBar({
                   onChange={setOgDraft}
                   label="OG member role"
                 />
+                <CustomCheckbox
+                  checked={partnerDraft}
+                  onChange={setPartnerDraft}
+                  label="Partner Theme Studio"
+                />
               </div>
 
               <div className="flex justify-end">
@@ -838,6 +865,7 @@ export function ProfileAdminBar({
                         newEmail: emailDraft,
                         customTag: tagDraft,
                         isOg: ogDraft,
+                        isPartner: partnerDraft,
                         githubHandle: ghDraft,
                         bio: bioDraft,
                         levelOverride: tierDraft,

@@ -10,6 +10,7 @@ export type AdminTabId =
   | "announcements"
   | "moderation"
   | "troll"
+  | "partner-themes"
   | "settings"
   | "sources"
   | "system";

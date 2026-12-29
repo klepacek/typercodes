@@ -43,7 +43,7 @@ import {
 } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { useApp } from "./AppContext";
-import { THEME_MAP } from "@/lib/themes";
+import { findThemeById } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { ReplayModal } from "./ReplayModal";
@@ -147,7 +147,7 @@ export function ResultsView({
   onDrillWeak: (symbols: string[]) => void;
   isGuest: boolean;
 }) {
-  const { prefs, siteSettings } = useApp();
+  const { prefs, siteSettings, partnerThemeDefs } = useApp();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -403,7 +403,7 @@ export function ResultsView({
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     confettiFiredRef.current = true;
 
-    const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -552,7 +552,7 @@ export function ResultsView({
   }, [handleCopyDaily, handleShareResult, onNext, onRepeat, stats.isFlagged, stats.mode, stats.resultId, triggerTransition]);
 
   const handleDownloadPng = () => {
-    const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
     canvas.height = 630;
@@ -940,7 +940,7 @@ export function ResultsView({
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     milestoneBurstFiredRef.current = true;
 
-    const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;

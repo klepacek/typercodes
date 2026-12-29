@@ -44,7 +44,14 @@ import { CustomColorPicker } from "@/components/ui/CustomColorPicker";
 import { CustomNumberInput } from "@/components/ui/CustomNumberInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomSlider } from "@/components/ui/CustomSlider";
-import { THEMES, THEME_MAP, applyThemeToDom, applyUserThemeToDom, getVisibleThemes, sanitizeHexColor } from "@/lib/themes";
+import {
+  THEMES,
+  applyThemeToDom,
+  applyUserThemeToDom,
+  findThemeById,
+  getVisibleThemes,
+  sanitizeHexColor,
+} from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
 import { LANGUAGES } from "@/lib/languages";
@@ -290,18 +297,22 @@ function AccordionGroup({
 }
 
 function SettingsContent() {
-  const { prefs, updatePrefs, resetPrefs, user, setUser, siteSettings } = useApp();
+  const { prefs, updatePrefs, resetPrefs, user, setUser, siteSettings, partnerThemeDefs } = useApp();
 
   const visibleThemes = useMemo(
-    () => getVisibleThemes(siteSettings.seasonal),
-    [siteSettings.seasonal]
+    () => getVisibleThemes(siteSettings.seasonal, partnerThemeDefs),
+    [siteSettings.seasonal, partnerThemeDefs]
   );
   const seasonalThemes = useMemo(
     () => visibleThemes.filter((t) => Boolean(t.season)),
     [visibleThemes]
   );
+  const partnerThemeList = useMemo(
+    () => visibleThemes.filter((t) => Boolean(t.partner)),
+    [visibleThemes]
+  );
   const coreThemes = useMemo(
-    () => visibleThemes.filter((t) => !t.season),
+    () => visibleThemes.filter((t) => !t.season && !t.partner),
     [visibleThemes]
   );
 
@@ -355,7 +366,7 @@ function SettingsContent() {
   };
 
   const loadPresetIntoCustom = () => {
-    const preset = THEME_MAP[prefs.theme] ?? THEMES[0]!;
+    const preset = findThemeById(prefs.theme, partnerThemeDefs) ?? THEMES[0]!;
     const next: CustomThemeColors = {
       bg: preset.bg,
       bgAlt: preset.bgAlt,
@@ -1525,7 +1536,7 @@ function SettingsContent() {
                 <div
                   className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
                   onMouseLeave={() =>
-                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
                   }
                 >
                   {visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id)).map((theme) => {
@@ -1533,7 +1544,7 @@ function SettingsContent() {
                     return (
                       <div
                         key={`fav-${theme.id}`}
-                        onMouseEnter={() => applyThemeToDom(theme.id)}
+                        onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
                         className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs transition-colors duration-125 ${
                           active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
                         }`}
@@ -1578,7 +1589,7 @@ function SettingsContent() {
                 <div
                   className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
                   onMouseLeave={() =>
-                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
                   }
                 >
                   {seasonalThemes
@@ -1596,7 +1607,7 @@ function SettingsContent() {
                       return (
                         <div
                           key={theme.id}
-                          onMouseEnter={() => applyThemeToDom(theme.id)}
+                          onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
                           className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
                             active
                               ? "ring-2 ring-[var(--main)]"
@@ -1642,10 +1653,100 @@ function SettingsContent() {
               );
             })()}
 
+            {partnerThemeList.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--sub)]">
+                  <span>partner themes</span>
+                  {(user?.isPartner || user?.role === "admin") && (
+                    <Link
+                      href="/theme-studio"
+                      className="text-[var(--main)] hover:underline underline-offset-4"
+                    >
+                      open theme studio
+                    </Link>
+                  )}
+                </div>
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"
+                  onMouseLeave={() =>
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
+                  }
+                >
+                  {partnerThemeList
+                    .filter(
+                      (t) =>
+                        !q ||
+                        t.name.toLowerCase().includes(q) ||
+                        (t.partner?.creatorLabel || "").toLowerCase().includes(q) ||
+                        "theme".includes(q) ||
+                        "partner".includes(q)
+                    )
+                    .map((theme) => {
+                      const active = prefs.theme === theme.id;
+                      const isFav = prefs.favoriteThemes.includes(theme.id);
+                      return (
+                        <div
+                          key={theme.id}
+                          onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
+                          className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
+                            active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
+                          }`}
+                          style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
+                            className="flex-1 flex flex-col gap-1 min-w-0 cursor-pointer text-left"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-medium">{theme.name}</span>
+                              <span className="flex items-center gap-1 shrink-0">
+                                <span style={{ backgroundColor: theme.main }} className="w-2.5 h-2.5 rounded-full" />
+                                <span style={{ backgroundColor: theme.sub }} className="w-2.5 h-2.5 rounded-full" />
+                                <span style={{ backgroundColor: theme.text }} className="w-2.5 h-2.5 rounded-full" />
+                              </span>
+                            </div>
+                            {theme.partner?.creatorLabel && (
+                              <span className="text-[11px] truncate opacity-75">
+                                by{" "}
+                                {theme.partner.creatorUrl ? (
+                                  <a
+                                    href={theme.partner.creatorUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-0.5 hover:underline underline-offset-2"
+                                    style={{ color: theme.main }}
+                                  >
+                                    <span>{theme.partner.creatorLabel}</span>
+                                    <ExternalLink size={10} />
+                                  </a>
+                                ) : (
+                                  <span>{theme.partner.creatorLabel}</span>
+                                )}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleFavoriteTheme(theme.id)}
+                            aria-label={isFav ? `Unfavorite ${theme.name}` : `Favorite ${theme.name}`}
+                            className="shrink-0 cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
+                            style={{ color: isFav ? theme.main : theme.sub }}
+                          >
+                            <Star size={13} className={isFav ? "fill-current" : ""} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
             <div
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
               onMouseLeave={() =>
-                applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme)
+                applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
               }
             >
               {coreThemes.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
@@ -1655,7 +1756,7 @@ function SettingsContent() {
                   return (
                     <div
                       key={theme.id}
-                      onMouseEnter={() => applyThemeToDom(theme.id)}
+                      onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
                       className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
                         active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
                       }`}

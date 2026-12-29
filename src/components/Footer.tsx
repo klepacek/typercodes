@@ -14,12 +14,12 @@ import {
 import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
 import { DiscordIcon, InstagramIcon, TikTokIcon } from "./SocialIcons";
-import { THEME_MAP } from "@/lib/themes";
+import { findThemeById } from "@/lib/themes";
 import { APP_VERSION } from "@/lib/changelog";
 
 export function Footer() {
-  const { prefs, openPalette, isTypingActive, user, setSupportOpen, setChangelogOpen } = useApp();
-  const activeTheme = THEME_MAP[prefs.theme];
+  const { prefs, openPalette, isTypingActive, user, setSupportOpen, setChangelogOpen, partnerThemeDefs } = useApp();
+  const activeTheme = findThemeById(prefs.theme, partnerThemeDefs);
 
   return (
     <footer

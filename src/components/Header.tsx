@@ -10,6 +10,7 @@ import {
   Info,
   Keyboard,
   LogOut,
+  Palette,
   Search,
   Settings,
   Shield,
@@ -354,6 +355,17 @@ export function Header() {
             <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
           )}
         </button>
+
+        {(user?.isPartner || user?.role === "admin") && (
+          <Link
+            href="/theme-studio"
+            title="theme studio"
+            aria-label="theme studio"
+            className={navIconCls(pathname.startsWith("/theme-studio"))}
+          >
+            <Palette size={17} strokeWidth={2.1} />
+          </Link>
+        )}
 
         {user?.role === "admin" && (
           <Link

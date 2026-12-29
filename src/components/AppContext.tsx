@@ -1,10 +1,11 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import type {
   AnnouncementDTO,
   PublicUser,
+  PublishedPartnerThemeDTO,
   SiteSettingsDTO,
   TrollConfig,
   UserNotificationDTO,
@@ -12,7 +13,8 @@ import type {
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
-import { applyUserThemeToDom, resolveAccessibleThemeId } from "@/lib/themes";
+import { partnerThemeToDefinition } from "@/lib/partnerThemes";
+import { applyUserThemeToDom, resolveAccessibleThemeId, type ThemeDefinition } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
@@ -31,6 +33,8 @@ interface AppContextValue {
   updatePrefs: (patch: Partial<UserPreferences>) => void;
   resetPrefs: () => void;
   siteSettings: SiteSettingsDTO;
+  partnerThemes: PublishedPartnerThemeDTO[];
+  partnerThemeDefs: ThemeDefinition[];
   announcements: AnnouncementDTO[];
   bannerEnabled: boolean;
   refreshAnnouncements: () => Promise<void>;
@@ -67,6 +71,7 @@ export function AppProvider({
   initialAnnouncements,
   initialUserNotifications = [],
   initialGlobalTroll = null,
+  initialPartnerThemes = [],
 }: {
   children: React.ReactNode;
   initialUser: PublicUser | null;
@@ -74,10 +79,16 @@ export function AppProvider({
   initialAnnouncements: AnnouncementDTO[];
   initialUserNotifications?: UserNotificationDTO[];
   initialGlobalTroll?: TrollConfig | null;
+  initialPartnerThemes?: PublishedPartnerThemeDTO[];
 }) {
   const pathname = usePathname();
   const [user, setUserState] = useState<PublicUser | null>(initialUser);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsDTO>(initialSettings);
+  const [partnerThemes, setPartnerThemes] = useState<PublishedPartnerThemeDTO[]>(initialPartnerThemes);
+  const partnerThemeDefs = useMemo(
+    () => partnerThemes.map(partnerThemeToDefinition),
+    [partnerThemes]
+  );
   const [globalTroll, setGlobalTroll] = useState<TrollConfig | null>(initialGlobalTroll);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>(initialAnnouncements);
   const [userNotifications, setUserNotifications] = useState<UserNotificationDTO[]>(
@@ -148,9 +159,10 @@ export function AppProvider({
         };
         setPrefs(merged);
         applyUserThemeToDom(
-          resolveAccessibleThemeId(merged.theme, initialSettings.seasonal, initialSettings.defaultTheme),
+          resolveAccessibleThemeId(merged.theme, initialSettings.seasonal, initialSettings.defaultTheme, partnerThemeDefs),
           merged.themeMode,
-          merged.customTheme
+          merged.customTheme,
+          partnerThemeDefs
         );
         applyFontFamilyToDom(merged.fontFamily, merged.codeLigatures);
       } else {
@@ -162,9 +174,10 @@ export function AppProvider({
             ? "serika-dark"
             : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
         applyUserThemeToDom(
-          resolveAccessibleThemeId(fallbackTheme, initialSettings.seasonal, initialSettings.defaultTheme),
+          resolveAccessibleThemeId(fallbackTheme, initialSettings.seasonal, initialSettings.defaultTheme, partnerThemeDefs),
           initialUser?.preferences?.themeMode,
-          initialUser?.preferences?.customTheme
+          initialUser?.preferences?.customTheme,
+          partnerThemeDefs
         );
         applyFontFamilyToDom(
           initialUser?.preferences?.fontFamily ?? DEFAULT_PREFERENCES.fontFamily,
@@ -188,10 +201,11 @@ export function AppProvider({
     const resolvedTheme = resolveAccessibleThemeId(
       prefs.theme,
       siteSettings.seasonal,
-      siteSettings.defaultTheme
+      siteSettings.defaultTheme,
+      partnerThemeDefs
     );
-    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
-  }, [prefs.theme, prefs.themeMode, prefs.customTheme, siteSettings.seasonal, siteSettings.defaultTheme]);
+    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
+  }, [prefs.theme, prefs.themeMode, prefs.customTheme, siteSettings.seasonal, siteSettings.defaultTheme, partnerThemeDefs]);
 
   useEffect(() => {
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
@@ -334,6 +348,7 @@ export function AppProvider({
         user: PublicUser | null;
         settings: SiteSettingsDTO;
         globalTroll?: TrollConfig | null;
+        partnerThemes?: PublishedPartnerThemeDTO[];
       } | null>(res, null);
       if (!data) return;
       setUserState(data.user);
@@ -345,6 +360,9 @@ export function AppProvider({
       if (data.settings) {
         setSiteSettings(data.settings);
         setBannerEnabled(data.settings.bannerEnabled);
+      }
+      if (Array.isArray(data.partnerThemes)) {
+        setPartnerThemes(data.partnerThemes);
       }
       if ("globalTroll" in data) {
         setGlobalTroll(data.globalTroll ?? null);
@@ -512,6 +530,8 @@ export function AppProvider({
         updatePrefs,
         resetPrefs,
         siteSettings,
+        partnerThemes,
+        partnerThemeDefs,
         announcements,
         bannerEnabled,
         refreshAnnouncements,

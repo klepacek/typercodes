@@ -283,6 +283,7 @@ export function CommandPalette() {
     prefs,
     updatePrefs,
     siteSettings,
+    partnerThemeDefs,
     user,
   } = useApp();
 
@@ -302,11 +303,13 @@ export function CommandPalette() {
     const resolvedTheme = resolveAccessibleThemeId(
       prefs.theme,
       siteSettings.seasonal,
-      siteSettings.defaultTheme
+      siteSettings.defaultTheme,
+      partnerThemeDefs
     );
-    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
+    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
   }, [
+    partnerThemeDefs,
     prefs.codeLigatures,
     prefs.customTheme,
     prefs.fontFamily,
@@ -543,20 +546,32 @@ export function CommandPalette() {
   }, [closePalette, prefs.language, siteSettings.enabledLanguages, updatePrefs]);
 
   const themeItems: PaletteItem[] = useMemo(() => {
-    const orderedThemes = [...getVisibleThemes(siteSettings.seasonal)].sort(
-      (a, b) => Number(Boolean(b.season)) - Number(Boolean(a.season))
+    const orderedThemes = [...getVisibleThemes(siteSettings.seasonal, partnerThemeDefs)].sort(
+      (a, b) =>
+        Number(Boolean(b.season)) - Number(Boolean(a.season)) ||
+        Number(Boolean(b.partner)) - Number(Boolean(a.partner))
     );
     return orderedThemes.map((theme) => ({
       id: `theme-${theme.id}`,
       label: theme.name,
       group: "themes",
-      hint: theme.season ? "limited" : theme.isLight ? "light" : "dark",
+      hint: theme.season
+        ? "limited"
+        : theme.partner
+        ? theme.partner.creatorLabel
+          ? `by ${theme.partner.creatorLabel}`
+          : "partner"
+        : theme.isLight
+        ? "light"
+        : "dark",
       keywords: [
         theme.id,
         theme.name,
         theme.isLight ? "light" : "dark",
         theme.season ?? "",
         theme.season ? "limited seasonal" : "",
+        theme.partner ? "partner creator collab" : "",
+        theme.partner?.creatorLabel ?? "",
       ],
       active: prefs.theme === theme.id,
       swatch: [theme.bg, theme.main, theme.text],
@@ -565,7 +580,7 @@ export function CommandPalette() {
         closePalette();
       },
     }));
-  }, [closePalette, prefs.theme, siteSettings.seasonal, updatePrefs]);
+  }, [closePalette, partnerThemeDefs, prefs.theme, siteSettings.seasonal, updatePrefs]);
 
   const fontItems: PaletteItem[] = useMemo(
     () =>
@@ -1276,14 +1291,15 @@ export function CommandPalette() {
       : null;
 
     if (themeId && (effectiveView === "theme" || effectiveQuery.trim().length > 0)) {
-      applyThemeToDom(themeId);
+      applyThemeToDom(themeId, partnerThemeDefs);
     } else {
       const resolvedTheme = resolveAccessibleThemeId(
         prefs.theme,
         siteSettings.seasonal,
-        siteSettings.defaultTheme
+        siteSettings.defaultTheme,
+        partnerThemeDefs
       );
-      applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme);
+      applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
     }
 
     if (fontId && (effectiveView === "font" || effectiveQuery.trim().length > 0)) {
@@ -1297,6 +1313,7 @@ export function CommandPalette() {
     effectiveQuery,
     effectiveView,
     filtered,
+    partnerThemeDefs,
     prefs.codeLigatures,
     prefs.customTheme,
     prefs.fontFamily,

@@ -20,6 +20,7 @@ import {
   LogOut,
   Megaphone,
   Monitor,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
@@ -48,6 +49,7 @@ import { AdminBackupsPanel } from "./admin/AdminBackupsPanel";
 import { AdminSourcesTab } from "./admin/AdminSourcesTab";
 import { AdminModerationTab } from "./admin/AdminModerationTab";
 import { AdminCommsTab } from "./admin/AdminCommsTab";
+import { AdminPartnerThemesTab } from "./admin/AdminPartnerThemesTab";
 import { AdminSettingsTab } from "./admin/AdminSettingsTab";
 import { formatLocalTimezoneLabel, getBrowserTzOffsetMinutes } from "@/lib/timezone";
 import { ReplayPlayer } from "./ReplayPlayer";
@@ -240,6 +242,7 @@ interface AdminUserRow {
   email: string;
   role: "user" | "admin";
   isOg?: boolean;
+  isPartner?: boolean;
   isBanned: boolean;
   banReason?: string;
   customTag?: string;
@@ -442,7 +445,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "admins" | "og">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "admins" | "og" | "partners">("all");
+  const [partnerPendingCount, setPartnerPendingCount] = useState<number>(0);
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
   const [manageTab, setManageTab] = useState<
     "profile" | "appearance" | "badges" | "scores" | "messages" | "moderation"
@@ -496,6 +500,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [banReasonDraft, setBanReasonDraft] = useState("");
   const [tagDraft, setTagDraft] = useState("");
   const [ogDraft, setOgDraft] = useState(false);
+  const [partnerDraft, setPartnerDraft] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
   const [githubDraft, setGithubDraft] = useState("");
@@ -587,7 +592,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "admins" | "og" = "all") => {
+  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "admins" | "og" | "partners" = "all") => {
     const res = await fetch(
       `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
       { cache: "no-store" }
@@ -1096,6 +1101,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     setTzLabel(formatLocalTimezoneLabel());
+    // Seed pending partner-theme count for the sidebar badge before the tab is opened
+    void fetch("/api/admin/partner-themes?status=submitted", { cache: "no-store" })
+      .then((res) => (res.ok ? safeJson<{ counts?: { submitted?: number } } | null>(res, null) : null))
+      .then((data) => {
+        if (data?.counts && typeof data.counts.submitted === "number") {
+          setPartnerPendingCount(data.counts.submitted);
+        }
+      })
+      .catch(() => undefined);
     const sp = new URLSearchParams(window.location.search);
     const rawTab = sp.get("tab");
     if (rawTab === "backups") {
@@ -1110,6 +1124,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         "announcements",
         "moderation",
         "troll",
+        "partner-themes",
         "settings",
         "sources",
         "system",
@@ -1366,6 +1381,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     setBanReasonDraft(u.banReason ?? "");
     setTagDraft(u.customTag ?? "");
     setOgDraft(Boolean(u.isOg));
+    setPartnerDraft(Boolean(u.isPartner));
     setRenameDraft(u.username);
     setEmailDraft(u.email);
     setBioDraft(u.bio ?? "");
@@ -1393,6 +1409,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     patch: {
       role?: "user" | "admin";
       isOg?: boolean;
+      isPartner?: boolean;
       isBanned?: boolean;
       banReason?: string;
       customTag?: string;
@@ -1553,6 +1570,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     {
       title: "Platform",
       items: [
+        {
+          id: "partner-themes",
+          label: "Partner themes",
+          icon: <Palette size={15} strokeWidth={1.75} />,
+          badge: partnerPendingCount,
+        },
         { id: "settings", label: "Site settings", icon: <Settings size={15} strokeWidth={1.75} /> },
         { id: "sources", label: "GitHub sources", icon: <GitBranch size={15} strokeWidth={1.75} /> },
         { id: "system", label: "System & backups", icon: <Wrench size={15} strokeWidth={1.75} /> },
@@ -1588,6 +1611,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     troll: {
       title: "Pranks & effects",
       subtitle: "Temporary visual effects for individual users or the whole site",
+    },
+    "partner-themes": {
+      title: "Partner themes",
+      subtitle: "Review creator-submitted themes, flag color tokens, and manage partner access",
     },
     settings: {
       title: "Site settings",
@@ -3148,6 +3175,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         />
       )}
 
+      {/* PARTNER THEMES TAB */}
+      {tab === "partner-themes" && (
+        <AdminPartnerThemesTab
+          onToast={(kind, msg) => setToast({ kind, msg })}
+          onCountChange={setPartnerPendingCount}
+        />
+      )}
+
       {/* GITHUB SOURCES TAB */}
       {tab === "sources" && (
         <AdminSourcesTab
@@ -3223,7 +3258,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 />
               </div>
               <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
-                {(["all", "online", "active", "banned", "admins", "og"] as const).map((f) => (
+                {(["all", "online", "active", "banned", "admins", "og", "partners"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -3681,6 +3716,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       onChange={setOgDraft}
                       label="OG role (site badge + Discord OG role)"
                     />
+                    <CustomCheckbox
+                      checked={partnerDraft}
+                      onChange={setPartnerDraft}
+                      label="Partner Theme Studio access (/theme-studio)"
+                    />
 
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs text-[var(--sub)]">bio</label>
@@ -3927,6 +3967,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             newEmail: emailDraft,
                             customTag: tagDraft,
                             isOg: ogDraft,
+                            isPartner: partnerDraft,
                             bio: bioDraft,
                             githubHandle: githubDraft,
                             streakCurrent: Number(streakCurDraft) || 0,
@@ -3942,6 +3983,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               email: emailDraft.trim() || managedUser.email,
                               customTag: tagDraft.trim(),
                               isOg: ogDraft,
+                              isPartner: partnerDraft,
                               bio: bioDraft.trim(),
                               githubHandle: githubDraft.trim(),
                               streakCurrent: Number(streakCurDraft) || 0,
