@@ -72,6 +72,7 @@ interface ProfilePayload {
     showActivity: boolean;
     showAchievements: boolean;
     showGithub: boolean;
+    showOgTag?: boolean;
   };
   privacy?: ProfilePrivacy;
   customization?: ProfileCustomization;
@@ -540,7 +541,6 @@ export function ProfileView({ username }: { username: string }) {
             website: styleDraft.website,
             twitterHandle: styleDraft.twitterHandle,
             favoriteLang: styleDraft.favoriteLang,
-            featuredBadgeId: styleDraft.featuredBadgeId,
             pinnedQuote: styleDraft.pinnedQuote,
           },
         }),
@@ -667,7 +667,17 @@ export function ProfileView({ username }: { username: string }) {
         return;
       }
       setUser(j.user);
-      setData((prev) => (prev ? { ...prev, privacy: j.user!.privacy } : prev));
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              privacy: j.user!.privacy,
+              visibility: prev.visibility
+                ? { ...prev.visibility, showOgTag: j.user!.privacy.showOgTag }
+                : undefined,
+            }
+          : prev
+      );
       setMsg({ kind: "ok", text: "Privacy updated" });
     } finally {
       setPrivacySaving(false);
@@ -690,6 +700,7 @@ export function ProfileView({ username }: { username: string }) {
     showActivity: true,
     showAchievements: true,
     showGithub: true,
+    showOgTag: true,
   };
 
   if (data.privateProfile) {
@@ -728,10 +739,6 @@ export function ProfileView({ username }: { username: string }) {
     ? styleDraft
     : (data.customization ?? DEFAULT_PROFILE_CUSTOMIZATION);
   const accent = custom.accentColor || "var(--main)";
-  const featuredBadge =
-    custom.featuredBadgeId && vis.showAchievements
-      ? unlockedAchievements.find((a) => a.id === custom.featuredBadgeId) ?? null
-      : null;
 
   const avatarSrc =
     data.profile.avatarUrl ||
@@ -857,7 +864,9 @@ export function ProfileView({ username }: { username: string }) {
                     <UserTag icon="shield" label="Admin" size="md" />
                   ) : null}
 
-                  {data.profile.isOg && <UserTag icon="award" label="OG" size="md" />}
+                  {data.profile.isOg && vis.showOgTag !== false && (
+                    <UserTag icon="award" label="OG" size="md" />
+                  )}
 
                   {isChampion ? (
                     <UserTag
@@ -878,19 +887,6 @@ export function ProfileView({ username }: { username: string }) {
                   {data.profile.customTag && (
                     <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--sub)] leading-none">
                       {data.profile.customTag}
-                    </span>
-                  )}
-
-                  {featuredBadge && (
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[6px] bg-[var(--bg)] border text-xs text-[var(--text)] leading-none"
-                      style={{ borderColor: `color-mix(in srgb, ${accent} 45%, transparent)` }}
-                      title={featuredBadge.description}
-                    >
-                      <span style={{ color: accent }}>
-                        <AchievementIcon kind={featuredBadge.icon} />
-                      </span>
-                      <span>{featuredBadge.title}</span>
                     </span>
                   )}
                 </div>
@@ -1274,7 +1270,7 @@ export function ProfileView({ username }: { username: string }) {
                         className="tc-input bg-[var(--bg)] text-xs py-2"
                       />
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className={`grid grid-cols-1 ${data.profile.isOg ? "sm:grid-cols-2" : ""} gap-3`}>
                       <div className="flex flex-col gap-1">
                         <span className="text-[var(--sub)]">Favorite language</span>
                         <CustomSelect
@@ -1299,23 +1295,34 @@ export function ProfileView({ username }: { username: string }) {
                           ]}
                         />
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[var(--sub)]">Featured badge</span>
-                        <CustomSelect
-                          ariaLabel="Featured badge"
-                          value={styleDraft.featuredBadgeId}
-                          onChange={(val) =>
-                            setStyleDraft((s) => ({ ...s, featuredBadgeId: val }))
-                          }
-                          options={[
-                            { value: "", label: "None" },
-                            ...unlockedAchievements.map((a) => ({
-                              value: a.id,
-                              label: a.title,
-                            })),
-                          ]}
-                        />
-                      </div>
+                      {data.profile.isOg && (
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[var(--sub)]">OG tag</span>
+                          <button
+                            type="button"
+                            disabled={privacySaving}
+                            onClick={() => void handleTogglePrivacy("showOgTag")}
+                            className={`rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 border cursor-pointer transition-colors ${
+                              privacyDraft.showOgTag
+                                ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
+                                : "bg-[var(--bg)] border-[var(--sub-alt)]/70 text-[var(--sub)]"
+                            }`}
+                          >
+                            <span className="text-xs truncate">
+                              {privacyDraft.showOgTag ? "Visible on profile" : "Hidden from profile"}
+                            </span>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
+                                privacyDraft.showOgTag
+                                  ? "bg-[var(--main)] text-[var(--bg)]"
+                                  : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                              }`}
+                            >
+                              {privacyDraft.showOgTag ? "on" : "off"}
+                            </span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1546,6 +1553,9 @@ export function ProfileView({ username }: { username: string }) {
                         { key: "showAchievements", label: "Show achievements", desc: "Display unlocked badges" },
                         { key: "showGithub", label: "Show GitHub handle", desc: "Link your GitHub account" },
                         { key: "showOnLeaderboard", label: "Appear on leaderboards", desc: "Include your scores publicly" },
+                        ...(data.profile.isOg
+                          ? [{ key: "showOgTag" as const, label: "Show OG tag", desc: "Display OG badge on your profile" }]
+                          : []),
                       ] as Array<{ key: keyof ProfilePrivacy; label: string; desc: string }>
                     ).map((item) => {
                       const active = privacyDraft[item.key];

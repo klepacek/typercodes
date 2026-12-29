@@ -636,6 +636,7 @@ export function parsePrivacy(raw: string | null | undefined): ProfilePrivacy {
       showAchievements: p.showAchievements !== false,
       showGithub: p.showGithub !== false,
       showOnLeaderboard: p.showOnLeaderboard !== false,
+      showOgTag: p.showOgTag !== false,
     };
   } catch {
     return { ...DEFAULT_PROFILE_PRIVACY };

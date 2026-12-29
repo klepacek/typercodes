@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     return {
       username: String(r.username),
       role: r.role === "admin" ? "admin" : "user",
-      isOg: Boolean(r.is_og),
+      isOg: Boolean(r.is_og) && privacy.showOgTag,
       avatarUrl: String(r.avatar_url ?? ""),
       githubHandle: privacy.isPrivate || !privacy.showGithub ? "" : String(r.github_handle ?? ""),
       customTag: String(r.custom_tag ?? ""),

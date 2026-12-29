@@ -40,6 +40,7 @@ async function loadModule(entryPoint, external = []) {
 
 const gamification = await loadModule("src/lib/gamification.ts");
 const discord = await loadModule("src/lib/discord.ts");
+const db = await loadModule("src/lib/db/index.ts", ["better-sqlite3", "cloudflare:workers"]);
 
 test("isWithinOgAutoGrantWindow enforces Feb 1, 2027 UTC cutoff", () => {
   assert.equal(gamification.OG_AUTO_GRANT_UNTIL_ISO, "2027-02-01T00:00:00.000Z");
@@ -81,4 +82,11 @@ test("computeDesiredDiscordRoleNames toggles OG based on isOg flag", () => {
   });
   assert.equal(withoutOg.includes("OG"), false);
   assert.ok(withoutOg.includes("80+ WPM"));
+});
+
+test("parsePrivacy defaults showOgTag to true and respects false", () => {
+  assert.equal(db.parsePrivacy(null).showOgTag, true);
+  assert.equal(db.parsePrivacy(JSON.stringify({ isPrivate: false })).showOgTag, true);
+  assert.equal(db.parsePrivacy(JSON.stringify({ showOgTag: true })).showOgTag, true);
+  assert.equal(db.parsePrivacy(JSON.stringify({ showOgTag: false })).showOgTag, false);
 });

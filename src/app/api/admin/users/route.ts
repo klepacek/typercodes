@@ -770,6 +770,10 @@ export async function PATCH(req: Request) {
           typeof body.privacy.showOnLeaderboard === "boolean"
             ? body.privacy.showOnLeaderboard
             : currentPrivacy.showOnLeaderboard,
+        showOgTag:
+          typeof body.privacy.showOgTag === "boolean"
+            ? body.privacy.showOgTag
+            : currentPrivacy.showOgTag,
       }
     : currentPrivacy;
 

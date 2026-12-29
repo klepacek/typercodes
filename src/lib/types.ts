@@ -137,6 +137,7 @@ export interface ProfilePrivacy {
   showAchievements: boolean;
   showGithub: boolean;
   showOnLeaderboard: boolean;
+  showOgTag: boolean;
 }
 
 export const DEFAULT_PROFILE_PRIVACY: ProfilePrivacy = {
@@ -146,6 +147,7 @@ export const DEFAULT_PROFILE_PRIVACY: ProfilePrivacy = {
   showAchievements: true,
   showGithub: true,
   showOnLeaderboard: true,
+  showOgTag: true,
 };
 
 export interface TrollConfig {

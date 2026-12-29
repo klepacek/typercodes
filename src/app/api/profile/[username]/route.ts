@@ -53,12 +53,13 @@ export async function GET(
           showActivity: false,
           showAchievements: false,
           showGithub: false,
+          showOgTag: Boolean(userRow.is_og) && privacy.showOgTag,
         },
         customization: { ...DEFAULT_PROFILE_CUSTOMIZATION },
         profile: {
           username: String(userRow.username),
           role: String(userRow.role),
-          isOg: Boolean(userRow.is_og),
+          isOg: Boolean(userRow.is_og) && privacy.showOgTag,
           bio: "",
           githubHandle: "",
           avatarUrl: String(userRow.avatar_url ?? ""),
@@ -91,6 +92,7 @@ export async function GET(
       showActivity: canViewAll || privacy.showActivity,
       showAchievements: canViewAll || privacy.showAchievements,
       showGithub: canViewAll || privacy.showGithub,
+      showOgTag: Boolean(privacy.showOgTag),
     };
 
     const isLeaderboardChampion =
@@ -231,7 +233,7 @@ export async function GET(
       profile: {
         username: String(userRow.username),
         role: String(userRow.role),
-        isOg: Boolean(userRow.is_og),
+        isOg: canViewAll ? Boolean(userRow.is_og) : Boolean(userRow.is_og) && privacy.showOgTag,
         bio: String(userRow.bio ?? ""),
         githubHandle: visibility.showGithub ? String(userRow.github_handle ?? "") : "",
         discordUsername: visibility.showGithub ? String(userRow.discord_username ?? "") : "",

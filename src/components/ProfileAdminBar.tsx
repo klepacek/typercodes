@@ -180,6 +180,7 @@ export function ProfileAdminBar({
       showAchievements: true,
       showGithub: true,
       showOnLeaderboard: true,
+      showOgTag: true,
     }
   );
   const [busy, setBusy] = useState(false);
