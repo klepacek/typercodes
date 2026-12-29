@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Eye, EyeOff, GitBranch, Loader2, LogIn, Mail, ShieldCheck, UserPlus } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, LogIn, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { BrandLogo } from "@/components/BrandLogo";
+import { GithubIcon } from "@/components/GithubIcon";
 import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { safeJson } from "@/lib/http";
 import type { PublicUser } from "@/lib/types";
@@ -24,6 +26,7 @@ declare global {
         }
       ) => string;
       reset: (widgetId?: string) => void;
+      remove?: (widgetId: string) => void;
     };
   }
 }
@@ -54,12 +57,28 @@ function safeNextPath(raw: string | null): string {
   return raw;
 }
 
+function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: "", color: "var(--sub-alt)" };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw) || /[^a-zA-Z0-9]/.test(pw)) score += 1;
+  const clamped = Math.max(1, Math.min(4, score));
+  if (clamped === 1) return { score: 1, label: "weak", color: "var(--error)" };
+  if (clamped === 2) return { score: 2, label: "fair", color: "var(--main)" };
+  if (clamped === 3) return { score: 3, label: "good", color: "var(--main)" };
+  return { score: 4, label: "strong", color: "#56f09f" };
+}
+
 export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser, siteSettings } = useApp();
   const nextUrl = safeNextPath(searchParams.get("next"));
   const oauthError = searchParams.get("error");
+
+  const [mobileTab, setMobileTab] = useState<"login" | "register">("login");
 
   // Register state (2-step email verification code)
   const [regStep, setRegStep] = useState<"details" | "verify">("details");
@@ -85,6 +104,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstileRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<string | null>(null);
+  const botIssuedAtRef = useRef<number>(0);
 
   const loadBotChallenge = useCallback(async () => {
     setBotNonce("");
@@ -99,7 +119,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     }
     try {
       const res = await fetch("/api/auth/register/challenge", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = await safeJson<{
         token?: string;
         noncePrefix?: string;
@@ -110,10 +130,19 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
         setBotToken(data.token);
         setBotNoncePrefix(data.noncePrefix);
         setBotDifficulty(data.difficulty || 16);
+        botIssuedAtRef.current = Date.now();
       }
       setTurnstileSiteKey(data.turnstileSiteKey || null);
+      return data.token && data.noncePrefix
+        ? {
+            token: data.token,
+            noncePrefix: data.noncePrefix,
+            difficulty: data.difficulty || 16,
+            turnstileSiteKey: data.turnstileSiteKey || null,
+          }
+        : null;
     } catch {
-      // ignore
+      return null;
     }
   }, []);
 
@@ -122,9 +151,17 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
   }, [loadBotChallenge]);
 
   useEffect(() => {
-    if (!turnstileSiteKey || regStep !== "details") return;
+    if (!turnstileSiteKey) return;
     const renderWidget = () => {
-      if (!turnstileRef.current || !window.turnstile || turnstileWidgetIdRef.current) return;
+      if (!turnstileRef.current || !window.turnstile) return;
+      if (turnstileWidgetIdRef.current) {
+        try {
+          window.turnstile.remove?.(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore
+        }
+        turnstileWidgetIdRef.current = null;
+      }
       turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
         sitekey: turnstileSiteKey,
         action: "signup",
@@ -136,12 +173,31 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     };
     if (window.turnstile) {
       renderWidget();
-      return;
+      return () => {
+        if (turnstileWidgetIdRef.current && window.turnstile?.remove) {
+          try {
+            window.turnstile.remove(turnstileWidgetIdRef.current);
+          } catch {
+            // ignore
+          }
+          turnstileWidgetIdRef.current = null;
+        }
+      };
     }
     const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
     if (existing) {
       existing.addEventListener("load", renderWidget);
-      return () => existing.removeEventListener("load", renderWidget);
+      return () => {
+        existing.removeEventListener("load", renderWidget);
+        if (turnstileWidgetIdRef.current && window.turnstile?.remove) {
+          try {
+            window.turnstile.remove(turnstileWidgetIdRef.current);
+          } catch {
+            // ignore
+          }
+          turnstileWidgetIdRef.current = null;
+        }
+      };
     }
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -150,9 +206,16 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     script.onload = renderWidget;
     document.head.appendChild(script);
     return () => {
+      if (turnstileWidgetIdRef.current && window.turnstile?.remove) {
+        try {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore
+        }
+      }
       turnstileWidgetIdRef.current = null;
     };
-  }, [regStep, turnstileSiteKey]);
+  }, [regStep, turnstileSiteKey, mobileTab]);
 
   const handleRunHumanCheck = async () => {
     if (botState === "solving" || botState === "verified") return;
@@ -185,6 +248,21 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     return () => window.clearInterval(id);
   }, [resendCooldown]);
 
+  const usernameTrimmed = regUsername.trim();
+  const usernameStatus = useMemo(() => {
+    if (!usernameTrimmed) return null;
+    if (usernameTrimmed.length < 3) return { ok: false, text: "at least 3 characters" };
+    if (usernameTrimmed.length > 20) return { ok: false, text: "max 20 characters" };
+    if (!/^[a-zA-Z0-9_-]+$/.test(usernameTrimmed)) {
+      return { ok: false, text: "letters, numbers, _ and - only" };
+    }
+    return { ok: true, text: "looks good" };
+  }, [usernameTrimmed]);
+
+  const pwStrength = useMemo(() => getPasswordStrength(regPassword), [regPassword]);
+  const passwordsMatch =
+    regPasswordConfirm.length > 0 && regPassword === regPasswordConfirm;
+
   const sendVerificationCode = async () => {
     setRegError(null);
     setRegNotice(null);
@@ -192,10 +270,42 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       setRegError("Passwords do not match.");
       return;
     }
-    if (regStep === "details" && (botState !== "verified" || !botNonce || (turnstileSiteKey && !turnstileToken))) {
-      setRegError("Please complete the human verification check first.");
-      return;
+
+    let tokenToUse = botToken;
+    let nonceToUse = botNonce;
+
+    if (regStep === "details") {
+      if (botState !== "verified" || !nonceToUse || (turnstileSiteKey && !turnstileToken)) {
+        setRegError("Please complete the human verification check first.");
+        return;
+      }
+    } else {
+      // On resend, ensure we have a fresh unused PoW challenge token (preloaded on step change)
+      if (!tokenToUse || !botNoncePrefix) {
+        const fresh = await loadBotChallenge();
+        if (!fresh) {
+          setRegError("Could not refresh verification check. Please try again.");
+          return;
+        }
+        tokenToUse = fresh.token;
+        // Wait briefly to satisfy server minimum dwell time if freshly minted
+        await new Promise((r) => setTimeout(r, 2100));
+        nonceToUse = await solvePow(fresh.noncePrefix, fresh.difficulty);
+      } else {
+        const elapsed = Date.now() - botIssuedAtRef.current;
+        if (elapsed < 2100) {
+          await new Promise((r) => setTimeout(r, 2100 - elapsed));
+        }
+        if (!nonceToUse) {
+          nonceToUse = await solvePow(botNoncePrefix, botDifficulty);
+        }
+      }
+      if (turnstileSiteKey && !turnstileToken) {
+        setRegError("Please complete the Cloudflare verification check below to resend.");
+        return;
+      }
     }
+
     setRegLoading(true);
     try {
       const res = await fetch("/api/auth/register/send-code", {
@@ -205,8 +315,8 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
           username: regUsername,
           email: regEmail,
           password: regPassword,
-          botToken,
-          botNonce,
+          botToken: tokenToUse,
+          botNonce: nonceToUse,
           honeypot,
           turnstileToken,
         }),
@@ -214,13 +324,13 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       const data = await safeJson<{ ok?: boolean; error?: string; devMode?: boolean }>(res, {});
       if (!res.ok || !data.ok) {
         setRegError(data.error || "Could not send verification code.");
-        if (regStep === "details") {
-          void loadBotChallenge();
-        }
+        void loadBotChallenge();
         return;
       }
       setRegStep("verify");
       setResendCooldown(45);
+      // Preload a fresh unused challenge so "resend code" works reliably after cooldown
+      void loadBotChallenge();
       setRegNotice(
         data.devMode
           ? "Dev mode: verification code logged to server console."
@@ -324,229 +434,335 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     }
   };
 
+  const cardCls =
+    "rounded-2xl bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-3.5";
+
   return (
-    <div className="w-full max-w-[780px] mx-auto py-8 grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-24 items-start">
-      {/* Left column: Register */}
-      <form onSubmit={handleRegister} className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm text-[var(--text)] mb-1">
-          {regStep === "verify" ? (
-            <Mail size={15} className="text-[var(--main)]" />
-          ) : (
-            <UserPlus size={15} className="text-[var(--sub)]" />
-          )}
-          <span>{regStep === "verify" ? "verify email" : "register"}</span>
-        </div>
+    <div className="w-full max-w-[840px] mx-auto py-6 sm:py-10 flex flex-col gap-7">
+      {/* Header */}
+      <div className="flex flex-col items-center text-center gap-2">
+        <BrandLogo width={42} height={27} />
+        <h1 className="text-xl sm:text-2xl font-medium text-[var(--text)] tracking-[-0.02em]">
+          welcome to typer.codes
+        </h1>
+        <p className="text-xs sm:text-[0.82rem] text-[var(--sub)] max-w-md">
+          save runs, track syntax dna, climb leaderboards, and race 1v1
+        </p>
+      </div>
 
-        {!siteSettings.registrationOpen && (
-          <div className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
-            new registrations are currently closed by admin.
+      {/* Mobile tab switcher */}
+      <div className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-alt)] text-xs">
+        <button
+          type="button"
+          onClick={() => setMobileTab("login")}
+          className={`py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+            mobileTab === "login"
+              ? "bg-[var(--bg)] text-[var(--main)]"
+              : "text-[var(--sub)] hover:text-[var(--text)]"
+          }`}
+        >
+          sign in
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("register")}
+          className={`py-2 rounded-lg font-medium transition-colors cursor-pointer ${
+            mobileTab === "register"
+              ? "bg-[var(--bg)] text-[var(--main)]"
+              : "text-[var(--sub)] hover:text-[var(--text)]"
+          }`}
+        >
+          create account
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+        {/* Register card */}
+        <form
+          onSubmit={handleRegister}
+          className={`${cardCls} ${mobileTab === "register" ? "flex tc-auth-step" : "hidden md:flex"}`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-0.5">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+              {regStep === "verify" ? (
+                <Mail size={15} className="text-[var(--main)]" />
+              ) : (
+                <UserPlus size={15} className="text-[var(--main)]" />
+              )}
+              <span>{regStep === "verify" ? "verify email" : "create account"}</span>
+            </div>
+            <span className="text-[0.68rem] text-[var(--sub)] tabular-nums">
+              {regStep === "verify" ? "step 2 of 2" : "step 1 of 2"}
+            </span>
           </div>
-        )}
 
-        {regStep === "details" ? (
-          <>
-            <input
-              type="text"
-              placeholder="username"
-              value={regUsername}
-              onChange={(e) => setRegUsername(e.target.value)}
-              disabled={!siteSettings.registrationOpen}
-              required
-              autoComplete="username"
-              className="tc-input"
-            />
-            <input
-              type="email"
-              placeholder="email"
-              value={regEmail}
-              onChange={(e) => setRegEmail(e.target.value)}
-              disabled={!siteSettings.registrationOpen}
-              required
-              autoComplete="email"
-              className="tc-input"
-            />
-            <div className="relative">
+          {!siteSettings.registrationOpen && (
+            <div className="text-xs text-[var(--main)] bg-[var(--bg)] rounded-lg px-3 py-2">
+              new registrations are currently closed by admin.
+            </div>
+          )}
+
+          {regStep === "details" ? (
+            <div key="reg-details" className="flex flex-col gap-2.5 tc-auth-step flex-1">
+              <div className="flex flex-col gap-1">
+                <input
+                  type="text"
+                  placeholder="username"
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value)}
+                  disabled={!siteSettings.registrationOpen}
+                  required
+                  autoComplete="username"
+                  className="tc-input bg-[var(--bg)]"
+                />
+                {usernameStatus && (
+                  <span
+                    className={`text-[0.68rem] px-1 ${
+                      usernameStatus.ok ? "text-[var(--sub)]" : "text-[var(--error)]"
+                    }`}
+                  >
+                    {usernameStatus.text}
+                  </span>
+                )}
+              </div>
+
               <input
-                type={showRegPw ? "text" : "password"}
-                placeholder="password (min 8 chars)"
-                value={regPassword}
-                onChange={(e) => setRegPassword(e.target.value)}
+                type="email"
+                placeholder="email"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
                 disabled={!siteSettings.registrationOpen}
                 required
-                minLength={8}
-                autoComplete="new-password"
-                className="tc-input pr-10"
+                autoComplete="email"
+                className="tc-input bg-[var(--bg)]"
               />
-              <button
-                type="button"
-                onClick={() => setShowRegPw((v) => !v)}
-                aria-label={showRegPw ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-              >
-                {showRegPw ? <EyeOff size={14} /> : <Eye size={14} />}
-              </button>
-            </div>
-            <input
-              type={showRegPw ? "text" : "password"}
-              placeholder="verify password"
-              value={regPasswordConfirm}
-              onChange={(e) => setRegPasswordConfirm(e.target.value)}
-              disabled={!siteSettings.registrationOpen}
-              required
-              minLength={8}
-              autoComplete="new-password"
-              className="tc-input"
-            />
 
-            {/* Silent honeypot field (humans never fill this) */}
-            <input
-              type="text"
-              name="website_url_confirm"
-              value={honeypot}
-              onChange={(e) => setHoneypot(e.target.value)}
-              tabIndex={-1}
-              aria-hidden="true"
-              autoComplete="off"
-              className="absolute -left-[9999px] w-px h-px opacity-0 pointer-events-none"
-            />
+              <div className="flex flex-col gap-1.5">
+                <div className="relative">
+                  <input
+                    type={showRegPw ? "text" : "password"}
+                    placeholder="password (min 8 chars)"
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    disabled={!siteSettings.registrationOpen}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    className="tc-input bg-[var(--bg)] pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegPw((v) => !v)}
+                    aria-label={showRegPw ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                  >
+                    {showRegPw ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
+                {regPassword.length > 0 && (
+                  <div className="flex items-center gap-2 px-1">
+                    <div className="flex-1 grid grid-cols-4 gap-1">
+                      {[1, 2, 3, 4].map((seg) => (
+                        <span
+                          key={seg}
+                          style={{
+                            backgroundColor:
+                              pwStrength.score >= seg ? pwStrength.color : "var(--sub-alt)",
+                          }}
+                          className="h-1 rounded-full transition-colors duration-200"
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[0.66rem] text-[var(--sub)] w-10 text-right">
+                      {pwStrength.label}
+                    </span>
+                  </div>
+                )}
+              </div>
 
-            {/* Anti-bot human verification */}
-            <button
-              type="button"
-              disabled={!siteSettings.registrationOpen || botState === "solving"}
-              onClick={() => void handleRunHumanCheck()}
-              className={`w-full rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs border transition-colors cursor-pointer ${
-                botState === "verified"
-                  ? "bg-[var(--bg-alt)] border-[var(--main)]/60 text-[var(--text)]"
-                  : "bg-[var(--bg-alt)] border-[var(--sub-alt)]/70 text-[var(--sub)] hover:text-[var(--text)] hover:border-[var(--sub)]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <span
-                  className={`w-5 h-5 rounded-[4px] flex items-center justify-center border transition-colors ${
-                    botState === "verified"
-                      ? "bg-[var(--main)] border-[var(--main)] text-[var(--bg)]"
-                      : "bg-[var(--bg)] border-[var(--sub-alt)]"
-                  }`}
-                >
-                  {botState === "solving" ? (
-                    <Loader2 size={12} className="animate-spin text-[var(--main)]" />
-                  ) : botState === "verified" ? (
-                    <Check size={13} strokeWidth={2.8} />
-                  ) : null}
-                </span>
-                <span>
-                  {botState === "solving"
-                    ? "verifying you're human..."
-                    : botState === "verified"
-                    ? "human verified"
-                    : "verify you are human"}
-                </span>
-              </span>
-              <ShieldCheck
-                size={15}
-                className={botState === "verified" ? "text-[var(--main)]" : "text-[var(--sub)]/70"}
+              <div className="flex flex-col gap-1">
+                <input
+                  type={showRegPw ? "text" : "password"}
+                  placeholder="verify password"
+                  value={regPasswordConfirm}
+                  onChange={(e) => setRegPasswordConfirm(e.target.value)}
+                  disabled={!siteSettings.registrationOpen}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className="tc-input bg-[var(--bg)]"
+                />
+                {regPasswordConfirm.length > 0 && (
+                  <span
+                    className={`text-[0.68rem] px-1 ${
+                      passwordsMatch ? "text-[var(--main)]" : "text-[var(--error)]"
+                    }`}
+                  >
+                    {passwordsMatch ? "passwords match" : "passwords do not match"}
+                  </span>
+                )}
+              </div>
+
+              {/* Silent honeypot field (humans never fill this) */}
+              <input
+                type="text"
+                name="website_url_confirm"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1}
+                aria-hidden="true"
+                autoComplete="off"
+                className="absolute -left-[9999px] w-px h-px opacity-0 pointer-events-none"
               />
-            </button>
 
-            {turnstileSiteKey && <div ref={turnstileRef} className="min-h-[65px]" />}
-          </>
-        ) : (
-          <>
-            {regNotice && (
-              <p className="text-xs text-[var(--sub)] leading-relaxed">{regNotice}</p>
-            )}
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="000000"
-              value={regCode}
-              onChange={(e) => setRegCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              required
-              autoFocus
-              className="tc-input text-center font-mono-code text-lg tracking-[0.4em] tabular-nums"
-            />
-            <div className="flex items-center justify-between text-xs pt-0.5">
+              {/* Anti-bot human verification */}
               <button
                 type="button"
-                onClick={() => {
-                  setRegStep("details");
-                  setRegError(null);
-                  setRegNotice(null);
-                  void loadBotChallenge();
-                }}
-                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                disabled={!siteSettings.registrationOpen || botState === "solving"}
+                onClick={() => void handleRunHumanCheck()}
+                className={`w-full rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs border transition-colors cursor-pointer mt-0.5 ${
+                  botState === "verified"
+                    ? "bg-[var(--bg)] border-[var(--main)]/60 text-[var(--text)]"
+                    : "bg-[var(--bg)] border-[var(--sub-alt)]/70 text-[var(--sub)] hover:text-[var(--text)] hover:border-[var(--sub)]"
+                }`}
               >
-                edit details
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className={`w-5 h-5 rounded-[4px] flex items-center justify-center border transition-colors ${
+                      botState === "verified"
+                        ? "bg-[var(--main)] border-[var(--main)] text-[var(--bg)]"
+                        : "bg-[var(--bg-alt)] border-[var(--sub-alt)]"
+                    }`}
+                  >
+                    {botState === "solving" ? (
+                      <Loader2 size={12} className="animate-spin text-[var(--main)]" />
+                    ) : botState === "verified" ? (
+                      <Check size={13} strokeWidth={2.8} />
+                    ) : null}
+                  </span>
+                  <span>
+                    {botState === "solving"
+                      ? "verifying you're human..."
+                      : botState === "verified"
+                      ? "human verified"
+                      : "verify you are human"}
+                  </span>
+                </span>
+                <ShieldCheck
+                  size={15}
+                  className={botState === "verified" ? "text-[var(--main)]" : "text-[var(--sub)]/70"}
+                />
               </button>
-              <button
-                type="button"
-                disabled={resendCooldown > 0 || regLoading}
-                onClick={() => void sendVerificationCode()}
-                className="text-[var(--sub)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {resendCooldown > 0 ? `resend in ${resendCooldown}s` : "resend code"}
-              </button>
+
+              {turnstileSiteKey && <div ref={turnstileRef} className="min-h-[65px]" />}
             </div>
-          </>
-        )}
-
-        {regError && <p className="text-xs text-[var(--error)] pt-1">{regError}</p>}
-
-        <button
-          type="submit"
-          disabled={
-            regLoading ||
-            !siteSettings.registrationOpen ||
-            (regStep === "details" &&
-              (botState !== "verified" || (Boolean(turnstileSiteKey) && !turnstileToken))) ||
-            (regStep === "verify" && regCode.length !== 6)
-          }
-          className="tc-btn-subtle w-full mt-1"
-        >
-          {regStep === "verify" ? <Mail size={15} /> : <UserPlus size={15} />}
-          <span>
-            {regLoading
-              ? regStep === "verify"
-                ? "verifying..."
-                : "sending code..."
-              : regStep === "verify"
-              ? "verify & create account"
-              : "send verification code"}
-          </span>
-        </button>
-      </form>
-
-      {/* Right column: Login */}
-      <form onSubmit={handleLogin} className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm text-[var(--text)] mb-1">
-          {mfaToken ? (
-            <ShieldCheck size={15} className="text-[var(--main)]" />
           ) : (
-            <LogIn size={15} className="text-[var(--sub)]" />
+            <div key="reg-verify" className="flex flex-col gap-3 tc-auth-step flex-1">
+              {regNotice && (
+                <p className="text-xs text-[var(--sub)] leading-relaxed">{regNotice}</p>
+              )}
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="000000"
+                value={regCode}
+                onChange={(e) => setRegCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                required
+                autoFocus
+                className="tc-input bg-[var(--bg)] text-center font-mono-code text-xl tracking-[0.45em] tabular-nums py-3"
+              />
+              {turnstileSiteKey && <div ref={turnstileRef} className="min-h-[65px]" />}
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegStep("details");
+                    setRegError(null);
+                    setRegNotice(null);
+                    void loadBotChallenge();
+                  }}
+                  className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                >
+                  edit details
+                </button>
+                <button
+                  type="button"
+                  disabled={resendCooldown > 0 || regLoading}
+                  onClick={() => void sendVerificationCode()}
+                  className="text-[var(--sub)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {resendCooldown > 0 ? `resend in ${resendCooldown}s` : "resend code"}
+                </button>
+              </div>
+            </div>
           )}
-          <span>{mfaToken ? "two-factor auth" : "login"}</span>
-        </div>
 
-        {mfaToken ? (
-          <>
-            <p className="text-xs text-[var(--sub)] leading-relaxed">
-              Enter the 6-digit code from your authenticator app, or a single-use recovery code.
-            </p>
-            <input
-              type="text"
-              inputMode="text"
-              autoComplete="one-time-code"
-              placeholder="000000 or XXXX-XXXX"
-              value={mfaCode}
-              onChange={(e) => setMfaCode(e.target.value)}
-              required
-              autoFocus
-              className="tc-input text-center font-mono-code text-base tracking-[0.2em]"
-            />
-            <div className="flex items-center justify-between text-xs pt-0.5">
+          {regError && (
+            <p className="text-xs text-[var(--error)] tc-error-shake">{regError}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={
+              regLoading ||
+              !siteSettings.registrationOpen ||
+              (regStep === "details" &&
+                (botState !== "verified" || (Boolean(turnstileSiteKey) && !turnstileToken))) ||
+              (regStep === "verify" && regCode.length !== 6)
+            }
+            className="tc-btn-primary w-full mt-auto"
+          >
+            {regLoading ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : regStep === "verify" ? (
+              <Mail size={15} />
+            ) : (
+              <UserPlus size={15} />
+            )}
+            <span>
+              {regLoading
+                ? regStep === "verify"
+                  ? "verifying..."
+                  : "sending code..."
+                : regStep === "verify"
+                ? "verify & create account"
+                : "send verification code"}
+            </span>
+          </button>
+        </form>
+
+        {/* Login card */}
+        <form
+          onSubmit={handleLogin}
+          className={`${cardCls} ${mobileTab === "login" ? "flex tc-auth-step" : "hidden md:flex"}`}
+        >
+          <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)] mb-0.5">
+            {mfaToken ? (
+              <ShieldCheck size={15} className="text-[var(--main)]" />
+            ) : (
+              <LogIn size={15} className="text-[var(--main)]" />
+            )}
+            <span>{mfaToken ? "two-factor auth" : "sign in"}</span>
+          </div>
+
+          {mfaToken ? (
+            <div key="login-mfa" className="flex flex-col gap-3 tc-auth-step flex-1">
+              <p className="text-xs text-[var(--sub)] leading-relaxed">
+                Enter the 6-digit code from your authenticator app, or a single-use recovery code.
+              </p>
+              <input
+                type="text"
+                inputMode="text"
+                autoComplete="one-time-code"
+                placeholder="000000 or XXXX-XXXX"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                required
+                autoFocus
+                className="tc-input bg-[var(--bg)] text-center font-mono-code text-base tracking-[0.2em] py-3"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -554,103 +770,123 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
                   setMfaCode("");
                   setLoginError(null);
                 }}
-                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                className="text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer w-fit"
               >
-                back to login
+                back to sign in
               </button>
-            </div>
-            {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
-            <button type="submit" disabled={loginLoading || !mfaCode.trim()} className="tc-btn-subtle w-full">
-              <ShieldCheck size={15} />
-              <span>{loginLoading ? "verifying..." : "verify & sign in"}</span>
-            </button>
-          </>
-        ) : (
-          <>
-            {githubOAuthEnabled && (
-              <>
-                <a
-                  href="/api/auth/github"
-                  className="tc-btn-subtle w-full text-xs flex items-center justify-center gap-2"
-                >
-                  <GitBranch size={14} />
-                  <span>continue with github</span>
-                </a>
-
-                <div className="flex items-center gap-3 text-[0.7rem] text-[var(--sub)] my-0.5">
-                  <span className="flex-1 h-px bg-[var(--sub-alt)]" />
-                  <span>or</span>
-                  <span className="flex-1 h-px bg-[var(--sub-alt)]" />
-                </div>
-              </>
-            )}
-
-            {oauthError && (
-              <p className="text-xs text-[var(--main)] bg-[var(--bg-alt)] rounded-lg px-3 py-2">
-                {oauthError === "github_unconfigured"
-                  ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
-                  : oauthError === "account_banned"
-                  ? "This account has been suspended."
-                  : oauthError === "admin_oauth_disabled"
-                  ? "Admin accounts must sign in with email and password."
-                  : oauthError === "registration_closed"
-                  ? "New registrations are currently closed by admin."
-                  : "GitHub sign-in could not be completed. Try again."}
-              </p>
-            )}
-
-            <input
-              type="text"
-              placeholder="email or username"
-              value={loginIdentifier}
-              onChange={(e) => setLoginIdentifier(e.target.value)}
-              required
-              autoComplete="username"
-              className="tc-input"
-            />
-            <div className="relative">
-              <input
-                type={showLoginPw ? "text" : "password"}
-                placeholder="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="tc-input pr-10"
-              />
+              {loginError && (
+                <p className="text-xs text-[var(--error)] tc-error-shake">{loginError}</p>
+              )}
               <button
-                type="button"
-                onClick={() => setShowLoginPw((v) => !v)}
-                aria-label={showLoginPw ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                type="submit"
+                disabled={loginLoading || !mfaCode.trim()}
+                className="tc-btn-primary w-full mt-auto"
               >
-                {showLoginPw ? <EyeOff size={14} /> : <Eye size={14} />}
+                {loginLoading ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <ShieldCheck size={15} />
+                )}
+                <span>{loginLoading ? "verifying..." : "verify & sign in"}</span>
               </button>
             </div>
+          ) : (
+            <div key="login-creds" className="flex flex-col gap-3 tc-auth-step flex-1">
+              {githubOAuthEnabled && (
+                <>
+                  <a
+                    href="/api/auth/github"
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2"
+                  >
+                    <GithubIcon size={15} />
+                    <span>continue with github</span>
+                  </a>
 
-            <div className="flex items-center justify-between gap-3 py-1 text-xs">
-              <CustomCheckbox
-                checked={rememberMe}
-                onChange={setRememberMe}
-                label="remember me"
+                  <div className="flex items-center gap-3 text-[0.68rem] text-[var(--sub)] my-0.5">
+                    <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                    <span>or</span>
+                    <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                  </div>
+                </>
+              )}
+
+              {oauthError && (
+                <p className="text-xs text-[var(--main)] bg-[var(--bg)] rounded-lg px-3 py-2 tc-error-shake">
+                  {oauthError === "github_unconfigured"
+                    ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
+                    : oauthError === "account_banned"
+                    ? "This account has been suspended."
+                    : oauthError === "admin_oauth_disabled"
+                    ? "Admin accounts must sign in with email and password."
+                    : oauthError === "registration_closed"
+                    ? "New registrations are currently closed by admin."
+                    : "GitHub sign-in could not be completed. Try again."}
+                </p>
+              )}
+
+              <input
+                type="text"
+                placeholder="email or username"
+                value={loginIdentifier}
+                onChange={(e) => setLoginIdentifier(e.target.value)}
+                required
+                autoComplete="username"
+                className="tc-input bg-[var(--bg)]"
               />
-              <Link
-                href="/forgot-password"
-                className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+              <div className="relative">
+                <input
+                  type={showLoginPw ? "text" : "password"}
+                  placeholder="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="tc-input bg-[var(--bg)] pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPw((v) => !v)}
+                  aria-label={showLoginPw ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                >
+                  {showLoginPw ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 py-1 text-xs">
+                <CustomCheckbox
+                  checked={rememberMe}
+                  onChange={setRememberMe}
+                  label="remember me"
+                />
+                <Link
+                  href="/forgot-password"
+                  className="text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+                >
+                  forgot password?
+                </Link>
+              </div>
+
+              {loginError && (
+                <p className="text-xs text-[var(--error)] tc-error-shake">{loginError}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="tc-btn-primary w-full mt-auto"
               >
-                forgot password?
-              </Link>
+                {loginLoading ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <LogIn size={15} />
+                )}
+                <span>{loginLoading ? "signing in..." : "sign in"}</span>
+              </button>
             </div>
-
-            {loginError && <p className="text-xs text-[var(--error)]">{loginError}</p>}
-
-            <button type="submit" disabled={loginLoading} className="tc-btn-subtle w-full">
-              <LogIn size={15} />
-              <span>{loginLoading ? "signing in..." : "sign in"}</span>
-            </button>
-          </>
-        )}
-      </form>
+          )}
+        </form>
+      </div>
     </div>
   );
 }

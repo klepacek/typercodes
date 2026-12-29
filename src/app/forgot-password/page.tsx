@@ -37,50 +37,52 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="w-full max-w-[400px] mx-auto py-14 flex flex-col gap-5">
-      <div className="flex items-center gap-2 text-sm text-[var(--text)]">
-        <KeyRound size={16} className="text-[var(--main)]" />
-        <h1 className="text-base font-medium">forgot password</h1>
-      </div>
-
-      {sentMessage ? (
-        <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3 text-xs leading-relaxed">
-          <p className="text-[var(--text)]">{sentMessage}</p>
-          <p className="text-[var(--sub)]">
-            Reset links expire after 30 minutes. If you don&apos;t see an email, check your spam
-            folder or ask an administrator for a one-time reset link.
-          </p>
+    <div className="w-full max-w-[420px] mx-auto py-12 flex flex-col gap-5">
+      <div className="rounded-2xl bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-4 tc-auth-step">
+        <div className="flex items-center gap-2 text-sm text-[var(--text)]">
+          <KeyRound size={16} className="text-[var(--main)]" />
+          <h1 className="text-base font-medium">forgot password</h1>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <p className="text-xs text-[var(--sub)] leading-relaxed">
-            Enter the email address linked to your account and we&apos;ll send you a one-time link
-            to set a new password.
-          </p>
-          <input
-            type="email"
-            placeholder="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            className="tc-input"
-          />
-          {error && <p className="text-xs text-[var(--error)]">{error}</p>}
-          <button type="submit" disabled={loading} className="tc-btn-subtle w-full mt-1">
-            <Mail size={14} />
-            <span>{loading ? "sending..." : "send reset link"}</span>
-          </button>
-        </form>
-      )}
 
-      <Link
-        href="/login"
-        className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors w-fit"
-      >
-        <ArrowLeft size={13} />
-        <span>back to login</span>
-      </Link>
+        {sentMessage ? (
+          <div className="rounded-xl bg-[var(--bg)] p-4 flex flex-col gap-2.5 text-xs leading-relaxed tc-auth-step">
+            <p className="text-[var(--text)]">{sentMessage}</p>
+            <p className="text-[var(--sub)]">
+              Reset links expire after 30 minutes. If you don&apos;t see an email, check your spam
+              folder or ask an administrator for a one-time reset link.
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <p className="text-xs text-[var(--sub)] leading-relaxed">
+              Enter the email address linked to your account and we&apos;ll send you a one-time link
+              to set a new password.
+            </p>
+            <input
+              type="email"
+              placeholder="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              className="tc-input bg-[var(--bg)]"
+            />
+            {error && <p className="text-xs text-[var(--error)] tc-error-shake">{error}</p>}
+            <button type="submit" disabled={loading} className="tc-btn-primary w-full mt-1">
+              <Mail size={14} />
+              <span>{loading ? "sending..." : "send reset link"}</span>
+            </button>
+          </form>
+        )}
+
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-1.5 text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors w-fit pt-1"
+        >
+          <ArrowLeft size={13} />
+          <span>back to sign in</span>
+        </Link>
+      </div>
     </div>
   );
 }
