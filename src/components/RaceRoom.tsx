@@ -53,6 +53,9 @@ export function RaceRoom({ code }: { code: string }) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [hideGhost, setHideGhost] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
+  const [joinedOnce, setJoinedOnce] = useState(false);
 
   useEffect(() => {
     try {
@@ -143,6 +146,7 @@ export function RaceRoom({ code }: { code: string }) {
         return;
       }
       setError(null);
+      setJoinedOnce(true);
       applyServerRoom(data.room);
     },
     [applyServerRoom, code]
@@ -153,10 +157,117 @@ export function RaceRoom({ code }: { code: string }) {
     void joinRoom(playerId, playerName);
   }, [joinRoom, playerId, playerName]);
 
-  // Adaptive D1-backed polling (fast during countdown/racing for smooth opponent ghost cursors)
+  // Live WebSocket sync backed by Cloudflare Durable Object (with exponential backoff reconnect)
+  useEffect(() => {
+    if (!joinedOnce || error) return;
+    if (typeof window === "undefined" || typeof WebSocket === "undefined") return;
+
+    let disposed = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer: number | null = null;
+    let pingTimer: number | null = null;
+
+    const connect = () => {
+      if (disposed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${protocol}//${window.location.host}/api/race/${encodeURIComponent(code)}/ws`;
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        scheduleReconnect();
+        return;
+      }
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (disposed) {
+          ws.close();
+          return;
+        }
+        reconnectAttempt = 0;
+        setWsConnected(true);
+        if (pingTimer !== null) window.clearInterval(pingTimer);
+        pingTimer = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            try {
+              ws.send(JSON.stringify({ type: "ping" }));
+            } catch {
+              // ignore
+            }
+          }
+        }, 25_000);
+      };
+
+      ws.onmessage = (event) => {
+        if (disposed || typeof event.data !== "string") return;
+        try {
+          const msg = JSON.parse(event.data) as {
+            type?: string;
+            room?: RaceRoomDTO;
+            serverNow?: number;
+          };
+          if (msg.type === "state" && msg.room) {
+            applyServerRoom(msg.room);
+          } else if (msg.type === "pong" && typeof msg.serverNow === "number") {
+            serverOffsetRef.current = msg.serverNow - Date.now();
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (!disposed) {
+          setWsConnected(false);
+          scheduleReconnect();
+        }
+      };
+
+      ws.onerror = () => {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      };
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed) return;
+      const delay = Math.min(8000, 500 * Math.pow(2, reconnectAttempt));
+      reconnectAttempt += 1;
+      reconnectTimer = window.setTimeout(connect, delay);
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      setWsConnected(false);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (pingTimer !== null) window.clearInterval(pingTimer);
+      const activeWs = wsRef.current;
+      wsRef.current = null;
+      if (activeWs) {
+        try {
+          activeWs.close(1000, "unmount");
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [applyServerRoom, code, error, joinedOnce]);
+
+  // Adaptive HTTP polling fallback ONLY when WebSocket is disconnected
   const roomStatus = room?.status ?? "waiting";
   useEffect(() => {
-    if (error) return;
+    if (error || wsConnected) return;
     let closed = false;
     const intervalMs = roomStatus === "countdown" || roomStatus === "racing" ? 400 : 1400;
     const poll = window.setInterval(() => {
@@ -172,7 +283,7 @@ export function RaceRoom({ code }: { code: string }) {
       closed = true;
       window.clearInterval(poll);
     };
-  }, [applyServerRoom, code, error, roomStatus]);
+  }, [applyServerRoom, code, error, roomStatus, wsConnected]);
 
   // Synchronized countdown tick using server clock offset
   useEffect(() => {
@@ -220,8 +331,11 @@ export function RaceRoom({ code }: { code: string }) {
   const sendProgress = useCallback(
     (nextTyped: string, finished = false) => {
       if (!room || !playerId) return;
+      const ws = wsRef.current;
+      const wsOpen = ws && ws.readyState === WebSocket.OPEN;
       const now = Date.now();
-      if (!finished && now - lastReportRef.current < 200) return;
+      const throttleMs = wsOpen ? 60 : 200;
+      if (!finished && now - lastReportRef.current < throttleMs) return;
       lastReportRef.current = now;
 
       let correct = 0;
@@ -239,6 +353,23 @@ export function RaceRoom({ code }: { code: string }) {
           Math.max(1, keystrokesRef.current)
         )
       );
+
+      if (wsOpen) {
+        try {
+          ws.send(
+            JSON.stringify({
+              type: "progress",
+              progressPct,
+              wpm,
+              accuracy,
+              finished,
+            })
+          );
+          return;
+        } catch {
+          // fall back to HTTP POST below
+        }
+      }
 
       void fetch(`/api/race/${encodeURIComponent(code)}`, {
         method: "POST",
@@ -474,7 +605,10 @@ export function RaceRoom({ code }: { code: string }) {
           <Swords size={16} className="text-[var(--main)]" />
           <span className="text-[var(--sub)]">race</span>
           <span className="text-[var(--text)] font-medium tracking-wider">{room.code}</span>
-          <span className="text-[var(--sub)]">· {langName}</span>
+          <span className="text-[var(--sub)]">{langName}</span>
+          <span className="text-[0.7rem] text-[var(--sub)]/75 pl-1">
+            {wsConnected ? "live ws" : "syncing"}
+          </span>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
@@ -576,7 +710,7 @@ export function RaceRoom({ code }: { code: string }) {
             ? Math.max(0, racers.length - 1)
             : 0
         }
-        ghostTransitionMs={240}
+        ghostTransitionMs={wsConnected ? 90 : 240}
         inputRef={inputRef}
         onChar={processRaceChar}
         onBackspace={processRaceBackspace}

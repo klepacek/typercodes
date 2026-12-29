@@ -9,8 +9,18 @@ export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
 }
 
+export interface DurableObjectStubLike {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
+export interface DurableObjectNamespaceLike {
+  idFromName(name: string): unknown;
+  get(id: unknown): DurableObjectStubLike;
+}
+
 export interface RuntimeEnv {
   DB?: D1DatabaseLike;
+  RACE_ROOMS?: DurableObjectNamespaceLike;
   SESSION_SECRET?: string;
   CRON_SECRET?: string;
   ADMIN_USERNAME?: string;
@@ -52,6 +62,7 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
 
   return {
     DB: undefined,
+    RACE_ROOMS: undefined,
     SESSION_SECRET: process.env.SESSION_SECRET,
     CRON_SECRET: process.env.CRON_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,
@@ -76,7 +87,7 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
   };
 }
 
-export async function getEnvVar(key: keyof Omit<RuntimeEnv, "DB">): Promise<string> {
+export async function getEnvVar(key: keyof Omit<RuntimeEnv, "DB" | "RACE_ROOMS">): Promise<string> {
   const env = await getRuntimeEnv();
   const val = env[key] ?? process.env[key];
   return typeof val === "string" ? val.trim() : "";

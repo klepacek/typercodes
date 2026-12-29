@@ -1,8 +1,17 @@
 import { getDb } from "./db";
-import { getEnvVar } from "./env";
+import { getEnvVar, getRuntimeEnv, type DurableObjectStubLike } from "./env";
 import { timingSafeEqualStr } from "./auth/crypto";
 import { generateProceduralSnippet } from "./generator";
 import type { LanguageId } from "./types";
+
+async function getRaceRoomStub(code: string): Promise<DurableObjectStubLike | null> {
+  const clean = normalizeCode(code);
+  if (!clean) return null;
+  const env = await getRuntimeEnv();
+  if (!env.RACE_ROOMS) return null;
+  const id = env.RACE_ROOMS.idFromName(clean);
+  return env.RACE_ROOMS.get(id);
+}
 
 export const RACE_GUEST_COOKIE_NAME = "tc_race_guest";
 export const MAX_ROOM_PARTICIPANTS = 12;
@@ -183,6 +192,32 @@ export async function createRaceRoom(params: {
   language: LanguageId;
   lines?: number;
 }): Promise<RaceRoom> {
+  const env = await getRuntimeEnv();
+  if (env.RACE_ROOMS) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const code = generateRoomCode();
+      const stub = env.RACE_ROOMS.get(env.RACE_ROOMS.idFromName(code));
+      const res = await stub.fetch("https://race-do/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code,
+          hostId: params.hostId,
+          hostUsername: params.hostUsername,
+          language: params.language,
+          lines: params.lines,
+        }),
+      });
+      if (res.status === 409) continue;
+      if (!res.ok) {
+        throw new Error(`Failed to create race room (status ${res.status})`);
+      }
+      const data = (await res.json()) as { room: RaceRoom };
+      return data.room;
+    }
+    throw new Error("Could not allocate a unique race room code.");
+  }
+
   const db = await getDb();
   const now = Date.now();
   const cutoff = now - ROOM_TTL_MS;
@@ -252,6 +287,14 @@ export async function createRaceRoom(params: {
 export async function getRaceRoom(code: string): Promise<RaceRoom | null> {
   const clean = normalizeCode(code);
   if (!clean) return null;
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/state", { method: "GET" });
+    if (res.status === 404) return null;
+    if (!res.ok) return null;
+    const data = (await res.json()) as { room?: RaceRoom };
+    return data.room ?? null;
+  }
   const db = await getDb();
   const cutoff = Date.now() - ROOM_TTL_MS;
   const row = await db.first<Record<string, unknown>>(
@@ -269,6 +312,19 @@ export async function joinRaceRoom(
 ): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
   const clean = normalizeCode(code);
   if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId, username }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Race room not found or expired.", status: res.status };
+    }
+    return { room: data.room };
+  }
   const db = await getDb();
   const now = Date.now();
   const cutoff = now - ROOM_TTL_MS;
@@ -310,6 +366,21 @@ export async function startRaceRoom(
   code: string,
   playerId: string
 ): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const clean = normalizeCode(code);
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Could not start race.", status: res.status };
+    }
+    return { room: data.room };
+  }
   const room = await getRaceRoom(code);
   if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
   if (playerId !== room.hostId) {
@@ -340,6 +411,27 @@ export async function updateRaceProgress(params: {
   accuracy: number;
   finished: boolean;
 }): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const clean = normalizeCode(params.code);
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId: params.playerId,
+        progressPct: params.progressPct,
+        wpm: params.wpm,
+        accuracy: params.accuracy,
+        finished: params.finished,
+      }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Could not update progress.", status: res.status };
+    }
+    return { room: data.room };
+  }
   const room = await getRaceRoom(params.code);
   if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
   const participant = room.participants[params.playerId];
@@ -400,6 +492,21 @@ export async function rematchRaceRoom(
   code: string,
   playerId: string
 ): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const clean = normalizeCode(code);
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/rematch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Could not start rematch.", status: res.status };
+    }
+    return { room: data.room };
+  }
   const room = await getRaceRoom(code);
   if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
   if (playerId !== room.hostId) {
@@ -437,6 +544,17 @@ export async function leaveRaceRoom(
 ): Promise<{ ok: boolean; deleted: boolean }> {
   const clean = normalizeCode(code);
   if (!clean) return { ok: true, deleted: true };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/leave", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId }),
+    });
+    if (!res.ok) return { ok: false, deleted: false };
+    const data = (await res.json()) as { ok?: boolean; deleted?: boolean };
+    return { ok: Boolean(data.ok ?? true), deleted: Boolean(data.deleted) };
+  }
   const room = await getRaceRoom(clean);
   if (!room) return { ok: true, deleted: true };
 
