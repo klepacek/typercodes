@@ -13,9 +13,11 @@ export async function GET(
     const row = await db.first<Record<string, unknown>>(
       `SELECT r.id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
               r.consistency, r.duration_sec,
-              u.username, u.privacy_json, u.profile_style_json
+              u.username, u.privacy_json, u.profile_style_json,
+              CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay
        FROM test_results r
        LEFT JOIN users u ON u.id = r.user_id
+       LEFT JOIN result_replays rp ON rp.result_id = r.id
        WHERE r.id = ? AND r.is_flagged = 0
        LIMIT 1`,
       [id]
@@ -48,6 +50,8 @@ export async function GET(
       accuracy: Number(row.accuracy ?? 0),
       consistency: Number(row.consistency ?? 0),
       durationSec: Number(row.duration_sec ?? 0),
+      isDaily: String(row.mode) === "daily",
+      hasReplay: Boolean(row.has_replay),
       accentHex: style.accentColor,
     });
 

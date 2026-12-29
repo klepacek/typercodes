@@ -5,7 +5,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getDb, parsePrivacy } from "@/lib/db";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
-import { SharedResultReplayActions } from "@/components/SharedResultReplayActions";
+import { SharedResultInlineReplay, SharedResultReplayActions } from "@/components/SharedResultReplayActions";
+import type { ReplayFrame } from "@/lib/replay";
 import type { LanguageId } from "@/lib/types";
 
 interface ResultRow {
@@ -26,6 +27,8 @@ interface ResultRow {
   username: string | null;
   privacy_json: string | null;
   has_replay?: number;
+  target_code?: string | null;
+  frames_json?: string | null;
 }
 
 async function fetchResult(
@@ -37,7 +40,8 @@ async function fetchResult(
     `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.cpm,
             r.accuracy, r.consistency, r.duration_sec, r.chars_correct, r.chars_incorrect,
             r.created_at, u.username, u.privacy_json,
-            CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay
+            CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay,
+            rp.target_code, rp.frames_json
      FROM test_results r
      LEFT JOIN users u ON u.id = r.user_id
      LEFT JOIN result_replays rp ON rp.result_id = r.id
@@ -109,6 +113,17 @@ export default async function SharedResultPage({
     year: "numeric",
   });
 
+  let replayFrames: ReplayFrame[] = [];
+  if (row.frames_json) {
+    try {
+      const parsed = JSON.parse(row.frames_json);
+      if (Array.isArray(parsed)) replayFrames = parsed as ReplayFrame[];
+    } catch {
+      replayFrames = [];
+    }
+  }
+  const hasInlineReplay = Boolean(row.has_replay && row.target_code && replayFrames.length > 0);
+
   return (
     <div className="w-full max-w-[760px] mx-auto py-12 flex flex-col gap-6">
       <div className="rounded-xl bg-[var(--bg-alt)] p-6 sm:p-8 flex flex-col gap-6">
@@ -179,6 +194,17 @@ export default async function SharedResultPage({
           </Link>
         </div>
       </div>
+
+      {hasInlineReplay && (
+        <SharedResultInlineReplay
+          resultId={row.id}
+          targetCode={row.target_code!}
+          language={row.language as LanguageId}
+          frames={replayFrames}
+          finalWpm={Number(row.wpm)}
+          finalAccuracy={Number(row.accuracy)}
+        />
+      )}
     </div>
   );
 }

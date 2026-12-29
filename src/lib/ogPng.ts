@@ -508,6 +508,8 @@ export async function renderResultOgPng(opts: {
   consistency: number;
   durationSec: number;
   isPb?: boolean;
+  isDaily?: boolean;
+  hasReplay?: boolean;
   accentHex?: string;
 }): Promise<Uint8Array> {
   const accent = parseHex(opts.accentHex || "", rgbColor("#e2b714"));
@@ -515,37 +517,73 @@ export async function renderResultOgPng(opts: {
   c.fill(BG);
   c.fillRoundedRect(54, 54, W - 108, H - 108, 24, BG_ALT);
   c.strokeRoundedRect(54, 54, W - 108, H - 108, 24, 2, SUB_ALT);
+  // 6px top accent bar
+  c.fillRect(56, 56, W - 112, 6, accent);
 
   c.drawBrandMark(104, 96, accent);
   c.drawText("typer.codes", 188, 102, 4, TEXT, 1);
 
-  const meta = sanitizeAscii(
-    `${opts.languageName}  |  ${opts.modeLabel}${opts.isPb ? "  |  NEW PB" : ""}`,
-    48
-  );
-  c.drawText(meta, 104, 174, 3, SUB, 1);
+  // Right-aligned badge (NEW PB / DAILY / REPLAY)
+  const badges: string[] = [];
+  if (opts.isPb) badges.push("NEW PB");
+  if (opts.isDaily) badges.push("DAILY");
+  if (opts.hasReplay) badges.push("REPLAY");
+  if (badges.length > 0) {
+    let bx = W - 104;
+    for (let i = badges.length - 1; i >= 0; i--) {
+      const label = badges[i]!;
+      const bw = c.measureText(label, 2, 1) + 26;
+      bx -= bw;
+      const isPrimary = label === "NEW PB" || label === "DAILY";
+      c.fillRoundedRect(bx, 101, bw, 32, 7, isPrimary ? accent : BG);
+      if (!isPrimary) {
+        c.strokeRoundedRect(bx, 101, bw, 32, 7, 1.5, SUB_ALT);
+      }
+      c.drawText(label, bx + 13, 110, 2, isPrimary ? DARK_TEXT : TEXT, 1);
+      bx -= 12;
+    }
+  }
+
+  const meta = sanitizeAscii(`${opts.languageName}  |  ${opts.modeLabel}`, 48);
+  c.drawText(meta, 104, 172, 3, SUB, 1);
 
   // Hero WPM & Accuracy
-  c.drawText("WPM", 104, 244, 4, SUB, 1);
-  c.drawText(String(Math.round(opts.wpm)), 104, 286, 15, accent, 1);
+  c.drawText("WPM", 104, 232, 4, SUB, 1);
+  c.drawText(String(Math.round(opts.wpm)), 104, 274, 15, accent, 1);
 
-  c.drawText("ACCURACY", 560, 244, 4, SUB, 1);
-  c.drawText(`${Math.round(opts.accuracy)}%`, 560, 286, 15, TEXT, 1);
+  c.drawText("ACCURACY", 560, 232, 4, SUB, 1);
+  const accVal = Math.max(0, Math.min(100, Number(opts.accuracy) || 0));
+  c.drawText(`${Math.round(accVal)}%`, 560, 274, 15, TEXT, 1);
 
-  // Secondary metrics row
-  const rowY = 442;
-  c.fillRect(104, rowY - 22, W - 208, 2, SUB_ALT);
-  const subStats = [
-    `RAW ${Math.round(opts.rawWpm)}`,
-    `CONS ${Math.round(opts.consistency)}%`,
-    `TIME ${opts.durationSec.toFixed(1)}s`,
-    `BY ${sanitizeAscii(opts.username, 18)}`,
+  // Visual accuracy bar
+  const barX = 104;
+  const barY = 404;
+  const barW = W - 208;
+  const barH = 10;
+  c.fillRoundedRect(barX, barY, barW, barH, 5, BG);
+  const fillW = Math.max(10, Math.round((accVal / 100) * barW));
+  c.fillRoundedRect(barX, barY, fillW, barH, 5, accent);
+
+  // Secondary metrics row with vertical dividers
+  const rowY = 446;
+  c.fillRect(104, rowY - 16, W - 208, 2, SUB_ALT);
+  const metrics = [
+    { label: "RAW", val: String(Math.round(opts.rawWpm)), col: TEXT },
+    { label: "CONS", val: `${Math.round(opts.consistency)}%`, col: TEXT },
+    { label: "TIME", val: `${opts.durationSec.toFixed(1)}s`, col: TEXT },
+    { label: "BY", val: sanitizeAscii(opts.username, 18), col: accent },
   ];
-  subStats.forEach((s, i) => {
-    c.drawText(s, 104 + i * 248, rowY, 3, i === 3 ? accent : TEXT, 1);
+  const cellW = Math.floor((W - 208) / metrics.length);
+  metrics.forEach((m, i) => {
+    const mx = 104 + i * cellW;
+    if (i > 0) {
+      c.fillRect(mx - 14, rowY - 2, 2, 46, SUB_ALT);
+    }
+    c.drawText(m.label, mx, rowY, 2, SUB, 1);
+    c.drawText(m.val, mx, rowY + 22, 3, m.col, 1);
   });
 
-  c.drawText("try beating this run on typer.codes", 104, 526, 2, SUB, 1);
+  c.drawText("try beating this run on typer.codes", 104, 530, 2, SUB, 1);
   return encodePng(c);
 }
 
