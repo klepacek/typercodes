@@ -7,6 +7,25 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.31.0] — Dec 29, 2026
+*Fluid motion, animated achievement unlocks, redesigned auth & fixes*
+
+### Features
+- feat(results): upgraded achievement unlocks, rank-ups, and streak milestones with a smooth height-expanding card, diagonal accent sheen, popping icon badges, staggered entrances, and a focused celebratory particle burst when unlocked without a new PB ([@klepacek](https://github.com/klepacek)) ([`90774e8`](https://github.com/klepacek/typercodes/commit/90774e8))
+- feat(motion): added smooth enter/exit transitions between the typing canvas and Results view (including next test, repeat, and Enter/Shift+Enter shortcuts) plus an eased 320ms WPM and accuracy count-up ([@klepacek](https://github.com/klepacek)) ([`90774e8`](https://github.com/klepacek/typercodes/commit/90774e8))
+
+### Improvements
+- impr(motion): made notifications, announcement banners, dropdowns, and modals flow smoothly in and out (card collapse on dismiss/clear-read, banner collapse, popover scale/glide, and double-page-enter flash fixed in template.tsx) ([@klepacek](https://github.com/klepacek)) ([`b38ff6a`](https://github.com/klepacek/typercodes/commit/b38ff6a))
+- impr(auth): redesigned sign-in, sign-up, forgot-password, and reset-password pages with flat theme-native cards, BrandLogo header, mobile tab switcher, live username/password strength/match indicators, GitHub mark, and smooth step transitions ([@klepacek](https://github.com/klepacek)) ([`965bed9`](https://github.com/klepacek/typercodes/commit/965bed9))
+
+### Fixes
+- fix(auth): fixed the 'resend code' anti-bot challenge reuse bug during email verification by preloading and solving a fresh PoW token after step change, cleaned up Turnstile widget lifecycle, and redirected already signed-in users away from /login ([@klepacek](https://github.com/klepacek)) ([`965bed9`](https://github.com/klepacek/typercodes/commit/965bed9))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- nerd(motion): created shared useAnimatedPresence hook replacing render-phase setState in modals/drawers, added prefers-reduced-motion coverage for all new keyframes in globals.css, and replaced leftover shadow-2xl classes in TrollOverlay ([@klepacek](https://github.com/klepacek)) ([`b38ff6a`](https://github.com/klepacek/typercodes/commit/b38ff6a))
+
 ## [v2.30.0] — Dec 29, 2026
 *Admin Power Update: profile controls, message manager & score editor*
 

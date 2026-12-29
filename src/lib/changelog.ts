@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.31.0",
+    date: "Dec 29, 2026",
+    title: "Fluid motion, animated achievement unlocks, redesigned auth & fixes",
+    changes: [
+      { kind: "feat", prefix: "feat(results)", text: "upgraded achievement unlocks, rank-ups, and streak milestones with a smooth height-expanding card, diagonal accent sheen, popping icon badges, staggered entrances, and a focused celebratory particle burst when unlocked without a new PB", commit: "90774e8" },
+      { kind: "feat", prefix: "feat(motion)", text: "added smooth enter/exit transitions between the typing canvas and Results view (including next test, repeat, and Enter/Shift+Enter shortcuts) plus an eased 320ms WPM and accuracy count-up", commit: "90774e8" },
+      { kind: "impr", prefix: "impr(motion)", text: "made notifications, announcement banners, dropdowns, and modals flow smoothly in and out (card collapse on dismiss/clear-read, banner collapse, popover scale/glide, and double-page-enter flash fixed in template.tsx)", commit: "b38ff6a" },
+      { kind: "impr", prefix: "impr(auth)", text: "redesigned sign-in, sign-up, forgot-password, and reset-password pages with flat theme-native cards, BrandLogo header, mobile tab switcher, live username/password strength/match indicators, GitHub mark, and smooth step transitions", commit: "965bed9" },
+      { kind: "fix", prefix: "fix(auth)", text: "fixed the 'resend code' anti-bot challenge reuse bug during email verification by preloading and solving a fresh PoW token after step change, cleaned up Turnstile widget lifecycle, and redirected already signed-in users away from /login", commit: "965bed9" },
+      { kind: "nerd", prefix: "nerd(motion)", text: "created shared useAnimatedPresence hook replacing render-phase setState in modals/drawers, added prefers-reduced-motion coverage for all new keyframes in globals.css, and replaced leftover shadow-2xl classes in TrollOverlay", commit: "b38ff6a" },
+    ],
+  },
+  {
     version: "v2.30.0",
     date: "Dec 29, 2026",
     title: "Admin Power Update: profile controls, message manager & score editor",
