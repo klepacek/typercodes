@@ -3,8 +3,9 @@ import { headers } from "next/headers";
 import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getActiveAnnouncements, getGlobalTroll, getSiteSettings } from "@/lib/db";
+import { getActiveAnnouncements, getGlobalTroll, getPublishedPartnerThemes, getSiteSettings } from "@/lib/db";
 import { getUserNotifications } from "@/lib/notifications";
+import { partnerThemeToDefinition } from "@/lib/partnerThemes";
 import { getThemeCssVars, getVisibleThemes, resolveAccessibleThemeId } from "@/lib/themes";
 import { AppProvider } from "@/components/AppContext";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
@@ -99,11 +100,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [user, settings, announcements, globalTroll, headerStore] = await Promise.all([
+  const [user, settings, announcements, globalTroll, partnerThemes, headerStore] = await Promise.all([
     getCurrentUser(),
     getSiteSettings(),
     getActiveAnnouncements(),
     getGlobalTroll(),
+    getPublishedPartnerThemes(),
     headers(),
   ]);
   const nonce = headerStore.get("x-nonce") || undefined;
@@ -111,14 +113,16 @@ export default async function RootLayout({
     ? await getUserNotifications(user.id, 40).catch(() => [])
     : [];
 
+  const partnerThemeDefs = partnerThemes.map(partnerThemeToDefinition);
   const initialThemeId = resolveAccessibleThemeId(
     user?.preferences?.theme || settings.defaultTheme || "serika-dark",
     settings.seasonal,
-    settings.defaultTheme || "serika-dark"
+    settings.defaultTheme || "serika-dark",
+    partnerThemeDefs
   );
-  const cssVars = getThemeCssVars(initialThemeId);
+  const cssVars = getThemeCssVars(initialThemeId, partnerThemeDefs);
   const preHydrationThemes = Object.fromEntries(
-    getVisibleThemes(settings.seasonal).map((t) => [
+    getVisibleThemes(settings.seasonal, partnerThemeDefs).map((t) => [
       t.id,
       [t.bg, t.bgAlt, t.main, t.text, t.sub, t.subAlt, t.error, t.errorExtra],
     ])
@@ -190,6 +194,7 @@ export default async function RootLayout({
           initialAnnouncements={announcements}
           initialUserNotifications={initialUserNotifications}
           initialGlobalTroll={globalTroll}
+          initialPartnerThemes={partnerThemes}
         >
           <MaintenanceGate
             pageContent={<PageTransition>{children}</PageTransition>}

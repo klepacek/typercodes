@@ -19,11 +19,19 @@ export function isLightHex(hex: string): boolean {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58;
 }
 
+export interface PartnerThemeMeta {
+  slug: string;
+  creatorLabel: string;
+  creatorUrl: string;
+  description: string;
+}
+
 export interface ThemeDefinition {
   id: string;
   name: string;
   isLight?: boolean;
   season?: ActiveSeasonId;
+  partner?: PartnerThemeMeta;
   bg: string;
   bgAlt: string;
   main: string;
@@ -853,20 +861,39 @@ export function getSeasonalThemesFor(season: SeasonId): ThemeDefinition[] {
   return SEASONAL_THEMES.filter((t) => t.season === season);
 }
 
-export function getVisibleThemes(seasonal?: SeasonalSettings | null): ThemeDefinition[] {
-  const activeSeason = resolveEffectiveSeason(seasonal);
-  if (seasonal && activeSeason !== "none" && seasonal.limitedThemes) {
-    return [...CORE_THEMES, ...getSeasonalThemesFor(activeSeason)];
+export function findThemeById(
+  themeId: string,
+  partnerThemes?: ThemeDefinition[]
+): ThemeDefinition | undefined {
+  const builtIn = THEME_MAP[themeId];
+  if (builtIn) return builtIn;
+  if (partnerThemes && partnerThemes.length > 0) {
+    return partnerThemes.find((t) => t.id === themeId);
   }
-  return CORE_THEMES;
+  return undefined;
+}
+
+export function getVisibleThemes(
+  seasonal?: SeasonalSettings | null,
+  partnerThemes?: ThemeDefinition[]
+): ThemeDefinition[] {
+  const activeSeason = resolveEffectiveSeason(seasonal);
+  const seasonalList =
+    seasonal && activeSeason !== "none" && seasonal.limitedThemes
+      ? getSeasonalThemesFor(activeSeason)
+      : [];
+  const partners = partnerThemes && partnerThemes.length > 0 ? partnerThemes : [];
+  return [...CORE_THEMES, ...seasonalList, ...partners];
 }
 
 export function isThemeAccessible(
   themeId: string,
-  seasonal?: SeasonalSettings | null
+  seasonal?: SeasonalSettings | null,
+  partnerThemes?: ThemeDefinition[]
 ): boolean {
-  const theme = THEME_MAP[themeId];
+  const theme = findThemeById(themeId, partnerThemes);
   if (!theme) return false;
+  if (theme.partner) return true;
   if (!theme.season) return true;
   const activeSeason = resolveEffectiveSeason(seasonal);
   return Boolean(seasonal && activeSeason === theme.season && seasonal.limitedThemes);
@@ -875,15 +902,19 @@ export function isThemeAccessible(
 export function resolveAccessibleThemeId(
   themeId: string,
   seasonal?: SeasonalSettings | null,
-  fallback = "serika-dark"
+  fallback = "serika-dark",
+  partnerThemes?: ThemeDefinition[]
 ): string {
-  if (isThemeAccessible(themeId, seasonal)) return themeId;
-  if (isThemeAccessible(fallback, seasonal)) return fallback;
+  if (isThemeAccessible(themeId, seasonal, partnerThemes)) return themeId;
+  if (isThemeAccessible(fallback, seasonal, partnerThemes)) return fallback;
   return "serika-dark";
 }
 
-export function applyThemeToDom(themeId: string): ThemeDefinition {
-  const theme = THEME_MAP[themeId] ?? THEMES[0]!;
+export function applyThemeToDom(
+  themeId: string,
+  partnerThemes?: ThemeDefinition[]
+): ThemeDefinition {
+  const theme = findThemeById(themeId, partnerThemes) ?? THEMES[0]!;
   if (typeof document === "undefined") return theme;
   const root = document.documentElement;
   root.style.setProperty("--bg", theme.bg);
@@ -940,20 +971,48 @@ export function applyCustomThemeToDom(colors: Partial<CustomThemeColors> | undef
   root.dataset.scheme = isLightHex(c.bg) ? "light" : "dark";
 }
 
+export function applyThemeObjectToDom(theme: ThemeDefinition): ThemeDefinition {
+  if (typeof document === "undefined") return theme;
+  const root = document.documentElement;
+  root.style.setProperty("--bg", theme.bg);
+  root.style.setProperty("--bg-alt", theme.bgAlt);
+  root.style.setProperty("--main", theme.main);
+  root.style.setProperty("--caret", theme.caret);
+  root.style.setProperty("--sub", theme.sub);
+  root.style.setProperty("--sub-alt", theme.subAlt);
+  root.style.setProperty("--text", theme.text);
+  root.style.setProperty("--error", theme.error);
+  root.style.setProperty("--error-extra", theme.errorExtra);
+  root.style.setProperty("--syn-kw", theme.synKw);
+  root.style.setProperty("--syn-type", theme.synType);
+  root.style.setProperty("--syn-fn", theme.synFn);
+  root.style.setProperty("--syn-str", theme.synStr);
+  root.style.setProperty("--syn-num", theme.synNum);
+  root.style.setProperty("--syn-cmt", theme.synCmt);
+  root.style.setProperty("--syn-op", theme.synOp);
+  root.dataset.theme = theme.id;
+  root.dataset.scheme = theme.isLight ? "light" : "dark";
+  return theme;
+}
+
 export function applyUserThemeToDom(
   themeId: string,
   themeMode?: "preset" | "custom",
-  customTheme?: Partial<CustomThemeColors>
+  customTheme?: Partial<CustomThemeColors>,
+  partnerThemes?: ThemeDefinition[]
 ): void {
   if (themeMode === "custom" && customTheme) {
     applyCustomThemeToDom(customTheme);
     return;
   }
-  applyThemeToDom(themeId);
+  applyThemeToDom(themeId, partnerThemes);
 }
 
-export function getThemeCssVars(themeId: string): Record<string, string> {
-  const theme = THEME_MAP[themeId] ?? THEMES[0]!;
+export function getThemeCssVars(
+  themeId: string,
+  partnerThemes?: ThemeDefinition[]
+): Record<string, string> {
+  const theme = findThemeById(themeId, partnerThemes) ?? THEMES[0]!;
   return {
     "--bg": theme.bg,
     "--bg-alt": theme.bgAlt,

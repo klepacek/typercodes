@@ -203,6 +203,7 @@ export interface PublicUser {
   email: string;
   role: "user" | "admin";
   isOg?: boolean;
+  isPartner?: boolean;
   bio: string;
   githubHandle: string;
   avatarUrl: string;
@@ -554,4 +555,91 @@ export interface SiteSettingsDTO {
     defaultLines: number;
   };
   seasonal: SeasonalSettings;
+}
+
+export type PartnerThemeStatus =
+  | "draft"
+  | "submitted"
+  | "changes_requested"
+  | "approved"
+  | "published"
+  | "archived";
+
+export type PartnerThemeReviewAction =
+  | "created"
+  | "submitted"
+  | "comment"
+  | "changes_requested"
+  | "approved"
+  | "published"
+  | "unpublished"
+  | "archived"
+  | "withdrawn";
+
+export type PartnerThemeTokenKey =
+  | "bg"
+  | "bgAlt"
+  | "main"
+  | "caret"
+  | "sub"
+  | "subAlt"
+  | "text"
+  | "error"
+  | "errorExtra"
+  | "synKw"
+  | "synType"
+  | "synFn"
+  | "synStr"
+  | "synNum"
+  | "synCmt"
+  | "synOp";
+
+export type PartnerThemeColors = Record<PartnerThemeTokenKey, string>;
+
+export interface PartnerThemeReviewDTO {
+  id: string;
+  themeId: string;
+  authorId: string | null;
+  authorUsername: string | null;
+  authorRole: "partner" | "admin";
+  action: PartnerThemeReviewAction;
+  message: string;
+  flaggedTokens: PartnerThemeTokenKey[];
+  createdAt: string;
+}
+
+export interface PartnerThemeDTO {
+  id: string;
+  slug: string;
+  name: string;
+  creatorUserId: string;
+  creatorUsername?: string;
+  creatorLabel: string;
+  creatorUrl: string;
+  description: string;
+  isLight: boolean;
+  colors: PartnerThemeColors;
+  status: PartnerThemeStatus;
+  version: number;
+  reviewNotes: string;
+  requestedTokens: PartnerThemeTokenKey[];
+  reviewedBy: string | null;
+  reviewedByUsername?: string | null;
+  reviewedAt: string | null;
+  submittedAt: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublishedPartnerThemeDTO {
+  id: string;
+  slug: string;
+  name: string;
+  creatorLabel: string;
+  creatorUrl: string;
+  description: string;
+  isLight: boolean;
+  colors: PartnerThemeColors;
+  publishedAt: string | null;
 }

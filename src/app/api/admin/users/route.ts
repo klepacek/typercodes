@@ -14,7 +14,7 @@ import {
   resolveTypingTier,
 } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
-import { clearUserNotificationsByAdmin } from "@/lib/notifications";
+import { clearUserNotificationsByAdmin, createUserNotification } from "@/lib/notifications";
 import {
   isValidEmail,
   validateAvatarDataUrl,
@@ -67,13 +67,15 @@ export async function GET(req: Request) {
     where.push("u.role = 'admin'");
   } else if (filter === "og") {
     where.push("u.is_og = 1");
+  } else if (filter === "partners") {
+    where.push("u.is_partner = 1");
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const now = new Date().toISOString();
 
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_banned, u.ban_reason, u.custom_tag,
+    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, u.ban_reason, u.custom_tag,
             u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
             u.streak_current, u.streak_longest, u.streak_last_day,
@@ -103,6 +105,7 @@ export async function GET(req: Request) {
       email: String(u.email),
       role: u.role === "admin" ? "admin" : "user",
       isOg: Boolean(u.is_og),
+      isPartner: Boolean(u.is_partner),
       isBanned: Boolean(u.is_banned),
       banReason: String(u.ban_reason ?? ""),
       customTag: String(u.custom_tag ?? ""),
@@ -221,6 +224,7 @@ export async function PATCH(req: Request) {
     bulkAction?: "ban" | "unban" | "kick_sessions" | "clear_trolls";
     role?: "user" | "admin";
     isOg?: boolean;
+    isPartner?: boolean;
     isBanned?: boolean;
     banReason?: string;
     customTag?: string;
@@ -645,6 +649,13 @@ export async function PATCH(req: Request) {
     body.role === "admin" || body.role === "user" ? body.role : String(target.role);
   const nextIsOg =
     typeof body.isOg === "boolean" ? (body.isOg ? 1 : 0) : Number(target.is_og ?? 0);
+  const nextIsPartner =
+    typeof body.isPartner === "boolean"
+      ? body.isPartner
+        ? 1
+        : 0
+      : Number(target.is_partner ?? 0);
+  const prevIsPartner = Number(target.is_partner ?? 0);
   const nextBanned =
     typeof body.isBanned === "boolean" ? (body.isBanned ? 1 : 0) : Number(target.is_banned);
   const nextBanReason =
@@ -800,7 +811,7 @@ export async function PATCH(req: Request) {
 
   await db.run(
     `UPDATE users
-     SET username = ?, email = ?, role = ?, is_og = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
+     SET username = ?, email = ?, role = ?, is_og = ?, is_partner = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
          bio = ?, github_handle = ?, avatar_url = ?, level_override = ?,
          streak_current = ?, streak_longest = ?, streak_last_day = ?,
          privacy_json = ?, profile_style_json = ?
@@ -810,6 +821,7 @@ export async function PATCH(req: Request) {
       nextEmail,
       nextRole,
       nextIsOg,
+      nextIsPartner,
       nextBanned,
       nextBanReason,
       nextCustomTag,
@@ -853,11 +865,25 @@ export async function PATCH(req: Request) {
     ]);
   }
 
+  if (nextIsPartner === 1 && prevIsPartner === 0) {
+    await createUserNotification({
+      userId: targetId,
+      category: "inbox",
+      tag: "partner",
+      title: "partner theme studio unlocked",
+      message:
+        "You have been granted partner access. Create, preview, and submit your custom typer.codes theme for review.",
+      linkText: "open theme studio",
+      linkUrl: "/theme-studio",
+    }).catch(() => undefined);
+  }
+
   await logAdminAction(auth.user.id, "user.update", "user", targetId, {
     previousUsername: targetName,
     username: nextUsername,
     role: nextRole,
     isOg: Boolean(nextIsOg),
+    isPartner: Boolean(nextIsPartner),
     isBanned: Boolean(nextBanned),
     banReason: nextBanReason || undefined,
     customTag: nextCustomTag || undefined,
@@ -874,6 +900,7 @@ export async function PATCH(req: Request) {
       email: nextEmail,
       role: nextRole,
       isOg: Boolean(nextIsOg),
+      isPartner: Boolean(nextIsPartner),
       isBanned: Boolean(nextBanned),
       banReason: nextBanReason,
       customTag: nextCustomTag,

@@ -10,6 +10,7 @@ import type {
   ProfileCustomization,
   ProfilePrivacy,
   PublicUser,
+  PublishedPartnerThemeDTO,
   SiteSettingsDTO,
   TrollConfig,
   UserPreferences,
@@ -22,6 +23,7 @@ import {
   DEFAULT_SEASONAL_SETTINGS,
 } from "../types";
 import { sanitizeHexColor } from "../themes";
+import { getPartnerThemeId, sanitizePartnerColors, sanitizePartnerUrl } from "../partnerThemes";
 import { sanitizeSeasonalSettings } from "../seasons";
 import { LANGUAGES, isValidLanguage } from "../languages";
 
@@ -164,11 +166,12 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 17;
+const SCHEMA_MIGRATION_VERSION = 18;
 
 const CACHE_TTL_MS = 300_000;
 const TROLL_CACHE_TTL_MS = 60_000;
 const CHAMPION_CACHE_TTL_MS = 30_000;
+const PARTNER_THEME_CACHE_TTL_MS = 60_000;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;
@@ -179,6 +182,7 @@ const globalForDb = globalThis as typeof globalThis & {
   __typercodesAnnCache?: { data: AnnouncementDTO[]; expiresAt: number };
   __typercodesTrollCache?: { data: TrollConfig | null; expiresAt: number };
   __typercodesChampionCache?: { data: string | null; expiresAt: number };
+  __typercodesPartnerThemeCache?: { data: PublishedPartnerThemeDTO[]; expiresAt: number };
 };
 
 async function getLocalSqlite(): Promise<DbClient> {
@@ -251,6 +255,7 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_users_discord_id ON users(discord_id)",
     "ALTER TABLE users ADD COLUMN last_active_at TEXT",
     "CREATE INDEX IF NOT EXISTS idx_users_last_active_at ON users(last_active_at)",
+    "ALTER TABLE users ADD COLUMN is_partner INTEGER NOT NULL DEFAULT 0",
   ];
   for (const sql of statements) {
     try {
@@ -415,6 +420,40 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
       created_at TEXT NOT NULL
     )`,
     "CREATE INDEX IF NOT EXISTS idx_result_replays_user_slot ON result_replays(user_id, language, mode, sub_mode)",
+    `CREATE TABLE IF NOT EXISTS partner_themes (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      name TEXT NOT NULL,
+      creator_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      creator_label TEXT NOT NULL DEFAULT '',
+      creator_url TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      is_light INTEGER NOT NULL DEFAULT 0,
+      colors_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted', 'changes_requested', 'approved', 'published', 'archived')),
+      version INTEGER NOT NULL DEFAULT 1,
+      review_notes TEXT NOT NULL DEFAULT '',
+      requested_tokens_json TEXT NOT NULL DEFAULT '[]',
+      reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      submitted_at TEXT,
+      published_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS partner_theme_reviews (
+      id TEXT PRIMARY KEY,
+      theme_id TEXT NOT NULL REFERENCES partner_themes(id) ON DELETE CASCADE,
+      author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      author_role TEXT NOT NULL CHECK (author_role IN ('partner', 'admin')),
+      action TEXT NOT NULL CHECK (action IN ('created', 'submitted', 'comment', 'changes_requested', 'approved', 'published', 'unpublished', 'archived', 'withdrawn')),
+      message TEXT NOT NULL DEFAULT '',
+      flagged_tokens_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_partner_themes_creator ON partner_themes(creator_user_id, updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_partner_themes_status ON partner_themes(status, updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_partner_theme_reviews_theme ON partner_theme_reviews(theme_id, created_at ASC)",
   ];
   for (const sql of securityTables) {
     try {
@@ -538,6 +577,11 @@ export function invalidateAllDbCaches(): void {
   globalForDb.__typercodesAnnCache = undefined;
   globalForDb.__typercodesTrollCache = undefined;
   globalForDb.__typercodesChampionCache = undefined;
+  globalForDb.__typercodesPartnerThemeCache = undefined;
+}
+
+export function invalidatePartnerThemeCache(): void {
+  globalForDb.__typercodesPartnerThemeCache = undefined;
 }
 
 export function invalidateGlobalTrollCache(): void {
@@ -613,7 +657,7 @@ export function parsePreferences(raw: string | null | undefined): UserPreference
     };
     const favoriteThemes = Array.isArray(parsed.favoriteThemes)
       ? parsed.favoriteThemes
-          .filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x))
+          .filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,56}$/.test(x))
           .slice(0, 30)
       : [];
     return {
@@ -757,6 +801,7 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     email: String(row.email),
     role: row.role === "admin" ? "admin" : "user",
     isOg: Boolean(row.is_og),
+    isPartner: Boolean(row.is_partner),
     bio: String(row.bio ?? ""),
     githubHandle: String(row.github_handle ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
@@ -891,6 +936,50 @@ export async function getActiveAnnouncements(): Promise<AnnouncementDTO[]> {
   const result = rows.map(rowToAnnouncement);
   globalForDb.__typercodesAnnCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };
   return result;
+}
+
+export async function getPublishedPartnerThemes(): Promise<PublishedPartnerThemeDTO[]> {
+  const nowMs = Date.now();
+  try {
+    const db = await getDb();
+    // D1 is shared across Worker isolates; keep the in-memory TTL cache only for local SQLite
+    // so publishing/unpublishing a theme takes effect immediately across all edge isolates.
+    if (db.driver === "sqlite") {
+      const cached = globalForDb.__typercodesPartnerThemeCache;
+      if (cached && cached.expiresAt > nowMs) {
+        return cached.data;
+      }
+    }
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT id, slug, name, creator_label, creator_url, description, is_light, colors_json, published_at
+       FROM partner_themes
+       WHERE status = 'published'
+       ORDER BY published_at DESC, name ASC`
+    );
+    const result: PublishedPartnerThemeDTO[] = rows.map((row) => {
+      const slug = String(row.slug ?? "");
+      return {
+        id: getPartnerThemeId(slug),
+        slug,
+        name: String(row.name ?? slug),
+        creatorLabel: String(row.creator_label ?? ""),
+        creatorUrl: sanitizePartnerUrl(row.creator_url),
+        description: String(row.description ?? ""),
+        isLight: Boolean(row.is_light),
+        colors: sanitizePartnerColors(row.colors_json),
+        publishedAt: row.published_at ? String(row.published_at) : null,
+      };
+    });
+    if (db.driver === "sqlite") {
+      globalForDb.__typercodesPartnerThemeCache = {
+        data: result,
+        expiresAt: nowMs + PARTNER_THEME_CACHE_TTL_MS,
+      };
+    }
+    return result;
+  } catch {
+    return [];
+  }
 }
 
 const ACTIVITY_THROTTLE_MS = 60_000;

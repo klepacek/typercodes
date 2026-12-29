@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   is_og INTEGER NOT NULL DEFAULT 0,
+  is_partner INTEGER NOT NULL DEFAULT 0,
   is_banned INTEGER NOT NULL DEFAULT 0,
   ban_reason TEXT NOT NULL DEFAULT '',
   custom_tag TEXT NOT NULL DEFAULT '',
@@ -262,6 +263,39 @@ CREATE TABLE IF NOT EXISTS user_notifications (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS partner_themes (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
+  creator_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  creator_label TEXT NOT NULL DEFAULT '',
+  creator_url TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  is_light INTEGER NOT NULL DEFAULT 0,
+  colors_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted', 'changes_requested', 'approved', 'published', 'archived')),
+  version INTEGER NOT NULL DEFAULT 1,
+  review_notes TEXT NOT NULL DEFAULT '',
+  requested_tokens_json TEXT NOT NULL DEFAULT '[]',
+  reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TEXT,
+  submitted_at TEXT,
+  published_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS partner_theme_reviews (
+  id TEXT PRIMARY KEY,
+  theme_id TEXT NOT NULL REFERENCES partner_themes(id) ON DELETE CASCADE,
+  author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  author_role TEXT NOT NULL CHECK (author_role IN ('partner', 'admin')),
+  action TEXT NOT NULL CHECK (action IN ('created', 'submitted', 'comment', 'changes_requested', 'approved', 'published', 'unpublished', 'archived', 'withdrawn')),
+  message TEXT NOT NULL DEFAULT '',
+  flagged_tokens_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -285,4 +319,7 @@ CREATE INDEX IF NOT EXISTS idx_challenge_attempts_board ON challenge_attempts(ch
 CREATE INDEX IF NOT EXISTS idx_race_rooms_updated ON race_rooms(updated_at);
 CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_partner_themes_creator ON partner_themes(creator_user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_partner_themes_status ON partner_themes(status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_partner_theme_reviews_theme ON partner_theme_reviews(theme_id, created_at ASC);
 `;

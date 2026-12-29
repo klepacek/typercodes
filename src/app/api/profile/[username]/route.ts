@@ -21,7 +21,7 @@ export async function GET(
       getLeaderboardChampionUserId().catch(() => null),
     ]);
     const userRow = await db.first<Record<string, unknown>>(
-      `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_banned, u.ban_reason, u.bio,
+      `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, u.ban_reason, u.bio,
               u.github_handle, u.avatar_url, u.custom_tag, u.troll_json, u.totp_enabled,
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
@@ -186,6 +186,7 @@ export async function GET(
       userId: string;
       email: string;
       isBanned: boolean;
+      isPartner: boolean;
       banReason: string;
       isPrivate: boolean;
       activeSessions: number;
@@ -210,6 +211,7 @@ export async function GET(
         userId,
         email: String(userRow.email ?? ""),
         isBanned: Boolean(userRow.is_banned),
+        isPartner: Boolean(userRow.is_partner),
         banReason: String(userRow.ban_reason ?? ""),
         isPrivate: privacy.isPrivate,
         activeSessions: Number(sessRow?.c ?? 0),
