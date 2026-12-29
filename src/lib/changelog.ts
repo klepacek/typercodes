@@ -17,15 +17,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.29.0",
+    date: "Dec 29, 2026",
+    title: "Esc pause fix, anti-cheat tuning, seasonal confetti, admin DMs, confirm dialogs, GitHub & mobile fixes",
+    changes: [
+      { kind: "fix", prefix: "fix(typing)", text: "fixed Escape pause and resume behavior during active tests, prevented navigation chrome from staying hidden after Esc -> /admin, and stopped natural runs using auto-indent or auto-close from triggering 'raw wpm lower than net wpm' anti-cheat flags", commit: "f5345c9" },
+      { kind: "fix", prefix: "fix(seasons)", text: "replaced CSS confetti particles with a full-viewport canvas burst portaled from the seasonal logo topper, emitting 30 real themed sprites with fountain physics and reduced-motion support", commit: "27d6bfc" },
+      { kind: "fix", prefix: "fix(github)", text: "hardened custom GitHub imports by blocking private repositories and stopping Authorization headers from being sent to raw.githubusercontent.com; added /tree, /raw, and refs/heads URL support, unauthenticated rate-limit fallback, and language auto-detection", commit: "2c7d8d0" },
+      { kind: "feat", prefix: "feat(admin)", text: "added direct admin-to-user messaging into the player Inbox from both the Announcements tab and the Manage User modal, and fixed the review modal ban payload", commit: "599def6" },
+      { kind: "feat", prefix: "feat(ui)", text: "added theme-native portaled confirmation dialogs gating destructive actions across Admin moderation, Settings, and Profile (delete account, disconnect Discord, wipe scores, kick sessions, revoke tokens, clear history, and more)", commit: "cacd16f" },
+      { kind: "fix", prefix: "fix(mobile)", text: "improved responsive layouts across Header, horizontally scrollable TypingTest toolbar pills and font scaling, mobile leaderboard watch/ghost actions, Footer spacing, and scrollable Admin/custom modals", commit: "d525843" },
+      { kind: "nerd", prefix: "nerd(typing)", text: "reset isTypingActive on AppContext pathname changes and TypingTest unmount, guarded focus-resume with pausedByEscRef, subtracted activePauseMs on finish, tracked autoInsertedCharsRef in rawWpm, and relaxed anti-cheat to rawWpm + 5 < wpm && wpm >= 45", commit: "f5345c9" },
+      { kind: "nerd", prefix: "nerd(seasons)", text: "extracted shared seasonal canvas drawers into src/lib/seasonalSprites.ts, split the BrandLogo Link from the wordmark Link to avoid nested interactive elements, and removed unused .tc-seasonal-burst-particle keyframes from globals.css", commit: "27d6bfc" },
+      { kind: "nerd", prefix: "nerd(admin)", text: "added POST /api/admin/messages with user_notifications insertion and user.direct_message audit logging, plus allowGlobal/placeholder props on PlayerPicker and z-[70] capture-phase Escape handling on ConfirmDialog", commit: "599def6" },
+    ],
+  },
+  {
     version: "v2.28.0",
     date: "Dec 28, 2026",
     title: "Seasonal celebrations & focus-aware typing",
     changes: [
-      { kind: "feat", prefix: "feat(seasons)", text: "made the active seasonal logo accessory clickable, emitting a short-lived burst of 30 season-themed particles using the existing seasonal palette and respecting reduced-motion preferences" },
-      { kind: "feat", prefix: "feat(typing)", text: "paused active typing tests when the browser tab or window loses focus, excluding away time from elapsed-time and WPM calculations while resuming cleanly on return" },
-      { kind: "fix", prefix: "fix(typing)", text: "made Escape pause an active run while preserving the existing command/search menu behavior and configured quick-restart behavior" },
-      { kind: "nerd", prefix: "sec(ci)", text: "restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable instead of shell interpolation" },
-      { kind: "nerd", prefix: "chore(ci)", text: "updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4; retained compatible project dependency majors rather than accepting unvalidated major upgrades" },
+      { kind: "feat", prefix: "feat(seasons)", text: "made the active seasonal logo accessory clickable, emitting a short-lived burst of 30 season-themed particles using the existing seasonal palette and respecting reduced-motion preferences", commit: "57532c9" },
+      { kind: "feat", prefix: "feat(typing)", text: "paused active typing tests when the browser tab or window loses focus, excluding away time from elapsed-time and WPM calculations while resuming cleanly on return", commit: "57532c9" },
+      { kind: "fix", prefix: "fix(typing)", text: "made Escape pause an active run while preserving the existing command/search menu behavior and configured quick-restart behavior", commit: "57532c9" },
+      { kind: "nerd", prefix: "sec(ci)", text: "restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable instead of shell interpolation", commit: "57532c9" },
+      { kind: "nerd", prefix: "chore(ci)", text: "updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4; retained compatible project dependency majors rather than accepting unvalidated major upgrades", commit: "57532c9" },
     ],
   },
   {
@@ -34,7 +50,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     title: "Custom GitHub repository access",
     changes: [
       { kind: "fix", prefix: "fix(github)", text: "allow custom repository imports to use the server-side GITHUB_TOKEN for private repositories and return actionable errors for inaccessible repositories, missing files, and rate limits", commit: "805ba6f" },
-      { kind: "nerd", prefix: "fix(race)", text: "corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets", commit: "805ba6f" },
+      { kind: "nerd", prefix: "fix(race)", text: "corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets", commit: "881a762" },
     ],
   },
   {

@@ -7,20 +7,40 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.29.0] — Dec 29, 2026
+*Esc pause fix, anti-cheat tuning, seasonal confetti, admin DMs, confirm dialogs, GitHub & mobile fixes*
+
+### Features
+- feat(admin): added direct admin-to-user messaging into the player Inbox from both the Announcements tab and the Manage User modal, and fixed the review modal ban payload ([@klepacek](https://github.com/klepacek)) ([`599def6`](https://github.com/klepacek/typercodes/commit/599def6))
+- feat(ui): added theme-native portaled confirmation dialogs gating destructive actions across Admin moderation, Settings, and Profile (delete account, disconnect Discord, wipe scores, kick sessions, revoke tokens, clear history, and more) ([@klepacek](https://github.com/klepacek)) ([`cacd16f`](https://github.com/klepacek/typercodes/commit/cacd16f))
+
+### Fixes
+- fix(typing): fixed Escape pause and resume behavior during active tests, prevented navigation chrome from staying hidden after Esc -> /admin, and stopped natural runs using auto-indent or auto-close from triggering 'raw wpm lower than net wpm' anti-cheat flags ([@klepacek](https://github.com/klepacek)) ([`f5345c9`](https://github.com/klepacek/typercodes/commit/f5345c9))
+- fix(seasons): replaced CSS confetti particles with a full-viewport canvas burst portaled from the seasonal logo topper, emitting 30 real themed sprites with fountain physics and reduced-motion support ([@klepacek](https://github.com/klepacek)) ([`27d6bfc`](https://github.com/klepacek/typercodes/commit/27d6bfc))
+- fix(github): hardened custom GitHub imports by blocking private repositories and stopping Authorization headers from being sent to raw.githubusercontent.com; added /tree, /raw, and refs/heads URL support, unauthenticated rate-limit fallback, and language auto-detection ([@klepacek](https://github.com/klepacek)) ([`2c7d8d0`](https://github.com/klepacek/typercodes/commit/2c7d8d0))
+- fix(mobile): improved responsive layouts across Header, horizontally scrollable TypingTest toolbar pills and font scaling, mobile leaderboard watch/ghost actions, Footer spacing, and scrollable Admin/custom modals ([@klepacek](https://github.com/klepacek)) ([`d525843`](https://github.com/klepacek/typercodes/commit/d525843))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- nerd(typing): reset isTypingActive on AppContext pathname changes and TypingTest unmount, guarded focus-resume with pausedByEscRef, subtracted activePauseMs on finish, tracked autoInsertedCharsRef in rawWpm, and relaxed anti-cheat to rawWpm + 5 < wpm && wpm >= 45 ([@klepacek](https://github.com/klepacek)) ([`f5345c9`](https://github.com/klepacek/typercodes/commit/f5345c9))
+- nerd(seasons): extracted shared seasonal canvas drawers into src/lib/seasonalSprites.ts, split the BrandLogo Link from the wordmark Link to avoid nested interactive elements, and removed unused .tc-seasonal-burst-particle keyframes from globals.css ([@klepacek](https://github.com/klepacek)) ([`27d6bfc`](https://github.com/klepacek/typercodes/commit/27d6bfc))
+- nerd(admin): added POST /api/admin/messages with user_notifications insertion and user.direct_message audit logging, plus allowGlobal/placeholder props on PlayerPicker and z-[70] capture-phase Escape handling on ConfirmDialog ([@klepacek](https://github.com/klepacek)) ([`599def6`](https://github.com/klepacek/typercodes/commit/599def6))
+
 ## [v2.28.0] — Dec 28, 2026
 
 *Seasonal celebrations & focus-aware typing*
 
 ### Added
-- **Seasonal logo celebration:** clicking the active seasonal logo accessory releases a short-lived burst of 30 season-themed particles using the existing seasonal color palette; the effect respects reduced-motion preferences.
-- **Focus-aware typing pause:** an active test pauses when the browser tab or window loses focus. Time away is excluded from elapsed time and WPM calculations, and typing resumes when the user returns.
+- **Seasonal logo celebration:** clicking the active seasonal logo accessory releases a short-lived burst of 30 season-themed particles using the existing seasonal color palette; the effect respects reduced-motion preferences. ([@klepacek](https://github.com/klepacek)) ([`57532c9`](https://github.com/klepacek/typercodes/commit/57532c9))
+- **Focus-aware typing pause:** an active test pauses when the browser tab or window loses focus. Time away is excluded from elapsed time and WPM calculations, and typing resumes when the user returns. ([@klepacek](https://github.com/klepacek)) ([`57532c9`](https://github.com/klepacek/typercodes/commit/57532c9))
 
 ### Fixed
-- **Escape behavior:** Escape pauses an active typing run while preserving the existing command/search menu behavior and configured quick-restart behavior.
+- **Escape behavior:** Escape pauses an active typing run while preserving the existing command/search menu behavior and configured quick-restart behavior. ([@klepacek](https://github.com/klepacek)) ([`57532c9`](https://github.com/klepacek/typercodes/commit/57532c9))
 
 ### Nerd stuff
-- Restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable rather than shell interpolation.
-- Updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4. Kept project dependency majors unchanged rather than merging unvalidated breaking upgrades.
+- Restricted CI, deployment, and changelog workflow token permissions; passed manual changelog input through an environment variable rather than shell interpolation. ([@klepacek](https://github.com/klepacek)) ([`57532c9`](https://github.com/klepacek/typercodes/commit/57532c9))
+- Updated GitHub Actions checkout/setup-node to v7 and CodeQL actions to v4. Kept project dependency majors unchanged rather than merging unvalidated breaking upgrades. ([@klepacek](https://github.com/klepacek)) ([`57532c9`](https://github.com/klepacek/typercodes/commit/57532c9))
 
 ## [v2.27.3] — Dec 28, 2026
 *Custom GitHub repository access*
@@ -31,7 +51,7 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 ### Nerd stuff
 These changes will not be visible to users, but are included for completeness and to credit contributors.
 
-- fix(race): corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets ([@klepacek](https://github.com/klepacek)) ([`805ba6f`](https://github.com/klepacek/typercodes/commit/805ba6f))
+- fix(race): corrected the multiplayer transport documentation: live rooms currently use adaptive polling and throttled progress POSTs, not persistent SSE or WebSockets ([@klepacek](https://github.com/klepacek)) ([`881a762`](https://github.com/klepacek/typercodes/commit/881a762))
 
 ## [v2.27.2] — Dec 27, 2026
 *Consistent supporter settings across workers*
