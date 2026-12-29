@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 
 export interface CustomSelectOption {
   value: string;
@@ -48,6 +49,13 @@ export function CustomSelect({
     width: number;
     openUp: boolean;
   } | null>(null);
+  const lastCoordsRef = useRef(coords);
+  if (open && coords) lastCoordsRef.current = coords;
+  const { mounted: menuMounted, closing: menuClosing } = useAnimatedPresence(
+    open && Boolean(coords),
+    120
+  );
+  const activeCoords = open && coords ? coords : lastCoordsRef.current;
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === value) ?? null,
@@ -201,8 +209,8 @@ export function CustomSelect({
         />
       </button>
 
-      {open &&
-        coords &&
+      {menuMounted &&
+        activeCoords &&
         typeof document !== "undefined" &&
         createPortal(
           <div
@@ -210,13 +218,15 @@ export function CustomSelect({
             role="listbox"
             style={{
               position: "fixed",
-              left: `${coords.left}px`,
-              width: `${coords.width}px`,
-              ...(coords.openUp
-                ? { bottom: `${window.innerHeight - coords.top}px` }
-                : { top: `${coords.top}px` }),
+              left: `${activeCoords.left}px`,
+              width: `${activeCoords.width}px`,
+              ...(activeCoords.openUp
+                ? { bottom: `${window.innerHeight - activeCoords.top}px` }
+                : { top: `${activeCoords.top}px` }),
             }}
-            className="z-[90] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-[0_18px_48px_rgba(0,0,0,0.52)] overflow-hidden tc-modal-panel"
+            className={`z-[90] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-[0_18px_48px_rgba(0,0,0,0.52)] overflow-hidden ${
+              activeCoords.openUp ? "origin-bottom" : "origin-top"
+            } ${menuClosing ? "tc-popover-out pointer-events-none" : "tc-popover-in"}`}
           >
             {searchable && (
               <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--sub-alt)]/60">

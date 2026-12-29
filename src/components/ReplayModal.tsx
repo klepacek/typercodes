@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Swords, X } from "lucide-react";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { safeJson } from "@/lib/http";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import type { ReplayDataDTO } from "@/lib/replay";
 import { LanguageIcon } from "./LanguageIcon";
 import { ReplayPlayer } from "./ReplayPlayer";
@@ -17,13 +18,17 @@ export function ReplayModal({
   resultId: string | null;
   onClose: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const [domReady, setDomReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [replay, setReplay] = useState<ReplayDataDTO | null>(null);
+  const { mounted, closing } = useAnimatedPresence(Boolean(resultId), 130);
+  const lastReplayRef = useRef<ReplayDataDTO | null>(null);
+  if (replay) lastReplayRef.current = replay;
+  const activeReplay = replay ?? (closing ? lastReplayRef.current : null);
 
   useEffect(() => {
-    setMounted(true);
+    setDomReady(true);
   }, []);
 
   useEffect(() => {
@@ -78,13 +83,15 @@ export function ReplayModal({
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [resultId, onClose]);
 
-  if (!mounted || !resultId) return null;
+  if (!domReady || !mounted) return null;
 
-  const langName = replay ? LANGUAGE_MAP[replay.language]?.name || replay.language : "";
+  const langName = activeReplay ? LANGUAGE_MAP[activeReplay.language]?.name || activeReplay.language : "";
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 bg-black/65 tc-modal-backdrop"
+      className={`fixed inset-0 z-50 flex items-center justify-center px-4 py-6 bg-black/65 ${
+        closing ? "tc-modal-backdrop-out pointer-events-none" : "tc-modal-backdrop"
+      }`}
       onMouseDown={onClose}
     >
       <div
@@ -92,31 +99,33 @@ export function ReplayModal({
         aria-modal="true"
         aria-label="Keystroke replay"
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-[780px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-5 sm:p-6 flex flex-col gap-4 tc-modal-panel"
+        className={`w-full max-w-[780px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-5 sm:p-6 flex flex-col gap-4 ${
+          closing ? "tc-modal-panel-out" : "tc-modal-panel"
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex flex-col gap-0.5">
-            {replay ? (
+            {activeReplay ? (
               <>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Link
-                    href={`/u/${encodeURIComponent(replay.username)}`}
+                    href={`/u/${encodeURIComponent(activeReplay.username)}`}
                     onClick={onClose}
                     className="font-medium text-[var(--text)] hover:text-[var(--main)] transition-colors"
                   >
-                    {replay.username}
+                    {activeReplay.username}
                   </Link>
                   <span className="text-[var(--main)] font-medium tabular-nums">
-                    {Math.round(replay.wpm)} wpm
+                    {Math.round(activeReplay.wpm)} wpm
                   </span>
                   <span className="text-xs text-[var(--sub)] tabular-nums">
-                    {replay.accuracy.toFixed(1)}% acc
+                    {activeReplay.accuracy.toFixed(1)}% acc
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-[var(--sub)]">
-                  <LanguageIcon language={replay.language} size={12} />
+                  <LanguageIcon language={activeReplay.language} size={12} />
                   <span>
-                    {langName} {replay.mode} {replay.subMode}
+                    {langName} {activeReplay.mode} {activeReplay.subMode}
                   </span>
                 </div>
               </>
@@ -126,9 +135,9 @@ export function ReplayModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {replay && !replay.isFlagged && (
+            {activeReplay && !activeReplay.isFlagged && (
               <Link
-                href={`/race/ghost/${encodeURIComponent(replay.resultId)}`}
+                href={`/race/ghost/${encodeURIComponent(activeReplay.resultId)}`}
                 onClick={onClose}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--main)] text-[var(--bg)] text-xs font-medium hover:bg-[var(--text)] transition-colors"
               >
@@ -149,17 +158,17 @@ export function ReplayModal({
 
         {loading ? (
           <div className="py-14 text-center text-xs text-[var(--sub)]">loading replay...</div>
-        ) : error || !replay ? (
+        ) : error || !activeReplay ? (
           <div className="py-14 text-center text-xs text-[var(--error)]">
             {error || "Replay unavailable."}
           </div>
         ) : (
           <ReplayPlayer
-            targetCode={replay.targetCode}
-            language={replay.language}
-            frames={replay.frames}
-            finalWpm={replay.wpm}
-            finalAccuracy={replay.accuracy}
+            targetCode={activeReplay.targetCode}
+            language={activeReplay.language}
+            frames={activeReplay.frames}
+            finalWpm={activeReplay.wpm}
+            finalAccuracy={activeReplay.accuracy}
             autoPlay
           />
         )}

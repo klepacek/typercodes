@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Inbox, Megaphone, MessageSquare, X } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { useApp } from "./AppContext";
 
 interface DrawerItem {
@@ -30,26 +31,39 @@ export function NotificationDrawer() {
     clearReadNotifications,
   } = useApp();
 
-  const [rendered, setRendered] = useState(drawerOpen);
-  const [closing, setClosing] = useState(false);
+  const { mounted, closing } = useAnimatedPresence(drawerOpen, 160);
+  const [dismissingIds, setDismissingIds] = useState<Set<string>>(() => new Set());
+  const timersRef = useRef<number[]>([]);
 
-  if (drawerOpen && (!rendered || closing)) {
-    setRendered(true);
-    setClosing(false);
-  }
+  if (!mounted) return null;
 
-  useEffect(() => {
-    if (!drawerOpen && rendered) {
-      setClosing(true);
-      const id = window.setTimeout(() => {
-        setRendered(false);
-        setClosing(false);
-      }, 140);
-      return () => window.clearTimeout(id);
+  const scheduleDismiss = (ids: string[], onDone: () => void) => {
+    if (ids.length === 0) {
+      onDone();
+      return;
     }
-  }, [drawerOpen, rendered]);
-
-  if (!rendered) return null;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      onDone();
+      return;
+    }
+    setDismissingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+    const t = window.setTimeout(() => {
+      onDone();
+      setDismissingIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+    }, 190);
+    timersRef.current.push(t);
+  };
 
   const drawerAnnouncements = announcements.filter(
     (a) => a.isActive && (a.placement === "inbox" || a.placement === "both")
@@ -102,81 +116,93 @@ export function NotificationDrawer() {
     inboxUnread > 0 ||
     announcementItems.some((i) => i.unread) ||
     notificationItems.some((i) => i.unread);
-  const hasAnyReadPersonal = userNotifications.some((n) => n.isRead);
+  const readPersonalIds = userNotifications.filter((n) => n.isRead).map((n) => n.id);
+  const hasAnyReadPersonal = readPersonalIds.length > 0;
 
-  const renderCard = (item: DrawerItem) => {
+  const renderCard = (item: DrawerItem, idx: number) => {
     const date = new Date(item.createdAt).toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
     const isExternal = item.linkUrl?.startsWith("http");
+    const isDismissing = item.isPersonal && dismissingIds.has(item.id);
     return (
-      <article
+      <div
         key={`${item.isPersonal ? "u" : "g"}-${item.id}`}
-        onClick={() => {
-          if (item.isPersonal && item.unread) {
-            markNotificationRead(item.id);
-          }
-        }}
-        className="group p-3.5 rounded-lg bg-[var(--bg-alt)] border border-transparent hover:border-[var(--sub-alt)] transition-colors"
+        data-dismissing={isDismissing ? "true" : "false"}
+        className="tc-notif-collapse"
       >
-        <div className="flex items-start justify-between gap-2 mb-1">
-          <h3 className="text-sm font-medium text-[var(--text)] flex flex-wrap items-center gap-1.5">
-            {item.unread && (
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
+        <div className="tc-notif-collapse-inner pb-2.5">
+          <article
+            style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }}
+            onClick={() => {
+              if (item.isPersonal && item.unread) {
+                markNotificationRead(item.id);
+              }
+            }}
+            className="tc-stagger-1 group p-3.5 rounded-lg bg-[var(--bg-alt)] border border-transparent hover:border-[var(--sub-alt)] transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2 mb-1">
+              <h3 className="text-sm font-medium text-[var(--text)] flex flex-wrap items-center gap-1.5">
+                {item.unread && (
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
+                )}
+                <span>{item.title}</span>
+                {item.tag && (
+                  <span className="text-[0.68rem] font-normal text-[var(--main)]">
+                    {item.tag.toLowerCase()}
+                  </span>
+                )}
+              </h3>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[0.68rem] text-[var(--sub)]">{date}</span>
+                {item.isPersonal && (
+                  <button
+                    type="button"
+                    aria-label="Dismiss notification"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scheduleDismiss([item.id], () => {
+                        void deleteNotification(item.id);
+                      });
+                    }}
+                    className="text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-[var(--sub)] leading-relaxed">{item.message}</p>
+            {item.linkUrl && item.linkText && (
+              isExternal ? (
+                <a
+                  href={item.linkUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
+                >
+                  {item.linkText}
+                </a>
+              ) : (
+                <Link
+                  href={item.linkUrl}
+                  onClick={() => {
+                    if (item.isPersonal && item.unread) {
+                      markNotificationRead(item.id);
+                    }
+                    setDrawerOpen(false);
+                  }}
+                  className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
+                >
+                  {item.linkText}
+                </Link>
+              )
             )}
-            <span>{item.title}</span>
-            {item.tag && (
-              <span className="text-[0.68rem] font-normal text-[var(--main)]">
-                {item.tag.toLowerCase()}
-              </span>
-            )}
-          </h3>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[0.68rem] text-[var(--sub)]">{date}</span>
-            {item.isPersonal && (
-              <button
-                type="button"
-                aria-label="Dismiss notification"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void deleteNotification(item.id);
-                }}
-                className="text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
+          </article>
         </div>
-        <p className="text-xs text-[var(--sub)] leading-relaxed">{item.message}</p>
-        {item.linkUrl && item.linkText && (
-          isExternal ? (
-            <a
-              href={item.linkUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
-            >
-              {item.linkText}
-            </a>
-          ) : (
-            <Link
-              href={item.linkUrl}
-              onClick={() => {
-                if (item.isPersonal && item.unread) {
-                  markNotificationRead(item.id);
-                }
-                setDrawerOpen(false);
-              }}
-              className="mt-2 inline-block text-xs text-[var(--main)] hover:underline"
-            >
-              {item.linkText}
-            </Link>
-          )
-        )}
-      </article>
+      </div>
     );
   };
 
@@ -197,7 +223,7 @@ export function NotificationDrawer() {
       {items.length === 0 ? (
         <div className="py-7 text-center text-xs text-[var(--text)]/80">Nothing to show</div>
       ) : (
-        <div className="flex flex-col gap-2.5">{items.map(renderCard)}</div>
+        <div className="flex flex-col">{items.map((item, idx) => renderCard(item, idx))}</div>
       )}
     </section>
   );
@@ -222,7 +248,11 @@ export function NotificationDrawer() {
             {hasAnyReadPersonal && (
               <button
                 type="button"
-                onClick={() => void clearReadNotifications()}
+                onClick={() =>
+                  scheduleDismiss(readPersonalIds, () => {
+                    void clearReadNotifications();
+                  })
+                }
                 className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
                 clear read

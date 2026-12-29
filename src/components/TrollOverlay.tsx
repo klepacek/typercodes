@@ -60,7 +60,7 @@ function BouncingDvdLogo() {
       ref={elRef}
       aria-hidden="true"
       style={{ backgroundColor: DVD_COLORS[0] }}
-      className="fixed top-0 left-0 z-[65] pointer-events-none px-4 py-2 rounded-lg font-brand font-semibold text-sm text-[#111214] shadow-2xl select-none will-change-transform"
+      className="fixed top-0 left-0 z-[65] pointer-events-none px-4 py-2 rounded-lg font-brand font-semibold text-sm text-[#111214] shadow-[0_14px_36px_rgba(0,0,0,0.42)] select-none will-change-transform"
     >
       typer.codes
     </div>,
@@ -196,7 +196,7 @@ export function TrollOverlay() {
               role="dialog"
               aria-modal="true"
               aria-label="Message"
-              className="tc-modal-panel w-full max-w-md rounded-2xl bg-[var(--bg)] border-2 border-[var(--main)] p-6 flex flex-col gap-4 shadow-2xl"
+              className="tc-modal-panel w-full max-w-md rounded-2xl bg-[var(--bg)] border-2 border-[var(--main)] p-6 flex flex-col gap-4 shadow-[0_14px_36px_rgba(0,0,0,0.42)]"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <p className="text-sm text-[var(--text)] leading-relaxed whitespace-pre-wrap">

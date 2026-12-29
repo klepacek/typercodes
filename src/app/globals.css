@@ -197,15 +197,173 @@ html.tc-troll-rainbow body {
 }
 
 .tc-stagger-1 {
-  animation: tc-rise-in 200ms var(--ease-out-expo) 0ms both;
+  animation: tc-rise-in 240ms var(--ease-out-expo) 0ms both;
 }
 
 .tc-stagger-2 {
-  animation: tc-rise-in 200ms var(--ease-out-expo) 35ms both;
+  animation: tc-rise-in 260ms var(--ease-out-expo) 65ms both;
 }
 
 .tc-stagger-3 {
-  animation: tc-rise-in 200ms var(--ease-out-expo) 70ms both;
+  animation: tc-rise-in 260ms var(--ease-out-expo) 130ms both;
+}
+
+.tc-stage-out {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.992);
+  transition:
+    opacity 140ms var(--ease-in-out),
+    transform 140ms var(--ease-in-out);
+  pointer-events: none;
+}
+
+@keyframes tc-results-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tc-results-enter {
+  animation: tc-results-enter 280ms var(--ease-out-expo) both;
+}
+
+@keyframes tc-unlock-sheen {
+  from {
+    transform: translate3d(-120%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.tc-unlock-sheen {
+  animation: tc-unlock-sheen 760ms var(--ease-out-expo) 140ms both;
+}
+
+@keyframes tc-unlock-card {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tc-unlock-card {
+  animation: tc-unlock-card 340ms var(--ease-out-expo) both;
+}
+
+@keyframes tc-unlock-icon {
+  0% {
+    transform: scale(0.4) rotate(-14deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.14) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.tc-unlock-icon {
+  animation: tc-unlock-icon 440ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes tc-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tc-popover-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.965);
+  }
+}
+
+.tc-popover-in {
+  animation: tc-popover-in 180ms var(--ease-out-expo) both;
+}
+
+.tc-popover-out {
+  animation: tc-popover-out 130ms var(--ease-in-out) both;
+}
+
+@keyframes tc-banner-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tc-banner-in {
+  animation: tc-banner-in 220ms var(--ease-out-expo) both;
+}
+
+.tc-notif-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    grid-template-rows 200ms var(--ease-out-expo),
+    opacity 160ms ease,
+    transform 180ms var(--ease-out-expo);
+}
+
+.tc-notif-collapse[data-dismissing="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translate3d(18px, 0, 0);
+  pointer-events: none;
+}
+
+.tc-notif-collapse-inner {
+  overflow: hidden;
+}
+
+@keyframes tc-auth-step {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tc-auth-step {
+  animation: tc-auth-step 220ms var(--ease-out-expo) both;
 }
 
 .tc-chrome-fade {
@@ -525,6 +683,14 @@ html.tc-troll-rainbow body {
   .tc-modal-panel,
   .tc-modal-panel-out,
   .tc-tooltip-in,
+  .tc-popover-in,
+  .tc-popover-out,
+  .tc-banner-in,
+  .tc-results-enter,
+  .tc-unlock-sheen,
+  .tc-unlock-card,
+  .tc-unlock-icon,
+  .tc-auth-step,
   .tc-drawer-panel,
   .tc-drawer-panel-out,
   .tc-stagger-1,
@@ -544,7 +710,9 @@ html.tc-troll-rainbow body {
   }
   .tc-accordion-content,
   .tc-dna-body,
-  .tc-dna-bar-fill {
+  .tc-dna-bar-fill,
+  .tc-notif-collapse,
+  .tc-stage-out {
     transition: none !important;
   }
   *,

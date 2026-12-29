@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Inbox, Swords, Trophy, X } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { BrandLogo } from "./BrandLogo";
 
 export interface NotificationPeekItem {
@@ -67,10 +68,14 @@ export function NotificationPopover({
   onMarkAllRead,
 }: NotificationPopoverProps) {
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const lastSnapRef = useRef<{
+    item: NotificationPeekItem;
+    pos: { top: number; left: number; width: number };
+    unreadCount: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!open || !item) {
-      setPos(null);
       return;
     }
 
@@ -101,28 +106,41 @@ export function NotificationPopover({
     };
   }, [open, item, anchorRef]);
 
-  if (!open || !item || !pos || typeof document === "undefined") {
+  const isVisible = open && Boolean(item) && Boolean(pos);
+  if (isVisible && item && pos) {
+    lastSnapRef.current = { item, pos, unreadCount };
+  }
+  const { mounted, closing } = useAnimatedPresence(isVisible, 135);
+  const snap = isVisible && item && pos ? { item, pos, unreadCount } : lastSnapRef.current;
+
+  if (!mounted || !snap || typeof document === "undefined") {
     return null;
   }
 
+  const activeItem = snap.item;
+  const activePos = snap.pos;
+  const activeUnread = snap.unreadCount;
+
   const sourceLabel =
-    item.source === "announcement"
+    activeItem.source === "announcement"
       ? "typer.codes"
-      : (item.tag || item.category || "inbox").toLowerCase();
-  const timestamp = formatPeekTimestamp(item.createdAt);
+      : (activeItem.tag || activeItem.category || "inbox").toLowerCase();
+  const timestamp = formatPeekTimestamp(activeItem.createdAt);
 
   return createPortal(
     <div
       role="status"
       aria-live="polite"
-      style={{ top: pos.top, left: pos.left, width: pos.width }}
-      className="fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-2.5 tc-tooltip-in"
+      style={{ top: activePos.top, left: activePos.left, width: activePos.width }}
+      className={`fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-2.5 origin-top-right ${
+        closing ? "tc-popover-out pointer-events-none" : "tc-popover-in"
+      }`}
     >
       <div className="flex items-center justify-between gap-3 px-0.5">
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-medium text-[var(--text)]">notifications</span>
-          {unreadCount > 1 && (
-            <span className="text-xs text-[var(--sub)] tabular-nums">({unreadCount})</span>
+          {activeUnread > 1 && (
+            <span className="text-xs text-[var(--sub)] tabular-nums">({activeUnread})</span>
           )}
         </div>
         <button
@@ -138,7 +156,7 @@ export function NotificationPopover({
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-[var(--bg-alt)] flex items-center justify-center shrink-0 text-[var(--main)]">
-              {renderSourceIcon(item)}
+              {renderSourceIcon(activeItem)}
             </div>
             <div className="min-w-0">
               <div className="text-xs font-medium text-[var(--text)] leading-tight truncate">
@@ -167,22 +185,22 @@ export function NotificationPopover({
           className="group text-left cursor-pointer focus:outline-none"
         >
           <div className="text-[0.82rem] font-medium text-[var(--text)] group-hover:text-[var(--main)] transition-colors leading-snug line-clamp-1">
-            {item.title}
+            {activeItem.title}
           </div>
           <p className="text-xs text-[var(--sub)] leading-relaxed line-clamp-2 mt-1">
-            {item.message}
+            {activeItem.message}
           </p>
         </button>
       </div>
 
       <div className="flex items-center justify-between gap-2 px-0.5 text-[0.7rem]">
-        {unreadCount > 1 ? (
+        {activeUnread > 1 ? (
           <button
             type="button"
             onClick={onOpenDrawer}
             className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer tabular-nums"
           >
-            +{unreadCount - 1} more unread
+            +{activeUnread - 1} more unread
           </button>
         ) : (
           <span />

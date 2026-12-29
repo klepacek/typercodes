@@ -1,34 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { GitBranch, X } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { useApp } from "./AppContext";
 import { APP_VERSION, CHANGELOG_ENTRIES } from "@/lib/changelog";
 import { ChangelogList } from "./ChangelogList";
 
 export function ChangelogModal() {
   const { changelogOpen, setChangelogOpen } = useApp();
-  const [rendered, setRendered] = useState(changelogOpen);
-  const [closing, setClosing] = useState(false);
+  const { mounted, closing } = useAnimatedPresence(changelogOpen, 130);
 
-  if (changelogOpen && (!rendered || closing)) {
-    setRendered(true);
-    setClosing(false);
-  }
-
-  useEffect(() => {
-    if (!changelogOpen && rendered) {
-      setClosing(true);
-      const id = window.setTimeout(() => {
-        setRendered(false);
-        setClosing(false);
-      }, 120);
-      return () => window.clearTimeout(id);
-    }
-  }, [changelogOpen, rendered]);
-
-  if (!rendered) return null;
+  if (!mounted) return null;
 
   const handleClose = () => setChangelogOpen(false);
 

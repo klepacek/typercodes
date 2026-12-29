@@ -1,32 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, HandCoins, Mail, Share2, Star } from "lucide-react";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { useApp } from "./AppContext";
 
 export function SupportModal() {
   const { supportOpen, setSupportOpen, siteSettings } = useApp();
-  const [rendered, setRendered] = useState(supportOpen);
-  const [closing, setClosing] = useState(false);
+  const { mounted, closing } = useAnimatedPresence(supportOpen, 130);
   const [copied, setCopied] = useState(false);
 
-  if (supportOpen && (!rendered || closing)) {
-    setRendered(true);
-    setClosing(false);
-  }
-
-  useEffect(() => {
-    if (!supportOpen && rendered) {
-      setClosing(true);
-      const id = window.setTimeout(() => {
-        setRendered(false);
-        setClosing(false);
-      }, 120);
-      return () => window.clearTimeout(id);
-    }
-  }, [supportOpen, rendered]);
-
-  if (!rendered) return null;
+  if (!mounted) return null;
 
   const handleClose = () => setSupportOpen(false);
 
