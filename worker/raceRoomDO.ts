@@ -193,6 +193,12 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
     }
     const now = Date.now();
     const safeName = sanitizeUsername(username, "racer");
+    if (
+      room.hostId === "discord_open" ||
+      (room.status === "waiting" && !room.participants[room.hostId])
+    ) {
+      room.hostId = playerId;
+    }
     if (existing) {
       existing.username = safeName;
       existing.lastSeenAt = now;
@@ -433,6 +439,7 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
         includeTypes: true,
         seed,
       });
+      const isOpenDiscordRoom = body.hostId === "discord_open";
       const safeName = sanitizeUsername(body.hostUsername, "host");
       const room: RaceRoom = {
         code: body.code,
@@ -446,18 +453,20 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
         startedAt: null,
         createdAt: now,
         updatedAt: now,
-        participants: {
-          [body.hostId]: {
-            id: body.hostId,
-            username: safeName,
-            progressPct: 0,
-            wpm: 0,
-            accuracy: 100,
-            finishedAt: null,
-            place: null,
-            lastSeenAt: now,
-          },
-        },
+        participants: isOpenDiscordRoom
+          ? {}
+          : {
+              [body.hostId]: {
+                id: body.hostId,
+                username: safeName,
+                progressPct: 0,
+                wpm: 0,
+                accuracy: 100,
+                finishedAt: null,
+                place: null,
+                lastSeenAt: now,
+              },
+            },
       };
       await this.persistRoom(room);
       return Response.json({ room }, { status: 201 });

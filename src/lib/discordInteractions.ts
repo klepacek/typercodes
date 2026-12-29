@@ -53,9 +53,9 @@ export async function verifyDiscordSignature({
 export interface DiscordCommandOptionDef {
   name: string;
   description: string;
-  type: number; // 3 = STRING
+  type: number; // 3 = STRING, 4 = INTEGER
   required?: boolean;
-  choices?: Array<{ name: string; value: string }>;
+  choices?: Array<{ name: string; value: string | number }>;
 }
 
 export interface DiscordSlashCommandDef {
@@ -107,13 +107,25 @@ export const DISCORD_SLASH_COMMANDS: DiscordSlashCommandDef[] = [
   },
   {
     name: "race",
-    description: "Post a live 1v1 code race invite card",
+    description: "Create a live 1v1 code race room and get an instant join link",
     options: [
       {
         name: "language",
-        description: "Preferred language (e.g. typescript, python, rust)",
+        description: "Preferred language (default: typescript)",
         type: 3,
         required: false,
+      },
+      {
+        name: "lines",
+        description: "Snippet length in lines (default: 10)",
+        type: 4,
+        required: false,
+        choices: [
+          { name: "6 lines (sprint)", value: 6 },
+          { name: "10 lines (standard)", value: 10 },
+          { name: "14 lines (medium)", value: 14 },
+          { name: "20 lines (marathon)", value: 20 },
+        ],
       },
     ],
   },

@@ -251,12 +251,15 @@ export async function createRaceRoom(params: {
     [code, params.hostId, params.language, lines, seed, generated.code, now, now]
   );
 
-  await db.run(
-    `INSERT OR REPLACE INTO race_participants
-     (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
-     VALUES (?, ?, ?, 0, 0, 100, NULL, NULL, ?)`,
-    [code, params.hostId, params.hostUsername, now]
-  );
+  const isOpenDiscordRoom = params.hostId === "discord_open";
+  if (!isOpenDiscordRoom) {
+    await db.run(
+      `INSERT OR REPLACE INTO race_participants
+       (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
+       VALUES (?, ?, ?, 0, 0, 100, NULL, NULL, ?)`,
+      [code, params.hostId, params.hostUsername, now]
+    );
+  }
 
   return {
     code,
@@ -269,18 +272,20 @@ export async function createRaceRoom(params: {
     countdownEndsAt: null,
     startedAt: null,
     createdAt: now,
-    participants: {
-      [params.hostId]: {
-        id: params.hostId,
-        username: params.hostUsername,
-        progressPct: 0,
-        wpm: 0,
-        accuracy: 100,
-        finishedAt: null,
-        place: null,
-        lastSeenAt: now,
-      },
-    },
+    participants: isOpenDiscordRoom
+      ? {}
+      : {
+          [params.hostId]: {
+            id: params.hostId,
+            username: params.hostUsername,
+            progressPct: 0,
+            wpm: 0,
+            accuracy: 100,
+            finishedAt: null,
+            place: null,
+            lastSeenAt: now,
+          },
+        },
   };
 }
 
@@ -350,6 +355,19 @@ export async function joinRaceRoom(
   }
 
   const safeName = sanitizeRaceUsername(username, "racer");
+  const currentHostId = String(row.host_id);
+  let nextHostId = currentHostId;
+  if (currentHostId === "discord_open") {
+    nextHostId = playerId;
+  } else if (String(row.status) === "waiting") {
+    const hostPresent = await db.first<{ player_id: string }>(
+      "SELECT player_id FROM race_participants WHERE room_code = ? AND player_id = ? LIMIT 1",
+      [clean, currentHostId]
+    );
+    if (!hostPresent) {
+      nextHostId = playerId;
+    }
+  }
   await db.run(
     `INSERT INTO race_participants
      (room_code, player_id, username, progress_pct, wpm, accuracy, finished_at, place, last_seen_at)
@@ -358,8 +376,12 @@ export async function joinRaceRoom(
      DO UPDATE SET username = excluded.username, last_seen_at = excluded.last_seen_at`,
     [clean, playerId, safeName, now]
   );
-  await db.run("UPDATE race_rooms SET updated_at = ? WHERE code = ?", [now, clean]);
-  return { room: await hydrateRoom(row) };
+  await db.run("UPDATE race_rooms SET host_id = ?, updated_at = ? WHERE code = ?", [
+    nextHostId,
+    now,
+    clean,
+  ]);
+  return { room: await hydrateRoom({ ...row, host_id: nextHostId }) };
 }
 
 export async function startRaceRoom(

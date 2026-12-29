@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { getDb, getLeaderboardChampionUserId, parsePrivacy, plainAll } from "@/lib/db";
+import { getDb, getLeaderboardChampionUserId, getSiteSettings, parsePrivacy, plainAll } from "@/lib/db";
+import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 import { getEnvVar } from "@/lib/env";
 import { verifyDiscordSignature } from "@/lib/discordInteractions";
 import { resolveTypingTier } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
+import { createRaceRoom } from "@/lib/race";
 import { utcDayString } from "@/lib/streaks";
 
 const GOLD = 0xe2b714;
@@ -30,6 +32,11 @@ interface DiscordInteractionBody {
 function getOptString(options: DiscordOption[] | undefined, name: string): string {
   const found = options?.find((o) => o.name === name);
   return typeof found?.value === "string" ? found.value.trim() : "";
+}
+
+function getOptNumber(options: DiscordOption[] | undefined, name: string): number | null {
+  const found = options?.find((o) => o.name === name);
+  return typeof found?.value === "number" && Number.isFinite(found.value) ? found.value : null;
 }
 
 function reply(payload: {
@@ -327,26 +334,76 @@ export async function POST(req: Request) {
     }
 
     if (command === "race") {
+      const settings = await getSiteSettings();
+      if (settings.maintenanceMode) {
+        return reply({
+          content: "typer.codes is currently under maintenance — try creating a race in a minute.",
+          ephemeral: true,
+        });
+      }
+
+      const rl = await checkPersistentRateLimit(
+        `discord_race:${callerDiscordId || "anon"}`,
+        10,
+        10 * 60 * 1000
+      );
+      if (!rl.allowed) {
+        return reply({
+          content: `Too many race rooms created. Try again in ${rl.retryAfterSec}s.`,
+          ephemeral: true,
+        });
+      }
+
       const rawLang = getOptString(options, "language").toLowerCase();
-      const lang = rawLang && isValidLanguage(rawLang) ? rawLang : "";
-      const raceUrl = lang ? `${siteUrl}/race?lang=${encodeURIComponent(lang)}` : `${siteUrl}/race`;
+      const lang = rawLang && isValidLanguage(rawLang) ? rawLang : "typescript";
+      const rawLines = getOptNumber(options, "lines");
+      const lines = rawLines !== null ? Math.max(6, Math.min(20, Math.floor(rawLines))) : 10;
+
+      const linkedHost = callerDiscordId
+        ? await db.first<{ id: string; username: string }>(
+            "SELECT id, username FROM users WHERE discord_id = ? AND is_banned = 0 LIMIT 1",
+            [callerDiscordId]
+          )
+        : null;
+
+      const hostId = linkedHost ? String(linkedHost.id) : "discord_open";
+      const hostUsername = linkedHost ? String(linkedHost.username) : "";
+
+      const room = await createRaceRoom({
+        hostId,
+        hostUsername,
+        language: lang,
+        lines,
+      });
+
+      const roomUrl = `${siteUrl}/race/${room.code}`;
+      const callerLabel = callerDiscordId ? `<@${callerDiscordId}>` : "A challenger";
+
       return reply({
         embeds: [
           {
             color: GOLD,
-            title: "Live 1v1 Code Race Invite",
+            title: `Live 1v1 Code Race • ${room.code}`,
+            url: roomUrl,
             description: [
-              callerDiscordId
-                ? `<@${callerDiscordId}> wants to run a live 1v1 duel${lang ? ` in **${lang}**` : ""}.`
-                : `Open for a live 1v1 duel${lang ? ` in **${lang}**` : ""}.`,
-              "",
-              "Click **Start / Join 1v1 Race** below, create a room, and share the code here — or mention `@Race Pings` to pull in more opponents.",
-            ].join("\n"),
-            footer: { text: "Powered by Cloudflare Durable Objects & WebSockets" },
+              `${callerLabel} opened a live race room — click the button below to jump in!`,
+              `**Direct link:** ${roomUrl}`,
+              linkedHost
+                ? ""
+                : "_First player to join automatically becomes room host._",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+            fields: [
+              { name: "Room Code", value: `\`${room.code}\``, inline: true },
+              { name: "Language", value: room.language, inline: true },
+              { name: "Length", value: `${room.lines} lines`, inline: true },
+            ],
+            footer: { text: "Expires in 2 hours • Mention @Race Pings to summon opponents" },
           },
         ],
         components: linkButtonRow([
-          { label: "Start / Join 1v1 Race", url: raceUrl },
+          { label: `Join Race (${room.code})`, url: roomUrl },
           { label: "Race #1 Ghost Solo", url: `${siteUrl}/leaderboard` },
         ]),
       });
