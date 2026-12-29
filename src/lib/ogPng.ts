@@ -1,9 +1,21 @@
 // Pure-TypeScript 1200x630 OpenGraph PNG renderer for Cloudflare Workers & Node.
-// Zero native or WASM dependencies — uses Web CompressionStream("deflate").
-// Features: exact rounded-rect clipping, Bayer 4x4 dithering (zero gradient banding),
-// anti-aliased vector stroke typography, exact vector BrandLogo, and layered banners.
+// Zero native or WASM dependencies — uses Web CompressionStream/DecompressionStream.
+// Renders real JetBrains Mono (500 & 700) via pre-baked Signed Distance Field (SDF) atlases,
+// exact rounded-rect clipping, Bayer 4x4 ordered dithering, and exact vector BrandLogo.
 
-import { getGlyphPrimitives, getGlyphScale, getGlyphStep, measureVectorText } from "./ogVectorFont";
+import {
+  ATLAS_BASELINE_RATIO,
+  ATLAS_CAP_TOP_RATIO,
+  ATLAS_CELL_H,
+  ATLAS_CELL_W,
+  ATLAS_DRAW_X_RATIO,
+  ATLAS_FIRST_CHAR,
+  ATLAS_FONT_PX,
+  ATLAS_GLYPH_COUNT,
+  ATLAS_SPREAD,
+  getOgFontAtlases,
+  measureOgText,
+} from "./ogFontAtlas";
 
 const W = 1200;
 const H = 630;
@@ -29,6 +41,11 @@ interface ClipRect {
   w: number;
   h: number;
   r: number;
+}
+
+interface FontAtlases {
+  regular: Uint8Array;
+  bold: Uint8Array;
 }
 
 function parseHex(hex: string, fallback: Rgba): Rgba {
@@ -61,6 +78,11 @@ function roundedRectSdf(px: number, py: number, x: number, y: number, w: number,
 class Canvas {
   readonly data = new Uint8Array(W * H * 4);
   private clip: ClipRect | null = null;
+  private readonly atlases: FontAtlases;
+
+  constructor(atlases: FontAtlases) {
+    this.atlases = atlases;
+  }
 
   setClipRoundedRect(x: number, y: number, w: number, h: number, r: number) {
     this.clip = { x, y, w, h, r };
@@ -100,10 +122,6 @@ class Canvas {
     this.data[idx + 1] = Math.round(g * eff + this.data[idx + 1]! * inv);
     this.data[idx + 2] = Math.round(b * eff + this.data[idx + 2]! * inv);
     this.data[idx + 3] = 255;
-  }
-
-  blend(x: number, y: number, c: Rgba) {
-    this.blendAlpha(Math.round(x), Math.round(y), c.r, c.g, c.b, c.a / 255);
   }
 
   fill(c: Rgba) {
@@ -290,12 +308,7 @@ class Canvas {
     const rad = (angleDeg * Math.PI) / 180;
     const vx = Math.cos(rad);
     const vy = Math.sin(rad);
-    const corners = [
-      vx * 0 + vy * 0,
-      vx * w + vy * 0,
-      vx * 0 + vy * h,
-      vx * w + vy * h,
-    ];
+    const corners = [0, vx * w, vy * h, vx * w + vy * h];
     const minP = Math.min(...corners);
     const maxP = Math.max(...corners);
     const span = Math.max(1, maxP - minP);
@@ -347,7 +360,6 @@ class Canvas {
         const nx = (px + 0.5 - cx) / rx;
         const dist = Math.sqrt(nx * nx + ny2);
         if (dist >= 1) continue;
-        // Smooth cubic falloff + Bayer ordered dithering to eliminate banding
         const t = 1 - dist;
         const falloff = t * t * (3 - 2 * t);
         const sa = Math.max(0, Math.min(1, peakAlpha * falloff + bRow[px & 3]! * 0.01));
@@ -365,68 +377,80 @@ class Canvas {
     this.clip = prevClip;
   }
 
-  drawVectorText(
+  /**
+   * Renders genuine JetBrains Mono (500 or 700) using bilinear SDF sampling.
+   * `y` is the top of the capital letter box (matching normal CSS box alignment).
+   */
+  drawText(
     text: string,
     x: number,
     y: number,
     fontSize: number,
     c: Rgba,
-    opts?: { weight?: number; tracking?: number }
+    opts?: { bold?: boolean; tracking?: number }
   ) {
     if (!text) return;
-    const tracking = opts?.tracking ?? 0.04;
-    const weight = opts?.weight ?? 0.115;
-    const scale = getGlyphScale(fontSize);
-    const step = getGlyphStep(fontSize, tracking);
-    const stroke = Math.max(1.2, fontSize * weight);
+    const atlas = opts?.bold ? this.atlases.bold : this.atlases.regular;
+    const tracking = opts?.tracking ?? 0;
+    const scale = fontSize / ATLAS_FONT_PX;
+    const advance = measureOgText("A", fontSize, tracking) + tracking * fontSize;
+    const baseAlpha = c.a / 255;
+
+    // Subtle optical weight boost at very small sizes (<18px) so thin strokes stay crisp
+    const bias = fontSize < 18 ? 0.08 : 0;
+
+    // Position cell so cap-top aligns cleanly at `y` and glyph left edge aligns at `x`
+    const cellOffsetX = -ATLAS_DRAW_X_RATIO * fontSize;
+    const cellOffsetY = -ATLAS_CAP_TOP_RATIO * fontSize;
+    const dstW = ATLAS_CELL_W * scale;
+    const dstH = ATLAS_CELL_H * scale;
+    const cellStride = ATLAS_CELL_W * ATLAS_CELL_H;
 
     let cursorX = x;
     for (let i = 0; i < text.length; i++) {
-      const prims = getGlyphPrimitives(text[i]!);
-      for (let j = 0; j < prims.length; j++) {
-        const p = prims[j]!;
-        if (p.k === "L") {
-          this.drawSegment(
-            cursorX + p.x1 * scale,
-            y + p.y1 * scale,
-            cursorX + p.x2 * scale,
-            y + p.y2 * scale,
-            stroke,
-            c
-          );
-        } else if (p.k === "Q") {
-          this.drawQuadBezier(
-            cursorX + p.x1 * scale,
-            y + p.y1 * scale,
-            cursorX + p.cx * scale,
-            y + p.cy * scale,
-            cursorX + p.x2 * scale,
-            y + p.y2 * scale,
-            stroke,
-            c,
-            7
-          );
-        } else if (p.k === "C") {
-          this.drawCircle(
-            cursorX + p.cx * scale,
-            y + p.cy * scale,
-            Math.max(stroke * 0.56, p.r * scale),
-            c
-          );
-        } else if (p.k === "A") {
-          this.drawEllipseArc(
-            cursorX + p.cx * scale,
-            y + p.cy * scale,
-            p.rx * scale,
-            p.ry * scale,
-            p.s,
-            p.e,
-            stroke,
-            c
-          );
+      const code = text.charCodeAt(i);
+      const gi = code - ATLAS_FIRST_CHAR;
+      if (gi > 0 && gi < ATLAS_GLYPH_COUNT) {
+        const gBase = gi * cellStride;
+        const drawX = cursorX + cellOffsetX;
+        const drawY = y + cellOffsetY;
+        const x0 = Math.max(0, Math.floor(drawX));
+        const y0 = Math.max(0, Math.floor(drawY));
+        const x1 = Math.min(W, Math.ceil(drawX + dstW));
+        const y1 = Math.min(H, Math.ceil(drawY + dstH));
+
+        for (let py = y0; py < y1; py++) {
+          const gy = (py + 0.5 - drawY) / scale - 0.5;
+          if (gy < 0 || gy >= ATLAS_CELL_H - 1) continue;
+          const iy0 = Math.floor(gy);
+          const fy = gy - iy0;
+          const row0 = gBase + iy0 * ATLAS_CELL_W;
+          const row1 = row0 + ATLAS_CELL_W;
+
+          for (let px = x0; px < x1; px++) {
+            const gx = (px + 0.5 - drawX) / scale - 0.5;
+            if (gx < 0 || gx >= ATLAS_CELL_W - 1) continue;
+            const ix0 = Math.floor(gx);
+            const fx = gx - ix0;
+
+            const s00 = atlas[row0 + ix0]!;
+            const s10 = atlas[row0 + ix0 + 1]!;
+            const s01 = atlas[row1 + ix0]!;
+            const s11 = atlas[row1 + ix0 + 1]!;
+            const top = s00 + (s10 - s00) * fx;
+            const bot = s01 + (s11 - s01) * fx;
+            const sdf = top + (bot - top) * fy;
+            if (sdf <= 10) continue;
+
+            const distPx = ((sdf - 128) / 127) * ATLAS_SPREAD * scale;
+            const cov = Math.max(0, Math.min(1, distPx + 0.5 + bias));
+            if (cov > 0.005) {
+              this.blendAlpha(px, py, c.r, c.g, c.b, baseAlpha * cov);
+            }
+          }
         }
       }
-      cursorX += step;
+      cursorX += advance;
     }
   }
 
@@ -438,10 +462,8 @@ class Canvas {
     const px = (vx: number) => x + vx * scale;
     const py = (vy: number) => y + vy * scale;
 
-    // Outer rounded keyboard frame
     this.strokeRoundedRect(px(2.5), py(2.5), 59 * scale, 37 * scale, 10 * scale, 3.6 * scale, accent);
 
-    // {
     const braceW = 3.1 * scale;
     this.drawSegment(px(15.8), py(9.2), px(14.5), py(9.2), braceW, accent);
     this.drawQuadBezier(px(14.5), py(9.2), px(12.2), py(9.2), px(12.2), py(11.6), braceW, accent, 6);
@@ -452,19 +474,14 @@ class Canvas {
     this.drawQuadBezier(px(12.2), py(24.0), px(12.2), py(26.4), px(14.5), py(26.4), braceW, accent, 6);
     this.drawSegment(px(14.5), py(26.4), px(15.8), py(26.4), braceW, accent);
 
-    // t (matches centered BrandLogo.tsx)
     this.drawSegment(px(22.2), py(10.4), px(22.2), py(22.4), 3.3 * scale, accent);
     this.drawQuadBezier(px(22.2), py(22.4), px(22.2), py(25.0), px(24.8), py(25.0), 3.3 * scale, accent, 6);
     this.drawSegment(px(24.8), py(25.0), px(25.8), py(25.0), 3.3 * scale, accent);
     this.drawSegment(px(19.0), py(14.8), px(25.6), py(14.8), 3.1 * scale, accent);
 
-    // . (dead-center between t and c)
     this.drawCircle(px(30.8), py(23.6), 1.9 * scale, accent);
-
-    // c
     this.drawEllipseArc(px(40.1), py(19.7), 5.1 * scale, 5.1 * scale, 41, 319, 3.3 * scale, accent);
 
-    // }
     this.drawSegment(px(48.2), py(9.2), px(49.5), py(9.2), braceW, accent);
     this.drawQuadBezier(px(49.5), py(9.2), px(51.8), py(9.2), px(51.8), py(11.6), braceW, accent, 6);
     this.drawSegment(px(51.8), py(11.6), px(51.8), py(15.4), braceW, accent);
@@ -474,7 +491,6 @@ class Canvas {
     this.drawQuadBezier(px(51.8), py(24.0), px(51.8), py(26.4), px(49.5), py(26.4), braceW, accent, 6);
     this.drawSegment(px(49.5), py(26.4), px(48.2), py(26.4), braceW, accent);
 
-    // Symmetrical bottom keyboard row (span 10.4..53.6, center 32.0)
     const rowW = 3.0 * scale;
     this.drawSegment(px(10.4), py(32.2), px(14.0), py(32.2), rowW, accent);
     this.drawSegment(px(19.0), py(32.2), px(29.4), py(32.2), rowW, accent);
@@ -483,103 +499,78 @@ class Canvas {
   }
 
   /**
-   * Renders rich, studio-grade profile banners. Always called inside setClipRoundedRect().
+   * Renders crisp, restrained banners (always called inside setClipRoundedRect).
+   * Zero muddy brown washes or cluttered overlays.
    */
   drawBanner(preset: string, x: number, y: number, w: number, h: number, accent: Rgba) {
     const bounds = { x, y, w, h };
+    const base = rgbColor("#242629");
+    this.fillRect(x, y, w, h, base);
 
     if (preset === "horizon") {
-      // Smooth warm radial glow rising from the bottom-center horizon + subtle altitude lines
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.04));
-      this.drawRadialGlow(x + w * 0.5, y + h + 18, w * 0.54, h * 1.18, accent, 0.28, bounds);
-      this.drawRadialGlow(x + w * 0.18, y + h * 0.15, w * 0.26, h * 0.9, accent, 0.09, bounds);
-      // Quiet horizontal scanlines
-      for (let ly = y + 24; ly < y + h; ly += 24) {
-        this.fillRect(x, ly, w, 1, withAlpha(accent, 0.06));
-      }
-      // Crisp glowing bottom horizon rim line
+      this.drawRadialGlow(x + w * 0.5, y + h + 8, w * 0.48, 95, accent, 0.2, bounds);
       this.drawHorizontalGradient(x, y + h - 2, w, 2, [
-        withAlpha(accent, 0.04),
-        withAlpha(accent, 0.55),
-        withAlpha(accent, 0.04),
+        withAlpha(accent, 0.05),
+        withAlpha(accent, 0.72),
+        withAlpha(accent, 0.05),
       ]);
     } else if (preset === "accent") {
-      // Smooth 115-degree studio sweep + soft upper-right highlight
       this.drawLinearGradient(x, y, w, h, 115, [
-        withAlpha(accent, 0.25),
-        withAlpha(accent, 0.09),
-        withAlpha(accent, 0.01),
+        withAlpha(accent, 0.14),
+        withAlpha(accent, 0.04),
+        withAlpha(accent, 0),
       ]);
-      this.drawRadialGlow(x + w * 0.85, y + h * 0.2, w * 0.35, h * 1.1, accent, 0.1, bounds);
       this.drawHorizontalGradient(x, y + h - 2, w, 2, [
-        withAlpha(accent, 0.45),
-        withAlpha(accent, 0.12),
-        withAlpha(accent, 0.0),
+        withAlpha(accent, 0.55),
+        withAlpha(accent, 0.14),
+        withAlpha(accent, 0),
       ]);
     } else if (preset === "dots") {
-      // Spotlight-masked precision dot matrix over soft tinted base
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.04));
-      this.drawRadialGlow(x + w * 0.72, y + h * 0.5, w * 0.45, h * 1.1, accent, 0.14, bounds);
       const spacing = 18;
-      for (let py = y + 12; py < y + h - 6; py += spacing) {
-        for (let px = x + 12; px < x + w - 6; px += spacing) {
-          const dRight = Math.hypot((px - (x + w * 0.74)) / (w * 0.48), (py - (y + h * 0.5)) / (h * 1.05));
-          const mask = Math.max(0.18, Math.min(1, 1.1 - dRight * 0.85));
-          this.drawCircle(px, py, 1.65, withAlpha(accent, 0.34 * mask));
+      for (let py = y + 14; py < y + h - 6; py += spacing) {
+        for (let px = x + 14; px < x + w - 6; px += spacing) {
+          const d = Math.hypot((px - (x + w * 0.65)) / (w * 0.52), (py - (y + h * 0.5)) / (h * 1.1));
+          const mask = Math.max(0.12, Math.min(1, 1.0 - d * 0.85));
+          this.drawCircle(px, py, 1.35, withAlpha(accent, 0.36 * mask));
         }
       }
-      this.fillRect(x, y + h - 1, w, 1, withAlpha(accent, 0.22));
+      this.fillRect(x, y + h - 1, w, 1, withAlpha(BORDER, 1));
     } else if (preset === "grid") {
-      // Dual-scale blueprint grid with crisp intersection crosshairs and vignette fade
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.035));
-      this.drawRadialGlow(x + w * 0.55, y + h * 0.5, w * 0.48, h * 1.15, accent, 0.12, bounds);
       const minor = 24;
       const major = 72;
       for (let gx = x; gx <= x + w; gx += minor) {
         const isMajor = (gx - x) % major === 0;
-        this.fillRect(gx, y, 1, h, withAlpha(accent, isMajor ? 0.16 : 0.065));
+        this.fillRect(gx, y, 1, h, withAlpha(accent, isMajor ? 0.14 : 0.05));
       }
       for (let gy = y; gy <= y + h; gy += minor) {
         const isMajor = (gy - y) % major === 0;
-        this.fillRect(x, gy, w, 1, withAlpha(accent, isMajor ? 0.16 : 0.065));
-      }
-      // Subtle + ticks at major intersections
-      for (let gy = y + major; gy < y + h; gy += major) {
-        for (let gx = x + major; gx < x + w; gx += major) {
-          this.fillRect(gx - 4, gy, 9, 1, withAlpha(accent, 0.34));
-          this.fillRect(gx, gy - 4, 1, 9, withAlpha(accent, 0.34));
-        }
+        this.fillRect(x, gy, w, 1, withAlpha(accent, isMajor ? 0.14 : 0.05));
       }
       this.fillRect(x, y + h - 1, w, 1, withAlpha(accent, 0.25));
     } else if (preset === "code") {
-      // Dark developer banner with soft diagonal sheen + dimmed right-aligned code lines
-      this.drawLinearGradient(x, y, w, h, 125, [
-        withAlpha(accent, 0.12),
-        withAlpha(accent, 0.03),
-        withAlpha(accent, 0.06),
-      ]);
-      // Subtle dimmed syntax lines placed cleanly in the open middle band (left of right pill)
-      const lines = [
-        { text: "const pace = measure(stream);", col: withAlpha(accent, 0.2), yOff: 26 },
-        { text: "type Score = Result<Wpm, Acc>;", col: withAlpha(rgbColor("#8be9fd"), 0.14), yOff: 56 },
-        { text: "fn streak() -> Days { ok() }", col: withAlpha(rgbColor("#56f09f"), 0.14), yOff: 86 },
-        { text: "// minimal coding benchmark", col: withAlpha(rgbColor("#a1a3a8"), 0.12), yOff: 116 },
-      ];
-      lines.forEach((line) => {
-        const lw = measureVectorText(line.text, 13, 0.03);
-        const lx = x + w - 280 - lw;
-        if (lx > x + 380) {
-          this.drawVectorText(line.text, lx, y + line.yOff, 13, line.col, { weight: 0.1, tracking: 0.03 });
-        }
+      // Clean dark editor header with two razor-sharp real JetBrains Mono lines
+      // placed squarely in the open middle-right gap (well clear of both logo and pill).
+      this.fillRect(x, y, w, h, rgbColor("#232528"));
+      const codeX = x + 412;
+      const line1Y = y + Math.round(h / 2 - 20);
+      const line2Y = y + Math.round(h / 2 + 7);
+      // Left gutter accent bar
+      this.fillRect(codeX - 16, line1Y - 2, 2, 42, withAlpha(accent, 0.55));
+      this.drawText("const pace = measure(stream);", codeX, line1Y, 15, withAlpha(TEXT, 0.42), {
+        bold: false,
+      });
+      this.drawText("fn main() -> Result<Wpm>", codeX, line2Y, 15, withAlpha(accent, 0.48), {
+        bold: false,
       });
       this.drawHorizontalGradient(x, y + h - 2, w, 2, [
-        withAlpha(accent, 0.28),
-        withAlpha(accent, 0.08),
-        withAlpha(accent, 0.28),
+        withAlpha(accent, 0.35),
+        withAlpha(accent, 0.12),
+        withAlpha(accent, 0.35),
       ]);
     } else {
-      // Default ("none"): refined subtle ambient glow so even clean profiles feel crafted
-      this.drawRadialGlow(x + 150, y + h * 0.5, 420, 180, accent, 0.11, bounds);
+      // Clean default ("none")
+      this.fillRect(x, y, w, h, rgbColor("#25272a"));
+      this.fillRect(x, y + h - 1, w, 1, BORDER);
     }
   }
 }
@@ -676,13 +667,13 @@ async function encodePng(canvas: Canvas): Promise<Uint8Array> {
   return out;
 }
 
-const OUTER_BG = rgbColor("#222427");
+const OUTER_BG = rgbColor("#202225");
 const CARD_BG = rgbColor("#2c2e31");
 const TILE_BG = rgbColor("#232528");
-const TEXT = rgbColor("#e5e4dc");
-const SUB = rgbColor("#8b8d92");
-const MUTED = rgbColor("#67696e");
-const BORDER = rgbColor("#3d3f43");
+const TEXT = rgbColor("#e6e5dd");
+const SUB = rgbColor("#919399");
+const MUTED = rgbColor("#6d7076");
+const BORDER = rgbColor("#3d3f44");
 const DARK_TEXT = rgbColor("#16171a");
 
 const RGB_STOPS = [
@@ -697,7 +688,9 @@ const CARD_X = 52;
 const CARD_Y = 52;
 const CARD_W = W - CARD_X * 2; // 1096
 const CARD_H = H - CARD_Y * 2; // 526
-const CARD_R = 24;
+const CARD_R = 20;
+
+const CAP_HEIGHT_RATIO = ATLAS_BASELINE_RATIO - ATLAS_CAP_TOP_RATIO; // ~0.73
 
 function drawBadgePill(
   c: Canvas,
@@ -718,8 +711,8 @@ function drawBadgePill(
   const fontSize = opts.fontSize ?? 16;
   const height = opts.height ?? 38;
   const padX = opts.padX ?? 18;
-  const radius = opts.radius ?? 10;
-  const textW = measureVectorText(label, fontSize, 0.05);
+  const radius = opts.radius ?? 9;
+  const textW = measureOgText(label, fontSize, 0.02);
   const pw = Math.round(textW + padX * 2);
   const px = Math.round(rightX - pw);
   const py = Math.round(centerY - height / 2);
@@ -733,11 +726,10 @@ function drawBadgePill(
     c.strokeRoundedRect(px, py, pw, height, radius, 1.5, opts.stroke);
   }
 
-  // Exact cap-height vertical centering (cap runs 0.8..13.4 in 0..14 glyph box)
-  const capOffsetY = fontSize * (0.5 + 0.01);
+  const capH = fontSize * CAP_HEIGHT_RATIO;
   const tx = px + (pw - textW) / 2;
-  const ty = py + height / 2 - capOffsetY;
-  c.drawVectorText(label, tx, ty, fontSize, opts.textColor, { weight: 0.135, tracking: 0.05 });
+  const ty = py + (height - capH) / 2;
+  c.drawText(label, tx, ty, fontSize, opts.textColor, { bold: true, tracking: 0.02 });
   return px;
 }
 
@@ -753,44 +745,48 @@ export async function renderProfileOgPng(opts: {
   bannerPreset?: string;
   subtitle?: string;
 }): Promise<Uint8Array> {
+  const atlases = await getOgFontAtlases();
   const accent = parseHex(opts.accentHex || "", rgbColor("#e2b714"));
-  const c = new Canvas();
+  const c = new Canvas(atlases);
 
-  // Outer backdrop with gentle ambient glow
   c.fill(OUTER_BG);
-  c.drawRadialGlow(W * 0.25, 40, 480, 280, accent, 0.06);
 
-  // Main card with rounded-rect clipping for banner
   c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
   c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
 
-  const bannerH = 148;
+  const bannerH = 136;
   const bannerPreset = opts.bannerPreset && opts.bannerPreset !== "none" ? opts.bannerPreset : "none";
   c.drawBanner(bannerPreset, CARD_X, CARD_Y, CARD_W, bannerH, accent);
-  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
+  if (bannerPreset === "none") {
+    c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
+  }
 
   c.clearClip();
   c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
 
-  // Centered brand mark + wordmark inside banner
   const padX = 52;
   const headerCenterY = CARD_Y + bannerH / 2;
-  const logoScale = 1.12;
+  const logoScale = 1.08;
   const logoH = 42 * logoScale;
   const logoW = 64 * logoScale;
   c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
-  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 20, headerCenterY - 15.5, 30, TEXT, {
-    weight: 0.125,
-    tracking: 0.03,
-  });
 
-  // Right-aligned rank badge inside banner
+  const wordmarkSize = 28;
+  c.drawText(
+    "typer.codes",
+    CARD_X + padX + logoW + 18,
+    headerCenterY - (wordmarkSize * CAP_HEIGHT_RATIO) / 2,
+    wordmarkSize,
+    TEXT,
+    { bold: true, tracking: 0 }
+  );
+
   const rankText = sanitizeAscii(opts.isChampion ? `#1 ${opts.rankLabel}` : opts.rankLabel, 18);
   drawBadgePill(c, rankText, CARD_X + CARD_W - padX, headerCenterY, {
-    fontSize: 17,
-    height: 40,
-    padX: 20,
-    radius: 10,
+    fontSize: 16,
+    height: 38,
+    padX: 18,
+    radius: 9,
     gradient: opts.isChampion ? RGB_STOPS : undefined,
     fill: opts.isChampion ? undefined : accent,
     textColor: DARK_TEXT,
@@ -798,16 +794,10 @@ export async function renderProfileOgPng(opts: {
 
   // Username & bio
   const safeUser = sanitizeAscii(opts.username, 22);
-  c.drawVectorText(safeUser, CARD_X + padX, CARD_Y + bannerH + 40, 52, TEXT, {
-    weight: 0.118,
-    tracking: 0.03,
-  });
+  c.drawText(safeUser, CARD_X + padX, CARD_Y + bannerH + 46, 52, TEXT, { bold: true });
 
   const sub = sanitizeAscii(opts.subtitle || "coding typing profile on typer.codes", 58);
-  c.drawVectorText(sub, CARD_X + padX, CARD_Y + bannerH + 114, 19, SUB, {
-    weight: 0.1,
-    tracking: 0.025,
-  });
+  c.drawText(sub, CARD_X + padX, CARD_Y + bannerH + 114, 20, SUB, { bold: false });
 
   // 4 equal stat cards
   const stats = [
@@ -819,35 +809,25 @@ export async function renderProfileOgPng(opts: {
   const tileGap = 18;
   const innerW = CARD_W - padX * 2;
   const tileW = Math.floor((innerW - tileGap * (stats.length - 1)) / stats.length);
-  const tileY = CARD_Y + bannerH + 168;
+  const tileY = CARD_Y + bannerH + 172;
   const tileH = 128;
 
   stats.forEach((item, i) => {
     const tx = CARD_X + padX + i * (tileW + tileGap);
-    c.fillRoundedRect(tx, tileY, tileW, tileH, 14, TILE_BG);
-    c.strokeRoundedRect(tx, tileY, tileW, tileH, 14, 1, BORDER);
-    c.drawVectorText(item.label, tx + 24, tileY + 26, 13, MUTED, {
-      weight: 0.12,
-      tracking: 0.08,
-    });
-    c.drawVectorText(item.val, tx + 24, tileY + 58, 42, item.col, {
-      weight: 0.13,
-      tracking: 0.02,
-    });
+    c.fillRoundedRect(tx, tileY, tileW, tileH, 12, TILE_BG);
+    c.strokeRoundedRect(tx, tileY, tileW, tileH, 12, 1, BORDER);
+    c.drawText(item.label, tx + 24, tileY + 26, 13, MUTED, { bold: true, tracking: 0.06 });
+    c.drawText(item.val, tx + 24, tileY + 60, 44, item.col, { bold: true });
   });
 
   // Footer
   const footerY = CARD_Y + CARD_H - 42;
-  c.drawVectorText(`typer.codes/u/${sanitizeAscii(opts.username, 28)}`, CARD_X + padX, footerY, 14, MUTED, {
-    weight: 0.1,
-    tracking: 0.03,
+  c.drawText(`typer.codes/u/${sanitizeAscii(opts.username, 28)}`, CARD_X + padX, footerY, 15, MUTED, {
+    bold: false,
   });
   const rightTag = "developer typing benchmark";
-  const rightW = measureVectorText(rightTag, 14, 0.03);
-  c.drawVectorText(rightTag, CARD_X + CARD_W - padX - rightW, footerY, 14, MUTED, {
-    weight: 0.1,
-    tracking: 0.03,
-  });
+  const rightW = measureOgText(rightTag, 15);
+  c.drawText(rightTag, CARD_X + CARD_W - padX - rightW, footerY, 15, MUTED, { bold: false });
 
   return encodePng(c);
 }
@@ -866,39 +846,43 @@ export async function renderResultOgPng(opts: {
   hasReplay?: boolean;
   accentHex?: string;
 }): Promise<Uint8Array> {
+  const atlases = await getOgFontAtlases();
   const accent = parseHex(opts.accentHex || "", rgbColor("#e2b714"));
-  const c = new Canvas();
+  const c = new Canvas(atlases);
 
   c.fill(OUTER_BG);
-  c.drawRadialGlow(W * 0.2, 50, 500, 260, accent, 0.06);
 
   c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
   c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
 
-  const bannerH = 112;
+  const bannerH = 110;
   c.drawBanner("accent", CARD_X, CARD_Y, CARD_W, bannerH, accent);
-  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 4, [
-    withAlpha(accent, 0.95),
-    withAlpha(accent, 0.4),
+  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 3, [
+    withAlpha(accent, 0.9),
+    withAlpha(accent, 0.35),
     withAlpha(accent, 0.08),
   ]);
-  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
 
   c.clearClip();
   c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
 
   const padX = 52;
   const headerCenterY = CARD_Y + bannerH / 2;
-  const logoScale = 1.04;
+  const logoScale = 1.0;
   const logoW = 64 * logoScale;
   const logoH = 42 * logoScale;
   c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
-  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 18, headerCenterY - 14.5, 28, TEXT, {
-    weight: 0.125,
-    tracking: 0.03,
-  });
 
-  // Right-aligned badges
+  const wordmarkSize = 26;
+  c.drawText(
+    "typer.codes",
+    CARD_X + padX + logoW + 16,
+    headerCenterY - (wordmarkSize * CAP_HEIGHT_RATIO) / 2,
+    wordmarkSize,
+    TEXT,
+    { bold: true }
+  );
+
   const badges: string[] = [];
   if (opts.isPb) badges.push("NEW PB");
   if (opts.isDaily) badges.push("DAILY");
@@ -912,7 +896,7 @@ export async function renderResultOgPng(opts: {
         fontSize: 13,
         height: 34,
         padX: 16,
-        radius: 9,
+        radius: 8,
         fill: isPrimary ? accent : TILE_BG,
         stroke: isPrimary ? undefined : BORDER,
         textColor: isPrimary ? DARK_TEXT : TEXT,
@@ -921,39 +905,26 @@ export async function renderResultOgPng(opts: {
     }
   }
 
-  // Mode meta
   const meta = sanitizeAscii(`${opts.languageName}  /  ${opts.modeLabel}`, 48);
-  c.drawVectorText(meta, CARD_X + padX, CARD_Y + bannerH + 34, 18, SUB, {
-    weight: 0.1,
-    tracking: 0.03,
-  });
+  c.drawText(meta, CARD_X + padX, CARD_Y + bannerH + 34, 19, SUB, { bold: false });
 
-  // Hero WPM & Accuracy
   const heroY = CARD_Y + bannerH + 86;
-  c.drawVectorText("WPM", CARD_X + padX, heroY, 15, MUTED, { weight: 0.12, tracking: 0.08 });
-  c.drawVectorText(String(Math.round(opts.wpm)), CARD_X + padX, heroY + 34, 96, accent, {
-    weight: 0.125,
-    tracking: 0.02,
-  });
+  c.drawText("WPM", CARD_X + padX, heroY, 15, MUTED, { bold: true, tracking: 0.06 });
+  c.drawText(String(Math.round(opts.wpm)), CARD_X + padX, heroY + 34, 96, accent, { bold: true });
 
   const accX = CARD_X + Math.round(CARD_W * 0.5);
   const accVal = Math.max(0, Math.min(100, Number(opts.accuracy) || 0));
-  c.drawVectorText("ACCURACY", accX, heroY, 15, MUTED, { weight: 0.12, tracking: 0.08 });
-  c.drawVectorText(`${Math.round(accVal)}%`, accX, heroY + 34, 96, TEXT, {
-    weight: 0.125,
-    tracking: 0.02,
-  });
+  c.drawText("ACCURACY", accX, heroY, 15, MUTED, { bold: true, tracking: 0.06 });
+  c.drawText(`${Math.round(accVal)}%`, accX, heroY + 34, 96, TEXT, { bold: true });
 
-  // Smooth accuracy bar
   const barX = CARD_X + padX;
-  const barY = heroY + 154;
+  const barY = heroY + 150;
   const barW = CARD_W - padX * 2;
   const barH = 10;
   c.fillRoundedRect(barX, barY, barW, barH, 5, TILE_BG);
   const fillW = Math.max(10, Math.round((accVal / 100) * barW));
   c.fillRoundedRect(barX, barY, fillW, barH, 5, accent);
 
-  // Bottom 4 stat tiles
   const metrics = [
     { label: "RAW", val: String(Math.round(opts.rawWpm)), col: TEXT },
     { label: "CONSISTENCY", val: `${Math.round(opts.consistency)}%`, col: TEXT },
@@ -962,28 +933,22 @@ export async function renderResultOgPng(opts: {
   ];
   const tileGap = 16;
   const tileW = Math.floor((barW - tileGap * (metrics.length - 1)) / metrics.length);
-  const tileY = barY + 36;
-  const tileH = 88;
+  const tileY = barY + 34;
+  const tileH = 90;
   metrics.forEach((m, i) => {
     const tx = barX + i * (tileW + tileGap);
     c.fillRoundedRect(tx, tileY, tileW, tileH, 12, TILE_BG);
     c.strokeRoundedRect(tx, tileY, tileW, tileH, 12, 1, BORDER);
-    c.drawVectorText(m.label, tx + 20, tileY + 20, 12, MUTED, { weight: 0.12, tracking: 0.08 });
-    c.drawVectorText(m.val, tx + 20, tileY + 46, 26, m.col, { weight: 0.125, tracking: 0.02 });
+    c.drawText(m.label, tx + 20, tileY + 20, 12, MUTED, { bold: true, tracking: 0.06 });
+    c.drawText(m.val, tx + 20, tileY + 46, 26, m.col, { bold: true });
   });
 
-  // Quiet footer
   const footerY = CARD_Y + CARD_H - 36;
-  c.drawVectorText("typer.codes", CARD_X + padX, footerY, 13, MUTED, { weight: 0.11, tracking: 0.03 });
+  c.drawText("typer.codes", CARD_X + padX, footerY, 14, MUTED, { bold: false });
   const rText = "beat this run";
-  c.drawVectorText(
-    rText,
-    CARD_X + CARD_W - padX - measureVectorText(rText, 13, 0.03),
-    footerY,
-    13,
-    MUTED,
-    { weight: 0.1, tracking: 0.03 }
-  );
+  c.drawText(rText, CARD_X + CARD_W - padX - measureOgText(rText, 14), footerY, 14, MUTED, {
+    bold: false,
+  });
 
   return encodePng(c);
 }
@@ -996,102 +961,93 @@ export async function renderChallengeOgPng(opts: {
   durationSec: number;
   modeLabel: string;
 }): Promise<Uint8Array> {
+  const atlases = await getOgFontAtlases();
   const accent = rgbColor("#e2b714");
-  const c = new Canvas();
+  const c = new Canvas(atlases);
 
   c.fill(OUTER_BG);
-  c.drawRadialGlow(W * 0.5, 40, 560, 260, accent, 0.07);
 
   c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
   c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
 
-  const bannerH = 112;
+  const bannerH = 110;
   c.drawBanner("horizon", CARD_X, CARD_Y, CARD_W, bannerH, accent);
-  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 5, RGB_STOPS);
-  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
+  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 4, RGB_STOPS);
 
   c.clearClip();
   c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
 
   const padX = 52;
   const headerCenterY = CARD_Y + bannerH / 2;
-  const logoScale = 1.04;
+  const logoScale = 1.0;
   const logoW = 64 * logoScale;
   const logoH = 42 * logoScale;
   c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
-  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 18, headerCenterY - 14.5, 28, TEXT, {
-    weight: 0.125,
-    tracking: 0.03,
-  });
+
+  const wordmarkSize = 26;
+  c.drawText(
+    "typer.codes",
+    CARD_X + padX + logoW + 16,
+    headerCenterY - (wordmarkSize * CAP_HEIGHT_RATIO) / 2,
+    wordmarkSize,
+    TEXT,
+    { bold: true }
+  );
 
   drawBadgePill(c, "1V1 CHALLENGE", CARD_X + CARD_W - padX, headerCenterY, {
     fontSize: 13,
     height: 36,
     padX: 18,
-    radius: 9,
+    radius: 8,
     gradient: RGB_STOPS,
     textColor: DARK_TEXT,
   });
 
   const headline = sanitizeAscii(`${opts.creatorName} challenged you`, 30);
-  c.drawVectorText(headline, CARD_X + padX, CARD_Y + bannerH + 40, 38, TEXT, {
-    weight: 0.12,
-    tracking: 0.025,
-  });
+  c.drawText(headline, CARD_X + padX, CARD_Y + bannerH + 40, 38, TEXT, { bold: true });
 
-  c.drawVectorText(
+  c.drawText(
     sanitizeAscii(`${opts.languageName}  /  ${opts.modeLabel}`, 44),
     CARD_X + padX,
     CARD_Y + bannerH + 96,
-    18,
+    19,
     SUB,
-    { weight: 0.1, tracking: 0.03 }
+    { bold: false }
   );
 
-  // Split target hero card + stacked accuracy/time tiles
-  const bodyY = CARD_Y + bannerH + 142;
+  const bodyY = CARD_Y + bannerH + 144;
   const bodyH = 190;
   const innerW = CARD_W - padX * 2;
   const leftW = Math.round(innerW * 0.62);
   const rightX = CARD_X + padX + leftW + 20;
   const rightW = innerW - leftW - 20;
 
-  c.fillRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 16, TILE_BG);
-  c.strokeRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 16, 1, BORDER);
-  c.drawVectorText("TARGET TO BEAT", CARD_X + padX + 32, bodyY + 30, 14, MUTED, {
-    weight: 0.12,
-    tracking: 0.08,
+  c.fillRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 14, TILE_BG);
+  c.strokeRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 14, 1, BORDER);
+  c.drawText("TARGET TO BEAT", CARD_X + padX + 32, bodyY + 30, 14, MUTED, {
+    bold: true,
+    tracking: 0.06,
   });
-  c.drawVectorText(`${Math.round(opts.targetWpm)} WPM`, CARD_X + padX + 32, bodyY + 72, 72, accent, {
-    weight: 0.13,
-    tracking: 0.02,
+  c.drawText(`${Math.round(opts.targetWpm)} WPM`, CARD_X + padX + 32, bodyY + 72, 72, accent, {
+    bold: true,
   });
 
   const miniH = Math.floor((bodyH - 16) / 2);
-  c.fillRoundedRect(rightX, bodyY, rightW, miniH, 14, TILE_BG);
-  c.strokeRoundedRect(rightX, bodyY, rightW, miniH, 14, 1, BORDER);
-  c.drawVectorText("ACCURACY", rightX + 24, bodyY + 18, 12, MUTED, { weight: 0.12, tracking: 0.08 });
-  c.drawVectorText(`${opts.accuracy.toFixed(1)}%`, rightX + 24, bodyY + 42, 30, TEXT, {
-    weight: 0.125,
-    tracking: 0.02,
+  c.fillRoundedRect(rightX, bodyY, rightW, miniH, 12, TILE_BG);
+  c.strokeRoundedRect(rightX, bodyY, rightW, miniH, 12, 1, BORDER);
+  c.drawText("ACCURACY", rightX + 24, bodyY + 18, 12, MUTED, { bold: true, tracking: 0.06 });
+  c.drawText(`${opts.accuracy.toFixed(1)}%`, rightX + 24, bodyY + 42, 30, TEXT, { bold: true });
+
+  c.fillRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 12, TILE_BG);
+  c.strokeRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 12, 1, BORDER);
+  c.drawText("TIME", rightX + 24, bodyY + miniH + 16 + 18, 12, MUTED, { bold: true, tracking: 0.06 });
+  c.drawText(`${opts.durationSec.toFixed(1)}s`, rightX + 24, bodyY + miniH + 16 + 42, 30, TEXT, {
+    bold: true,
   });
 
-  c.fillRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 14, TILE_BG);
-  c.strokeRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 14, 1, BORDER);
-  c.drawVectorText("TIME", rightX + 24, bodyY + miniH + 16 + 18, 12, MUTED, {
-    weight: 0.12,
-    tracking: 0.08,
-  });
-  c.drawVectorText(`${opts.durationSec.toFixed(1)}s`, rightX + 24, bodyY + miniH + 16 + 42, 30, TEXT, {
-    weight: 0.125,
-    tracking: 0.02,
-  });
-
-  // Footer
   const footerY = CARD_Y + CARD_H - 40;
-  c.drawVectorText("Type the exact same snippet on typer.codes", CARD_X + padX, footerY, 15, MUTED, {
-    weight: 0.1,
-    tracking: 0.025,
+  c.drawText("Type the exact same snippet on typer.codes", CARD_X + padX, footerY, 15, MUTED, {
+    bold: false,
   });
 
   return encodePng(c);

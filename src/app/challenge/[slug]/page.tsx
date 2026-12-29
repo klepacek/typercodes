@@ -26,7 +26,7 @@ export async function generateMetadata({
       const wpm = Math.round(Number(row.creator_wpm));
       const title = `Beat ${row.creator_name} (${wpm} WPM in ${langName})`;
       const description = `${row.creator_name} challenged you to type the exact same ${langName} snippet on typer.codes — target: ${wpm} WPM at ${Number(row.creator_accuracy).toFixed(1)}% accuracy.`;
-      const ogImg = `/api/og/challenge/${encodeURIComponent(slug)}?v=2`;
+      const ogImg = `/api/og/challenge/${encodeURIComponent(slug)}?v=3`;
       return {
         title,
         description,

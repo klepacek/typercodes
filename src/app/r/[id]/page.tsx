@@ -78,7 +78,7 @@ export async function generateMetadata({
   const acc = Number(row.accuracy).toFixed(1);
   const title = `${wpm} WPM in ${langName} · ${who}`;
   const description = `${who} typed ${wpm} WPM at ${acc}% accuracy in ${langName} (${row.mode} ${row.sub_mode}) on typer.codes.`;
-  const ogImg = `/api/og/result/${encodeURIComponent(row.id)}?v=2`;
+  const ogImg = `/api/og/result/${encodeURIComponent(row.id)}?v=3`;
 
   return {
     title,
