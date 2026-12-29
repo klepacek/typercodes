@@ -44,6 +44,7 @@ import type {
   BigramDnaEntry,
   CodeSource,
   HighlightMode,
+  LanguageId,
   SnippetResponse,
   SyntaxDnaEntry,
   TestMode,
@@ -251,6 +252,7 @@ export function TypingTest() {
   const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const [code, setCode] = useState<string>("");
+  const [codeLanguage, setCodeLanguage] = useState<LanguageId | null>(null);
   const [snippetKey, setSnippetKey] = useState<number>(0);
   const [meta, setMeta] = useState<SnippetResponse["meta"]>({ source: "procedural" });
   const [loading, setLoading] = useState(true);
@@ -610,6 +612,9 @@ export function TypingTest() {
       }
       resetSessionState();
       setCode(nextCode);
+      setCodeLanguage(
+        data.meta?.source === "github" && data.language ? data.language : null
+      );
       setSnippetKey((k) => k + 1);
       setMeta(data.meta || { source: "procedural" });
       if (
@@ -670,6 +675,7 @@ export function TypingTest() {
       if (mode === "zen") {
         setLoading(false);
         setCode("");
+        setCodeLanguage(null);
         setMeta({ source: "procedural" });
         setLoadNotice(null);
         resetSessionState();
@@ -930,9 +936,10 @@ export function TypingTest() {
   }, [paletteOpen, drawerOpen, supportOpen, changelogOpen, customModalOpen, customAmountOpen, finished, startedAt, prefs.quickRestart, prefs.mode, activeWeakDrill, fetchSnippet, resetSessionState, setTypingActive]);
 
   // Pre-compute tokenized lines only when snippet or language changes (not on every keypress!)
+  const effectiveLanguage = codeLanguage || prefs.language;
   const sourceForLines = prefs.mode === "zen" ? typed : code;
   const parsedLines = useMemo<ParsedLine[]>(() => {
-    const toks = tokenizeCode(sourceForLines, prefs.language);
+    const toks = tokenizeCode(sourceForLines, effectiveLanguage);
     const rawLines = sourceForLines.split("\n");
     let cursor = 0;
     return rawLines.map((text, lineIdx) => {
@@ -959,7 +966,7 @@ export function TypingTest() {
         tokenSlice: toks.slice(start, start + len),
       };
     });
-  }, [sourceForLines, prefs.language]);
+  }, [sourceForLines, effectiveLanguage]);
 
   const computeCharStats = useCallback(
     (typedStr: string, targetStr: string) => {
@@ -2050,6 +2057,7 @@ export function TypingTest() {
     }
     charRefs.current.clear();
     setCode(cleaned);
+    setCodeLanguage(null);
     setSnippetKey((k) => k + 1);
     setMeta({ source: "custom" });
     setCustomModalOpen(false);
@@ -2091,7 +2099,7 @@ export function TypingTest() {
     );
   }
 
-  const activeLang = LANGUAGE_MAP[prefs.language];
+  const activeLang = LANGUAGE_MAP[effectiveLanguage];
   const primaryTimerText =
     prefs.mode === "time"
       ? String(timeLeft)
