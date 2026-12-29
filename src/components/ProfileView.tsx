@@ -179,35 +179,184 @@ const ACCENT_SWATCHES = [
 function getBannerStyle(preset: ProfileBannerPreset, accent: string): React.CSSProperties {
   if (preset === "accent") {
     return {
-      background: `linear-gradient(115deg, color-mix(in srgb, ${accent} 24%, transparent) 0%, color-mix(in srgb, ${accent} 5%, transparent) 55%, transparent 100%)`,
+      background: `
+        radial-gradient(ellipse 55% 130% at 88% 15%, color-mix(in srgb, ${accent} 16%, transparent) 0%, transparent 70%),
+        linear-gradient(118deg, color-mix(in srgb, ${accent} 26%, transparent) 0%, color-mix(in srgb, ${accent} 8%, transparent) 48%, transparent 100%)
+      `,
     };
   }
   if (preset === "dots") {
     return {
-      backgroundImage: `radial-gradient(color-mix(in srgb, ${accent} 34%, transparent) 1.25px, transparent 1.25px)`,
-      backgroundSize: "16px 16px",
-      backgroundColor: `color-mix(in srgb, ${accent} 6%, transparent)`,
+      background: `radial-gradient(ellipse 65% 130% at 75% 50%, color-mix(in srgb, ${accent} 14%, transparent) 0%, color-mix(in srgb, ${accent} 3%, transparent) 100%)`,
     };
   }
   if (preset === "grid") {
     return {
-      backgroundImage: `linear-gradient(to right, color-mix(in srgb, ${accent} 16%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, ${accent} 16%, transparent) 1px, transparent 1px)`,
-      backgroundSize: "24px 24px",
-      backgroundColor: `color-mix(in srgb, ${accent} 5%, transparent)`,
+      background: `radial-gradient(ellipse 60% 130% at 55% 50%, color-mix(in srgb, ${accent} 12%, transparent) 0%, color-mix(in srgb, ${accent} 3%, transparent) 100%)`,
     };
   }
   if (preset === "horizon") {
     return {
-      background: `radial-gradient(ellipse 80% 110% at 50% 105%, color-mix(in srgb, ${accent} 32%, transparent) 0%, color-mix(in srgb, ${accent} 8%, transparent) 55%, transparent 100%)`,
+      background: `
+        radial-gradient(ellipse 75% 125% at 50% 112%, color-mix(in srgb, ${accent} 34%, transparent) 0%, color-mix(in srgb, ${accent} 10%, transparent) 52%, transparent 82%),
+        radial-gradient(ellipse 35% 95% at 18% 18%, color-mix(in srgb, ${accent} 10%, transparent) 0%, transparent 70%),
+        color-mix(in srgb, ${accent} 3%, transparent)
+      `,
     };
   }
   if (preset === "code") {
     return {
-      backgroundImage: `repeating-linear-gradient(135deg, color-mix(in srgb, ${accent} 12%, transparent) 0px, color-mix(in srgb, ${accent} 12%, transparent) 2px, transparent 2px, transparent 12px)`,
-      backgroundColor: `color-mix(in srgb, ${accent} 6%, transparent)`,
+      background: `linear-gradient(125deg, color-mix(in srgb, ${accent} 14%, transparent) 0%, color-mix(in srgb, ${accent} 3%, transparent) 50%, color-mix(in srgb, ${accent} 8%, transparent) 100%)`,
     };
   }
   return {};
+}
+
+function ProfileBannerOverlay({
+  preset,
+  accent,
+  username,
+  compact = false,
+}: {
+  preset: ProfileBannerPreset;
+  accent: string;
+  username?: string;
+  compact?: boolean;
+}) {
+  if (preset === "horizon") {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `repeating-linear-gradient(to bottom, transparent 0px, transparent ${compact ? 7 : 19}px, color-mix(in srgb, ${accent} 8%, transparent) ${compact ? 8 : 20}px)`,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${accent} 65%, transparent) 50%, transparent 100%)`,
+          }}
+        />
+      </>
+    );
+  }
+  if (preset === "accent") {
+    return (
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
+        style={{
+          background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 60%, transparent) 0%, color-mix(in srgb, ${accent} 16%, transparent) 55%, transparent 100%)`,
+        }}
+      />
+    );
+  }
+  if (preset === "dots") {
+    const gap = compact ? 8 : 16;
+    const size = compact ? 1 : 1.5;
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `radial-gradient(color-mix(in srgb, ${accent} 42%, transparent) ${size}px, transparent ${size}px)`,
+            backgroundSize: `${gap}px ${gap}px`,
+            maskImage: "radial-gradient(ellipse 85% 130% at 74% 50%, black 20%, rgba(0,0,0,0.22) 85%)",
+            WebkitMaskImage: "radial-gradient(ellipse 85% 130% at 74% 50%, black 20%, rgba(0,0,0,0.22) 85%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-px pointer-events-none"
+          style={{ backgroundColor: `color-mix(in srgb, ${accent} 24%, transparent)` }}
+        />
+      </>
+    );
+  }
+  if (preset === "grid") {
+    const minor = compact ? 8 : 18;
+    const major = compact ? 24 : 54;
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `
+              linear-gradient(to right, color-mix(in srgb, ${accent} 18%, transparent) 1px, transparent 1px),
+              linear-gradient(to bottom, color-mix(in srgb, ${accent} 18%, transparent) 1px, transparent 1px),
+              linear-gradient(to right, color-mix(in srgb, ${accent} 8%, transparent) 1px, transparent 1px),
+              linear-gradient(to bottom, color-mix(in srgb, ${accent} 8%, transparent) 1px, transparent 1px)
+            `,
+            backgroundSize: `${major}px ${major}px, ${major}px ${major}px, ${minor}px ${minor}px, ${minor}px ${minor}px`,
+            maskImage: "radial-gradient(ellipse 90% 130% at 55% 50%, black 25%, rgba(0,0,0,0.18) 95%)",
+            WebkitMaskImage: "radial-gradient(ellipse 90% 130% at 55% 50%, black 25%, rgba(0,0,0,0.18) 95%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-px pointer-events-none"
+          style={{ backgroundColor: `color-mix(in srgb, ${accent} 28%, transparent)` }}
+        />
+      </>
+    );
+  }
+  if (preset === "code") {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `repeating-linear-gradient(135deg, color-mix(in srgb, ${accent} 7%, transparent) 0px, color-mix(in srgb, ${accent} 7%, transparent) 1px, transparent 1px, transparent ${compact ? 6 : 14}px)`,
+          }}
+        />
+        {!compact && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 flex flex-col justify-center items-end px-8 overflow-hidden select-none pointer-events-none font-mono-code text-[0.72rem] sm:text-[0.78rem] leading-relaxed"
+            style={{
+              maskImage: "linear-gradient(to left, black 35%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to left, black 35%, transparent 100%)",
+            }}
+          >
+            <div className="opacity-35 whitespace-nowrap">
+              <span style={{ color: "var(--syn-kw, var(--main))" }}>const</span>{" "}
+              <span style={{ color: "var(--text)" }}>pace</span> ={" "}
+              <span style={{ color: "var(--syn-fn, var(--main))" }}>measure</span>
+              <span style={{ color: "var(--sub)" }}>(stream);</span>
+            </div>
+            <div className="opacity-30 whitespace-nowrap">
+              <span style={{ color: "var(--syn-kw, var(--main))" }}>fn</span>{" "}
+              <span style={{ color: "var(--syn-fn, var(--main))" }}>main</span>
+              <span style={{ color: "var(--sub)" }}>() -&gt;</span>{" "}
+              <span style={{ color: "var(--syn-type, var(--main))" }}>Result</span>
+              <span style={{ color: "var(--sub)" }}>&lt;Wpm&gt; {"{"}</span>{" "}
+              <span style={{ color: "var(--syn-str, var(--main))" }}>
+                {`"${username || "dev"}"`}
+              </span>{" "}
+              <span style={{ color: "var(--sub)" }}>{"}"}</span>
+            </div>
+            <div className="opacity-22 whitespace-nowrap text-[var(--sub)]">
+              {"// typer.codes benchmark"}
+            </div>
+          </div>
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
+          style={{
+            background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 32%, transparent) 0%, color-mix(in srgb, ${accent} 8%, transparent) 50%, color-mix(in srgb, ${accent} 32%, transparent) 100%)`,
+          }}
+        />
+      </>
+    );
+  }
+  return null;
 }
 
 function getAvatarRingStyle(ring: ProfileAvatarRing, accent: string): React.CSSProperties {
@@ -801,6 +950,10 @@ export function ProfileView({ username }: { username: string }) {
               alt={`${data.profile.username} banner`}
               className="w-full h-full object-cover block"
             />
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-gradient-to-t from-black/35 to-transparent"
+            />
             {isOwner && (
               <button
                 type="button"
@@ -815,19 +968,14 @@ export function ProfileView({ username }: { username: string }) {
         ) : custom.bannerPreset !== "none" ? (
           <div
             aria-hidden="true"
-            className="h-24 sm:h-28 w-full relative border-b border-[var(--bg)]/70 group"
+            className="h-28 sm:h-32 w-full relative border-b border-[var(--bg)]/70 group overflow-hidden"
             style={getBannerStyle(custom.bannerPreset, accent)}
           >
-            {custom.bannerPreset === "code" && (
-              <div className="absolute inset-0 flex items-center justify-end px-6 overflow-hidden select-none pointer-events-none">
-                <span
-                  className="font-mono-code text-xs sm:text-sm tracking-tight opacity-30 whitespace-nowrap"
-                  style={{ color: accent }}
-                >
-                  {`fn main() -> Result<Wpm> { type("${data.profile.username}") }`}
-                </span>
-              </div>
-            )}
+            <ProfileBannerOverlay
+              preset={custom.bannerPreset}
+              accent={accent}
+              username={data.profile.username}
+            />
             {isOwner && (
               <button
                 type="button"
@@ -1539,9 +1687,15 @@ export function ProfileView({ username }: { username: string }) {
                             }`}
                           >
                             <div
-                              className="h-10 w-full bg-[var(--bg)]"
+                              className="h-10 w-full bg-[var(--bg)] relative overflow-hidden"
                               style={getBannerStyle(opt.id, styleDraft.accentColor || "var(--main)")}
-                            />
+                            >
+                              <ProfileBannerOverlay
+                                preset={opt.id}
+                                accent={styleDraft.accentColor || "var(--main)"}
+                                compact
+                              />
+                            </div>
                             <div className="px-2.5 py-1.5 text-[0.72rem] bg-[var(--bg)]">
                               {opt.label}
                             </div>
