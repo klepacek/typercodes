@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.40.1] — Dec 29, 2026
+*Multi-announcement banner carousel & custom-only profile banners*
+
+### Features
+- feat(announcements): upgraded AnnouncementBanner to cycle through multiple active banners automatically every 7s (pauses on hover, focus, or typing), with prev/next arrows, a 1 / N counter, and instant advance when dismissing one banner ([@klepacek](https://github.com/klepacek)) ([`dc04d19`](https://github.com/klepacek/typercodes/commit/dc04d19))
+
+### Improvements
+- refactor(profile): removed all stock profile banner presets (Glow, Dots, Grid, Horizon, Code) from profiles, admin editor, profile parsing, and OG cards so profiles only show user uploaded custom banners ([@klepacek](https://github.com/klepacek)) ([`6b406d4`](https://github.com/klepacek/typercodes/commit/6b406d4))
+
 ## [v2.40.0] — Dec 29, 2026
 *New Typer Dark default theme, ranks up to 400+ WPM & X social link*
 

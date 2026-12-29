@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.40.1",
+    date: "Dec 29, 2026",
+    title: "Multi-announcement banner carousel & custom-only profile banners",
+    changes: [
+      { kind: "feat", prefix: "feat(announcements)", text: "upgraded AnnouncementBanner to cycle through multiple active banners automatically every 7s (pauses on hover, focus, or typing), with prev/next arrows, a 1 / N counter, and instant advance when dismissing one banner", commit: "dc04d19" },
+      { kind: "impr", prefix: "refactor(profile)", text: "removed all stock profile banner presets (Glow, Dots, Grid, Horizon, Code) from profiles, admin editor, profile parsing, and OG cards so profiles only show user uploaded custom banners", commit: "6b406d4" },
+    ],
+  },
+  {
     version: "v2.40.0",
     date: "Dec 29, 2026",
     title: "New Typer Dark default theme, ranks up to 400+ WPM & X social link",
