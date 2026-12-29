@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.32.1",
+    date: "Dec 29, 2026",
+    title: "OG role badge, Discord OG sync & early-member auto-grant",
+    changes: [
+      { kind: "feat", prefix: "feat(roles)", text: "added a dedicated OG badge on profiles, leaderboard rows, and player search, paired with a hoisted OG role on Discord auto-synced with typer.codes", commit: "033ee1b" },
+      { kind: "feat", prefix: "feat(roles)", text: "auto-granted the OG role to all existing accounts and all new signups until February 1, 2027 UTC, with admin toggle controls on profiles and in Admin Users", commit: "033ee1b" },
+      { kind: "nerd", prefix: "chore(db,tests)", text: "added users.is_og column with one-time auto-migration backfill, OG filter and CSV export support in AdminDashboard, and Node 20-compatible OG unit tests", commit: "033ee1b" },
+    ],
+  },
+  {
     version: "v2.32.0",
     date: "Dec 29, 2026",
     title: "Durable Objects 1v1 WebSockets, 12-month heatmap, daily share cards, switch audio & repo hygiene",

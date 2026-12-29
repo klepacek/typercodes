@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.32.1] — Dec 29, 2026
+*OG role badge, Discord OG sync & early-member auto-grant*
+
+### Features
+- feat(roles): added a dedicated OG badge on profiles, leaderboard rows, and player search, paired with a hoisted OG role on Discord auto-synced with typer.codes ([@klepacek](https://github.com/klepacek)) ([`033ee1b`](https://github.com/klepacek/typercodes/commit/033ee1b))
+- feat(roles): auto-granted the OG role to all existing accounts and all new signups until February 1, 2027 UTC, with admin toggle controls on profiles and in Admin Users ([@klepacek](https://github.com/klepacek)) ([`033ee1b`](https://github.com/klepacek/typercodes/commit/033ee1b))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- chore(db,tests): added users.is_og column with one-time auto-migration backfill, OG filter and CSV export support in AdminDashboard, and Node 20-compatible OG unit tests ([@klepacek](https://github.com/klepacek)) ([`033ee1b`](https://github.com/klepacek/typercodes/commit/033ee1b))
+
 ## [v2.32.0] — Dec 29, 2026
 *Durable Objects 1v1 WebSockets, 12-month heatmap, daily share cards, switch audio & repo hygiene*
 
