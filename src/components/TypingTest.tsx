@@ -28,6 +28,7 @@ import {
   calcCpm,
   calcRawWpm,
   calcWpm,
+  computeCharStats as computeScoredCharStats,
   evaluateAntiCheat,
   formatMetric,
   formatSpeed,
@@ -295,7 +296,7 @@ export function TypingTest() {
   const pauseStartedAtRef = useRef<number | null>(null);
   const pausedByEscRef = useRef<boolean>(false);
   const pageActiveRef = useRef(true);
-  const autoInsertedCharsRef = useRef<number>(0);
+  const autoInsertedIndicesRef = useRef<Set<number>>(new Set());
   const resultsExitTimerRef = useRef<number | null>(null);
   const restartBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -545,7 +546,7 @@ export function TypingTest() {
     setStartedAt(null);
     pauseStartedAtRef.current = null;
     pausedByEscRef.current = false;
-    autoInsertedCharsRef.current = 0;
+    autoInsertedIndicesRef.current = new Set();
     setElapsedWholeSec(0);
     setFinished(false);
     setCompletedStats(null);
@@ -1005,16 +1006,7 @@ export function TypingTest() {
           missed: 0,
         };
       }
-      let correct = 0;
-      let incorrect = 0;
-      const len = Math.min(typedStr.length, targetStr.length);
-      for (let i = 0; i < len; i++) {
-        if (typedStr[i] === targetStr[i]) correct++;
-        else incorrect++;
-      }
-      const extra = Math.max(0, typedStr.length - targetStr.length);
-      const missed = Math.max(0, targetStr.length - typedStr.length);
-      return { correct, incorrect, extra, missed };
+      return computeScoredCharStats(typedStr, targetStr, autoInsertedIndicesRef.current);
     },
     [prefs.mode]
   );
@@ -1051,8 +1043,8 @@ export function TypingTest() {
       const charStats = computeCharStats(finalTyped, code);
       const wpm = calcWpm(charStats.correct, durationSec);
       const rawChars = Math.max(
-        totalKeystrokesRef.current + autoInsertedCharsRef.current,
-        finalTyped.length
+        totalKeystrokesRef.current,
+        Math.max(0, finalTyped.length - autoInsertedIndicesRef.current.size)
       );
       const rawWpm = calcRawWpm(rawChars, durationSec);
       const cpm = calcCpm(charStats.correct, durationSec);
@@ -1307,8 +1299,8 @@ export function TypingTest() {
 
       const cStats = computeCharStats(typedRef.current, code);
       const liveRawChars = Math.max(
-        totalKeystrokesRef.current + autoInsertedCharsRef.current,
-        typedRef.current.length
+        totalKeystrokesRef.current,
+        Math.max(0, typedRef.current.length - autoInsertedIndicesRef.current.size)
       );
       timelineRef.current.push({
         sec: Math.max(1, wholeSec),
@@ -1660,6 +1652,9 @@ export function TypingTest() {
         stack.pop();
       }
     }
+    for (const idx of autoInsertedIndicesRef.current) {
+      if (idx >= next.length) autoInsertedIndicesRef.current.delete(idx);
+    }
     recordReplayTransition(currentTyped, next);
     typedRef.current = next;
     setTyped(next);
@@ -1697,8 +1692,24 @@ export function TypingTest() {
       const skipCount = countSkippableClosers(workingTyped.length, "\n");
       if (skipCount > 0) {
         autoCloseStackRef.current.splice(autoCloseStackRef.current.length - skipCount, skipCount);
-        workingTyped += code.slice(workingTyped.length, workingTyped.length + skipCount);
+        const startIdx = workingTyped.length;
+        workingTyped += code.slice(startIdx, startIdx + skipCount);
+        for (let i = startIdx; i < workingTyped.length; i++) {
+          autoInsertedIndicesRef.current.add(i);
+        }
         expected = code[workingTyped.length];
+      }
+    }
+    if (expected === " ") {
+      let scan = workingTyped.length;
+      while (scan < code.length && code[scan] === " ") scan++;
+      if (scan < code.length && code[scan] === "\n") {
+        const startIdx = workingTyped.length;
+        workingTyped += code.slice(startIdx, scan);
+        for (let i = startIdx; i < scan; i++) {
+          autoInsertedIndicesRef.current.add(i);
+        }
+        expected = "\n";
       }
     }
     if (!startedAt) {
@@ -1754,13 +1765,12 @@ export function TypingTest() {
     if (isOk && prefs.autoIndent) {
       let cursor = nextTyped.length;
       while (cursor < code.length && code[cursor] === " ") {
+        autoInsertedIndicesRef.current.add(cursor);
         nextTyped += " ";
         cursor++;
       }
     }
 
-    const extraAutoEnter = Math.max(0, nextTyped.length - currentTyped.length - 1);
-    if (extraAutoEnter > 0) autoInsertedCharsRef.current += extraAutoEnter;
     recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
@@ -1821,7 +1831,11 @@ export function TypingTest() {
       const skipCount = countSkippableClosers(workingTyped.length, ch);
       if (skipCount > 0) {
         autoCloseStackRef.current.splice(autoCloseStackRef.current.length - skipCount, skipCount);
-        workingTyped += code.slice(workingTyped.length, workingTyped.length + skipCount);
+        const startIdx = workingTyped.length;
+        workingTyped += code.slice(startIdx, startIdx + skipCount);
+        for (let i = startIdx; i < workingTyped.length; i++) {
+          autoInsertedIndicesRef.current.add(i);
+        }
         expected = code[workingTyped.length]!;
       }
     }
@@ -1885,6 +1899,7 @@ export function TypingTest() {
         const closing = OPEN_TO_CLOSE[ch];
         if (closing) {
           if (code[nextTyped.length] === closing) {
+            autoInsertedIndicesRef.current.add(nextTyped.length);
             nextTyped += closing;
           } else {
             stack.push(closing);
@@ -1892,8 +1907,6 @@ export function TypingTest() {
         }
       }
     }
-    const extraAutoChar = Math.max(0, nextTyped.length - currentTyped.length - 1);
-    if (extraAutoChar > 0) autoInsertedCharsRef.current += extraAutoChar;
     recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
@@ -2023,9 +2036,10 @@ export function TypingTest() {
       return;
     }
 
-    const inserted = val.startsWith(INPUT_SENTINEL)
+    const rawInserted = val.startsWith(INPUT_SENTINEL)
       ? val.slice(INPUT_SENTINEL.length)
       : val;
+    const inserted = rawInserted.replace(/\r\n/g, "\n");
     if (inserted.length > telemetryRef.current.maxBurstChars) {
       telemetryRef.current.maxBurstChars = inserted.length;
     }

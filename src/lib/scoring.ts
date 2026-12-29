@@ -113,6 +113,34 @@ export function calcConsistency(perSecondRaw: number[]): number {
   return round1(Math.max(0, Math.min(100, score)));
 }
 
+export const STANDARD_TIME_SUBMODES = ["15", "30", "60", "120"] as const;
+
+export function isStandardLeaderboardRun(mode: string, subMode: string): boolean {
+  if (mode === "custom" || mode === "zen") return false;
+  if (mode === "time") {
+    return (STANDARD_TIME_SUBMODES as readonly string[]).includes(String(subMode));
+  }
+  return true;
+}
+
+export function computeCharStats(
+  typedStr: string,
+  targetStr: string,
+  autoInsertedIndices?: ReadonlySet<number>
+): { correct: number; incorrect: number; extra: number; missed: number } {
+  let correct = 0;
+  let incorrect = 0;
+  const len = Math.min(typedStr.length, targetStr.length);
+  for (let i = 0; i < len; i++) {
+    if (autoInsertedIndices?.has(i)) continue;
+    if (typedStr[i] === targetStr[i]) correct++;
+    else incorrect++;
+  }
+  const extra = Math.max(0, typedStr.length - targetStr.length);
+  const missed = Math.max(0, targetStr.length - typedStr.length);
+  return { correct, incorrect, extra, missed };
+}
+
 export function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }

@@ -107,6 +107,7 @@ export function compileReplayTimeline(
   let keystrokes = 0;
   let errors = 0;
   let backspaces = 0;
+  const autoInserted = new Set<number>();
 
   for (const frame of frames) {
     if (!Array.isArray(frame) || frame.length < 2) continue;
@@ -117,10 +118,16 @@ export function compileReplayTimeline(
 
     if (typeof op === "string") {
       if (op.length === 0) continue;
+      const isAutoIndentAppend =
+        op.length > 1 && op[0] === "\n" && /^ +$/.test(op.slice(1));
       for (let i = 0; i < op.length; i++) {
         const ch = op[i]!;
         const pos = typed.length;
         typed += ch;
+        if (isAutoIndentAppend && i > 0) {
+          autoInserted.add(pos);
+          continue;
+        }
         keystrokes += 1;
         if (pos < targetCode.length && ch !== targetCode[pos]) {
           errors += 1;
@@ -131,6 +138,9 @@ export function compileReplayTimeline(
       const del = Math.min(typed.length, Math.abs(Math.trunc(op)));
       if (del > 0) {
         typed = typed.slice(0, typed.length - del);
+        for (const idx of autoInserted) {
+          if (idx >= typed.length) autoInserted.delete(idx);
+        }
         backspaces += 1;
         hadMistake = true;
       }
@@ -144,6 +154,7 @@ export function compileReplayTimeline(
     let errorChars = 0;
     const compareLen = Math.min(typed.length, targetCode.length);
     for (let i = 0; i < compareLen; i++) {
+      if (autoInserted.has(i)) continue;
       if (typed[i] === targetCode[i]) correctChars += 1;
       else errorChars += 1;
     }
