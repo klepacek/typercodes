@@ -296,6 +296,30 @@ CREATE TABLE IF NOT EXISTS partner_theme_reviews (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS discord_giveaways (
+  id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  message_id TEXT NOT NULL DEFAULT '',
+  prize TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'custom_theme',
+  note TEXT NOT NULL DEFAULT '',
+  winner_count INTEGER NOT NULL DEFAULT 1,
+  host_discord_id TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'ended')),
+  winners_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS discord_giveaway_entries (
+  giveaway_id TEXT NOT NULL REFERENCES discord_giveaways(id) ON DELETE CASCADE,
+  discord_user_id TEXT NOT NULL,
+  discord_username TEXT NOT NULL DEFAULT '',
+  entered_at TEXT NOT NULL,
+  PRIMARY KEY (giveaway_id, discord_user_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_leaderboard ON test_results(language, mode, sub_mode, is_flagged, wpm DESC);
 CREATE INDEX IF NOT EXISTS idx_results_user ON test_results(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_results_daily ON test_results(daily_date, language, wpm DESC);
@@ -322,4 +346,5 @@ CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications(u
 CREATE INDEX IF NOT EXISTS idx_partner_themes_creator ON partner_themes(creator_user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_partner_themes_status ON partner_themes(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_partner_theme_reviews_theme ON partner_theme_reviews(theme_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_discord_giveaways_status ON discord_giveaways(status, ends_at);
 `;

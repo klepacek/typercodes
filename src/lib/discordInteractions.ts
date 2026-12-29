@@ -53,9 +53,10 @@ export async function verifyDiscordSignature({
 export interface DiscordCommandOptionDef {
   name: string;
   description: string;
-  type: number; // 3 = STRING, 4 = INTEGER
+  type: number; // 1 = SUB_COMMAND, 3 = STRING, 4 = INTEGER
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
+  options?: DiscordCommandOptionDef[];
 }
 
 export interface DiscordSlashCommandDef {
@@ -136,5 +137,84 @@ export const DISCORD_SLASH_COMMANDS: DiscordSlashCommandDef[] = [
   {
     name: "link",
     description: "How to link Discord for auto-synced WPM, OG, Champion & Partner roles",
+  },
+  {
+    name: "giveaway",
+    description: "Host, list, end, or reroll typer.codes community giveaways",
+    options: [
+      {
+        name: "create",
+        description: "Start a new giveaway (admins and Creator only)",
+        type: 1,
+        options: [
+          {
+            name: "prize",
+            description: "What winners receive (e.g. custom theme or 3rd party item)",
+            type: 3,
+            required: true,
+          },
+          {
+            name: "duration_minutes",
+            description: "How long the giveaway runs in minutes (1 to 43200)",
+            type: 4,
+            required: true,
+          },
+          {
+            name: "winners",
+            description: "Number of winners (default 1, max 20)",
+            type: 4,
+            required: false,
+          },
+          {
+            name: "category",
+            description: "Prize category",
+            type: 3,
+            required: false,
+            choices: [
+              { name: "Custom Theme", value: "custom_theme" },
+              { name: "3rd Party Item", value: "third_party" },
+              { name: "Special Role", value: "special_role" },
+            ],
+          },
+          {
+            name: "note",
+            description: "Optional extra details or rules",
+            type: 3,
+            required: false,
+          },
+        ],
+      },
+      {
+        name: "end",
+        description: "End an active giveaway and draw winners (admins and Creator only)",
+        type: 1,
+        options: [
+          {
+            name: "id",
+            description: "Giveaway ID shown on the giveaway embed",
+            type: 3,
+            required: true,
+          },
+        ],
+      },
+      {
+        name: "reroll",
+        description: "Pick fresh random winner(s) for a giveaway (admins and Creator only)",
+        type: 1,
+        options: [
+          {
+            name: "id",
+            description: "Giveaway ID shown on the giveaway embed",
+            type: 3,
+            required: true,
+          },
+        ],
+      },
+      {
+        name: "list",
+        description: "List active and recent giveaways",
+        type: 1,
+      },
+    ],
   },
 ];
