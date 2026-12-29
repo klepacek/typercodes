@@ -1,6 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  formatLocalShortDate,
+  formatLocalTimezoneLabel,
+  localDayString,
+} from "@/lib/timezone";
 
 interface ActivityHeatmapProps {
   heatmap: Record<string, number>;
@@ -36,19 +41,26 @@ function getLevel(count: number, maxCount: number): 0 | 1 | 2 | 3 | 4 {
 }
 
 export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmapProps) {
+  const [tzLabel, setTzLabel] = useState<string>("");
+  const [hoveredCell, setHoveredCell] = useState<{ date: string; count: number } | null>(null);
+
+  useEffect(() => {
+    setTzLabel(formatLocalTimezoneLabel());
+  }, []);
+
   const { weeks, monthLabels, displayTotal, maxCount } = useMemo(() => {
     const now = new Date();
-    const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const todayDayOfWeek = todayUtc.getUTCDay(); // 0 = Sun ... 6 = Sat
+    const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayDayOfWeek = todayLocal.getDay(); // 0 = Sun ... 6 = Sat
 
-    // 53 columns ending in the current UTC week (Sunday-aligned so row 1=mon, 3=wed, 5=fri)
+    // 53 columns ending in the current local week (Sunday-aligned so row 1=mon, 3=wed, 5=fri)
     const numWeeks = 53;
-    const startUtc = new Date(todayUtc.getTime());
-    startUtc.setUTCDate(startUtc.getUTCDate() - ((numWeeks - 1) * 7 + todayDayOfWeek));
+    const startLocal = new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate());
+    startLocal.setDate(startLocal.getDate() - ((numWeeks - 1) * 7 + todayDayOfWeek));
 
-    const yearAgoUtc = new Date(todayUtc.getTime());
-    yearAgoUtc.setUTCDate(yearAgoUtc.getUTCDate() - 364);
-    const yearAgoIso = yearAgoUtc.toISOString().slice(0, 10);
+    const yearAgoLocal = new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate());
+    yearAgoLocal.setDate(yearAgoLocal.getDate() - 364);
+    const yearAgoIso = localDayString(yearAgoLocal);
 
     const gridWeeks: Array<Array<{ date: string; count: number; future: boolean }>> = [];
     let sumLastYear = 0;
@@ -57,10 +69,10 @@ export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmap
     for (let w = 0; w < numWeeks; w++) {
       const col: Array<{ date: string; count: number; future: boolean }> = [];
       for (let d = 0; d < 7; d++) {
-        const cellDate = new Date(startUtc.getTime());
-        cellDate.setUTCDate(cellDate.getUTCDate() + w * 7 + d);
-        const iso = cellDate.toISOString().slice(0, 10);
-        const isFuture = cellDate.getTime() > todayUtc.getTime();
+        const cellDate = new Date(startLocal.getFullYear(), startLocal.getMonth(), startLocal.getDate());
+        cellDate.setDate(cellDate.getDate() + w * 7 + d);
+        const iso = localDayString(cellDate);
+        const isFuture = cellDate.getTime() > todayLocal.getTime();
         const count = isFuture ? 0 : heatmap[iso] ?? 0;
         if (!isFuture) {
           if (count > maxVal) maxVal = count;
@@ -72,7 +84,7 @@ export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmap
     }
 
     // Place month labels at the first week column containing the 1st of that month
-    // (skipping overlapping first column if too close to the next label).
+    // (skipping overlapping labels that are too close together).
     const labels: Array<{ weekIndex: number; label: string }> = [];
     for (let w = 0; w < numWeeks; w++) {
       const firstOfMonth = gridWeeks[w]!.find((cell) => cell.date.endsWith("-01"));
@@ -109,20 +121,30 @@ export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmap
     return map;
   }, [monthLabels]);
 
+  const numWeeks = weeks.length;
+
   return (
-    <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:p-6 flex flex-col gap-3.5">
+    <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 sm:p-6 flex flex-col gap-3 overflow-hidden">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--sub)]">
-        <span className="tabular-nums">
-          {displayTotal.toLocaleString()} {displayTotal === 1 ? "test" : "tests"} last 12 months
-        </span>
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="tabular-nums">
+            {displayTotal.toLocaleString()} {displayTotal === 1 ? "test" : "tests"} last 12 months
+          </span>
+          {hoveredCell && (
+            <span className="hidden sm:inline text-[var(--text)] tabular-nums truncate">
+              {formatLocalShortDate(hoveredCell.date)} — {hoveredCell.count}{" "}
+              {hoveredCell.count === 1 ? "test" : "tests"}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
           <span>less</span>
           <div className="flex items-center gap-1">
             {([0, 1, 2, 3, 4] as const).map((lvl) => (
               <span
                 key={lvl}
-                className="w-3 h-3 rounded-[3px]"
+                className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] sm:rounded-[3px]"
                 style={cellStyle(lvl)}
               />
             ))}
@@ -131,69 +153,84 @@ export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmap
         </div>
       </div>
 
-      {/* Scrollable 53-week UTC calendar */}
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 min-w-full">
-          {/* Weekday labels (aligned to Sun=0..Sat=6) */}
-          <div className="grid grid-rows-7 gap-[5px] text-[0.7rem] text-[var(--sub)] leading-none pr-1 select-none">
-            <span className="h-[13px]" />
-            <span className="h-[13px] flex items-center">monday</span>
-            <span className="h-[13px]" />
-            <span className="h-[13px] flex items-center">wednesday</span>
-            <span className="h-[13px]" />
-            <span className="h-[13px] flex items-center">friday</span>
-            <span className="h-[13px]" />
-          </div>
+      {/* Fluid 53-week local-time calendar (never horizontally scrollable) */}
+      <div
+        className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 sm:gap-x-3 gap-y-1.5 w-full"
+        onMouseLeave={() => setHoveredCell(null)}
+      >
+        {/* Weekday labels aligned to Sun=0..Sat=6 */}
+        <div className="grid grid-rows-7 gap-[2px] sm:gap-[3px] lg:gap-[4px] text-[0.6rem] sm:text-[0.68rem] text-[var(--sub)] leading-none pr-0.5 sm:pr-1 select-none items-center">
+          <span />
+          <span className="flex items-center">
+            <span className="sm:hidden">mon</span>
+            <span className="hidden sm:inline">monday</span>
+          </span>
+          <span />
+          <span className="flex items-center">
+            <span className="sm:hidden">wed</span>
+            <span className="hidden sm:inline">wednesday</span>
+          </span>
+          <span />
+          <span className="flex items-center">
+            <span className="sm:hidden">fri</span>
+            <span className="hidden sm:inline">friday</span>
+          </span>
+          <span />
+        </div>
 
-          {/* 53 week columns */}
-          <div
-            className="grid gap-[5px]"
-            style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(13px, 1fr))` }}
-          >
-            {weeks.map((col, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-[5px]">
-                {col.map((cell) => {
-                  if (cell.future) {
-                    return <div key={cell.date} className="w-full aspect-square min-w-[13px]" />;
-                  }
-                  const lvl = getLevel(cell.count, maxCount);
-                  return (
-                    <div
-                      key={cell.date}
-                      title={`${cell.date} (UTC): ${cell.count} test${cell.count === 1 ? "" : "s"}`}
-                      className="w-full aspect-square min-w-[13px] rounded-[3px] transition-opacity duration-150 hover:opacity-100 hover:ring-1 hover:ring-[var(--text)]/40"
-                      style={cellStyle(lvl)}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+        {/* 53 fluid week columns */}
+        <div
+          className="grid gap-[2px] sm:gap-[3px] lg:gap-[4px] w-full min-w-0"
+          style={{ gridTemplateColumns: `repeat(${numWeeks}, minmax(0, 1fr))` }}
+        >
+          {weeks.map((col, wIdx) => (
+            <div key={wIdx} className="grid grid-rows-7 gap-[2px] sm:gap-[3px] lg:gap-[4px] min-w-0">
+              {col.map((cell) => {
+                if (cell.future) {
+                  return <div key={cell.date} className="w-full aspect-square" />;
+                }
+                const lvl = getLevel(cell.count, maxCount);
+                return (
+                  <div
+                    key={cell.date}
+                    title={`${formatLocalShortDate(cell.date)}: ${cell.count} test${cell.count === 1 ? "" : "s"}`}
+                    onMouseEnter={() => setHoveredCell({ date: cell.date, count: cell.count })}
+                    className="w-full aspect-square rounded-[2px] sm:rounded-[3px] transition-opacity duration-150 hover:opacity-100 hover:ring-1 hover:ring-[var(--text)]/45"
+                    style={cellStyle(lvl)}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
 
-          {/* Month footer spacer */}
-          <div />
+        {/* Month footer spacer */}
+        <div />
 
-          {/* Month labels */}
-          <div
-            className="grid gap-[5px] text-[0.72rem] text-[var(--sub)] leading-none pt-0.5 select-none"
-            style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(13px, 1fr))` }}
-          >
-            {weeks.map((_, wIdx) => (
-              <div key={wIdx} className="relative h-4 overflow-visible">
-                {monthByCol.has(wIdx) && (
-                  <span className="absolute left-0 top-0 whitespace-nowrap">
-                    {monthByCol.get(wIdx)}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
+        {/* Month labels aligned to the 53-column grid */}
+        <div
+          className="grid gap-[2px] sm:gap-[3px] lg:gap-[4px] text-[0.6rem] sm:text-[0.7rem] text-[var(--sub)] leading-none pt-0.5 select-none min-w-0"
+          style={{ gridTemplateColumns: `repeat(${numWeeks}, minmax(0, 1fr))` }}
+        >
+          {weeks.map((_, wIdx) => (
+            <div key={wIdx} className="relative h-3.5 sm:h-4 overflow-visible min-w-0">
+              {monthByCol.has(wIdx) && (
+                <span
+                  className={`absolute top-0 whitespace-nowrap ${
+                    wIdx >= numWeeks - 3 ? "right-0" : "left-0"
+                  }`}
+                >
+                  {monthByCol.get(wIdx)}
+                </span>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* UTC note */}
-      <p className="text-center text-[0.68rem] text-[var(--sub)]/75 pt-0.5">
-        Note: All activity data is using UTC time.
+      {/* Subtle local timezone caption */}
+      <p className="text-center text-[0.68rem] text-[var(--sub)]/75" suppressHydrationWarning>
+        {tzLabel ? `Local time (${tzLabel})` : "Local time"}
       </p>
     </div>
   );

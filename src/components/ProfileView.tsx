@@ -44,6 +44,7 @@ import {
   getRecentStreakDays,
   getStreakResetCountdown,
 } from "@/lib/streaks";
+import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -449,7 +450,8 @@ export function ProfileView({ username }: { username: string }) {
     const key = username.toLowerCase();
     profileCache.delete(key);
     try {
-      const res = await fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" });
+      const tz = getBrowserTzOffsetMinutes();
+      const res = await fetch(`/api/profile/${encodeURIComponent(username)}?tzOffset=${tz}`, { cache: "no-store" });
       if (!res.ok) return;
       const payload = await safeJson<ProfilePayload | null>(res, null);
       if (!payload) return;
@@ -481,7 +483,8 @@ export function ProfileView({ username }: { username: string }) {
       setError(null);
     }
 
-    fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" })
+    const tz = getBrowserTzOffsetMinutes();
+    fetch(`/api/profile/${encodeURIComponent(username)}?tzOffset=${tz}`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) {
           const j = await safeJson<{ error?: string }>(res, {});
@@ -772,7 +775,8 @@ export function ProfileView({ username }: { username: string }) {
   const allSortedBests = [...data.personalBests].sort((a, b) => b.wpm - a.wpm);
   const topBestLang = allSortedBests[0]?.language ?? null;
   const sortedBests = showAllBests ? allSortedBests : allSortedBests.slice(0, 6);
-  const recentStreakDays = getRecentStreakDays(data.heatmap);
+  const tzOffset = getBrowserTzOffsetMinutes();
+  const recentStreakDays = getRecentStreakDays(data.heatmap, new Date(), 7, tzOffset);
   const nextMilestone = data.streak ? getNextStreakMilestone(data.streak.current) : null;
   const cleanWebsiteHost = (() => {
     if (!custom.website) return "";
@@ -1137,7 +1141,7 @@ export function ProfileView({ username }: { username: string }) {
                     detail={
                       data.streak
                         ? data.streak.atRisk
-                          ? `Best ${data.streak.longest}d. At risk — ${getStreakResetCountdown()} left (UTC) to keep it.`
+                          ? `Best ${data.streak.longest}d. At risk — ${getStreakResetCountdown(new Date(), tzOffset)} left today to keep it.`
                           : `Best ${data.streak.longest}d.${
                               data.streak.activeToday ? " Secured today." : " Complete a ranked test today to start."
                             }`
@@ -1800,7 +1804,7 @@ export function ProfileView({ username }: { username: string }) {
                 }
               >
                 {data.streak.atRisk
-                  ? `at risk — ${getStreakResetCountdown()} left (UTC)`
+                  ? `at risk — ${getStreakResetCountdown(new Date(), tzOffset)} left today`
                   : data.streak.activeToday
                   ? "secured today"
                   : "complete a ranked test today"}
@@ -1823,13 +1827,13 @@ export function ProfileView({ username }: { username: string }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-5 items-center pt-3 border-t border-[var(--bg)]">
-            {/* Last 7 UTC days mini strip */}
+            {/* Last 7 local days mini strip */}
             <div className="flex items-center gap-2">
               {recentStreakDays.map((day) => (
                 <CustomTooltip
                   key={day.date}
                   heading={day.date}
-                  detail={day.active ? "Active typing day (UTC)" : day.isToday ? "No test yet today (UTC)" : "No activity (UTC)"}
+                  detail={day.active ? "Active typing day" : day.isToday ? "No test yet today" : "No activity"}
                 >
                   <div className="flex flex-col items-center gap-1">
                     <span
@@ -1875,7 +1879,7 @@ export function ProfileView({ username }: { username: string }) {
         </section>
       )}
 
-      {/* Primary visual moment: Full-width 12-month UTC activity heatmap & Personal bests */}
+      {/* Primary visual moment: Full-width 12-month local activity heatmap & Personal bests */}
       {vis.showActivity && (
         <section>
           <ActivityHeatmap
