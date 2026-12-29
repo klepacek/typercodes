@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.37.0",
+    date: "Dec 29, 2026",
+    title: "Partner Theme Studio, creator review queue & streak email opt-out",
+    changes: [
+      { kind: "feat", prefix: "feat(theme-studio)", text: "added the invite-only Partner Theme Studio (/theme-studio) where granted creators can design all 16 theme tokens, auto-balance syntax colors, check live WCAG contrast, clone base presets, import/export JSON, preview across an isolated typing arena/results/sandbox or the full site, and submit drafts for review", commit: "5627c33" },
+      { kind: "feat", prefix: "feat(admin)", text: "added the Partner themes review tab and Partner access grant/revoke controls in the admin panel and profile admin bar, allowing reviewers to flag specific color tokens, write targeted feedback in a review thread, approve, directly tweak, publish live site-wide, unpublish, or archive creator themes", commit: "5627c33" },
+      { kind: "feat", prefix: "feat(settings)", text: "added a dedicated Partner themes section in Settings and search integration in the Command Palette displaying creator credit and optional https:// attribution links for every published partner theme", commit: "5627c33" },
+      { kind: "feat", prefix: "feat(email)", text: "added signed one-click unsubscribe links to streak reminder emails (/unsubscribe/streak) with RFC-8058 List-Unsubscribe headers so players can opt out cleanly without signing in", commit: "16da478" },
+      { kind: "nerd", prefix: "feat(partner-db)", text: "added D1 migration 0021_partner_themes.sql (users.is_partner, partner_themes, partner_theme_reviews), pure WCAG 2.1 contrast auditing in src/lib/partnerThemes.ts, D1-safe uncached edge reads in getPublishedPartnerThemes(), and expanded favoriteThemes regex to support partner-<slug> IDs", commit: "c67be8d" },
+      { kind: "nerd", prefix: "security(email)", text: "implemented Web Crypto HMAC-SHA256 unsubscribe tokens with timingSafeEqualStr verification, 30-day expiry, scanner-safe read-only GET validation, and unit tests in tests/partner-themes.test.mjs & tests/unsubscribe.test.mjs (50/50 passing)", commit: "16da478" },
+    ],
+  },
+  {
     version: "v2.36.0",
     date: "Dec 29, 2026",
     title: "Real JetBrains Mono OG cards & sharper foreground profile banners",
