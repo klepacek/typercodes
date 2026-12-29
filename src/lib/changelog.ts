@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.38.1",
+    date: "Dec 29, 2026",
+    title: "Add admin test streak reminder email preview action",
+    changes: [
+      { kind: "feat", prefix: "feat(admin)", text: "added an admin-only \"send test streak email\" button in System & backups (POST /api/cron/streak-reminders with { test: true }) that sends a real preview email with a valid signed one-click unsubscribe link to the admin account without touching streak state or emailing other users", commit: "1e3514b" },
+    ],
+  },
+  {
     version: "v2.38.0",
     date: "Dec 29, 2026",
     title: "Upgraded Discord community, serverless bot slash commands & daily digests",
