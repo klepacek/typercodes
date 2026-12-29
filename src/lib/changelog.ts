@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.36.0",
+    date: "Dec 29, 2026",
+    title: "Real JetBrains Mono OG cards & sharper foreground profile banners",
+    changes: [
+      { kind: "feat", prefix: "feat(og)", text: "replaced the hand-authored vector stroke font with real JetBrains Mono (500 & 700) Signed Distance Field glyph atlases baked straight from the site's font file, making every Profile, Result, and Challenge card crisp and authentic with zero deformed text", commit: "70c66b4" },
+      { kind: "impr", prefix: "impr(og)", text: "cleaned up all OG banners (horizon, accent, dots, grid, code, none) with flat deep-slate bases, removed muddy washes and background blobs, and bumped OG cache-bust keys (?v=4 profile, ?v=3 result/challenge)", commit: "70c66b4" },
+      { kind: "fix", prefix: "fix(profile)", text: "moved the code banner text upfront (left-aligned with a crisp accent gutter line on a clean dark editor surface, removing diagonal stripes and left fade mask) and raised the main layout shell above SeasonalOverlay (z-10 vs z-0) so snow/particles never draw over banner text", commit: "fd02b6e" },
+      { kind: "nerd", prefix: "chore(og-atlas)", text: "added scripts/build-og-font-atlas.mjs using headless Chrome + exact 2D Felzenszwalb-Huttenlocher EDT (4x supersampled, 32x52 8-bit SDF per glyph, 39.2KB/41.1KB deflate b64), deleted src/lib/ogVectorFont.ts, and cut OG render time to 30-65 ms per 1200x630 PNG", commit: "70c66b4" },
+    ],
+  },
+  {
     version: "v2.35.1",
     date: "Dec 29, 2026",
     title: "Unify player rank tier & champion badges across all leaderboard filters",
