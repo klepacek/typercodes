@@ -128,6 +128,9 @@ const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
   { id: "soft", label: "soft" },
   { id: "cherry_brown", label: "cherry brown" },
   { id: "cherry_blue", label: "cherry blue" },
+  { id: "thock", label: "thock" },
+  { id: "creamy", label: "creamy" },
+  { id: "tactile", label: "tactile" },
 ];
 
 const FUNBOX_MODES: Array<{ id: FunboxMode; label: string; style?: React.CSSProperties }> = [

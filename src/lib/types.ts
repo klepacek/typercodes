@@ -64,7 +64,10 @@ export type SoundPack =
   | "mechanical"
   | "soft"
   | "cherry_brown"
-  | "cherry_blue";
+  | "cherry_blue"
+  | "thock"
+  | "creamy"
+  | "tactile";
 
 export type DifficultyMode = "normal" | "expert" | "master";
 export type QuickRestartMode = "off" | "tab" | "esc";

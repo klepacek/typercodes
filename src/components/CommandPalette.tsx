@@ -231,6 +231,9 @@ const SOUND_LABELS: Record<SoundPack, string> = {
   soft: "soft",
   cherry_brown: "cherry brown",
   cherry_blue: "cherry blue",
+  thock: "thock",
+  creamy: "creamy",
+  tactile: "tactile",
 };
 
 const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [

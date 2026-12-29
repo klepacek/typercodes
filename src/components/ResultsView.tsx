@@ -48,6 +48,7 @@ import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { ReplayModal } from "./ReplayModal";
 import { getDailyNumber } from "./typing/DailyStatusBar";
+import { playMilestoneChime } from "@/lib/sound";
 
 export interface UnlockedAchievementItem {
   id: string;
@@ -163,6 +164,7 @@ export function ResultsView({
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
   const [sharePos, setSharePos] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const milestoneBurstFiredRef = useRef(false);
+  const chimeFiredRef = useRef<"none" | "unlock" | "pb">("none");
   const leaveTimerRef = useRef<number | null>(null);
 
   const triggerTransition = useCallback((fn: () => void) => {
@@ -677,6 +679,29 @@ export function ResultsView({
   const streakMilestone = !stats.isFlagged ? (stats.streakMilestone ?? null) : null;
   const totalUnlocks =
     unlockedAchievements.length + (rankUp ? 1 : 0) + (streakMilestone ? 1 : 0);
+
+  // Subtle milestone chime on PB or unlock when sound is enabled
+  useEffect(() => {
+    if (stats.isFlagged || stats.discardReason || stats.mode === "custom" || stats.mode === "zen") {
+      return;
+    }
+    if (prefs.soundPack === "off" || (prefs.soundVolume ?? 0) <= 0) return;
+    if (stats.isNewPb && chimeFiredRef.current !== "pb") {
+      chimeFiredRef.current = "pb";
+      playMilestoneChime("pb", prefs.soundVolume);
+    } else if (totalUnlocks > 0 && chimeFiredRef.current === "none") {
+      chimeFiredRef.current = "unlock";
+      playMilestoneChime("unlock", prefs.soundVolume);
+    }
+  }, [
+    prefs.soundPack,
+    prefs.soundVolume,
+    stats.discardReason,
+    stats.isFlagged,
+    stats.isNewPb,
+    stats.mode,
+    totalUnlocks,
+  ]);
 
   // Focused celebratory burst when unlocking an achievement / rank-up without a new PB burst
   useEffect(() => {
