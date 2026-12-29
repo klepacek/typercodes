@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.33.0",
+    date: "Dec 29, 2026",
+    title: "Upgraded streak system, polished profile page & UI surface fixes",
+    changes: [
+      { kind: "feat", prefix: "feat(streaks)", text: "added a dedicated Streak Card on profiles with current and longest streaks, UTC reset countdown when at risk, a 7-day UTC activity strip, milestone progress bar (3 to 365 days), inline reminder toggle, and upgraded Header streak tooltip with urgent at-risk color", commit: "1e92d64" },
+      { kind: "impr", prefix: "impr(profile)", text: "added top language and best streak sub-labels in the hero stats, expandable show all/less toggle for Personal Bests, all/unlocked/locked filters for Achievements, and direct /r/[id] links on Recent Runs", commit: "1e92d64" },
+      { kind: "fix", prefix: "fix(ui)", text: "fixed tooltips covering opened share/more menus by dismissing on click and disabling while open, added crisp surfaces and borders to CustomSelect dropdowns inside modals, aligned Upload & crop avatar into its own full-width row, and gave Discord sync buttons visible fills", commit: "69b380f" },
+      { kind: "nerd", prefix: "test(streaks)", text: "added Node 20-compatible unit tests for resolveEffectiveStreak, nextStreakState, getNextStreakMilestone, getStreakResetCountdown, and getRecentStreakDays in tests/streaks.test.mjs", commit: "1e92d64" },
+    ],
+  },
+  {
     version: "v2.32.4",
     date: "Dec 29, 2026",
     title: "Hover tooltips across controls, remove copy summary & admin-only activity indicator",

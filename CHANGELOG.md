@@ -7,6 +7,22 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.33.0] — Dec 29, 2026
+*Upgraded streak system, polished profile page & UI surface fixes*
+
+### Features
+- feat(streaks): added a dedicated Streak Card on profiles with current and longest streaks, UTC reset countdown when at risk, a 7-day UTC activity strip, milestone progress bar (3 to 365 days), inline reminder toggle, and upgraded Header streak tooltip with urgent at-risk color ([@klepacek](https://github.com/klepacek)) ([`1e92d64`](https://github.com/klepacek/typercodes/commit/1e92d64))
+
+### Improvements
+- impr(profile): added top language and best streak sub-labels in the hero stats, expandable show all/less toggle for Personal Bests, all/unlocked/locked filters for Achievements, and direct /r/[id] links on Recent Runs ([@klepacek](https://github.com/klepacek)) ([`1e92d64`](https://github.com/klepacek/typercodes/commit/1e92d64))
+
+### Fixes
+- fix(ui): fixed tooltips covering opened share/more menus by dismissing on click and disabling while open, added crisp surfaces and borders to CustomSelect dropdowns inside modals, aligned Upload & crop avatar into its own full-width row, and gave Discord sync buttons visible fills ([@klepacek](https://github.com/klepacek)) ([`69b380f`](https://github.com/klepacek/typercodes/commit/69b380f))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- test(streaks): added Node 20-compatible unit tests for resolveEffectiveStreak, nextStreakState, getNextStreakMilestone, getStreakResetCountdown, and getRecentStreakDays in tests/streaks.test.mjs ([@klepacek](https://github.com/klepacek)) ([`1e92d64`](https://github.com/klepacek/typercodes/commit/1e92d64))
+
 ## [v2.32.4] — Dec 29, 2026
 *Hover tooltips across controls, remove copy summary & admin-only activity indicator*
 
