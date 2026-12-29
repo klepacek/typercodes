@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { getDb, invalidateChampionCache } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
 import { syncUserDiscordRoles } from "@/lib/discord";
-import { LANGUAGE_MAP } from "@/lib/languages";
+import { LANGUAGE_MAP, isValidLanguage } from "@/lib/languages";
 import { createUserNotification } from "@/lib/notifications";
 import { pruneReplayAfterModeration } from "@/lib/replayDb";
 import type { ReplayFrame } from "@/lib/replay";
 import type { LanguageId, SyntaxDnaEntry } from "@/lib/types";
+
+const VALID_MODES = new Set(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
 
 function parseSyntaxDna(raw: unknown): SyntaxDnaEntry[] {
   if (typeof raw !== "string" || !raw.trim()) return [];
@@ -183,13 +185,22 @@ export async function PATCH(
   if (auth.error) return auth.error;
 
   const { id } = await context.params;
-  let body: { isFlagged?: boolean; flagReason?: string | null; notifyUser?: boolean };
+  let body: {
+    isFlagged?: boolean;
+    flagReason?: string | null;
+    notifyUser?: boolean;
+    wpm?: number;
+    rawWpm?: number;
+    accuracy?: number;
+    consistency?: number;
+    durationSec?: number;
+    language?: string;
+    mode?: string;
+    subMode?: string;
+    reassignUserId?: string | null;
+  };
   try {
-    body = (await req.json()) as {
-      isFlagged?: boolean;
-      flagReason?: string | null;
-      notifyUser?: boolean;
-    };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
@@ -199,67 +210,224 @@ export async function PATCH(
     id: string;
     user_id: string | null;
     is_flagged: number;
+    flag_reason: string | null;
     language: string;
+    mode: string;
+    sub_mode: string;
     wpm: number;
+    raw_wpm: number;
+    cpm: number;
+    accuracy: number;
+    consistency: number;
+    duration_sec: number;
   }>(
-    "SELECT id, user_id, is_flagged, language, wpm FROM test_results WHERE id = ?",
+    `SELECT id, user_id, is_flagged, flag_reason, language, mode, sub_mode,
+            wpm, raw_wpm, cpm, accuracy, consistency, duration_sec
+     FROM test_results WHERE id = ?`,
     [id]
   );
   if (!existing) return NextResponse.json({ error: "Result not found." }, { status: 404 });
 
-  const isFlagged = body.isFlagged ? 1 : 0;
-  let flagReason: string | null = null;
-  if (isFlagged) {
-    const rawReason = body.flagReason?.trim().slice(0, 200) || "flagged by admin";
-    flagReason = rawReason.startsWith("[") ? rawReason : `[admin] ${rawReason}`;
+  const hasEditField =
+    body.wpm !== undefined ||
+    body.rawWpm !== undefined ||
+    body.accuracy !== undefined ||
+    body.consistency !== undefined ||
+    body.durationSec !== undefined ||
+    body.language !== undefined ||
+    body.mode !== undefined ||
+    body.subMode !== undefined ||
+    body.reassignUserId !== undefined;
+
+  let nextWpm = Number(existing.wpm);
+  let nextRawWpm = Number(existing.raw_wpm);
+  let nextCpm = Number(existing.cpm);
+  let nextAccuracy = Number(existing.accuracy);
+  let nextConsistency = Number(existing.consistency);
+  let nextDuration = Number(existing.duration_sec);
+  let nextLanguage = String(existing.language);
+  let nextMode = String(existing.mode);
+  let nextSubMode = String(existing.sub_mode);
+  let nextUserId: string | null = existing.user_id ? String(existing.user_id) : null;
+
+  if (body.wpm !== undefined) {
+    const val = Number(body.wpm);
+    if (!Number.isFinite(val) || val < 0 || val > 500) {
+      return NextResponse.json({ error: "WPM must be between 0 and 500." }, { status: 400 });
+    }
+    nextWpm = val;
+    nextCpm = Math.round(val * 5);
+  }
+  if (body.rawWpm !== undefined) {
+    const val = Number(body.rawWpm);
+    if (!Number.isFinite(val) || val < 0 || val > 500) {
+      return NextResponse.json({ error: "Raw WPM must be between 0 and 500." }, { status: 400 });
+    }
+    nextRawWpm = val;
+  }
+  if (body.accuracy !== undefined) {
+    const val = Number(body.accuracy);
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      return NextResponse.json({ error: "Accuracy must be between 0 and 100." }, { status: 400 });
+    }
+    nextAccuracy = val;
+  }
+  if (body.consistency !== undefined) {
+    const val = Number(body.consistency);
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      return NextResponse.json({ error: "Consistency must be between 0 and 100." }, { status: 400 });
+    }
+    nextConsistency = val;
+  }
+  if (body.durationSec !== undefined) {
+    const val = Number(body.durationSec);
+    if (!Number.isFinite(val) || val < 1 || val > 3600) {
+      return NextResponse.json({ error: "Duration must be between 1 and 3600." }, { status: 400 });
+    }
+    nextDuration = val;
+  }
+  if (body.language !== undefined) {
+    const lang = String(body.language).trim().toLowerCase();
+    if (!isValidLanguage(lang)) {
+      return NextResponse.json({ error: "Invalid language." }, { status: 400 });
+    }
+    nextLanguage = lang;
+  }
+  if (body.mode !== undefined) {
+    const m = String(body.mode).trim().toLowerCase();
+    if (!VALID_MODES.has(m)) {
+      return NextResponse.json({ error: "Invalid test mode." }, { status: 400 });
+    }
+    nextMode = m;
+  }
+  if (body.subMode !== undefined) {
+    nextSubMode = String(body.subMode).trim().slice(0, 24) || nextMode;
+  }
+  if (body.reassignUserId !== undefined) {
+    if (body.reassignUserId === null || body.reassignUserId === "") {
+      nextUserId = null;
+    } else {
+      const targetUserId = String(body.reassignUserId).trim();
+      const targetUser = await db.first<{ id: string }>(
+        "SELECT id FROM users WHERE id = ? LIMIT 1",
+        [targetUserId]
+      );
+      if (!targetUser) {
+        return NextResponse.json({ error: "Target user not found." }, { status: 404 });
+      }
+      nextUserId = targetUser.id;
+    }
   }
 
-  await db.run("UPDATE test_results SET is_flagged = ?, flag_reason = ? WHERE id = ?", [
-    isFlagged,
-    flagReason,
-    id,
-  ]);
-  if (!isFlagged) {
+  const wasFlagged = Boolean(existing.is_flagged);
+  const flagSpecified = typeof body.isFlagged === "boolean";
+  const isFlagged = flagSpecified ? (body.isFlagged ? 1 : 0) : Number(existing.is_flagged);
+  let flagReason: string | null = existing.flag_reason ? String(existing.flag_reason) : null;
+  if (flagSpecified) {
+    if (isFlagged) {
+      const rawReason = body.flagReason?.trim().slice(0, 200) || "flagged by admin";
+      flagReason = rawReason.startsWith("[") ? rawReason : `[admin] ${rawReason}`;
+    } else {
+      flagReason = null;
+    }
+  }
+
+  await db.run(
+    `UPDATE test_results
+     SET user_id = ?, language = ?, mode = ?, sub_mode = ?, wpm = ?, raw_wpm = ?, cpm = ?,
+         accuracy = ?, consistency = ?, duration_sec = ?, is_flagged = ?, flag_reason = ?
+     WHERE id = ?`,
+    [
+      nextUserId,
+      nextLanguage,
+      nextMode,
+      nextSubMode,
+      nextWpm,
+      nextRawWpm,
+      nextCpm,
+      nextAccuracy,
+      nextConsistency,
+      nextDuration,
+      isFlagged,
+      flagReason,
+      id,
+    ]
+  );
+
+  if (flagSpecified && !isFlagged) {
     await pruneReplayAfterModeration(id).catch(() => undefined);
   }
   invalidateChampionCache();
 
-  const wasFlagged = Boolean(existing.is_flagged);
-  if (wasFlagged && !isFlagged && existing.user_id) {
-    const langName = LANGUAGE_MAP[existing.language as LanguageId]?.name || existing.language;
-    const tasks: Promise<unknown>[] = [
-      syncUserDiscordRoles(existing.user_id).catch(() => {}),
-    ];
-    if (body.notifyUser !== false) {
-      tasks.push(
-        createUserNotification({
-          userId: existing.user_id,
-          category: "inbox",
-          tag: "review",
-          title: "Result approved",
-          message: `Your ${Math.round(Number(existing.wpm))} wpm run in ${langName} passed moderation review.`,
-          linkText: "view profile",
-          linkUrl: "/profile",
-        }).catch(() => {})
-      );
-    }
+  const tasks: Promise<unknown>[] = [];
+  if (wasFlagged && !isFlagged && nextUserId && body.notifyUser !== false) {
+    const langName = LANGUAGE_MAP[nextLanguage as LanguageId]?.name || nextLanguage;
+    tasks.push(
+      createUserNotification({
+        userId: nextUserId,
+        category: "inbox",
+        tag: "review",
+        title: "Result approved",
+        message: `Your ${Math.round(nextWpm)} wpm run in ${langName} passed moderation review.`,
+        linkText: "view profile",
+        linkUrl: "/profile",
+      }).catch(() => {})
+    );
+  }
+  if (existing.user_id && (hasEditField || wasFlagged !== Boolean(isFlagged))) {
+    tasks.push(syncUserDiscordRoles(existing.user_id).catch(() => {}));
+  }
+  if (nextUserId && nextUserId !== existing.user_id) {
+    tasks.push(syncUserDiscordRoles(nextUserId).catch(() => {}));
+  }
+  if (tasks.length > 0) {
     await Promise.race([
       Promise.allSettled(tasks),
       new Promise((r) => setTimeout(r, 2000)),
     ]);
   }
 
-  const action =
-    wasFlagged && isFlagged
-      ? "result.update_flag"
-      : isFlagged
-      ? "result.flag"
-      : "result.approve";
+  const action = hasEditField
+    ? "result.edit"
+    : wasFlagged && isFlagged
+    ? "result.update_flag"
+    : isFlagged
+    ? "result.flag"
+    : "result.approve";
 
   await logAdminAction(auth.user.id, action, "test_result", id, {
     flagReason,
+    ...(hasEditField
+      ? {
+          wpm: nextWpm,
+          rawWpm: nextRawWpm,
+          accuracy: nextAccuracy,
+          consistency: nextConsistency,
+          durationSec: nextDuration,
+          language: nextLanguage,
+          mode: nextMode,
+          subMode: nextSubMode,
+          userId: nextUserId,
+        }
+      : {}),
   });
-  return NextResponse.json({ ok: true, id, isFlagged: Boolean(isFlagged), flagReason });
+
+  return NextResponse.json({
+    ok: true,
+    id,
+    userId: nextUserId,
+    language: nextLanguage,
+    mode: nextMode,
+    subMode: nextSubMode,
+    wpm: nextWpm,
+    rawWpm: nextRawWpm,
+    cpm: nextCpm,
+    accuracy: nextAccuracy,
+    consistency: nextConsistency,
+    durationSec: nextDuration,
+    isFlagged: Boolean(isFlagged),
+    flagReason,
+  });
 }
 
 export async function DELETE(
@@ -271,10 +439,23 @@ export async function DELETE(
 
   const { id } = await context.params;
   const db = await getDb();
+  const existing = await db.first<{ user_id: string | null }>(
+    "SELECT user_id FROM test_results WHERE id = ? LIMIT 1",
+    [id]
+  );
+  if (!existing) return NextResponse.json({ error: "Result not found." }, { status: 404 });
+
+  await db.run("DELETE FROM result_replays WHERE result_id = ?", [id]).catch(() => undefined);
   const res = await db.run("DELETE FROM test_results WHERE id = ?", [id]);
   if (res.changes === 0) return NextResponse.json({ error: "Result not found." }, { status: 404 });
 
   invalidateChampionCache();
+  if (existing.user_id) {
+    await Promise.race([
+      syncUserDiscordRoles(existing.user_id).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]);
+  }
   await logAdminAction(auth.user.id, "result.delete", "test_result", id, {});
   return NextResponse.json({ ok: true });
 }

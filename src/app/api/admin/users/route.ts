@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, invalidateChampionCache, parseTroll } from "@/lib/db";
+import { getDb, invalidateChampionCache, parsePrivacy, parseProfileStyle, parseTroll } from "@/lib/db";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { generateToken, hashPassword, newId, sha256 } from "@/lib/auth/crypto";
 import { invalidateSessionCache, logAdminAction, requireAdmin } from "@/lib/auth/session";
@@ -11,13 +11,19 @@ import {
   parseIdList,
   resolveTypingTier,
 } from "@/lib/gamification";
+import { isValidLanguage } from "@/lib/languages";
+import { clearUserNotificationsByAdmin } from "@/lib/notifications";
 import {
   isValidEmail,
   validateAvatarDataUrl,
   validateBio,
   validateUsername,
 } from "@/lib/moderation/contentFilter";
-import { DEFAULT_PREFERENCES } from "@/lib/types";
+import {
+  DEFAULT_PREFERENCES,
+  type ProfileCustomization,
+  type ProfilePrivacy,
+} from "@/lib/types";
 
 const VALID_ACH_IDS = new Set(ALL_ACHIEVEMENT_DEFS.map((a) => a.id));
 
@@ -29,11 +35,21 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") || "").trim();
   const filter = url.searchParams.get("filter") || "all";
+  const exactId = (url.searchParams.get("id") || "").trim();
+  const exactUsername = (url.searchParams.get("username") || "").trim();
   const db = await getDb();
 
   const where: string[] = [];
   const params: Array<string | number> = [];
 
+  if (exactId) {
+    where.push("u.id = ?");
+    params.push(exactId);
+  }
+  if (exactUsername) {
+    where.push("u.username = ?");
+    params.push(exactUsername);
+  }
   if (q) {
     where.push("(u.username LIKE ? OR u.email LIKE ?)");
     params.push(`%${q}%`, `%${q}%`);
@@ -53,12 +69,19 @@ export async function GET(req: Request) {
     `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.custom_tag,
             u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
+            u.streak_current, u.streak_longest, u.streak_last_day,
+            u.discord_id, u.discord_username, u.discord_roles_synced_at,
+            u.privacy_json, u.profile_style_json, u.totp_enabled,
+            COALESCE(b.data_url, '') AS banner_url,
             u.created_at, u.last_login_at,
             COUNT(DISTINCT r.id) as test_count,
+            SUM(CASE WHEN r.is_flagged = 1 THEN 1 ELSE 0 END) as flagged_count,
             COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) as best_wpm,
-            (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) as active_sessions
+            (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) as active_sessions,
+            (SELECT COUNT(*) FROM user_notifications n WHERE n.user_id = u.id) as message_count
      FROM users u
      LEFT JOIN test_results r ON r.user_id = u.id
+     LEFT JOIN user_banners b ON b.user_id = u.id
      ${whereSql}
      GROUP BY u.id
      ORDER BY u.created_at DESC
@@ -77,13 +100,27 @@ export async function GET(req: Request) {
       customTag: String(u.custom_tag ?? ""),
       bio: String(u.bio ?? ""),
       avatarUrl: String(u.avatar_url ?? ""),
+      bannerUrl: String(u.banner_url ?? ""),
       githubHandle: String(u.github_handle ?? ""),
       levelOverride: String(u.level_override ?? ""),
       grantedAchievements: parseIdList(u.granted_achievements_json),
       revokedAchievements: parseIdList(u.revoked_achievements_json),
+      streakCurrent: Number(u.streak_current ?? 0),
+      streakLongest: Number(u.streak_longest ?? 0),
+      streakLastDay: String(u.streak_last_day ?? ""),
+      discordId: String(u.discord_id ?? ""),
+      discordUsername: String(u.discord_username ?? ""),
+      discordRolesSyncedAt: String(u.discord_roles_synced_at ?? ""),
+      privacy: parsePrivacy(typeof u.privacy_json === "string" ? u.privacy_json : null),
+      customization: parseProfileStyle(
+        typeof u.profile_style_json === "string" ? u.profile_style_json : null
+      ),
+      totpEnabled: Boolean(u.totp_enabled),
       testCount: Number(u.test_count ?? 0),
+      flaggedCount: Number(u.flagged_count ?? 0),
       bestWpm: Number(u.best_wpm ?? 0),
       activeSessions: Number(u.active_sessions ?? 0),
+      messageCount: Number(u.message_count ?? 0),
       hasTroll: Boolean(parseTroll(typeof u.troll_json === "string" ? u.troll_json : null)),
       createdAt: String(u.created_at),
       lastLoginAt: u.last_login_at ? String(u.last_login_at) : null,
@@ -167,15 +204,36 @@ export async function PATCH(req: Request) {
     githubHandle?: string;
     avatarUrl?: string;
     newUsername?: string;
+    newEmail?: string;
     newPassword?: string;
+    bannerUrl?: string;
+    streakCurrent?: number;
+    streakLongest?: number;
+    streakLastDay?: string;
+    privacy?: Partial<ProfilePrivacy>;
+    customization?: Partial<ProfileCustomization>;
+    language?: string;
     levelOverride?: string;
     achievementId?: string;
     action?:
       | "kick_sessions"
       | "clear_profile"
+      | "clear_banner"
+      | "reset_appearance"
+      | "reset_privacy"
+      | "reset_streak"
+      | "unlink_discord"
+      | "sync_discord"
       | "wipe_scores"
+      | "wipe_flagged_scores"
+      | "wipe_language_scores"
       | "grant_achievement"
       | "revoke_achievement"
+      | "grant_all_achievements"
+      | "clear_achievements"
+      | "reset_preferences"
+      | "disable_mfa"
+      | "clear_messages"
       | "level_up"
       | "generate_reset_link";
   };
@@ -262,6 +320,12 @@ export async function PATCH(req: Request) {
   }
 
   if (body.action === "wipe_scores") {
+    await db
+      .run(
+        "DELETE FROM result_replays WHERE result_id IN (SELECT id FROM test_results WHERE user_id = ?)",
+        [targetId]
+      )
+      .catch(() => undefined);
     const res = await db.run("DELETE FROM test_results WHERE user_id = ?", [targetId]);
     invalidateChampionCache();
     await Promise.race([
@@ -273,6 +337,197 @@ export async function PATCH(req: Request) {
       deleted: res.changes,
     });
     return NextResponse.json({ ok: true, deleted: res.changes });
+  }
+
+  if (body.action === "clear_banner") {
+    await db.run("DELETE FROM user_banners WHERE user_id = ?", [targetId]);
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.clear_banner", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "reset_appearance") {
+    await db.run("DELETE FROM user_banners WHERE user_id = ?", [targetId]);
+    await db.run("UPDATE users SET profile_style_json = '{}' WHERE id = ?", [targetId]);
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.reset_appearance", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "reset_privacy") {
+    await db.run("UPDATE users SET privacy_json = '{}' WHERE id = ?", [targetId]);
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.reset_privacy", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "reset_streak") {
+    await db.run(
+      "UPDATE users SET streak_current = 0, streak_longest = 0, streak_last_day = '' WHERE id = ?",
+      [targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.reset_streak", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "unlink_discord") {
+    await db.run(
+      "UPDATE users SET discord_id = '', discord_username = '', discord_linked_at = '', discord_roles_synced_at = '' WHERE id = ?",
+      [targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.unlink_discord", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "sync_discord") {
+    await Promise.race([
+      syncUserDiscordRoles(targetId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+    const refreshed = await db.first<{ discord_roles_synced_at: string }>(
+      "SELECT discord_roles_synced_at FROM users WHERE id = ? LIMIT 1",
+      [targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.sync_discord", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({
+      ok: true,
+      discordRolesSyncedAt: String(refreshed?.discord_roles_synced_at ?? ""),
+    });
+  }
+
+  if (body.action === "wipe_flagged_scores") {
+    await db
+      .run(
+        "DELETE FROM result_replays WHERE result_id IN (SELECT id FROM test_results WHERE user_id = ? AND is_flagged = 1)",
+        [targetId]
+      )
+      .catch(() => undefined);
+    const res = await db.run(
+      "DELETE FROM test_results WHERE user_id = ? AND is_flagged = 1",
+      [targetId]
+    );
+    invalidateChampionCache();
+    await logAdminAction(auth.user.id, "user.wipe_flagged_scores", "user", targetId, {
+      username: targetName,
+      deleted: res.changes,
+    });
+    return NextResponse.json({ ok: true, deleted: res.changes });
+  }
+
+  if (body.action === "wipe_language_scores") {
+    const lang = typeof body.language === "string" ? body.language.trim().toLowerCase() : "";
+    if (!isValidLanguage(lang)) {
+      return NextResponse.json({ error: "Invalid language id" }, { status: 400 });
+    }
+    await db
+      .run(
+        "DELETE FROM result_replays WHERE result_id IN (SELECT id FROM test_results WHERE user_id = ? AND language = ?)",
+        [targetId, lang]
+      )
+      .catch(() => undefined);
+    const res = await db.run(
+      "DELETE FROM test_results WHERE user_id = ? AND language = ?",
+      [targetId, lang]
+    );
+    invalidateChampionCache();
+    await Promise.race([
+      syncUserDiscordRoles(targetId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+    await logAdminAction(auth.user.id, "user.wipe_language_scores", "user", targetId, {
+      username: targetName,
+      language: lang,
+      deleted: res.changes,
+    });
+    return NextResponse.json({ ok: true, deleted: res.changes, language: lang });
+  }
+
+  if (body.action === "grant_all_achievements") {
+    const allIds = ALL_ACHIEVEMENT_DEFS.map((a) => a.id);
+    await db.run(
+      "UPDATE users SET granted_achievements_json = ?, revoked_achievements_json = '[]' WHERE id = ?",
+      [JSON.stringify(allIds), targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.grant_all_achievements", "user", targetId, {
+      username: targetName,
+      count: allIds.length,
+    });
+    return NextResponse.json({
+      ok: true,
+      grantedAchievements: allIds,
+      revokedAchievements: [],
+    });
+  }
+
+  if (body.action === "clear_achievements") {
+    await db.run(
+      "UPDATE users SET granted_achievements_json = '[]', revoked_achievements_json = '[]' WHERE id = ?",
+      [targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.clear_achievements", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({
+      ok: true,
+      grantedAchievements: [],
+      revokedAchievements: [],
+    });
+  }
+
+  if (body.action === "reset_preferences") {
+    await db.run("UPDATE users SET preferences_json = ? WHERE id = ?", [
+      JSON.stringify(DEFAULT_PREFERENCES),
+      targetId,
+    ]);
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.reset_preferences", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "disable_mfa") {
+    if (isCreatorUsername(targetName) && targetId !== auth.user.id) {
+      return NextResponse.json(
+        { error: "Cannot disable MFA on the creator account" },
+        { status: 400 }
+      );
+    }
+    await db.run(
+      "UPDATE users SET totp_enabled = 0, totp_secret = '', totp_recovery_hashes_json = '[]' WHERE id = ?",
+      [targetId]
+    );
+    invalidateSessionCache(targetId);
+    await logAdminAction(auth.user.id, "user.disable_mfa", "user", targetId, {
+      username: targetName,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "clear_messages") {
+    const deleted = await clearUserNotificationsByAdmin(targetId);
+    await logAdminAction(auth.user.id, "user.clear_messages", "user", targetId, {
+      username: targetName,
+      deleted,
+    });
+    return NextResponse.json({ ok: true, deleted });
   }
 
   if (body.action === "grant_achievement" || body.action === "revoke_achievement") {
@@ -430,13 +685,99 @@ export async function PATCH(req: Request) {
     nextUsername = candidate;
   }
 
+  let nextEmail = String(target.email ?? "");
+  if (typeof body.newEmail === "string" && body.newEmail.trim()) {
+    const candidateEmail = body.newEmail.trim().toLowerCase();
+    if (!isValidEmail(candidateEmail)) {
+      return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+    }
+    if (candidateEmail !== nextEmail.toLowerCase()) {
+      const emailConflict = await db.first<{ id: string }>(
+        "SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1",
+        [candidateEmail, targetId]
+      );
+      if (emailConflict) {
+        return NextResponse.json({ error: "That email is already taken" }, { status: 409 });
+      }
+      nextEmail = candidateEmail;
+    }
+  }
+
+  const nextStreakCurrent =
+    typeof body.streakCurrent === "number" && Number.isFinite(body.streakCurrent)
+      ? Math.max(0, Math.min(36500, Math.floor(body.streakCurrent)))
+      : Number(target.streak_current ?? 0);
+  const nextStreakLongest =
+    typeof body.streakLongest === "number" && Number.isFinite(body.streakLongest)
+      ? Math.max(0, Math.min(36500, Math.floor(body.streakLongest)))
+      : Number(target.streak_longest ?? 0);
+  let nextStreakLastDay = String(target.streak_last_day ?? "");
+  if (typeof body.streakLastDay === "string") {
+    const d = body.streakLastDay.trim();
+    if (d !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      return NextResponse.json({ error: "Streak last day must be YYYY-MM-DD or empty" }, { status: 400 });
+    }
+    nextStreakLastDay = d;
+  }
+
+  const currentPrivacy = parsePrivacy(
+    typeof target.privacy_json === "string" ? target.privacy_json : null
+  );
+  const nextPrivacy: ProfilePrivacy = body.privacy
+    ? {
+        isPrivate:
+          typeof body.privacy.isPrivate === "boolean"
+            ? body.privacy.isPrivate
+            : currentPrivacy.isPrivate,
+        showStats:
+          typeof body.privacy.showStats === "boolean"
+            ? body.privacy.showStats
+            : currentPrivacy.showStats,
+        showActivity:
+          typeof body.privacy.showActivity === "boolean"
+            ? body.privacy.showActivity
+            : currentPrivacy.showActivity,
+        showAchievements:
+          typeof body.privacy.showAchievements === "boolean"
+            ? body.privacy.showAchievements
+            : currentPrivacy.showAchievements,
+        showGithub:
+          typeof body.privacy.showGithub === "boolean"
+            ? body.privacy.showGithub
+            : currentPrivacy.showGithub,
+        showOnLeaderboard:
+          typeof body.privacy.showOnLeaderboard === "boolean"
+            ? body.privacy.showOnLeaderboard
+            : currentPrivacy.showOnLeaderboard,
+      }
+    : currentPrivacy;
+
+  const currentStyle = parseProfileStyle(
+    typeof target.profile_style_json === "string" ? target.profile_style_json : null
+  );
+  const nextStyle: ProfileCustomization = body.customization
+    ? parseProfileStyle(
+        JSON.stringify({
+          ...currentStyle,
+          ...body.customization,
+        })
+      )
+    : currentStyle;
+
+  if (body.bannerUrl === "") {
+    await db.run("DELETE FROM user_banners WHERE user_id = ?", [targetId]);
+  }
+
   await db.run(
     `UPDATE users
-     SET username = ?, role = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
-         bio = ?, github_handle = ?, avatar_url = ?, level_override = ?
+     SET username = ?, email = ?, role = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
+         bio = ?, github_handle = ?, avatar_url = ?, level_override = ?,
+         streak_current = ?, streak_longest = ?, streak_last_day = ?,
+         privacy_json = ?, profile_style_json = ?
      WHERE id = ?`,
     [
       nextUsername,
+      nextEmail,
       nextRole,
       nextBanned,
       nextBanReason,
@@ -445,6 +786,11 @@ export async function PATCH(req: Request) {
       nextGithub,
       nextAvatar,
       nextLevelOverride,
+      nextStreakCurrent,
+      nextStreakLongest,
+      nextStreakLastDay,
+      JSON.stringify(nextPrivacy),
+      JSON.stringify(nextStyle),
       targetId,
     ]
   );
@@ -489,6 +835,7 @@ export async function PATCH(req: Request) {
     user: {
       id: targetId,
       username: nextUsername,
+      email: nextEmail,
       role: nextRole,
       isBanned: Boolean(nextBanned),
       banReason: nextBanReason,
@@ -497,6 +844,12 @@ export async function PATCH(req: Request) {
       githubHandle: nextGithub,
       avatarUrl: nextAvatar,
       levelOverride: nextLevelOverride,
+      streakCurrent: nextStreakCurrent,
+      streakLongest: nextStreakLongest,
+      streakLastDay: nextStreakLastDay,
+      privacy: nextPrivacy,
+      customization: nextStyle,
+      ...(body.bannerUrl === "" ? { bannerUrl: "" } : {}),
     },
   });
 }

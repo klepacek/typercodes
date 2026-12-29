@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle } from "@/lib/db";
+import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle, parseTroll } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
 import { round1 } from "@/lib/scoring";
@@ -18,7 +18,8 @@ export async function GET(
       getLeaderboardChampionUserId().catch(() => null),
     ]);
     const userRow = await db.first<Record<string, unknown>>(
-      `SELECT u.id, u.username, u.role, u.bio, u.github_handle, u.avatar_url, u.custom_tag,
+      `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.bio,
+              u.github_handle, u.avatar_url, u.custom_tag, u.troll_json, u.totp_enabled,
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
               u.streak_last_day, u.streak_reminders, u.discord_id, u.discord_username,
@@ -26,11 +27,11 @@ export async function GET(
               COALESCE(b.data_url, '') AS banner_url
        FROM users u
        LEFT JOIN user_banners b ON b.user_id = u.id
-       WHERE u.username = ? AND u.is_banned = 0
+       WHERE u.username = ?
        LIMIT 1`,
       [username]
     );
-    if (!userRow) {
+    if (!userRow || (Boolean(userRow.is_banned) && viewer?.role !== "admin")) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
@@ -149,11 +150,51 @@ export async function GET(
         )
       : computeStreaksFromDates(validResults.map((r) => String(r.created_at)));
 
+    const isAdminViewer = Boolean(viewer && viewer.role === "admin");
+    let adminMeta: {
+      userId: string;
+      email: string;
+      isBanned: boolean;
+      banReason: string;
+      isPrivate: boolean;
+      activeSessions: number;
+      hasTroll: boolean;
+      messageCount: number;
+      totpEnabled: boolean;
+    } | undefined;
+    if (isAdminViewer) {
+      const nowIso = new Date().toISOString();
+      const [sessRow, msgRow] = await Promise.all([
+        db.first<{ c: number }>(
+          "SELECT COUNT(*) as c FROM sessions WHERE user_id = ? AND expires_at > ?",
+          [userId, nowIso]
+        ),
+        db.first<{ c: number }>(
+          "SELECT COUNT(*) as c FROM user_notifications WHERE user_id = ?",
+          [userId]
+        ),
+      ]);
+      adminMeta = {
+        userId,
+        email: String(userRow.email ?? ""),
+        isBanned: Boolean(userRow.is_banned),
+        banReason: String(userRow.ban_reason ?? ""),
+        isPrivate: privacy.isPrivate,
+        activeSessions: Number(sessRow?.c ?? 0),
+        hasTroll: Boolean(
+          parseTroll(typeof userRow.troll_json === "string" ? userRow.troll_json : null)
+        ),
+        messageCount: Number(msgRow?.c ?? 0),
+        totpEnabled: Boolean(userRow.totp_enabled),
+      };
+    }
+
     return NextResponse.json({
       privateProfile: false,
       isLeaderboardChampion,
       visibility,
       customization,
+      ...(adminMeta ? { adminMeta } : {}),
       ...(visibility.showStats
         ? {
             streak: {
@@ -225,6 +266,7 @@ export async function GET(
             consistency: Number(r.consistency),
             durationSec: Number(r.duration_sec),
             isFlagged: Boolean(r.is_flagged),
+            ...(isAdminViewer ? { flagReason: r.flag_reason ? String(r.flag_reason) : null } : {}),
             createdAt: String(r.created_at),
           }))
         : [],

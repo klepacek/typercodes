@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth/session";
+import { getDb, invalidateChampionCache } from "@/lib/db";
+import { newId } from "@/lib/auth/crypto";
+import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { syncUserDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
 
 const VALID_MODES = new Set(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
@@ -14,6 +16,7 @@ export async function GET(req: Request) {
     const sp = new URL(req.url).searchParams;
 
     const q = (sp.get("q") || "").trim().slice(0, 64);
+    const userId = (sp.get("userId") || "").trim();
     const rawLang = (sp.get("language") || "all").toLowerCase();
     const language = rawLang !== "all" && isValidLanguage(rawLang) ? rawLang : "all";
     const rawMode = (sp.get("mode") || "all").toLowerCase();
@@ -28,6 +31,10 @@ export async function GET(req: Request) {
     const conds: string[] = [];
     const params: unknown[] = [];
 
+    if (userId) {
+      conds.push("r.user_id = ?");
+      params.push(userId);
+    }
     if (q) {
       conds.push("LOWER(COALESCE(u.username, 'guest')) LIKE ?");
       params.push(`%${q.toLowerCase()}%`);
@@ -75,6 +82,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       results: rows.map((r) => ({
         id: String(r.id),
+        userId: r.user_id ? String(r.user_id) : null,
         username: r.username ? String(r.username) : "guest",
         isGuest: !r.user_id,
         language: String(r.language),
@@ -95,4 +103,141 @@ export async function GET(req: Request) {
     console.error("[api/admin/results] GET failed:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
+
+export async function POST(req: Request) {
+  const auth = await requireAdmin(req);
+  if (auth.error) return auth.error;
+
+  let body: {
+    userId?: string | null;
+    language?: string;
+    mode?: string;
+    subMode?: string;
+    wpm?: number;
+    rawWpm?: number;
+    accuracy?: number;
+    consistency?: number;
+    durationSec?: number;
+    isFlagged?: boolean;
+    flagReason?: string | null;
+  };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const language = typeof body.language === "string" ? body.language.trim().toLowerCase() : "";
+  const mode = typeof body.mode === "string" ? body.mode.trim().toLowerCase() : "time";
+  if (!isValidLanguage(language)) {
+    return NextResponse.json({ error: "Invalid language." }, { status: 400 });
+  }
+  if (!VALID_MODES.has(mode)) {
+    return NextResponse.json({ error: "Invalid test mode." }, { status: 400 });
+  }
+
+  const wpm = Number(body.wpm);
+  if (!Number.isFinite(wpm) || wpm < 1 || wpm > 500) {
+    return NextResponse.json({ error: "WPM must be between 1 and 500." }, { status: 400 });
+  }
+  const rawWpm =
+    body.rawWpm === undefined || body.rawWpm === null ? wpm : Number(body.rawWpm);
+  if (!Number.isFinite(rawWpm) || rawWpm < 1 || rawWpm > 500) {
+    return NextResponse.json({ error: "Raw WPM must be between 1 and 500." }, { status: 400 });
+  }
+  const accuracy = Number(body.accuracy);
+  if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
+    return NextResponse.json({ error: "Accuracy must be between 0 and 100." }, { status: 400 });
+  }
+  const consistency =
+    body.consistency === undefined || body.consistency === null ? 95 : Number(body.consistency);
+  if (!Number.isFinite(consistency) || consistency < 0 || consistency > 100) {
+    return NextResponse.json({ error: "Consistency must be between 0 and 100." }, { status: 400 });
+  }
+  const durationSec =
+    body.durationSec === undefined || body.durationSec === null ? 30 : Number(body.durationSec);
+  if (!Number.isFinite(durationSec) || durationSec < 1 || durationSec > 3600) {
+    return NextResponse.json({ error: "Duration must be between 1 and 3600 seconds." }, { status: 400 });
+  }
+
+  const subMode =
+    typeof body.subMode === "string" && body.subMode.trim()
+      ? body.subMode.trim().slice(0, 24)
+      : mode === "time"
+      ? String(Math.round(durationSec))
+      : mode === "lines"
+      ? "12"
+      : mode;
+
+  const isFlagged = body.isFlagged ? 1 : 0;
+  let flagReason: string | null = null;
+  if (isFlagged) {
+    const raw = typeof body.flagReason === "string" ? body.flagReason.trim().slice(0, 200) : "";
+    const text = raw || "flagged by admin";
+    flagReason = text.startsWith("[") ? text : `[admin] ${text}`;
+  }
+
+  const db = await getDb();
+  const userId =
+    typeof body.userId === "string" && body.userId.trim() ? body.userId.trim() : null;
+  if (userId) {
+    const exists = await db.first<{ id: string }>("SELECT id FROM users WHERE id = ? LIMIT 1", [
+      userId,
+    ]);
+    if (!exists) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+  }
+
+  const id = newId();
+  const cpm = Math.round(wpm * 5);
+  const charsCorrect = Math.max(1, Math.round((wpm * 5 * durationSec) / 60));
+  const now = new Date().toISOString();
+
+  await db.run(
+    `INSERT INTO test_results
+     (id, user_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm, accuracy, consistency,
+      chars_correct, chars_incorrect, chars_extra, chars_missed, duration_sec, syntax_dna_json,
+      is_flagged, flag_reason, daily_date, created_at)
+     VALUES (?, ?, ?, ?, ?, 'admin', ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, '[]', ?, ?, ?, ?)`,
+    [
+      id,
+      userId,
+      language,
+      mode,
+      subMode,
+      wpm,
+      rawWpm,
+      cpm,
+      accuracy,
+      consistency,
+      charsCorrect,
+      durationSec,
+      isFlagged,
+      flagReason,
+      mode === "daily" ? now.slice(0, 10) : null,
+      now,
+    ]
+  );
+
+  invalidateChampionCache();
+  if (userId && !isFlagged) {
+    await Promise.race([
+      syncUserDiscordRoles(userId).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]);
+  }
+
+  await logAdminAction(auth.user.id, "result.create", "test_result", id, {
+    userId,
+    language,
+    mode,
+    subMode,
+    wpm,
+    accuracy,
+    isFlagged: Boolean(isFlagged),
+  });
+
+  return NextResponse.json({ ok: true, id }, { status: 201 });
 }

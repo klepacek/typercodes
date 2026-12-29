@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getDbCacheStatus, getDbDriver, invalidateAllDbCaches } from "@/lib/db";
 import { logAdminAction, requireAdmin } from "@/lib/auth/session";
+import { invalidateUserNotificationsCache } from "@/lib/notifications";
 import { APP_VERSION } from "@/lib/changelog";
 
 const globalForAbout = globalThis as typeof globalThis & {
@@ -40,6 +41,8 @@ export async function GET(req: Request) {
       expiredResetTokensRow,
       auditRow,
       oauthRow,
+      notificationsRow,
+      replaysRow,
     ] = await Promise.all([
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM users WHERE is_banned = 1"),
@@ -63,6 +66,8 @@ export async function GET(req: Request) {
       ),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM admin_audit_logs"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM oauth_accounts"),
+      db.first<{ c: number }>("SELECT COUNT(*) as c FROM user_notifications"),
+      db.first<{ c: number }>("SELECT COUNT(*) as c FROM result_replays"),
     ]);
 
     const totalSessions = Number(sessionsRow?.c ?? 0);
@@ -94,6 +99,8 @@ export async function GET(req: Request) {
         expiredResetTokens: Number(expiredResetTokensRow?.c ?? 0),
         auditLogs: Number(auditRow?.c ?? 0),
         oauthAccounts: Number(oauthRow?.c ?? 0),
+        userNotifications: Number(notificationsRow?.c ?? 0),
+        resultReplays: Number(replaysRow?.c ?? 0),
       },
     });
   } catch (err) {
@@ -164,6 +171,24 @@ export async function POST(req: Request) {
         );
         deleted = res.changes;
         message = `Pruned ${deleted} unflagged guest runs older than ${olderThanDays}d.`;
+        break;
+      }
+      case "purge_read_notifications": {
+        const res = await db.run(
+          "DELETE FROM user_notifications WHERE is_read = 1 AND created_at < ?",
+          [cutoffIso]
+        );
+        invalidateUserNotificationsCache();
+        deleted = res.changes;
+        message = `Purged ${deleted} read notifications older than ${olderThanDays}d.`;
+        break;
+      }
+      case "purge_orphan_replays": {
+        const res = await db.run(
+          "DELETE FROM result_replays WHERE result_id NOT IN (SELECT id FROM test_results)"
+        );
+        deleted = res.changes;
+        message = `Purged ${deleted} orphan replay blobs.`;
         break;
       }
       case "flush_caches": {
