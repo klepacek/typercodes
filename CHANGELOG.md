@@ -27,6 +27,17 @@ These changes will not be visible to users, but are included for completeness an
 - nerd(seasons): extracted shared seasonal canvas drawers into src/lib/seasonalSprites.ts, split the BrandLogo Link from the wordmark Link to avoid nested interactive elements, and removed unused .tc-seasonal-burst-particle keyframes from globals.css ([@klepacek](https://github.com/klepacek)) ([`27d6bfc`](https://github.com/klepacek/typercodes/commit/27d6bfc))
 - nerd(admin): added POST /api/admin/messages with user_notifications insertion and user.direct_message audit logging, plus allowGlobal/placeholder props on PlayerPicker and z-[70] capture-phase Escape handling on ConfirmDialog ([@klepacek](https://github.com/klepacek)) ([`599def6`](https://github.com/klepacek/typercodes/commit/599def6))
 
+## [v2.28.1] — Dec 28, 2026
+
+*Resilient client chunk recovery*
+
+### Fixed
+- **Stale client chunks after deploys or rollbacks:** added a one-time automatic page reload when Vite reports a failed dynamic-import preload, allowing an open tab to recover onto the active release instead of remaining broken. ([@klepacek](https://github.com/klepacek)) ([`c39edc6`](https://github.com/klepacek/typercodes/commit/c39edc6))
+- **Reload-loop protection:** limits automatic recovery to one attempt per tab within 30 seconds and avoids reloading when session storage is unavailable. ([@klepacek](https://github.com/klepacek)) ([`c39edc6`](https://github.com/klepacek/typercodes/commit/c39edc6))
+
+### Nerd stuff
+- Added unit tests for chunk-recovery behavior and a production-build check that validates every Vite client manifest file, CSS/asset reference, and static/dynamic import edge exists before deployment. ([@klepacek](https://github.com/klepacek)) ([`c39edc6`](https://github.com/klepacek/typercodes/commit/c39edc6))
+
 ## [v2.28.0] — Dec 28, 2026
 
 *Seasonal celebrations & focus-aware typing*
