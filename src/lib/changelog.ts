@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.34.0",
+    date: "Dec 29, 2026",
+    title: "Site-wide local timezone support, fluid activity heatmap & reorganized admin panel",
+    changes: [
+      { kind: "feat", prefix: "feat(timezone)", text: "adapted streaks, daily challenge numbering and countdowns, profile heatmaps, admin analytics trend buckets, seasonal scheduling, and displayed dates across /r/[id] and /leaderboard to the viewer's local timezone", commit: "682605e" },
+      { kind: "fix", prefix: "fix(profile)", text: "removed horizontal scrolling on the 53-week ActivityHeatmap with a fluid responsive grid, aligned weekday labels, clipped end-of-year month labels cleanly inside the card, and added a local hover readout", commit: "7ed20f6" },
+      { kind: "impr", prefix: "refactor(admin)", text: "reorganized the admin panel into 4 balanced sidebar groups (Monitor, People, Safety, Platform) with a context header bar, URL query sync, cleaner Overview KPI hierarchy, and focused sub-tabs across Messages & banners, Flagged & audit, Site settings, and System & backups", commit: "4bd91c1" },
+      { kind: "nerd", prefix: "refactor(admin)", text: "extracted AdminSidebar, AdminSettingsTab, AdminCommsTab, AdminModerationTab, AdminSourcesTab, and AdminBackupsPanel from AdminDashboard (-1,486 lines)", commit: "4bd91c1" },
+      { kind: "nerd", prefix: "test(timezone)", text: "added tests/timezone.test.mjs and expanded tests/streaks.test.mjs to verify offset parsing, clamping, SQLite datetime modifiers, UTC midnight boundaries, and local countdowns (38/38 passing)", commit: "682605e" },
+    ],
+  },
+  {
     version: "v2.33.2",
     date: "Dec 29, 2026",
     title: "Ensure missing static chunks return 404 no-store in Cloudflare production",
