@@ -690,15 +690,6 @@ export function parsePrivacy(raw: string | null | undefined): ProfilePrivacy {
   }
 }
 
-const VALID_BANNER_PRESETS = new Set<ProfileBannerPreset>([
-  "none",
-  "accent",
-  "dots",
-  "grid",
-  "horizon",
-  "code",
-]);
-
 const VALID_AVATAR_RINGS = new Set<ProfileAvatarRing>(["subtle", "accent", "double", "none"]);
 
 export function parseProfileStyle(raw: string | null | undefined): ProfileCustomization {
@@ -706,10 +697,7 @@ export function parseProfileStyle(raw: string | null | undefined): ProfileCustom
   try {
     const s = JSON.parse(raw) as Partial<ProfileCustomization>;
     if (!s || typeof s !== "object") return { ...DEFAULT_PROFILE_CUSTOMIZATION };
-    const bannerPreset: ProfileBannerPreset =
-      typeof s.bannerPreset === "string" && VALID_BANNER_PRESETS.has(s.bannerPreset as ProfileBannerPreset)
-        ? (s.bannerPreset as ProfileBannerPreset)
-        : "none";
+    const bannerPreset: ProfileBannerPreset = "none";
     const avatarRing: ProfileAvatarRing =
       typeof s.avatarRing === "string" && VALID_AVATAR_RINGS.has(s.avatarRing as ProfileAvatarRing)
         ? (s.avatarRing as ProfileAvatarRing)

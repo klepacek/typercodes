@@ -120,7 +120,7 @@ export async function GET(
       tests,
       streak,
       accentHex: style.accentColor,
-      bannerPreset: style.bannerPreset,
+      bannerPreset: "none",
       subtitle:
         String(userRow.bio ?? "").trim() ||
         style.keyboard ||

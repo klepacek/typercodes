@@ -67,7 +67,6 @@ import {
   DEFAULT_PROFILE_PRIVACY,
   type LanguageId,
   type ProfileAvatarRing,
-  type ProfileBannerPreset,
   type ProfileCustomization,
   type ProfilePrivacy,
   type PublicUser,
@@ -151,15 +150,6 @@ interface ProfilePayload {
 
 type EditTab = "profile" | "appearance" | "privacy" | "security";
 
-const BANNER_OPTIONS: Array<{ id: ProfileBannerPreset; label: string }> = [
-  { id: "none", label: "None" },
-  { id: "accent", label: "Glow" },
-  { id: "dots", label: "Dots" },
-  { id: "grid", label: "Grid" },
-  { id: "horizon", label: "Horizon" },
-  { id: "code", label: "Code" },
-];
-
 const RING_OPTIONS: Array<{ id: ProfileAvatarRing; label: string }> = [
   { id: "subtle", label: "Subtle" },
   { id: "accent", label: "Accent" },
@@ -177,163 +167,6 @@ const ACCENT_SWATCHES = [
   { hex: "#f472b6", label: "Rose" },
   { hex: "#2dd4bf", label: "Teal" },
 ];
-
-function getBannerStyle(preset: ProfileBannerPreset, accent: string): React.CSSProperties {
-  if (preset === "accent") {
-    return {
-      background: `linear-gradient(115deg, color-mix(in srgb, ${accent} 16%, var(--bg)) 0%, color-mix(in srgb, ${accent} 4%, var(--bg)) 52%, var(--bg) 100%)`,
-    };
-  }
-  if (preset === "dots") {
-    return {
-      backgroundColor: "color-mix(in srgb, var(--bg) 88%, var(--bg-alt))",
-    };
-  }
-  if (preset === "grid") {
-    return {
-      backgroundColor: "color-mix(in srgb, var(--bg) 88%, var(--bg-alt))",
-    };
-  }
-  if (preset === "horizon") {
-    return {
-      background: `radial-gradient(ellipse 68% 120% at 50% 118%, color-mix(in srgb, ${accent} 26%, transparent) 0%, color-mix(in srgb, ${accent} 6%, transparent) 52%, transparent 80%), color-mix(in srgb, var(--bg) 86%, var(--bg-alt))`,
-    };
-  }
-  if (preset === "code") {
-    return {
-      backgroundColor: "color-mix(in srgb, var(--bg) 92%, black)",
-    };
-  }
-  return {};
-}
-
-function ProfileBannerOverlay({
-  preset,
-  accent,
-  username,
-  compact = false,
-}: {
-  preset: ProfileBannerPreset;
-  accent: string;
-  username?: string;
-  compact?: boolean;
-}) {
-  if (preset === "horizon") {
-    return (
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
-        style={{
-          background: `linear-gradient(90deg, transparent 0%, color-mix(in srgb, ${accent} 70%, transparent) 50%, transparent 100%)`,
-        }}
-      />
-    );
-  }
-  if (preset === "accent") {
-    return (
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
-        style={{
-          background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 58%, transparent) 0%, color-mix(in srgb, ${accent} 14%, transparent) 55%, transparent 100%)`,
-        }}
-      />
-    );
-  }
-  if (preset === "dots") {
-    const gap = compact ? 8 : 18;
-    const size = compact ? 1 : 1.35;
-    return (
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: `radial-gradient(color-mix(in srgb, ${accent} 38%, transparent) ${size}px, transparent ${size}px)`,
-          backgroundSize: `${gap}px ${gap}px`,
-          maskImage: "radial-gradient(ellipse 85% 130% at 65% 50%, black 18%, rgba(0,0,0,0.16) 90%)",
-          WebkitMaskImage: "radial-gradient(ellipse 85% 130% at 65% 50%, black 18%, rgba(0,0,0,0.16) 90%)",
-        }}
-      />
-    );
-  }
-  if (preset === "grid") {
-    const minor = compact ? 8 : 24;
-    const major = compact ? 24 : 72;
-    return (
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: `
-            linear-gradient(to right, color-mix(in srgb, ${accent} 14%, transparent) 1px, transparent 1px),
-            linear-gradient(to bottom, color-mix(in srgb, ${accent} 14%, transparent) 1px, transparent 1px),
-            linear-gradient(to right, color-mix(in srgb, ${accent} 5%, transparent) 1px, transparent 1px),
-            linear-gradient(to bottom, color-mix(in srgb, ${accent} 5%, transparent) 1px, transparent 1px)
-          `,
-          backgroundSize: `${major}px ${major}px, ${major}px ${major}px, ${minor}px ${minor}px, ${minor}px ${minor}px`,
-        }}
-      />
-    );
-  }
-  if (preset === "code") {
-    if (compact) {
-      return (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 flex flex-col justify-center gap-1 px-2.5 pointer-events-none"
-        >
-          <span
-            className="h-[2px] w-3/4 rounded-full opacity-55"
-            style={{ backgroundColor: accent }}
-          />
-          <span className="h-[2px] w-1/2 rounded-full opacity-35 bg-[var(--text)]" />
-        </div>
-      );
-    }
-    return (
-      <>
-        <div
-          aria-hidden="true"
-          className="relative z-10 h-full flex flex-col justify-center items-start px-6 sm:px-8 overflow-hidden select-none pointer-events-none font-mono-code text-[0.76rem] sm:text-[0.84rem] leading-relaxed"
-        >
-          <div
-            className="border-l-2 pl-4 flex flex-col gap-0.5 max-w-full"
-            style={{ borderColor: `color-mix(in srgb, ${accent} 65%, transparent)` }}
-          >
-            <div className="whitespace-nowrap text-[var(--text)]/90">
-              <span style={{ color: "var(--syn-kw, var(--main))" }}>const</span>{" "}
-              <span>pace</span> ={" "}
-              <span style={{ color: "var(--syn-fn, var(--main))" }}>measure</span>
-              <span className="text-[var(--sub)]">(stream);</span>
-            </div>
-            <div className="whitespace-nowrap text-[var(--text)]/80">
-              <span style={{ color: "var(--syn-kw, var(--main))" }}>fn</span>{" "}
-              <span style={{ color: "var(--syn-fn, var(--main))" }}>main</span>
-              <span className="text-[var(--sub)]">() -&gt;</span>{" "}
-              <span style={{ color: "var(--syn-type, var(--main))" }}>Result</span>
-              <span className="text-[var(--sub)]">&lt;Wpm&gt; {"{"}</span>{" "}
-              <span style={{ color: "var(--syn-str, var(--main))" }}>
-                {`"${username || "dev"}"`}
-              </span>{" "}
-              <span className="text-[var(--sub)]">{"}"}</span>
-            </div>
-            <div className="whitespace-nowrap text-[var(--sub)]/70">
-              {"// typer.codes benchmark"}
-            </div>
-          </div>
-        </div>
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[2px] pointer-events-none"
-          style={{
-            background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 40%, transparent) 0%, color-mix(in srgb, ${accent} 10%, transparent) 60%, transparent 100%)`,
-          }}
-        />
-      </>
-    );
-  }
-  return null;
-}
 
 function getAvatarRingStyle(ring: ProfileAvatarRing, accent: string): React.CSSProperties {
   if (ring === "accent") {
@@ -726,7 +559,7 @@ export function ProfileView({ username }: { username: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           profileStyle: {
-            bannerPreset: styleDraft.bannerPreset,
+            bannerPreset: "none",
             accentColor: styleDraft.accentColor,
             avatarRing: styleDraft.avatarRing,
           },
@@ -919,7 +752,7 @@ export function ProfileView({ username }: { username: string }) {
     >
       {/* Header panel */}
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
-        {data.profile.bannerUrl ? (
+        {data.profile.bannerUrl && (
           <div className="w-full aspect-[5/1] relative border-b border-[var(--bg)]/70 group overflow-hidden">
             <img
               src={data.profile.bannerUrl}
@@ -941,29 +774,7 @@ export function ProfileView({ username }: { username: string }) {
               </button>
             )}
           </div>
-        ) : custom.bannerPreset !== "none" ? (
-          <div
-            aria-hidden="true"
-            className="h-28 sm:h-32 w-full relative border-b border-[var(--bg)]/70 group overflow-hidden"
-            style={getBannerStyle(custom.bannerPreset, accent)}
-          >
-            <ProfileBannerOverlay
-              preset={custom.bannerPreset}
-              accent={accent}
-              username={data.profile.username}
-            />
-            {isOwner && (
-              <button
-                type="button"
-                onClick={() => setBannerOpen(true)}
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/55 text-xs text-[var(--text)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer pointer-events-auto"
-              >
-                <Upload size={12} />
-                <span>Upload banner</span>
-              </button>
-            )}
-          </div>
-        ) : null}
+        )}
 
         <div className="p-6">
           <div className="flex flex-col gap-6">
@@ -1641,43 +1452,6 @@ export function ProfileView({ username }: { username: string }) {
                           Remove banner
                         </button>
                       )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[var(--sub)]">Banner preset (used when no custom image is uploaded)</span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
-                      {BANNER_OPTIONS.map((opt) => {
-                        const active = styleDraft.bannerPreset === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
-                              setStyleDraft((s) => ({ ...s, bannerPreset: opt.id }))
-                            }
-                            className={`rounded-lg overflow-hidden border text-left cursor-pointer transition-colors ${
-                              active
-                                ? "border-[var(--main)] text-[var(--text)]"
-                                : "border-[var(--sub-alt)]/50 text-[var(--sub)] hover:text-[var(--text)]"
-                            }`}
-                          >
-                            <div
-                              className="h-10 w-full bg-[var(--bg)] relative overflow-hidden"
-                              style={getBannerStyle(opt.id, styleDraft.accentColor || "var(--main)")}
-                            >
-                              <ProfileBannerOverlay
-                                preset={opt.id}
-                                accent={styleDraft.accentColor || "var(--main)"}
-                                compact
-                              />
-                            </div>
-                            <div className="px-2.5 py-1.5 text-[0.72rem] bg-[var(--bg)]">
-                              {opt.label}
-                            </div>
-                          </button>
-                        );
-                      })}
                     </div>
                   </div>
 

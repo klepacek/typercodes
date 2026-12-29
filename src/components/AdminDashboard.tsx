@@ -85,7 +85,6 @@ import {
   type GithubSourceDTO,
   type LanguageId,
   type ProfileAvatarRing,
-  type ProfileBannerPreset,
   type ProfileCustomization,
   type ProfilePrivacy,
   type SeasonalSchedule,
@@ -4032,22 +4031,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 {manageTab === "appearance" && (
                   <div className="shrink-0 flex flex-col gap-3.5 text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[var(--sub)]">banner preset</label>
-                        <CustomSelect
-                          ariaLabel="Banner preset"
-                          value={styleDraft.bannerPreset}
-                          onChange={(v) =>
-                            setStyleDraft((s) => ({ ...s, bannerPreset: v as ProfileBannerPreset }))
-                          }
-                          surface="alt"
-                          buttonClassName="py-2 text-xs"
-                          options={["none", "accent", "dots", "grid", "horizon", "code"].map((p) => ({
-                            value: p,
-                            label: p,
-                          }))}
-                        />
-                      </div>
                       <div className="flex flex-col gap-1">
                         <label className="text-[var(--sub)]">avatar ring</label>
                         <CustomSelect
