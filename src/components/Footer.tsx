@@ -43,8 +43,8 @@ export function Footer() {
       )}
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 sm:gap-4 text-[0.74rem] text-[var(--sub)]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:gap-5">
+      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-2 sm:gap-4 text-[0.7rem] sm:text-[0.74rem] text-[var(--sub)]">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
           <a
             href="mailto:vojtechklep@gmail.com"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"

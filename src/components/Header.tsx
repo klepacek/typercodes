@@ -261,7 +261,7 @@ export function Header() {
         <Link
           href="/"
           onClick={handleGoHome}
-          className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)] no-focus-ring shrink-0"
+          className="font-brand text-[1.2rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)] no-focus-ring shrink-0"
         >
           {siteSettings.siteName || "typer.codes"}
         </Link>
@@ -322,7 +322,7 @@ export function Header() {
       </nav>
 
       {/* Right: Search + Bell + optional Admin + User */}
-      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-3 sm:gap-5 shrink-0">
+      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-1.5 sm:gap-5 shrink-0">
         <button
           type="button"
           onClick={() => openPalette("players")}

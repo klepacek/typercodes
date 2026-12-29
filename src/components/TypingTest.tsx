@@ -2002,7 +2002,7 @@ export function TypingTest() {
     }
   };
 
-  const baseFontSize = isCompactViewport ? Math.min(prefs.fontSize, 17) : prefs.fontSize;
+  const baseFontSize = isCompactViewport ? Math.min(prefs.fontSize, 15) : prefs.fontSize;
   const effectiveFontSize = activeTroll?.tinyText
     ? 9
     : activeTroll?.giantText
@@ -2177,12 +2177,12 @@ export function TypingTest() {
     <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
-        className={`mt-1 sm:mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${
+        className={`mt-1 sm:mt-3 w-full max-w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${
           startedAt ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
         }`}
       >
         {/* Pill 1: Code modifiers */}
-        <div className="flex items-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
           <CustomTooltip
             heading="Comments"
             detail="Include or hide code comments in generated and GitHub snippets."
@@ -2246,7 +2246,7 @@ export function TypingTest() {
         </div>
 
         {/* Pill 2: Modes */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
           {(
             [
               { id: "time", label: "time", icon: <Clock size={13} strokeWidth={2.2} /> },
@@ -2285,7 +2285,7 @@ export function TypingTest() {
 
         {/* Pill 3: Sub-mode options + quick wrench */}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <div className="flex items-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
             {prefs.mode === "time" &&
               ([15, 30, 60, 120] as const).map((sec) => (
                 <button
@@ -2808,7 +2808,7 @@ export function TypingTest() {
               role="dialog"
               aria-modal="true"
               aria-label={prefs.mode === "time" ? "Custom duration" : "Custom line count"}
-              className="tc-modal-panel w-full max-w-xs rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-4"
+              className="tc-modal-panel w-full max-w-xs max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-5 flex flex-col gap-4"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="text-sm font-medium text-[var(--text)]">
@@ -2853,7 +2853,7 @@ export function TypingTest() {
               role="dialog"
               aria-modal="true"
               aria-label="Custom code snippet"
-              className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-4"
+              className="tc-modal-panel w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-4"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">

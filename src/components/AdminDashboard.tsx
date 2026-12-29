@@ -4990,7 +4990,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Manage ${managedUser.username}`}
-                className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-5 max-h-[88vh] overflow-y-auto"
+                className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-5 max-h-[90dvh] overflow-y-auto"
                 onMouseDown={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -5989,7 +5989,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             role="dialog"
             aria-modal="true"
             aria-label="Review test result"
-            className="w-full max-w-[740px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-6 flex flex-col gap-5 tc-modal-panel my-auto"
+            className="w-full max-w-[740px] max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-4 sm:p-6 flex flex-col gap-5 tc-modal-panel my-auto"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">
@@ -6293,7 +6293,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             role="dialog"
             aria-modal="true"
             aria-label="Flag test result"
-            className="w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-6 flex flex-col gap-4 tc-modal-panel"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg p-4 sm:p-6 flex flex-col gap-4 tc-modal-panel"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">

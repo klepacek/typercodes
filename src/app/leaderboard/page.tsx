@@ -370,17 +370,40 @@ export default function LeaderboardPage() {
         </td>
 
         <td className="py-3 px-2 sm:px-3">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <AvatarCell entry={entry} />
-            <Link
-              href={`/u/${encodeURIComponent(entry.username)}`}
-              className="text-[var(--text)] hover:text-[var(--main)] transition-colors truncate"
-            >
-              {entry.username}
-            </Link>
-            <UserBadge entry={entry} />
-            {lang === "all" && langTag && !isWeekly && (
-              <span className="hidden sm:inline text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <AvatarCell entry={entry} />
+              <Link
+                href={`/u/${encodeURIComponent(entry.username)}`}
+                className="text-[var(--text)] hover:text-[var(--main)] transition-colors truncate"
+              >
+                {entry.username}
+              </Link>
+              <UserBadge entry={entry} />
+              {lang === "all" && langTag && !isWeekly && (
+                <span className="hidden sm:inline text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
+              )}
+            </div>
+            {!isWeekly && entry.hasReplay && (
+              <div className="flex sm:hidden items-center gap-2 pl-8">
+                <button
+                  type="button"
+                  onClick={() => setActiveReplayId(entry.id)}
+                  aria-label={`Watch ${entry.username}'s replay`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg)] text-[0.66rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                >
+                  <Play size={10} />
+                  <span>watch</span>
+                </button>
+                <Link
+                  href={`/race/ghost/${encodeURIComponent(entry.id)}`}
+                  aria-label={`Race ${entry.username}'s ghost`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg)] text-[0.66rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+                >
+                  <Swords size={10} />
+                  <span>ghost</span>
+                </Link>
+              </div>
             )}
           </div>
         </td>
