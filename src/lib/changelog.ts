@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.38.2",
+    date: "Dec 29, 2026",
+    title: "Instant joinable 1v1 race links from Discord /race",
+    changes: [
+      { kind: "feat", prefix: "feat(discord)", text: "upgraded /race to immediately spin up a live 1v1 room (supporting optional language and 6/10/14/20-line length choices), post the direct https://typer.codes/race/<CODE> link with a Join Race button, and auto-promote the first joiner to host if the caller is unlinked", commit: "ae2fdeb" },
+    ],
+  },
+  {
     version: "v2.38.1",
     date: "Dec 29, 2026",
     title: "Add admin test streak reminder email preview action",
