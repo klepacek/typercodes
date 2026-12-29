@@ -142,6 +142,8 @@ interface ProfilePayload {
     consistency: number;
     durationSec: number;
     isFlagged: boolean;
+    isPb?: boolean;
+    isOverallPb?: boolean;
     flagReason?: string | null;
     createdAt: string;
   }>;
@@ -2212,12 +2214,14 @@ export function ProfileView({ username }: { username: string }) {
                 </td>
               </tr>
             ) : (
-              data.recentTests.map((t, idx) => (
+              data.recentTests.map((t) => (
                 <tr
                   key={t.id}
                   className={
                     t.isFlagged
                       ? "bg-[var(--error)]/16 hover:bg-[var(--error)]/22 border-b border-[var(--error)]/20 last:border-b-0 transition-colors duration-150"
+                      : t.isPb
+                      ? "bg-[var(--main)]/[0.06] hover:bg-[var(--main)]/[0.1] border-l-2 border-l-[var(--main)] border-b border-[var(--bg)]/60 last:border-b-0 transition-colors duration-150"
                       : "border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/45 transition-colors duration-150"
                   }
                 >
@@ -2225,7 +2229,7 @@ export function ProfileView({ username }: { username: string }) {
                     className={`py-3 px-6 font-medium tabular-nums ${
                       t.isFlagged
                         ? "text-[var(--error)]"
-                        : idx === 0
+                        : t.isPb
                         ? "text-[var(--main)]"
                         : "text-[var(--text)]"
                     }`}
@@ -2241,9 +2245,14 @@ export function ProfileView({ username }: { username: string }) {
                       <Link
                         href={`/r/${encodeURIComponent(t.id)}`}
                         className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
-                        title="Open shared result"
+                        title={t.isPb ? "Personal best, open shared result" : "Open shared result"}
                       >
                         <span>{Math.round(t.wpm)}</span>
+                        {t.isPb && (
+                          <span className="text-[0.65rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--main)] text-[var(--bg)] leading-none">
+                            {t.isOverallPb ? "Top PB" : "PB"}
+                          </span>
+                        )}
                         <ExternalLink size={11} className="opacity-55" />
                       </Link>
                     )}

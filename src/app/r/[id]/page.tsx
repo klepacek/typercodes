@@ -103,7 +103,10 @@ export default async function SharedResultPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const row = await fetchResult(id, { allowOwner: true });
+  const [row, viewer] = await Promise.all([
+    fetchResult(id, { allowOwner: true }),
+    getCurrentUser().catch(() => null),
+  ]);
   if (!row) notFound();
 
   const langName = LANGUAGE_MAP[row.language as LanguageId]?.name || row.language;
@@ -182,7 +185,7 @@ export default async function SharedResultPage({
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <Link href="/" className="tc-btn-primary text-xs px-5 py-2.5">
-            try typer.codes
+            {viewer ? "new test" : "try typer.codes"}
           </Link>
           {Boolean(row.has_replay) && <SharedResultReplayActions resultId={row.id} />}
           <Link href="/leaderboard" className="tc-btn-subtle text-xs px-4 py-2.5">

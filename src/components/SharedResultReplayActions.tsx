@@ -34,7 +34,6 @@ export function SharedResultReplayActions({ resultId }: { resultId: string }) {
 }
 
 export function SharedResultInlineReplay({
-  resultId,
   targetCode,
   language,
   frames,
@@ -52,13 +51,6 @@ export function SharedResultInlineReplay({
     <section className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-[var(--sub)]">replay preview</span>
-        <Link
-          href={`/race/ghost/${encodeURIComponent(resultId)}`}
-          className="inline-flex items-center gap-1.5 text-xs text-[var(--main)] hover:opacity-80 transition-opacity"
-        >
-          <Swords size={12} />
-          <span>race this ghost</span>
-        </Link>
       </div>
       <ReplayPlayer
         targetCode={targetCode}
@@ -68,7 +60,7 @@ export function SharedResultInlineReplay({
         finalAccuracy={finalAccuracy}
         autoPlay={false}
         compact
-        ghostHref={`/race/ghost/${encodeURIComponent(resultId)}`}
+        ghostHref={null}
       />
     </section>
   );
