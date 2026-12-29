@@ -196,6 +196,11 @@ export function AppProvider({
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
   }, [prefs.fontFamily, prefs.codeLigatures]);
 
+  // Always restore chrome (header, navbar, footer) when navigating to another route
+  useEffect(() => {
+    setTypingActive(false);
+  }, [pathname]);
+
   // Lightweight privacy-friendly page view beacon (hashed visitor + ephemeral tab session, no cookies/PII)
   useEffect(() => {
     if (!pathname || pathname.startsWith("/admin")) return;

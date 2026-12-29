@@ -375,7 +375,7 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
       addSignal(85, "wpm mismatch with character count", true);
     }
   }
-  if (input.rawWpm + 2 < input.wpm) {
+  if (input.rawWpm + 5 < input.wpm && input.wpm >= 45) {
     addSignal(80, "raw wpm lower than net wpm", true);
   }
   if (input.accuracy < 0 || input.accuracy > 100) {

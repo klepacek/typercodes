@@ -280,7 +280,9 @@ export function TypingTest() {
   // Refs for DOM-measured GPU caret & high-frequency stats
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pauseStartedAtRef = useRef<number | null>(null);
+  const pausedByEscRef = useRef<boolean>(false);
   const pageActiveRef = useRef(true);
+  const autoInsertedCharsRef = useRef<number>(0);
   const restartBtnRef = useRef<HTMLButtonElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
@@ -446,6 +448,17 @@ export function TypingTest() {
 
     const resumeAfterFocus = () => {
       if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+      if (
+        pausedByEscRef.current ||
+        paletteOpen ||
+        drawerOpen ||
+        supportOpen ||
+        changelogOpen ||
+        customModalOpen ||
+        customAmountOpen
+      ) {
+        return;
+      }
       pageActiveRef.current = true;
       const pausedAt = pauseStartedAtRef.current;
       if (pausedAt !== null) {
@@ -473,7 +486,10 @@ export function TypingTest() {
       window.removeEventListener("focus", resumeAfterFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [finished, setTypingActive, startedAt]);
+  }, [changelogOpen, customAmountOpen, customModalOpen, drawerOpen, finished, paletteOpen, setTypingActive, startedAt, supportOpen]);
+
+  // Always restore chrome on unmount (e.g. navigating from / to /admin via command palette)
+  useEffect(() => () => setTypingActive(false), [setTypingActive]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 640px)");
@@ -500,6 +516,8 @@ export function TypingTest() {
     typedRef.current = "";
     setStartedAt(null);
     pauseStartedAtRef.current = null;
+    pausedByEscRef.current = false;
+    autoInsertedCharsRef.current = 0;
     setElapsedWholeSec(0);
     setFinished(false);
     setCompletedStats(null);
@@ -537,6 +555,7 @@ export function TypingTest() {
       pauseStartedAtRef.current = null;
       setStartedAt((current) => current === null ? null : current + pausedDuration);
     }
+    pausedByEscRef.current = false;
     pageActiveRef.current = true;
     setPageActive(true);
   };
@@ -801,14 +820,14 @@ export function TypingTest() {
     });
   }, [meta.source, prefs.language, prefs.mode, startedAt]);
 
-  // Restore chrome only when test ends, blurs (not when tabbing to restart), or command palette opens
+  // Restore chrome only when test ends, pauses, blurs (not when tabbing to restart), or command palette opens
   useEffect(() => {
-    if (!startedAt || finished || (!focused && !restartFocused) || paletteOpen || drawerOpen) {
+    if (!startedAt || finished || !pageActive || (!focused && !restartFocused) || paletteOpen || drawerOpen) {
       setTypingActive(false);
     } else {
       setTypingActive(true);
     }
-  }, [startedAt, finished, focused, restartFocused, paletteOpen, drawerOpen, setTypingActive]);
+  }, [startedAt, finished, pageActive, focused, restartFocused, paletteOpen, drawerOpen, setTypingActive]);
 
   // Clicking top-left brand logo or keyboard icon while already on "/" resets results/session
   useEffect(() => {
@@ -866,19 +885,7 @@ export function TypingTest() {
       }
 
       if (e.key === "Escape" && (!isFormField || isTypingInput)) {
-        if (startedAt && !finished && pageActiveRef.current) {
-          // Pause the active run, then let AppContext handle its usual Escape
-          // action (opening the search/command menu when quick-restart is not Esc).
-          pauseStartedAtRef.current = Date.now();
-          pageActiveRef.current = false;
-          setPageActive(false);
-          setFocused(false);
-          setTypingActive(false);
-          inputRef.current?.blur();
-          return;
-        }
-
-        if (!startedAt && prefs.quickRestart === "esc") {
+        if (prefs.quickRestart === "esc") {
           e.preventDefault();
           if (prefs.mode === "custom") {
             resetSessionState();
@@ -886,6 +893,18 @@ export function TypingTest() {
           } else {
             void fetchSnippet({ weak: activeWeakDrill });
           }
+          return;
+        }
+
+        if (startedAt && !finished && pageActiveRef.current) {
+          // Freeze timer and chrome immediately, then let AppContext open the command palette
+          pauseStartedAtRef.current = Date.now();
+          pausedByEscRef.current = true;
+          pageActiveRef.current = false;
+          setPageActive(false);
+          setFocused(false);
+          setTypingActive(false);
+          inputRef.current?.blur();
           return;
         }
       }
@@ -900,6 +919,7 @@ export function TypingTest() {
       }
 
       if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace") {
+        resumePausedSession();
         setRestartFocused(false);
         inputRef.current?.focus();
         setFocused(true);
@@ -973,13 +993,19 @@ export function TypingTest() {
       setTypingActive(false);
 
       const endMs = Date.now();
+      const activePauseMs =
+        pauseStartedAtRef.current !== null ? Math.max(0, endMs - pauseStartedAtRef.current) : 0;
       const durationSec = Math.max(
         0.5,
-        explicitDurationSec ?? (startedAt ? (endMs - startedAt) / 1000 : 1)
+        explicitDurationSec ?? (startedAt ? (endMs - startedAt - activePauseMs) / 1000 : 1)
       );
       const charStats = computeCharStats(finalTyped, code);
       const wpm = calcWpm(charStats.correct, durationSec);
-      const rawWpm = calcRawWpm(totalKeystrokesRef.current || finalTyped.length, durationSec);
+      const rawChars = Math.max(
+        totalKeystrokesRef.current + autoInsertedCharsRef.current,
+        finalTyped.length
+      );
+      const rawWpm = calcRawWpm(rawChars, durationSec);
       const cpm = calcCpm(charStats.correct, durationSec);
       const accuracy = calcAccuracy(
         Math.max(0, totalKeystrokesRef.current - totalKeyErrorsRef.current),
@@ -1229,10 +1255,14 @@ export function TypingTest() {
       setElapsedWholeSec(wholeSec);
 
       const cStats = computeCharStats(typedRef.current, code);
+      const liveRawChars = Math.max(
+        totalKeystrokesRef.current + autoInsertedCharsRef.current,
+        typedRef.current.length
+      );
       timelineRef.current.push({
         sec: Math.max(1, wholeSec),
         wpm: calcWpm(cStats.correct, elapsedSec),
-        raw: calcRawWpm(totalKeystrokesRef.current, elapsedSec),
+        raw: calcRawWpm(liveRawChars, elapsedSec),
         errors: errorsInCurrentSecRef.current,
       });
       errorsInCurrentSecRef.current = 0;
@@ -1678,6 +1708,8 @@ export function TypingTest() {
       }
     }
 
+    const extraAutoEnter = Math.max(0, nextTyped.length - currentTyped.length - 1);
+    if (extraAutoEnter > 0) autoInsertedCharsRef.current += extraAutoEnter;
     recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
@@ -1809,6 +1841,8 @@ export function TypingTest() {
         }
       }
     }
+    const extraAutoChar = Math.max(0, nextTyped.length - currentTyped.length - 1);
+    if (extraAutoChar > 0) autoInsertedCharsRef.current += extraAutoChar;
     recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
     setTyped(nextTyped);
@@ -2637,7 +2671,15 @@ export function TypingTest() {
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center tc-modal-backdrop">
               <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight px-4 text-center">
                 <MousePointer2 size={18} className="fill-current opacity-85 shrink-0" />
-                <span>{isCompactViewport ? "Tap here to start typing" : "Click here or press any key to focus"}</span>
+                <span>
+                  {startedAt && !finished && !pageActive
+                    ? isCompactViewport
+                      ? "paused — tap to resume"
+                      : "paused — click or type to resume"
+                    : isCompactViewport
+                    ? "Tap here to start typing"
+                    : "Click here or press any key to focus"}
+                </span>
               </div>
             </div>
           )}
