@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.40.2] — Dec 29, 2026
+*Major D1 rows_read optimization for Admin Overview*
+
+### Improvements
+- perf(d1): collapsed 11 separate full scans of analytics_events in /api/admin/overview into a single indexed query with in-memory aggregation, added a 60s isolate cache (bypassed via manual refresh) and 5m country options cache, and added D1 indexes on analytics_events(country) and test_results(is_flagged, created_at DESC) ([@klepacek](https://github.com/klepacek)) ([`169b660`](https://github.com/klepacek/typercodes/commit/169b660))
+
 ## [v2.40.1] — Dec 29, 2026
 *Multi-announcement banner carousel & custom-only profile banners*
 

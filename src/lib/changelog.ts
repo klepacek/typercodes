@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.40.2",
+    date: "Dec 29, 2026",
+    title: "Major D1 rows_read optimization for Admin Overview",
+    changes: [
+      { kind: "impr", prefix: "perf(d1)", text: "collapsed 11 separate full scans of analytics_events in /api/admin/overview into a single indexed query with in-memory aggregation, added a 60s isolate cache (bypassed via manual refresh) and 5m country options cache, and added D1 indexes on analytics_events(country) and test_results(is_flagged, created_at DESC)", commit: "169b660" },
+    ],
+  },
+  {
     version: "v2.40.1",
     date: "Dec 29, 2026",
     title: "Multi-announcement banner carousel & custom-only profile banners",
