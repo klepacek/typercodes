@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, parsePrivacy } from "@/lib/db";
+import { getDb, getLeaderboardChampionUserId, parsePrivacy } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
 import { resolveEffectiveStreak } from "@/lib/streaks";
@@ -22,6 +22,32 @@ function getLbCache() {
   return globalForLb.__typercodesLeaderboardCache;
 }
 
+async function loadOverallBestWpmMap(
+  db: Awaited<ReturnType<typeof getDb>>,
+  userIds: string[]
+): Promise<Map<string, number>> {
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  const map = new Map<string, number>();
+  const CHUNK_SIZE = 80; // Safely below SQLite/D1 100-bound-parameter limit
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    const placeholders = chunk.map(() => "?").join(", ");
+    const rows = await db.all<{ user_id: string; best_wpm: number }>(
+      `SELECT user_id, MAX(wpm) AS best_wpm
+       FROM test_results
+       WHERE is_flagged = 0
+         AND mode NOT IN ('custom', 'zen')
+         AND user_id IN (${placeholders})
+       GROUP BY user_id`,
+      chunk
+    );
+    for (const row of rows) {
+      map.set(String(row.user_id), Number(row.best_wpm ?? 0));
+    }
+  }
+  return map;
+}
+
 export async function GET(req: Request) {
   try {
   const url = new URL(req.url);
@@ -42,7 +68,11 @@ export async function GET(req: Request) {
   const intervalMs = 15 * 60 * 1000;
   const nextUpdateAt = new Date(Math.ceil(Date.now() / intervalMs) * intervalMs).toISOString();
 
-  const [db, currentUser] = await Promise.all([getDb(), getCurrentUser().catch(() => null)]);
+  const [db, currentUser, championUserId] = await Promise.all([
+    getDb(),
+    getCurrentUser().catch(() => null),
+    getLeaderboardChampionUserId().catch(() => null),
+  ]);
   const lbCache = getLbCache();
   const lbKey = `${board}:${langParam}:${board === "weekly-xp" ? "all" : subModeParam}`;
   const nowMs = Date.now();
@@ -122,34 +152,45 @@ export async function GET(req: Request) {
       params
     );
 
-    const ranked = rows.map((r, idx) => ({
-      rank: idx + 1,
-      id: String(r.user_id),
-      username: String(r.username),
-      role: r.role === "admin" ? "admin" : "user",
-      isOg:
-        Boolean(r.is_og) &&
-        parsePrivacy(typeof r.privacy_json === "string" ? r.privacy_json : null).showOgTag,
-      githubHandle: String(r.github_handle ?? ""),
-      avatarUrl: String(r.avatar_url ?? ""),
-      customTag: String(r.custom_tag ?? ""),
-      levelOverride: String(r.level_override ?? ""),
-      streakCurrent: resolveEffectiveStreak(
-        Number(r.streak_current ?? 0),
-        Number(r.streak_current ?? 0),
-        String(r.streak_last_day ?? "")
-      ).current,
-      xp: Math.round(Number(r.xp ?? 0)),
-      tests: Number(r.tests ?? 0),
-      wpm: Number(r.avg_wpm ?? 0),
-      rawWpm: Number(r.avg_wpm ?? 0),
-      accuracy: Number(r.avg_acc ?? 0),
-      consistency: 0,
-      language: langParam === "all" ? "all" : langParam,
-      mode: "weekly-xp",
-      subMode: "7d",
-      createdAt: String(r.last_active),
-    }));
+    const overallBestMap = await loadOverallBestWpmMap(
+      db,
+      rows.map((r) => String(r.user_id))
+    );
+
+    const ranked = rows.map((r, idx) => {
+      const uid = String(r.user_id);
+      const bestWpm = Number(overallBestMap.get(uid) ?? r.avg_wpm ?? 0);
+      return {
+        rank: idx + 1,
+        id: uid,
+        username: String(r.username),
+        role: r.role === "admin" ? "admin" : "user",
+        isOg:
+          Boolean(r.is_og) &&
+          parsePrivacy(typeof r.privacy_json === "string" ? r.privacy_json : null).showOgTag,
+        githubHandle: String(r.github_handle ?? ""),
+        avatarUrl: String(r.avatar_url ?? ""),
+        customTag: String(r.custom_tag ?? ""),
+        levelOverride: String(r.level_override ?? ""),
+        bestWpm,
+        isChampion: Boolean(championUserId && championUserId === uid),
+        streakCurrent: resolveEffectiveStreak(
+          Number(r.streak_current ?? 0),
+          Number(r.streak_current ?? 0),
+          String(r.streak_last_day ?? "")
+        ).current,
+        xp: Math.round(Number(r.xp ?? 0)),
+        tests: Number(r.tests ?? 0),
+        wpm: Number(r.avg_wpm ?? 0),
+        rawWpm: Number(r.avg_wpm ?? 0),
+        accuracy: Number(r.avg_acc ?? 0),
+        consistency: 0,
+        language: langParam === "all" ? "all" : langParam,
+        mode: "weekly-xp",
+        subMode: "7d",
+        createdAt: String(r.last_active),
+      };
+    });
 
     if (lbCache.size >= LB_CACHE_MAX) {
       const firstKey = lbCache.keys().next().value;
@@ -237,35 +278,46 @@ export async function GET(req: Request) {
     bestRows.push(r);
   }
 
-  const ranked = bestRows.map((r, idx) => ({
-    rank: idx + 1,
-    id: String(r.id),
-    username: String(r.username),
-    role: r.role === "admin" ? "admin" : "user",
-    isOg:
-      Boolean(r.is_og) &&
-      parsePrivacy(typeof r.privacy_json === "string" ? r.privacy_json : null).showOgTag,
-    githubHandle: String(r.github_handle ?? ""),
-    avatarUrl: String(r.avatar_url ?? ""),
-    customTag: String(r.custom_tag ?? ""),
-    levelOverride: String(r.level_override ?? ""),
-    streakCurrent: resolveEffectiveStreak(
-      Number(r.streak_current ?? 0),
-      Number(r.streak_current ?? 0),
-      String(r.streak_last_day ?? "")
-    ).current,
-    language: String(r.language),
-    mode: String(r.mode),
-    subMode: String(r.sub_mode),
-    source: String(r.source),
-    wpm: Number(r.wpm),
-    rawWpm: Number(r.raw_wpm),
-    accuracy: Number(r.accuracy),
-    consistency: Number(r.consistency),
-    durationSec: Number(r.duration_sec),
-    hasReplay: Boolean(r.has_replay),
-    createdAt: String(r.created_at),
-  }));
+  const overallBestMap = await loadOverallBestWpmMap(
+    db,
+    bestRows.map((r) => String(r.user_id))
+  );
+
+  const ranked = bestRows.map((r, idx) => {
+    const uid = String(r.user_id);
+    const bestWpm = Math.max(Number(overallBestMap.get(uid) ?? 0), Number(r.wpm ?? 0));
+    return {
+      rank: idx + 1,
+      id: String(r.id),
+      username: String(r.username),
+      role: r.role === "admin" ? "admin" : "user",
+      isOg:
+        Boolean(r.is_og) &&
+        parsePrivacy(typeof r.privacy_json === "string" ? r.privacy_json : null).showOgTag,
+      githubHandle: String(r.github_handle ?? ""),
+      avatarUrl: String(r.avatar_url ?? ""),
+      customTag: String(r.custom_tag ?? ""),
+      levelOverride: String(r.level_override ?? ""),
+      bestWpm,
+      isChampion: Boolean(championUserId && championUserId === uid),
+      streakCurrent: resolveEffectiveStreak(
+        Number(r.streak_current ?? 0),
+        Number(r.streak_current ?? 0),
+        String(r.streak_last_day ?? "")
+      ).current,
+      language: String(r.language),
+      mode: String(r.mode),
+      subMode: String(r.sub_mode),
+      source: String(r.source),
+      wpm: Number(r.wpm),
+      rawWpm: Number(r.raw_wpm),
+      accuracy: Number(r.accuracy),
+      consistency: Number(r.consistency),
+      durationSec: Number(r.duration_sec),
+      hasReplay: Boolean(r.has_replay),
+      createdAt: String(r.created_at),
+    };
+  });
 
   if (lbCache.size >= LB_CACHE_MAX) {
     const firstKey = lbCache.keys().next().value;

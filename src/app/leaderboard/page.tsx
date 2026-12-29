@@ -42,6 +42,8 @@ interface LeaderboardEntry {
   avatarUrl?: string;
   customTag?: string;
   levelOverride?: string;
+  bestWpm?: number;
+  isChampion?: boolean;
   streakCurrent?: number;
   language: string;
   mode: string;
@@ -82,8 +84,8 @@ function formatCountdown(nextUpdateAt: string | null): string {
 
 function UserBadge({ entry }: { entry: LeaderboardEntry }) {
   const isCreator = isCreatorUsername(entry.username);
-  const tier = resolveTypingTier(entry.wpm, entry.levelOverride);
-  const isChampion = entry.rank === 1;
+  const tier = resolveTypingTier(entry.bestWpm ?? entry.wpm, entry.levelOverride);
+  const isChampion = Boolean(entry.isChampion);
   return (
     <span className="inline-flex items-center gap-1.5 shrink-0">
       {isCreator ? (
@@ -100,9 +102,9 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
           rgb
           title={`#1 on leaderboard · ${tier.label}`}
         />
-      ) : entry.mode !== "weekly-xp" ? (
+      ) : (
         <UserTag icon={tier.icon} label={tier.label} size="sm" />
-      ) : null}
+      )}
       {entry.customTag && (
         <UserTag
           icon={inferCustomTagIcon(entry.customTag)}
