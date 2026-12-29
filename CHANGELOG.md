@@ -7,6 +7,99 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.38.2] — Dec 29, 2026
+*Instant joinable 1v1 race links from Discord /race*
+
+### Features
+- feat(discord): upgraded /race to immediately spin up a live 1v1 room (supporting optional language and 6/10/14/20-line length choices), post the direct https://typer.codes/race/<CODE> link with a Join Race button, and auto-promote the first joiner to host if the caller is unlinked ([@klepacek](https://github.com/klepacek)) ([`ae2fdeb`](https://github.com/klepacek/typercodes/commit/ae2fdeb))
+
+## [v2.38.1] — Dec 29, 2026
+*Add admin test streak reminder email preview action*
+
+### Features
+- feat(admin): added an admin-only "send test streak email" button in System & backups (POST /api/cron/streak-reminders with { test: true }) that sends a real preview email with a valid signed one-click unsubscribe link to the admin account without touching streak state or emailing other users ([@klepacek](https://github.com/klepacek)) ([`1e3514b`](https://github.com/klepacek/typercodes/commit/1e3514b))
+
+## [v2.38.0] — Dec 29, 2026
+*Upgraded Discord community, serverless bot slash commands & daily digests*
+
+### Features
+- feat(discord): added a serverless Discord bot interactions endpoint (/api/discord/interactions) with 6 live slash commands: /profile (defaults to your linked account), /leaderboard, /daily, /race, /stats, and /link — all styled in Serika-Dark gold with clickable link buttons and full profile privacy respect ([@klepacek](https://github.com/klepacek)) ([`0e7ecf4`](https://github.com/klepacek/typercodes/commit/0e7ecf4))
+- feat(discord): added automatic Partner role syncing across the Discord bot, silent 30-minute background sync, and instant admin role grants/revokes so partnered theme creators automatically receive their hoisted Partner role ([@klepacek](https://github.com/klepacek)) ([`0e7ecf4`](https://github.com/klepacek/typercodes/commit/0e7ecf4))
+- feat(discord): added automated Daily Coding Challenge drops in #daily-challenge (with yesterday's winner & @Daily Pings) and Monday Weekly Top Typists recaps in #wpm-flex via /api/cron/discord-digest and GitHub Actions ([@klepacek](https://github.com/klepacek)) ([`4082252`](https://github.com/klepacek/typercodes/commit/4082252))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- security(discord): implemented pure Web Crypto Ed25519 request signature verification in src/lib/discordInteractions.ts, added unit tests in tests/discord-interactions.test.mjs and tests/og-role.test.mjs (53/53 passing), and upgraded the live Discord guild with a COMPETE category, custom branded emojis, layout/ping onboarding, phishing AutoMod, and a weekly Saturday race sprint event ([@klepacek](https://github.com/klepacek)) ([`0e7ecf4`](https://github.com/klepacek/typercodes/commit/0e7ecf4))
+
+## [v2.37.0] — Dec 29, 2026
+*Partner Theme Studio, creator review queue & streak email opt-out*
+
+### Features
+- feat(theme-studio): added the invite-only Partner Theme Studio (/theme-studio) where granted creators can design all 16 theme tokens, auto-balance syntax colors, check live WCAG contrast, clone base presets, import/export JSON, preview across an isolated typing arena/results/sandbox or the full site, and submit drafts for review ([@klepacek](https://github.com/klepacek)) ([`5627c33`](https://github.com/klepacek/typercodes/commit/5627c33))
+- feat(admin): added the Partner themes review tab and Partner access grant/revoke controls in the admin panel and profile admin bar, allowing reviewers to flag specific color tokens, write targeted feedback in a review thread, approve, directly tweak, publish live site-wide, unpublish, or archive creator themes ([@klepacek](https://github.com/klepacek)) ([`5627c33`](https://github.com/klepacek/typercodes/commit/5627c33))
+- feat(settings): added a dedicated Partner themes section in Settings and search integration in the Command Palette displaying creator credit and optional https:// attribution links for every published partner theme ([@klepacek](https://github.com/klepacek)) ([`5627c33`](https://github.com/klepacek/typercodes/commit/5627c33))
+- feat(email): added signed one-click unsubscribe links to streak reminder emails (/unsubscribe/streak) with RFC-8058 List-Unsubscribe headers so players can opt out cleanly without signing in ([@klepacek](https://github.com/klepacek)) ([`16da478`](https://github.com/klepacek/typercodes/commit/16da478))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- feat(partner-db): added D1 migration 0021_partner_themes.sql (users.is_partner, partner_themes, partner_theme_reviews), pure WCAG 2.1 contrast auditing in src/lib/partnerThemes.ts, D1-safe uncached edge reads in getPublishedPartnerThemes(), and expanded favoriteThemes regex to support partner-<slug> IDs ([@klepacek](https://github.com/klepacek)) ([`c67be8d`](https://github.com/klepacek/typercodes/commit/c67be8d))
+- security(email): implemented Web Crypto HMAC-SHA256 unsubscribe tokens with timingSafeEqualStr verification, 30-day expiry, scanner-safe read-only GET validation, and unit tests in tests/partner-themes.test.mjs & tests/unsubscribe.test.mjs (50/50 passing) ([@klepacek](https://github.com/klepacek)) ([`16da478`](https://github.com/klepacek/typercodes/commit/16da478))
+
+## [v2.36.0] — Dec 29, 2026
+*Real JetBrains Mono OG cards & sharper foreground profile banners*
+
+### Features
+- feat(og): replaced the hand-authored vector stroke font with real JetBrains Mono (500 & 700) Signed Distance Field glyph atlases baked straight from the site's font file, making every Profile, Result, and Challenge card crisp and authentic with zero deformed text ([@klepacek](https://github.com/klepacek)) ([`70c66b4`](https://github.com/klepacek/typercodes/commit/70c66b4))
+
+### Improvements
+- impr(og): cleaned up all OG banners (horizon, accent, dots, grid, code, none) with flat deep-slate bases, removed muddy washes and background blobs, and bumped OG cache-bust keys (?v=4 profile, ?v=3 result/challenge) ([@klepacek](https://github.com/klepacek)) ([`70c66b4`](https://github.com/klepacek/typercodes/commit/70c66b4))
+
+### Fixes
+- fix(profile): moved the code banner text upfront (left-aligned with a crisp accent gutter line on a clean dark editor surface, removing diagonal stripes and left fade mask) and raised the main layout shell above SeasonalOverlay (z-10 vs z-0) so snow/particles never draw over banner text ([@klepacek](https://github.com/klepacek)) ([`fd02b6e`](https://github.com/klepacek/typercodes/commit/fd02b6e))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- chore(og-atlas): added scripts/build-og-font-atlas.mjs using headless Chrome + exact 2D Felzenszwalb-Huttenlocher EDT (4x supersampled, 32x52 8-bit SDF per glyph, 39.2KB/41.1KB deflate b64), deleted src/lib/ogVectorFont.ts, and cut OG render time to 30-65 ms per 1200x630 PNG ([@klepacek](https://github.com/klepacek)) ([`70c66b4`](https://github.com/klepacek/typercodes/commit/70c66b4))
+
+## [v2.35.1] — Dec 29, 2026
+*Unify player rank tier & champion badges across all leaderboard filters*
+
+### Fixes
+- fix(leaderboard): resolved each player's rank tier from their true overall personal best (bestWpm) and tied the rainbow #1 Overall champion badge strictly to getLeaderboardChampionUserId() across all-time, mode filters (e.g. time 30), language filters, daily, and weekly XP boards so ranks never change between tabs ([@klepacek](https://github.com/klepacek)) ([`21494c2`](https://github.com/klepacek/typercodes/commit/21494c2))
+
+## [v2.35.0] — Dec 29, 2026
+*Centered vector logo, studio-grade OG cards & upgraded profile banners*
+
+### Features
+- feat(og): rebuilt the pure-TypeScript 1200x630 OG PNG renderer with rounded-rect clipping (zero corner bleed), Bayer 4x4 ordered dithering (zero dark gradient banding), exact vector BrandLogo rendering, mathematically centered badges, and redesigned Profile, Result, and Challenge cards ([@klepacek](https://github.com/klepacek)) ([`43305f0`](https://github.com/klepacek/typercodes/commit/43305f0))
+
+### Improvements
+- impr(profile): upgraded all 5 live profile banner presets (horizon, accent, dots, grid, code) with layered gradients, scanlines, radial spotlight masks, dual-scale blueprint grids, and syntax-highlighted code silhouettes, plus a subtle bottom scrim on uploaded banners ([@klepacek](https://github.com/klepacek)) ([`e18fa56`](https://github.com/klepacek/typercodes/commit/e18fa56))
+
+### Fixes
+- fix(logo): optically centered {t.c} and balanced the bottom keyboard row symmetrically around x=32.0 in BrandLogo.tsx, and upgraded the downloadable result PNG to use the exact vector brand mark, soft header glow, area WPM chart, raw dashed line, and structured stat tiles ([@klepacek](https://github.com/klepacek)) ([`171a9e6`](https://github.com/klepacek/typercodes/commit/171a9e6))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- feat(og-font): added zero-dependency anti-aliased vector stroke font in src/lib/ogVectorFont.ts for all printable ASCII, fixed Node/Workers CompressionStream deflate backpressure deadlock, bumped OG cache-bust query keys (?v=3 profile, ?v=2 result/challenge), and added tests/og-png.test.mjs (41/41 passing) ([@klepacek](https://github.com/klepacek)) ([`43305f0`](https://github.com/klepacek/typercodes/commit/43305f0))
+
+## [v2.34.0] — Dec 29, 2026
+*Site-wide local timezone support, fluid activity heatmap & reorganized admin panel*
+
+### Features
+- feat(timezone): adapted streaks, daily challenge numbering and countdowns, profile heatmaps, admin analytics trend buckets, seasonal scheduling, and displayed dates across /r/[id] and /leaderboard to the viewer's local timezone ([@klepacek](https://github.com/klepacek)) ([`682605e`](https://github.com/klepacek/typercodes/commit/682605e))
+
+### Improvements
+- refactor(admin): reorganized the admin panel into 4 balanced sidebar groups (Monitor, People, Safety, Platform) with a context header bar, URL query sync, cleaner Overview KPI hierarchy, and focused sub-tabs across Messages & banners, Flagged & audit, Site settings, and System & backups ([@klepacek](https://github.com/klepacek)) ([`4bd91c1`](https://github.com/klepacek/typercodes/commit/4bd91c1))
+
+### Fixes
+- fix(profile): removed horizontal scrolling on the 53-week ActivityHeatmap with a fluid responsive grid, aligned weekday labels, clipped end-of-year month labels cleanly inside the card, and added a local hover readout ([@klepacek](https://github.com/klepacek)) ([`7ed20f6`](https://github.com/klepacek/typercodes/commit/7ed20f6))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- refactor(admin): extracted AdminSidebar, AdminSettingsTab, AdminCommsTab, AdminModerationTab, AdminSourcesTab, and AdminBackupsPanel from AdminDashboard (-1,486 lines) ([@klepacek](https://github.com/klepacek)) ([`4bd91c1`](https://github.com/klepacek/typercodes/commit/4bd91c1))
+- test(timezone): added tests/timezone.test.mjs and expanded tests/streaks.test.mjs to verify offset parsing, clamping, SQLite datetime modifiers, UTC midnight boundaries, and local countdowns (38/38 passing) ([@klepacek](https://github.com/klepacek)) ([`682605e`](https://github.com/klepacek/typercodes/commit/682605e))
+
 ## [v2.33.2] — Dec 29, 2026
 *Ensure missing static chunks return 404 no-store in Cloudflare production*
 
