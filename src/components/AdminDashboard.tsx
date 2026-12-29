@@ -4,12 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  ArrowDown,
   ArrowUp,
   Award,
   Ban,
   Camera,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -18,10 +16,7 @@ import {
   Eraser,
   Eye,
   Flag,
-  Flower2,
-  Ghost,
   GitBranch,
-  Heart,
   LogOut,
   Megaphone,
   Monitor,
@@ -33,9 +28,6 @@ import {
   Shield,
   Smartphone,
   Smile,
-  Snowflake,
-  Sparkles,
-  Sun,
   Tablet,
   Tag,
   Trash2,
@@ -45,28 +37,25 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
-import { AdminMfaCard } from "./AdminMfaCard";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { AdminSystemTab, type SystemInfoData } from "./admin/AdminSystemTab";
 import { AdminSessionsTab, type AdminSessionRow } from "./admin/AdminSessionsTab";
-import { AdminMessagesSection, type AdminMessageRow } from "./admin/AdminMessagesSection";
+import { type AdminMessageRow } from "./admin/AdminMessagesSection";
+import { AdminSidebar, type AdminNavGroup, type AdminTabId } from "./admin/AdminSidebar";
+import { AdminBackupsPanel } from "./admin/AdminBackupsPanel";
+import { AdminSourcesTab } from "./admin/AdminSourcesTab";
+import { AdminModerationTab } from "./admin/AdminModerationTab";
+import { AdminCommsTab } from "./admin/AdminCommsTab";
+import { AdminSettingsTab } from "./admin/AdminSettingsTab";
+import { formatLocalTimezoneLabel, getBrowserTzOffsetMinutes } from "@/lib/timezone";
 import { ReplayPlayer } from "./ReplayPlayer";
 import type { ReplayFrame } from "@/lib/replay";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
 import { LANGUAGES } from "@/lib/languages";
-import {
-  formatMonthDay,
-  getScheduledSeason,
-  getUtcMonthDay,
-  isValidMonthDay,
-  resolveEffectiveSeason,
-  SEASONS,
-  SEASON_MAP,
-} from "@/lib/seasons";
-import { getSeasonalThemesFor, getVisibleThemes, THEMES } from "@/lib/themes";
+import { THEMES } from "@/lib/themes";
 import {
   ALL_ACHIEVEMENT_DEFS,
   TYPING_TIERS,
@@ -102,18 +91,7 @@ import {
   type TrollConfig,
 } from "@/lib/types";
 
-type TabId =
-  | "overview"
-  | "users"
-  | "sessions"
-  | "troll"
-  | "announcements"
-  | "sources"
-  | "results"
-  | "moderation"
-  | "settings"
-  | "system"
-  | "backups";
+type TabId = AdminTabId;
 
 interface AdminResultRow {
   id: string;
@@ -323,6 +301,8 @@ function previewBannerColors(variant: AnnouncementVariant) {
 export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const { refreshAnnouncements, refreshAuth } = useApp();
   const [tab, setTab] = useState<TabId>("overview");
+  const [systemSubTab, setSystemSubTab] = useState<"health" | "backups">("health");
+  const [tzLabel, setTzLabel] = useState<string>("");
   const [trendMetric, setTrendMetric] = useState<"visitors" | "started" | "completed" | "pageViews">("visitors");
   const [range, setRange] = useState<AnalyticsRange>("7d");
   const [deviceFilter, setDeviceFilter] = useState<DeviceFilter>("all");
@@ -562,6 +542,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         language: langFilter,
         playerType: playerFilter,
         excludeAdmin: excludeAdmin ? "1" : "0",
+        tzOffset: String(getBrowserTzOffsetMinutes()),
       });
       const res = await fetch(`/api/admin/overview?${qs.toString()}`, { cache: "no-store" });
       if (res.ok) {
@@ -1114,29 +1095,55 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setTzLabel(formatLocalTimezoneLabel());
     const sp = new URLSearchParams(window.location.search);
-    const t = sp.get("tab") as TabId | null;
-    const validTabs: TabId[] = [
-      "overview",
-      "users",
-      "sessions",
-      "troll",
-      "announcements",
-      "sources",
-      "results",
-      "moderation",
-      "settings",
-      "system",
-      "backups",
-    ];
-    if (t && validTabs.includes(t)) {
-      setTab(t);
+    const rawTab = sp.get("tab");
+    if (rawTab === "backups") {
+      setTab("system");
+      setSystemSubTab("backups");
+    } else {
+      const validTabs: TabId[] = [
+        "overview",
+        "results",
+        "users",
+        "sessions",
+        "announcements",
+        "moderation",
+        "troll",
+        "settings",
+        "sources",
+        "system",
+      ];
+      if (rawTab && validTabs.includes(rawTab as TabId)) {
+        setTab(rawTab as TabId);
+      }
+    }
+    const sub = sp.get("sub");
+    if (rawTab === "system" && sub === "backups") {
+      setSystemSubTab("backups");
     }
     const targetUser = sp.get("user");
     if (targetUser) {
       setUserSearch(targetUser);
       setPendingDeepLinkUser(targetUser.toLowerCase());
     }
+  }, []);
+
+  const selectTab = useCallback((next: TabId) => {
+    setTab(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next === "overview") {
+      url.searchParams.delete("tab");
+      url.searchParams.delete("sub");
+    } else {
+      url.searchParams.set("tab", next);
+      if (next !== "system") url.searchParams.delete("sub");
+    }
+    if (next !== "users") {
+      url.searchParams.delete("user");
+    }
+    window.history.replaceState(null, "", url.pathname + url.search);
   }, []);
 
   const handleSendDirectMessage = async (
@@ -1505,56 +1512,96 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const activeTrollCount =
     (trollData?.globalTroll ? 1 : 0) + (trollData?.activeUserTrolls.length ?? 0);
 
-  const navGroups: Array<{
-    title: string;
-    items: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number; warn?: boolean }>;
-  }> = [
+  const navGroups: AdminNavGroup[] = [
     {
-      title: "analytics",
-      items: [{ id: "overview", label: "overview", icon: <Activity size={14} /> }],
+      title: "Monitor",
+      items: [
+        { id: "overview", label: "Overview", icon: <Activity size={15} strokeWidth={1.75} /> },
+        { id: "results", label: "Results explorer", icon: <Search size={15} strokeWidth={1.75} /> },
+      ],
     },
     {
-      title: "people",
+      title: "People",
       items: [
-        { id: "users", label: "users", icon: <Users size={14} /> },
-        { id: "sessions", label: "sessions", icon: <LogOut size={14} /> },
+        { id: "users", label: "Users", icon: <Users size={15} strokeWidth={1.75} /> },
+        { id: "sessions", label: "Sessions", icon: <LogOut size={15} strokeWidth={1.75} /> },
+        {
+          id: "announcements",
+          label: "Messages & banners",
+          icon: <Megaphone size={15} strokeWidth={1.75} />,
+        },
+      ],
+    },
+    {
+      title: "Safety",
+      items: [
+        {
+          id: "moderation",
+          label: "Flagged & audit",
+          icon: <Shield size={15} strokeWidth={1.75} />,
+          badge: overview?.metrics.flaggedCount || undefined,
+          warn: true,
+        },
         {
           id: "troll",
-          label: "trolling & fun",
-          icon: <Smile size={14} />,
+          label: "Pranks & effects",
+          icon: <Smile size={15} strokeWidth={1.75} />,
           badge: activeTrollCount || undefined,
         },
       ],
     },
     {
-      title: "content",
+      title: "Platform",
       items: [
-        { id: "announcements", label: "announcements", icon: <Megaphone size={14} /> },
-        { id: "sources", label: "github sources", icon: <GitBranch size={14} /> },
-        { id: "results", label: "results", icon: <Search size={14} /> },
-      ],
-    },
-    {
-      title: "moderation",
-      items: [
-        {
-          id: "moderation",
-          label: "flagged & logs",
-          icon: <Shield size={14} />,
-          badge: overview?.metrics.flaggedCount || undefined,
-          warn: true,
-        },
-      ],
-    },
-    {
-      title: "system",
-      items: [
-        { id: "settings", label: "site settings", icon: <Settings size={14} /> },
-        { id: "system", label: "system & cleanup", icon: <Wrench size={14} /> },
-        { id: "backups", label: "backups", icon: <Download size={14} /> },
+        { id: "settings", label: "Site settings", icon: <Settings size={15} strokeWidth={1.75} /> },
+        { id: "sources", label: "GitHub sources", icon: <GitBranch size={15} strokeWidth={1.75} /> },
+        { id: "system", label: "System & backups", icon: <Wrench size={15} strokeWidth={1.75} /> },
       ],
     },
   ];
+
+  const tabMeta: Record<TabId, { title: string; subtitle: string }> = {
+    overview: {
+      title: "Overview",
+      subtitle: "Traffic, conversion funnel, typing activity, and recent runs",
+    },
+    results: {
+      title: "Results explorer",
+      subtitle: "Search, inspect, edit, replay, or delete individual test runs",
+    },
+    users: {
+      title: "Users",
+      subtitle: "Accounts, activity status, roles, scores, and bulk actions",
+    },
+    sessions: {
+      title: "Sessions",
+      subtitle: "Active logins across devices with instant revocation",
+    },
+    announcements: {
+      title: "Messages & banners",
+      subtitle: "Top site banners, direct messages, and group broadcasts",
+    },
+    moderation: {
+      title: "Flagged & audit",
+      subtitle: "Anti-cheat review queue and administrator audit logs",
+    },
+    troll: {
+      title: "Pranks & effects",
+      subtitle: "Temporary visual effects for individual users or the whole site",
+    },
+    settings: {
+      title: "Site settings",
+      subtitle: "Core toggles, seasonal events, languages, supporters, and 2FA",
+    },
+    sources: {
+      title: "GitHub sources",
+      subtitle: "Curated open-source repositories and snippet cache",
+    },
+    system: {
+      title: "System & backups",
+      subtitle: "Database health, cleanup tasks, and JSON exports",
+    },
+  };
 
   const previewColors = previewBannerColors(annVariant);
 
@@ -1587,86 +1634,54 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       </div>
 
       {/* 2-column organized admin workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-[216px_1fr] gap-6 items-start">
-        <aside className="rounded-xl bg-[var(--bg-alt)] p-3 flex flex-col gap-4 lg:sticky lg:top-6">
-          <div className="flex flex-row lg:flex-col gap-2 lg:gap-4 overflow-x-auto tc-no-scrollbar pb-1 lg:pb-0">
-            {navGroups.map((group) => (
-              <div key={group.title} className="flex flex-row lg:flex-col gap-1 shrink-0">
-                <div className="hidden lg:block px-2.5 pb-0.5 text-[0.68rem] text-[var(--sub)]/80">
-                  {group.title}
-                </div>
-                {group.items.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-colors ${
-                      tab === t.id
-                        ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-                        : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {t.icon}
-                      <span>{t.label}</span>
-                    </span>
-                    {t.badge && t.badge > 0 ? (
-                      <span
-                        className={`text-[0.68rem] tabular-nums ${
-                          t.warn ? "text-[var(--error)]" : "text-[var(--main)]"
-                        }`}
-                      >
-                        {t.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          {/* Quick switches */}
-          <div className="hidden lg:flex flex-col gap-1.5 pt-3 border-t border-[var(--bg)] text-[0.72rem]">
-            <div className="px-2.5 text-[0.68rem] text-[var(--sub)]/80">
-              quick controls
-            </div>
-            {settings && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveSettings({ maintenanceMode: !settings.maintenanceMode })}
-                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--bg)]/60 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer"
-                >
-                  <span>maintenance</span>
-                  <span className={settings.maintenanceMode ? "text-[var(--error)]" : "text-[var(--sub)]"}>
-                    {settings.maintenanceMode ? "on" : "off"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveSettings({ registrationOpen: !settings.registrationOpen })}
-                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[var(--bg)]/60 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer"
-                >
-                  <span>signups</span>
-                  <span className={settings.registrationOpen ? "text-[var(--main)]" : "text-[var(--error)]"}>
-                    {settings.registrationOpen ? "open" : "closed"}
-                  </span>
-                </button>
-              </>
-            )}
-            {activeTrollCount > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleClearTroll({ scope: "all" })}
-                className="flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] hover:opacity-85 cursor-pointer"
-              >
-                clear all trolls ({activeTrollCount})
-              </button>
-            )}
-          </div>
-        </aside>
+      <div className="grid grid-cols-1 lg:grid-cols-[228px_1fr] gap-6 items-start">
+        <AdminSidebar
+          groups={navGroups}
+          activeTab={tab}
+          onSelectTab={selectTab}
+          maintenanceMode={settings?.maintenanceMode}
+          registrationOpen={settings?.registrationOpen}
+          onToggleMaintenance={
+            settings
+              ? () => void handleSaveSettings({ maintenanceMode: !settings.maintenanceMode })
+              : undefined
+          }
+          onToggleRegistration={
+            settings
+              ? () => void handleSaveSettings({ registrationOpen: !settings.registrationOpen })
+              : undefined
+          }
+          activeTrollCount={activeTrollCount}
+          onClearAllTrolls={() => void handleClearTroll({ scope: "all" })}
+        />
 
         <div className="min-w-0 flex flex-col gap-5">
+          {/* Context header bar */}
+          <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-[var(--bg-alt)]">
+            <div className="min-w-0">
+              <h2 className="text-base font-medium text-[var(--text)] leading-tight">
+                {tabMeta[tab].title}
+              </h2>
+              <p className="text-xs text-[var(--sub)] mt-0.5">{tabMeta[tab].subtitle}</p>
+            </div>
+            <div className="flex items-center gap-2 text-[0.7rem] text-[var(--sub)] tabular-nums">
+              {settings?.maintenanceMode && (
+                <span className="px-2 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] font-medium">
+                  maintenance active
+                </span>
+              )}
+              {tab === "overview" && tzLabel && (
+                <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40" suppressHydrationWarning>
+                  {tzLabel}
+                </span>
+              )}
+              {tab === "moderation" && overview && overview.metrics.flaggedCount > 0 && (
+                <span className="px-2 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)]">
+                  {overview.metrics.flaggedCount} flagged
+                </span>
+              )}
+            </div>
+          </div>
 
       {/* OVERVIEW TAB */}
       {tab === "overview" && overview && (() => {
@@ -1895,60 +1910,57 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
             </div>
 
-            {/* Row 1: Traffic & engagement KPIs */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {/* Primary headline KPIs */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               {[
                 {
-                  label: "unique visitors",
-                  value: m.uniqueVisitors,
+                  label: "Unique visitors",
+                  value: m.uniqueVisitors.toLocaleString(),
                   sub: `${m.returningVisitors} returning (${returningPct}%)`,
                 },
                 {
-                  label: "sessions",
-                  value: m.sessions,
-                  sub: `${m.pageViews} views · ${m.pagesPerSession}/sess`,
+                  label: "Tests completed",
+                  value: m.testsCompleted.toLocaleString(),
+                  sub: `${m.signedInTests} signed-in, ${m.guestTests} guest`,
                 },
                 {
-                  label: "bounce rate",
-                  value: `${m.bounceRate}%`,
-                  sub: `${m.engagementRate}% started a test`,
-                },
-                {
-                  label: "tests started",
-                  value: m.testsStarted,
-                  sub: `${overview.funnel.started} unique starters`,
-                },
-                {
-                  label: "tests completed",
-                  value: m.testsCompleted,
-                  sub: `${m.signedInTests} user · ${m.guestTests} guest`,
-                },
-                {
-                  label: "completion rate",
+                  label: "Completion rate",
                   value: `${m.completionRate}%`,
                   sub: `${m.totalUsers} users (+${m.newUsersInRange})`,
                 },
+                {
+                  label: "Avg WPM",
+                  value: m.avgWpm,
+                  sub: `${m.avgAccuracy}% avg accuracy`,
+                },
               ].map((card) => (
-                <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
-                  <div className="text-[0.68rem] text-[var(--sub)]">{card.label}</div>
-                  <div className="text-2xl font-medium text-[var(--main)] tabular-nums">
+                <div
+                  key={card.label}
+                  className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-1"
+                >
+                  <div className="text-xs text-[var(--sub)]">{card.label}</div>
+                  <div className="text-3xl font-medium text-[var(--main)] tabular-nums leading-tight">
                     {card.value}
                   </div>
-                  <div className="text-[0.64rem] text-[var(--sub)] truncate">{card.sub}</div>
+                  <div className="text-[0.68rem] text-[var(--sub)] truncate">{card.sub}</div>
                 </div>
               ))}
             </div>
 
-            {/* Row 2: Performance & ops KPIs */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {/* Compact secondary metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { label: "avg wpm", value: m.avgWpm },
-                { label: "avg accuracy", value: `${m.avgAccuracy}%` },
-                { label: "typing time", value: fmtTime(m.totalTypingSec) },
-                { label: "flagged", value: m.flaggedCount, err: m.flaggedCount > 0 },
-                { label: "cached snippets", value: m.cachedSnippets },
+                { label: "Sessions", value: m.sessions },
+                { label: "Page views", value: m.pageViews },
+                { label: "Bounce rate", value: `${m.bounceRate}%` },
+                { label: "Tests started", value: m.testsStarted },
+                { label: "Typing time", value: fmtTime(m.totalTypingSec) },
+                { label: "Flagged", value: m.flaggedCount, err: m.flaggedCount > 0 },
               ].map((card) => (
-                <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] px-4 py-3 flex items-center justify-between gap-2">
+                <div
+                  key={card.label}
+                  className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 px-4 py-3 flex items-center justify-between gap-2"
+                >
                   <span className="text-[0.7rem] text-[var(--sub)]">{card.label}</span>
                   <span
                     className={`text-sm font-medium tabular-nums ${
@@ -2005,7 +2017,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[var(--sub)]">
-                      {overview.trendGranularity === "hour" ? "24h hourly trend" : `${trend.length}-day trend`}
+                      {overview.trendGranularity === "hour" ? "24h hourly trend (local)" : `${trend.length}-day trend (local)`}
                     </span>
                     <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
                       {(
@@ -2032,7 +2044,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </div>
                   </div>
                   <span className="text-[var(--main)] tabular-nums">
-                    {trendTotal} {trendMetric === "pageViews" ? "views" : trendMetric} · {totalSignupsTrend} signups
+                    {trendTotal} {trendMetric === "pageViews" ? "views" : trendMetric}, {totalSignupsTrend} signups
                   </span>
                 </div>
 
@@ -2714,22 +2726,52 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         </div>
       )}
 
-      {/* SYSTEM, RESULTS, SESSIONS & BACKUPS */}
-      {(tab === "system" || tab === "results" || tab === "sessions" || tab === "backups") && (
+      {/* SYSTEM, RESULTS & SESSIONS */}
+      {(tab === "system" || tab === "results" || tab === "sessions") && (
         <div className="flex flex-col gap-4">
-          {/* SUB-TAB 1: SYSTEM & CLEANUP */}
+          {/* SYSTEM & BACKUPS */}
           {tab === "system" && (
-            <AdminSystemTab
-              systemInfo={systemInfo}
-              systemLoading={systemLoading}
-              appVersion={APP_VERSION}
-              pruneDays={pruneDays}
-              onPruneDaysChange={setPruneDays}
-              onRefresh={() => void loadSystemInfo()}
-              onRunAction={runSystemAction}
-              onSendStreakReminders={handleSendStreakReminders}
-              askConfirm={askConfirm}
-            />
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center gap-1 bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-1 rounded-lg w-fit text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSystemSubTab("health")}
+                  className={`px-3 h-7 rounded-md cursor-pointer transition-colors ${
+                    systemSubTab === "health"
+                      ? "bg-[var(--bg)] text-[var(--main)] font-medium"
+                      : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  Health &amp; cleanup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSystemSubTab("backups")}
+                  className={`px-3 h-7 rounded-md cursor-pointer transition-colors ${
+                    systemSubTab === "backups"
+                      ? "bg-[var(--bg)] text-[var(--main)] font-medium"
+                      : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  Backups &amp; export
+                </button>
+              </div>
+              {systemSubTab === "health" ? (
+                <AdminSystemTab
+                  systemInfo={systemInfo}
+                  systemLoading={systemLoading}
+                  appVersion={APP_VERSION}
+                  pruneDays={pruneDays}
+                  onPruneDaysChange={setPruneDays}
+                  onRefresh={() => void loadSystemInfo()}
+                  onRunAction={runSystemAction}
+                  onSendStreakReminders={handleSendStreakReminders}
+                  askConfirm={askConfirm}
+                />
+              ) : (
+                <AdminBackupsPanel />
+              )}
+            </div>
           )}
 
           {/* SUB-TAB 2: RESULTS EXPLORER */}
@@ -3013,1316 +3055,153 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             />
           )}
 
-          {/* SUB-TAB 4: BACKUPS & EXPORT */}
-          {tab === "backups" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {[
-                {
-                  scope: "config",
-                  title: "site config",
-                  desc: "Settings, GitHub sources, and all announcements.",
-                },
-                {
-                  scope: "users",
-                  title: "users (sanitized)",
-                  desc: "All accounts with roles, tags, bios, and achievements (password hashes excluded).",
-                },
-                {
-                  scope: "results",
-                  title: "test results",
-                  desc: "Latest 2,000 test results with WPM, accuracy, modes, and flag status.",
-                },
-                {
-                  scope: "audit",
-                  title: "audit logs",
-                  desc: "Latest 1,000 admin actions for review and record keeping.",
-                },
-              ].map((item) => (
-                <div
-                  key={item.scope}
-                  className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="flex flex-col gap-1">
-                    <h3 className="text-sm font-medium text-[var(--text)]">{item.title}</h3>
-                    <p className="text-xs text-[var(--sub)] leading-relaxed">{item.desc}</p>
-                  </div>
-                  <div>
-                    <a
-                      href={`/api/admin/export?scope=${item.scope}`}
-                      download
-                      className="tc-btn-subtle bg-[var(--bg)] inline-flex items-center gap-2 text-xs py-2 px-3.5"
-                    >
-                      <Download size={13} />
-                      <span>download json</span>
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
-      {/* ANNOUNCEMENTS TAB */}
+      {/* MESSAGES & BANNERS TAB */}
       {tab === "announcements" && (
-        <div className="flex flex-col gap-6">
-          <form onSubmit={handleSaveAnnouncement} className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-medium text-[var(--text)]">
-                {editingAnnId ? "edit announcement" : "new announcement"}
-              </h2>
-              {editingAnnId && (
-                <button type="button" onClick={resetAnnForm} className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer">
-                  cancel edit
-                </button>
-              )}
-            </div>
-
-            {/* Live Banner Preview */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[0.68rem] text-[var(--sub)]">live banner preview</span>
-              <div
-                className="w-full py-2 px-4 rounded-md text-center text-xs font-medium"
-                style={{ backgroundColor: previewColors.bg, color: previewColors.fg }}
-              >
-                <span className="font-semibold">{annTitle || "announcement title"}:</span>{" "}
-                <span className="opacity-90">
-                  {annMessage || "Your message will appear across the top of typer.codes."}
-                </span>{" "}
-                {annLinkText && <span className="underline">{annLinkText}</span>}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="title (e.g. new rust generator)"
-                value={annTitle}
-                onChange={(e) => setAnnTitle(e.target.value)}
-                required
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <CustomSelect
-                  ariaLabel="Announcement placement"
-                  value={annPlacement}
-                  onChange={(v) => setAnnPlacement(v as AnnouncementPlacement)}
-                  options={[
-                    { value: "both", label: "banner + drawer" },
-                    { value: "banner", label: "banner only" },
-                    { value: "inbox", label: "drawer only" },
-                  ]}
-                />
-                <CustomSelect
-                  ariaLabel="Announcement variant"
-                  value={annVariant}
-                  onChange={(v) => setAnnVariant(v as AnnouncementVariant)}
-                  options={[
-                    { value: "accent", label: "accent (main)" },
-                    { value: "info", label: "info (blue)" },
-                    { value: "release", label: "release (green)" },
-                    { value: "warning", label: "warning (red)" },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-start">
-              <CustomSelect
-                ariaLabel="Drawer category"
-                value={annCategory}
-                onChange={(v) => setAnnCategory(v as AnnouncementCategory)}
-                options={[
-                  { value: "announcement", label: "category: announcements" },
-                  { value: "inbox", label: "category: inbox" },
-                  { value: "notification", label: "category: notifications" },
-                ]}
-              />
-              <div className="flex flex-col gap-2">
-                <input
-                  type="text"
-                  maxLength={24}
-                  placeholder="tag (optional, e.g. release, update, event, maintenance)"
-                  value={annTag}
-                  onChange={(e) => setAnnTag(e.target.value)}
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {["release", "update", "event", "maintenance", "tip", "news"].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAnnTag((prev) => (prev === preset ? "" : preset))}
-                      className={`text-[0.66rem] px-2 py-0.5 rounded cursor-pointer transition-colors ${
-                        annTag === preset
-                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
-                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <textarea
-              placeholder="announcement message..."
-              value={annMessage}
-              onChange={(e) => setAnnMessage(e.target.value)}
-              required
-              rows={2}
-              className="tc-input bg-[var(--bg)] text-xs"
-            />
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <input
-                type="text"
-                placeholder="link text (optional)"
-                value={annLinkText}
-                onChange={(e) => setAnnLinkText(e.target.value)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <input
-                type="text"
-                placeholder="link url (/about or https://...)"
-                value={annLinkUrl}
-                onChange={(e) => setAnnLinkUrl(e.target.value)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <CustomNumberInput
-                value={annPriority}
-                min={-100}
-                max={100}
-                step={1}
-                suffix="prio"
-                ariaLabel="Announcement priority"
-                bgClass="bg-[var(--bg)]"
-                onChange={(next) => setAnnPriority(next)}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">starts at (optional schedule)</label>
-                <input
-                  type="datetime-local"
-                  value={annStartsAt}
-                  onChange={(e) => setAnnStartsAt(e.target.value)}
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">ends at (optional expiration)</label>
-                <input
-                  type="datetime-local"
-                  value={annEndsAt}
-                  onChange={(e) => setAnnEndsAt(e.target.value)}
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <div className="flex items-center gap-5 text-xs text-[var(--text)]">
-                <CustomCheckbox
-                  checked={annActive}
-                  onChange={setAnnActive}
-                  label="active"
-                />
-                <CustomCheckbox
-                  checked={annDismissible}
-                  onChange={setAnnDismissible}
-                  label="dismissible"
-                />
-              </div>
-
-              <button type="submit" className="tc-btn-primary text-xs py-2">
-                <Plus size={14} />
-                <span>{editingAnnId ? "save changes" : "publish announcement"}</span>
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-2.5">
-            {announcements.map((a) => (
-              <div
-                key={a.id}
-                className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="text-sm font-medium text-[var(--text)]">{a.title}</span>
-                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
-                      {a.category || "announcement"}
-                    </span>
-                    {a.tag && (
-                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] border border-[var(--sub-alt)]/60">
-                        {a.tag}
-                      </span>
-                    )}
-                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
-                      {a.placement}
-                    </span>
-                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
-                      {a.variant}
-                    </span>
-                    <span
-                      className={`text-[0.65rem] px-2 py-0.5 rounded ${
-                        a.isActive
-                          ? "bg-[var(--main)]/15 text-[var(--main)]"
-                          : "bg-[var(--bg)] text-[var(--sub)]"
-                      }`}
-                    >
-                      {a.isActive ? "active" : "paused"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--sub)] truncate">{a.message}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingAnnId(a.id);
-                      setAnnTitle(a.title);
-                      setAnnMessage(a.message);
-                      setAnnLinkText(a.linkText || "");
-                      setAnnLinkUrl(a.linkUrl || "");
-                      setAnnPlacement(a.placement);
-                      setAnnVariant(a.variant);
-                      setAnnCategory(a.category || "announcement");
-                      setAnnTag(a.tag || "");
-                      setAnnPriority(a.priority);
-                      setAnnDismissible(a.dismissible);
-                      setAnnActive(a.isActive);
-                      setAnnStartsAt(a.startsAt ? a.startsAt.slice(0, 16) : "");
-                      setAnnEndsAt(a.endsAt ? a.endsAt.slice(0, 16) : "");
-                    }}
-                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
-                  >
-                    edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleAnnouncement(a)}
-                    className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
-                  >
-                    {a.isActive ? "pause" : "activate"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      askConfirm({
-                        title: `delete announcement "${a.title}"?`,
-                        description:
-                          "This permanently removes the announcement for all users.",
-                        confirmLabel: "delete",
-                        danger: true,
-                        onConfirm: () => handleDeleteAnnouncement(a.id),
-                      })
-                    }
-                    className="px-2.5 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer transition-colors"
-                  >
-                    delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (dmTargetMode !== "single") {
-                const groupLabel =
-                  dmTargetMode === "all"
-                    ? "all active (non-banned) users"
-                    : dmTargetMode === "admins"
-                    ? "all admin users"
-                    : "all Discord-linked users";
-                askConfirm({
-                  title: `broadcast message to ${groupLabel}?`,
-                  description: `Sends "${dmTitle.trim()}" into each matching user's ${dmCategory}.`,
-                  confirmLabel: "send broadcast",
-                  danger: false,
-                  onConfirm: () =>
-                    handleSendDirectMessage("", {
-                      targetGroup: dmTargetMode,
-                      category: dmCategory,
-                    }),
-                });
-                return;
-              }
-              void handleSendDirectMessage(dmUserId, { category: dmCategory });
-            }}
-            className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-3.5"
-          >
-            <div>
-              <h2 className="text-sm font-medium text-[var(--main)]">direct message / broadcast</h2>
-              <p className="text-xs text-[var(--sub)] mt-0.5">
-                send a private message to one player or broadcast to a group&apos;s inbox or notifications.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">target</label>
-                <CustomSelect
-                  ariaLabel="Message target mode"
-                  value={dmTargetMode}
-                  onChange={(v) =>
-                    setDmTargetMode(v as "single" | "all" | "admins" | "linked_discord")
-                  }
-                  buttonClassName="py-2 text-xs"
-                  options={[
-                    { value: "single", label: "single user" },
-                    { value: "all", label: "all active users" },
-                    { value: "admins", label: "all admins" },
-                    { value: "linked_discord", label: "discord-linked users" },
-                  ]}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">category</label>
-                <CustomSelect
-                  ariaLabel="Message category"
-                  value={dmCategory}
-                  onChange={(v) => setDmCategory(v as "inbox" | "notification")}
-                  buttonClassName="py-2 text-xs"
-                  options={[
-                    { value: "inbox", label: "inbox" },
-                    { value: "notification", label: "notification" },
-                  ]}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">tag</label>
-                <input
-                  type="text"
-                  maxLength={24}
-                  value={dmTag}
-                  onChange={(e) => setDmTag(e.target.value)}
-                  placeholder="admin"
-                  className="tc-input bg-[var(--bg)] text-xs py-2"
-                />
-              </div>
-            </div>
-            {dmTargetMode === "single" && (
-              <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">recipient</label>
-                <PlayerPicker
-                  value={dmUserId}
-                  onChange={setDmUserId}
-                  users={users}
-                  allowGlobal={false}
-                  placeholder="select user..."
-                />
-              </div>
-            )}
-            <input
-              type="text"
-              maxLength={90}
-              required
-              value={dmTitle}
-              onChange={(e) => setDmTitle(e.target.value)}
-              placeholder="message title"
-              className="tc-input bg-[var(--bg)] text-xs py-2"
-            />
-            <textarea
-              rows={3}
-              maxLength={500}
-              required
-              value={dmMessage}
-              onChange={(e) => setDmMessage(e.target.value)}
-              placeholder="write your message..."
-              className="tc-input bg-[var(--bg)] text-xs py-2 resize-y"
-            />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <input
-                type="text"
-                maxLength={40}
-                value={dmLinkText}
-                onChange={(e) => setDmLinkText(e.target.value)}
-                placeholder="optional link text (e.g. view profile)"
-                className="tc-input bg-[var(--bg)] text-xs py-2"
-              />
-              <input
-                type="text"
-                maxLength={300}
-                value={dmLinkUrl}
-                onChange={(e) => setDmLinkUrl(e.target.value)}
-                placeholder="optional link url (/path or https://...)"
-                className="tc-input bg-[var(--bg)] text-xs py-2"
-              />
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={dmSending || (dmTargetMode === "single" && !dmUserId)}
-                className="tc-btn-primary text-xs py-2 px-4"
-              >
-                {dmSending
-                  ? "sending..."
-                  : dmTargetMode === "single"
-                  ? `send to ${dmCategory}`
-                  : `broadcast to ${dmTargetMode.replace("_", " ")}`}
-              </button>
-            </div>
-          </form>
-
-          {/* Messages Manager */}
-          <AdminMessagesSection
-            messages={adminMessages}
-            loading={adminMessagesLoading}
-            search={msgSearch}
-            onSearchChange={setMsgSearch}
-            categoryFilter={msgCategoryFilter}
-            onCategoryFilterChange={setMsgCategoryFilter}
-            selectedIds={selectedMsgIds}
-            onToggleSelect={(id, checked) =>
-              setSelectedMsgIds((prev) =>
-                checked ? [...prev, id] : prev.filter((item) => item !== id)
-              )
-            }
-            onRefresh={() => void loadAdminMessages()}
-            onDeleteMessage={handleDeleteAdminMessage}
-            onBulkDelete={handleBulkDeleteAdminMessages}
-            askConfirm={askConfirm}
-          />
-        </div>
+        <AdminCommsTab
+          announcements={announcements}
+          editingAnnId={editingAnnId}
+          annTitle={annTitle}
+          annMessage={annMessage}
+          annLinkText={annLinkText}
+          annLinkUrl={annLinkUrl}
+          annPlacement={annPlacement}
+          annVariant={annVariant}
+          annCategory={annCategory}
+          annTag={annTag}
+          annPriority={annPriority}
+          annDismissible={annDismissible}
+          annActive={annActive}
+          annStartsAt={annStartsAt}
+          annEndsAt={annEndsAt}
+          previewColors={previewColors}
+          onSetAnnTitle={setAnnTitle}
+          onSetAnnMessage={setAnnMessage}
+          onSetAnnLinkText={setAnnLinkText}
+          onSetAnnLinkUrl={setAnnLinkUrl}
+          onSetAnnPlacement={setAnnPlacement}
+          onSetAnnVariant={setAnnVariant}
+          onSetAnnCategory={setAnnCategory}
+          onSetAnnTag={setAnnTag}
+          onSetAnnPriority={setAnnPriority}
+          onSetAnnDismissible={setAnnDismissible}
+          onSetAnnActive={setAnnActive}
+          onSetAnnStartsAt={setAnnStartsAt}
+          onSetAnnEndsAt={setAnnEndsAt}
+          onResetAnnForm={resetAnnForm}
+          onEditAnnouncement={(a) => {
+            setEditingAnnId(a.id);
+            setAnnTitle(a.title);
+            setAnnMessage(a.message);
+            setAnnLinkText(a.linkText || "");
+            setAnnLinkUrl(a.linkUrl || "");
+            setAnnPlacement(a.placement);
+            setAnnVariant(a.variant);
+            setAnnCategory(a.category || "announcement");
+            setAnnTag(a.tag || "");
+            setAnnPriority(a.priority);
+            setAnnDismissible(a.dismissible);
+            setAnnActive(a.isActive);
+            setAnnStartsAt(a.startsAt ? a.startsAt.slice(0, 16) : "");
+            setAnnEndsAt(a.endsAt ? a.endsAt.slice(0, 16) : "");
+          }}
+          onSaveAnnouncement={handleSaveAnnouncement}
+          onToggleAnnouncement={handleToggleAnnouncement}
+          onDeleteAnnouncement={handleDeleteAnnouncement}
+          users={users}
+          dmTargetMode={dmTargetMode}
+          dmCategory={dmCategory}
+          dmTag={dmTag}
+          dmUserId={dmUserId}
+          dmTitle={dmTitle}
+          dmMessage={dmMessage}
+          dmLinkText={dmLinkText}
+          dmLinkUrl={dmLinkUrl}
+          dmSending={dmSending}
+          onSetDmTargetMode={setDmTargetMode}
+          onSetDmCategory={setDmCategory}
+          onSetDmTag={setDmTag}
+          onSetDmUserId={setDmUserId}
+          onSetDmTitle={setDmTitle}
+          onSetDmMessage={setDmMessage}
+          onSetDmLinkText={setDmLinkText}
+          onSetDmLinkUrl={setDmLinkUrl}
+          onSendDirectMessage={handleSendDirectMessage}
+          adminMessages={adminMessages}
+          adminMessagesLoading={adminMessagesLoading}
+          msgSearch={msgSearch}
+          msgCategoryFilter={msgCategoryFilter}
+          selectedMsgIds={selectedMsgIds}
+          onMsgSearchChange={setMsgSearch}
+          onMsgCategoryFilterChange={setMsgCategoryFilter}
+          onToggleSelectMsg={(id, checked) =>
+            setSelectedMsgIds((prev) =>
+              checked ? [...prev, id] : prev.filter((item) => item !== id)
+            )
+          }
+          onRefreshMessages={() => void loadAdminMessages()}
+          onDeleteAdminMessage={handleDeleteAdminMessage}
+          onBulkDeleteAdminMessages={handleBulkDeleteAdminMessages}
+          askConfirm={askConfirm}
+        />
       )}
 
       {/* GITHUB SOURCES TAB */}
       {tab === "sources" && (
-        <div className="flex flex-col gap-6">
-          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-medium text-[var(--text)]">add open-source repo</h2>
-              <button
-                type="button"
-                onClick={() =>
-                  askConfirm({
-                    title: "clear snippet cache?",
-                    description: `Remove all ${cacheCount} cached GitHub snippets from D1. Fresh snippets will be fetched as needed.`,
-                    confirmLabel: "clear cache",
-                    danger: true,
-                    onConfirm: handleClearCache,
-                  })
-                }
-                className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
-              >
-                <RefreshCw size={13} />
-                clear snippet cache ({cacheCount})
-              </button>
-            </div>
-            <form onSubmit={handleAddSource} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[140px_1fr_110px_1fr_auto] gap-2.5">
-              <CustomSelect
-                ariaLabel="GitHub source language"
-                value={srcLang}
-                searchable
-                searchPlaceholder="language..."
-                onChange={(v) => setSrcLang(v as LanguageId)}
-                options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
-              />
-              <input
-                type="text"
-                placeholder="owner/repo (e.g. sindresorhus/ky)"
-                value={srcRepo}
-                onChange={(e) => setSrcRepo(e.target.value)}
-                required
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <input
-                type="text"
-                placeholder="branch"
-                value={srcBranch}
-                onChange={(e) => setSrcBranch(e.target.value)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <input
-                type="text"
-                placeholder="path prefix (optional)"
-                value={srcPrefix}
-                onChange={(e) => setSrcPrefix(e.target.value)}
-                className="tc-input bg-[var(--bg)] text-xs"
-              />
-              <button type="submit" className="tc-btn-primary text-xs py-2">
-                <Plus size={14} />
-                add
-              </button>
-            </form>
-          </div>
-
-          {testPreview && (
-            <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--main)]/40 p-4 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--main)]">
-                  preview: {testPreview.repo} / {testPreview.filePath}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setTestPreview(null)}
-                  className="text-xs text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
-                >
-                  close
-                </button>
-              </div>
-              <pre className="p-3 rounded-lg bg-[var(--bg)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
-                {testPreview.code}
-              </pre>
-            </div>
-          )}
-
-          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                  <th className="py-3 px-4 font-normal">language</th>
-                  <th className="py-3 px-4 font-normal">repository</th>
-                  <th className="py-3 px-4 font-normal">branch</th>
-                  <th className="py-3 px-4 font-normal">prefix</th>
-                  <th className="py-3 px-4 font-normal">status</th>
-                  <th className="py-3 px-4 font-normal text-right">actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sources.map((s) => (
-                  <tr key={s.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
-                    <td className="py-2.5 px-4 text-[var(--main)]">{s.language}</td>
-                    <td className="py-2.5 px-4 text-[var(--text)]">{s.repo}</td>
-                    <td className="py-2.5 px-4 text-[var(--sub)]">{s.branch}</td>
-                    <td className="py-2.5 px-4 text-[var(--sub)]">{s.pathPrefix || "/"}</td>
-                    <td className="py-2.5 px-4">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await fetch("/api/admin/sources", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ id: s.id, isActive: !s.isActive }),
-                          });
-                          if (res.ok) await loadSources();
-                        }}
-                        className={`text-[0.68rem] px-2 py-0.5 rounded cursor-pointer ${
-                          s.isActive
-                            ? "bg-[var(--main)]/15 text-[var(--main)]"
-                            : "bg-[var(--bg)] text-[var(--sub)]"
-                        }`}
-                      >
-                        {s.isActive ? "active" : "disabled"}
-                      </button>
-                    </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleTestSource(s)}
-                          className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
-                        >
-                          test
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            askConfirm({
-                              title: `delete source ${s.repo}?`,
-                              description: `Remove ${s.repo} (${s.language}) from the GitHub snippet pool.`,
-                              confirmLabel: "delete source",
-                              danger: true,
-                              onConfirm: async () => {
-                                const res = await fetch(
-                                  `/api/admin/sources?id=${encodeURIComponent(s.id)}`,
-                                  { method: "DELETE" }
-                                );
-                                if (res.ok) {
-                                  notify("ok", "Source removed.");
-                                  await loadSources();
-                                }
-                              },
-                            })
-                          }
-                          className="text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
-                        >
-                          delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AdminSourcesTab
+          sources={sources}
+          cacheCount={cacheCount}
+          srcLang={srcLang}
+          srcRepo={srcRepo}
+          srcBranch={srcBranch}
+          srcPrefix={srcPrefix}
+          testPreview={testPreview}
+          onSrcLangChange={setSrcLang}
+          onSrcRepoChange={setSrcRepo}
+          onSrcBranchChange={setSrcBranch}
+          onSrcPrefixChange={setSrcPrefix}
+          onAddSource={handleAddSource}
+          onClearCache={handleClearCache}
+          onClosePreview={() => setTestPreview(null)}
+          onToggleSource={async (source) => {
+            const res = await fetch("/api/admin/sources", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: source.id, isActive: !source.isActive }),
+            });
+            if (res.ok) await loadSources();
+          }}
+          onTestSource={handleTestSource}
+          onDeleteSource={async (source) => {
+            const res = await fetch(
+              `/api/admin/sources?id=${encodeURIComponent(source.id)}`,
+              { method: "DELETE" }
+            );
+            if (res.ok) {
+              notify("ok", "Source removed.");
+              await loadSources();
+            }
+          }}
+          askConfirm={askConfirm}
+        />
       )}
 
       {/* SITE SETTINGS TAB */}
       {tab === "settings" && settings && (
-        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { key: "maintenanceMode" as const, label: "maintenance mode", desc: "lock the entire website for non-admin visitors (keeps /login open for admin sign-in)" },
-              { key: "registrationOpen" as const, label: "allow registrations", desc: "let new developers create accounts" },
-              { key: "bannerEnabled" as const, label: "top announcement banner", desc: "globally show or hide active banners" },
-              { key: "githubFetcherEnabled" as const, label: "live github fetcher", desc: "allow fetching snippets from github repos" },
-            ].map((item) => (
-              <div key={item.key} className="rounded-lg bg-[var(--bg)] p-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm text-[var(--text)]">{item.label}</div>
-                  <div className="text-xs text-[var(--sub)]">{item.desc}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSaveSettings({ [item.key]: !settings[item.key] })}
-                  className={`px-3 py-1.5 rounded text-xs cursor-pointer shrink-0 ${
-                    settings[item.key]
-                      ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                      : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                  }`}
-                >
-                  {settings[item.key] ? "on" : "off"}
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[var(--sub)]">default language</label>
-              <CustomSelect
-                ariaLabel="Default site language"
-                value={settings.defaultLanguage}
-                searchable
-                searchPlaceholder="search language..."
-                onChange={(v) => handleSaveSettings({ defaultLanguage: v as LanguageId })}
-                options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-[var(--sub)]">default theme</label>
-              <CustomSelect
-                ariaLabel="Default site theme"
-                value={settings.defaultTheme}
-                searchable
-                searchPlaceholder="search theme..."
-                onChange={(v) => handleSaveSettings({ defaultTheme: v })}
-                options={getVisibleThemes(settings.seasonal).map((t) => ({
-                  value: t.id,
-                  label: t.season ? `${t.name} (limited)` : t.name,
-                  swatch: [t.bg, t.main, t.text] as [string, string, string],
-                }))}
-              />
-            </div>
-          </div>
-
-          {/* Seasonal Events */}
-          {(() => {
-            const seasonal = settings.seasonal;
-            const effectiveSeason = resolveEffectiveSeason(seasonal);
-            const effectiveDef = effectiveSeason !== "none" ? SEASON_MAP[effectiveSeason] : null;
-            const activeThemes = getSeasonalThemesFor(effectiveSeason);
-            const scheduledOrder: Array<Exclude<SeasonId, "none">> = [
-              "valentines",
-              "spring",
-              "summer",
-              "halloween",
-              "christmas",
-              "new-year",
-            ];
-            const scheduledNow = getScheduledSeason(seasonal.schedule ?? DEFAULT_SEASONAL_SCHEDULE);
-
-            const seasonIcon = (id: SeasonId) => {
-              const p = { size: 15, strokeWidth: 2 };
-              switch (id) {
-                case "christmas":
-                  return <Snowflake {...p} />;
-                case "new-year":
-                  return <Sparkles {...p} />;
-                case "halloween":
-                  return <Ghost {...p} />;
-                case "summer":
-                  return <Sun {...p} />;
-                case "spring":
-                  return <Flower2 {...p} />;
-                case "valentines":
-                  return <Heart {...p} />;
-                case "none":
-                default:
-                  return <Ban {...p} />;
-              }
-            };
-
-            const setSeasonField = (patch: Partial<SiteSettingsDTO["seasonal"]>) => {
-              void handleSaveSettings({
-                seasonal: {
-                  ...seasonal,
-                  ...patch,
-                },
-              });
-            };
-
-            const handleSaveSchedule = () => {
-              for (const sId of scheduledOrder) {
-                const win = scheduleDraft[sId];
-                if (!win || !isValidMonthDay(win.start) || !isValidMonthDay(win.end)) {
-                  notify("err", `Use MM-DD format (e.g. 12-15) for ${SEASON_MAP[sId].name}.`);
-                  return;
-                }
-              }
-              setSeasonField({ schedule: scheduleDraft });
-            };
-
-            const handleResetSchedule = () => {
-              const fresh: SeasonalSchedule = {
-                valentines: { ...DEFAULT_SEASONAL_SCHEDULE.valentines },
-                spring: { ...DEFAULT_SEASONAL_SCHEDULE.spring },
-                summer: { ...DEFAULT_SEASONAL_SCHEDULE.summer },
-                halloween: { ...DEFAULT_SEASONAL_SCHEDULE.halloween },
-                christmas: { ...DEFAULT_SEASONAL_SCHEDULE.christmas },
-                "new-year": { ...DEFAULT_SEASONAL_SCHEDULE["new-year"] },
-              };
-              setScheduleDraft(fresh);
-              setSeasonField({ schedule: fresh });
-            };
-
-            const featureToggles: Array<{
-              key: keyof Pick<
-                SiteSettingsDTO["seasonal"],
-                | "limitedThemes"
-                | "ambientEffects"
-                | "festiveConfetti"
-                | "headerBadge"
-                | "seasonalSnippets"
-              >;
-              label: string;
-              desc: string;
-            }> = [
-              {
-                key: "limitedThemes",
-                label: "limited seasonal themes",
-                desc: "unlock exclusive themes for this season across settings & palette",
-              },
-              {
-                key: "ambientEffects",
-                label: "ambient background effects",
-                desc: effectiveDef
-                  ? `subtle ${effectiveDef.ambientLabel} (auto-pauses while typing)`
-                  : "subtle seasonal artwork that pauses while typing",
-              },
-              {
-                key: "festiveConfetti",
-                label: "festive pb confetti",
-                desc: "use seasonal colors when players hit a new personal best",
-              },
-              {
-                key: "headerBadge",
-                label: "seasonal logo topper",
-                desc: "add a seasonal hat or emblem onto the typer.codes logo (santa hat, witch hat, etc.)",
-              },
-              {
-                key: "seasonalSnippets",
-                label: "seasonal code snippets",
-                desc: "blend themed identifiers & comments into procedural snippets",
-              },
-            ];
-
-            return (
-              <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-[var(--text)]">seasonal events</span>
-                      <span
-                        className={`text-xs ${
-                          effectiveDef ? "text-[var(--main)]" : "text-[var(--sub)]"
-                        }`}
-                      >
-                        {seasonal.autoSchedule
-                          ? effectiveDef
-                            ? `auto (${effectiveDef.name})`
-                            : "auto (none today)"
-                          : effectiveDef
-                          ? effectiveDef.name
-                          : "off"}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[var(--sub)] mt-0.5">
-                      enable limited themes, ambient effects, festive confetti, and seasonal code snippets.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSeasonField({ autoSchedule: !seasonal.autoSchedule })}
-                      className={`px-3 py-1.5 rounded text-xs cursor-pointer transition-colors ${
-                        seasonal.autoSchedule
-                          ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      auto-schedule: {seasonal.autoSchedule ? "on" : "off"}
-                    </button>
-                    {!seasonal.autoSchedule && effectiveDef && (
-                      <button
-                        type="button"
-                        onClick={() => setSeasonField({ activeSeason: "none", autoSchedule: false })}
-                        className="tc-btn-subtle text-xs px-3 py-1.5"
-                      >
-                        turn off
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Season selector */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSeasonField({ activeSeason: "none", autoSchedule: false })}
-                    className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
-                      !seasonal.autoSchedule && effectiveSeason === "none"
-                        ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
-                        : "bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      {seasonIcon("none")}
-                    </div>
-                    <div className="text-xs font-medium leading-tight">off</div>
-                    <div className="text-[0.66rem] text-[var(--sub)] leading-tight">
-                      standard site
-                    </div>
-                  </button>
-
-                  {SEASONS.map((s) => {
-                    const selected = effectiveSeason === s.id;
-                    const sThemes = getSeasonalThemesFor(s.id);
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setSeasonField({ activeSeason: s.id, autoSchedule: false })}
-                        className={`rounded-lg p-3 text-left flex flex-col gap-1.5 cursor-pointer transition-colors ${
-                          selected
-                            ? "bg-[var(--bg)] ring-2 ring-[var(--main)] text-[var(--main)]"
-                            : "bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--text)]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span style={{ color: selected ? "var(--main)" : s.accent }}>
-                            {seasonIcon(s.id)}
-                          </span>
-                          <span className="flex items-center gap-0.5">
-                            {sThemes.slice(0, 3).map((t) => (
-                              <span
-                                key={t.id}
-                                style={{ backgroundColor: t.main }}
-                                className="w-2 h-2 rounded-full"
-                              />
-                            ))}
-                          </span>
-                        </div>
-                        <div className="text-xs font-medium leading-tight truncate flex items-center gap-1">
-                          <span className="truncate">{s.name}</span>
-                          {selected && seasonal.autoSchedule && (
-                            <span className="text-[0.6rem] text-[var(--main)] shrink-0">auto</span>
-                          )}
-                        </div>
-                        <div className="text-[0.66rem] text-[var(--sub)] leading-tight tabular-nums">
-                          {sThemes.length} themes
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Recurring Auto-Schedule editor */}
-                {seasonal.autoSchedule && (
-                  <div className="rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-medium text-[var(--text)]">
-                          automatic schedule (utc · today {formatMonthDay(getUtcMonthDay())})
-                        </div>
-                        <div className="text-[0.68rem] text-[var(--sub)] mt-0.5">
-                          recurs every year using MM-DD dates. year-wrap windows like 12-30 to 01-04 are supported.
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          askConfirm({
-                            title: "reset seasonal schedule?",
-                            description:
-                              "Replace all custom MM-DD seasonal windows with the recommended calendar.",
-                            confirmLabel: "reset schedule",
-                            danger: false,
-                            onConfirm: handleResetSchedule,
-                          })
-                        }
-                        className="tc-btn-subtle text-[0.7rem] px-2.5 py-1"
-                      >
-                        reset to recommended
-                      </button>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      {scheduledOrder.map((sId) => {
-                        const def = SEASON_MAP[sId];
-                        const draftWin = scheduleDraft[sId] ?? DEFAULT_SEASONAL_SCHEDULE[sId];
-                        const savedWin = seasonal.schedule?.[sId] ?? DEFAULT_SEASONAL_SCHEDULE[sId];
-                        const isToday = scheduledNow === sId;
-                        const rangeLabel =
-                          isValidMonthDay(draftWin.start) && isValidMonthDay(draftWin.end)
-                            ? `${formatMonthDay(draftWin.start)} – ${formatMonthDay(draftWin.end)}`
-                            : "invalid date";
-                        return (
-                          <div
-                            key={sId}
-                            className="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-[var(--bg-alt)] last:border-b-0"
-                          >
-                            <div className="flex items-center gap-2 min-w-[140px]">
-                              <span style={{ color: def.accent }}>{seasonIcon(sId)}</span>
-                              <span className="text-xs text-[var(--text)]">{def.name}</span>
-                              {isToday && (
-                                <span className="text-[0.68rem] text-[var(--main)] leading-none">
-                                  active
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="text"
-                                maxLength={5}
-                                aria-label={`${def.name} start MM-DD`}
-                                value={draftWin.start}
-                                onChange={(e) =>
-                                  setScheduleDraft((prev) => ({
-                                    ...prev,
-                                    [sId]: { ...draftWin, start: e.target.value },
-                                  }))
-                                }
-                                placeholder="MM-DD"
-                                className="tc-input bg-[var(--bg-alt)] text-xs py-1 px-2 w-[74px] text-center tabular-nums"
-                              />
-                              <span className="text-xs text-[var(--sub)]">to</span>
-                              <input
-                                type="text"
-                                maxLength={5}
-                                aria-label={`${def.name} end MM-DD`}
-                                value={draftWin.end}
-                                onChange={(e) =>
-                                  setScheduleDraft((prev) => ({
-                                    ...prev,
-                                    [sId]: { ...draftWin, end: e.target.value },
-                                  }))
-                                }
-                                placeholder="MM-DD"
-                                className="tc-input bg-[var(--bg-alt)] text-xs py-1 px-2 w-[74px] text-center tabular-nums"
-                              />
-                              <span className="text-[0.68rem] text-[var(--sub)] w-[108px] tabular-nums">
-                                {rangeLabel}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextEnabled = !savedWin.enabled;
-                                  const nextSchedule: SeasonalSchedule = {
-                                    ...scheduleDraft,
-                                    [sId]: { ...draftWin, enabled: nextEnabled },
-                                  };
-                                  setScheduleDraft(nextSchedule);
-                                  setSeasonField({ schedule: nextSchedule });
-                                }}
-                                className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer shrink-0 ${
-                                  savedWin.enabled
-                                    ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                                    : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                                }`}
-                              >
-                                {savedWin.enabled ? "on" : "off"}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleSaveSchedule}
-                        className="tc-btn-primary text-xs py-1.5 px-4"
-                      >
-                        save schedule
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Active season / auto-schedule feature toggles */}
-                {(seasonal.autoSchedule || effectiveDef) && (
-                  <div className="flex flex-col gap-4 pt-1">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {featureToggles.map((item) => {
-                        const enabled = seasonal[item.key];
-                        return (
-                          <div
-                            key={item.key}
-                            className="rounded-lg bg-[var(--bg)] p-3.5 flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-medium text-[var(--text)]">
-                                {item.label}
-                              </div>
-                              <div className="text-[0.68rem] text-[var(--sub)] leading-snug mt-0.5">
-                                {item.desc}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setSeasonField({ [item.key]: !enabled })}
-                              className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer shrink-0 ${
-                                enabled
-                                  ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                                  : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                              }`}
-                            >
-                              {enabled ? "on" : "off"}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Limited themes preview + quick set default */}
-                    {effectiveDef && (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs text-[var(--sub)]">
-                            limited themes for {effectiveDef.name}
-                          </span>
-                          <span className="text-[0.68rem] text-[var(--sub)]">
-                            {seasonal.limitedThemes ? "visible to all players" : "hidden (toggle on above)"}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                          {activeThemes.map((t) => {
-                            const isDefault = settings.defaultTheme === t.id;
-                            return (
-                              <div
-                                key={t.id}
-                                className={`rounded-lg p-3 flex items-center justify-between gap-2 ${
-                                  isDefault ? "ring-2 ring-[var(--main)]" : "ring-1 ring-[var(--sub-alt)]/60"
-                                }`}
-                                style={{ backgroundColor: t.bgAlt, color: t.text }}
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="flex items-center gap-1 shrink-0">
-                                    <span
-                                      style={{ backgroundColor: t.main }}
-                                      className="w-2.5 h-2.5 rounded-full"
-                                    />
-                                    <span
-                                      style={{ backgroundColor: t.sub }}
-                                      className="w-2.5 h-2.5 rounded-full"
-                                    />
-                                    <span
-                                      style={{ backgroundColor: t.text }}
-                                      className="w-2.5 h-2.5 rounded-full"
-                                    />
-                                  </span>
-                                  <span className="text-xs truncate">{t.name}</span>
-                                </div>
-                                <button
-                                  type="button"
-                                  disabled={!seasonal.limitedThemes || isDefault}
-                                  onClick={() => void handleSaveSettings({ defaultTheme: t.id })}
-                                  className={`px-2 py-1 rounded text-[0.66rem] shrink-0 transition-opacity ${
-                                    isDefault
-                                      ? "bg-black/25 font-medium cursor-default"
-                                      : "bg-black/20 hover:bg-black/35 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                  }`}
-                                  style={{ color: t.main }}
-                                >
-                                  {isDefault ? "site default" : "set default"}
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          <div className="flex flex-col gap-2">
-            <div className="text-xs text-[var(--sub)]">enabled languages</div>
-            <div className="flex flex-wrap gap-2">
-              {LANGUAGES.map((l) => {
-                const enabled = settings.enabledLanguages.includes(l.id);
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => {
-                      const next = enabled
-                        ? settings.enabledLanguages.filter((x) => x !== l.id)
-                        : [...settings.enabledLanguages, l.id];
-                      if (next.length === 0) return;
-                      void handleSaveSettings({ enabledLanguages: next });
-                    }}
-                    className={`px-3 py-1.5 rounded text-xs cursor-pointer transition-colors ${
-                      enabled
-                        ? "bg-[var(--main)] text-[var(--bg-alt)] font-semibold"
-                        : "bg-[var(--bg)] text-[var(--sub)]"
-                    }`}
-                  >
-                    {l.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Supporters management */}
-          <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="text-sm text-[var(--text)]">supporters</div>
-              <span className="text-xs text-[var(--sub)] tabular-nums">
-                {(settings.supporters ?? []).length} listed on /about
-              </span>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = supporterDraft.trim();
-                if (!name) return;
-                const current = settings.supporters ?? [];
-                if (current.some((s) => s.toLowerCase() === name.toLowerCase())) {
-                  notify("err", "Supporter is already listed.");
-                  return;
-                }
-                setSupporterDraft("");
-                void handleSaveSettings({ supporters: [...current, name] });
-              }}
-              className="flex flex-wrap items-center gap-2"
-            >
-              <input
-                type="text"
-                maxLength={60}
-                value={supporterDraft}
-                onChange={(e) => setSupporterDraft(e.target.value)}
-                placeholder="add supporter name..."
-                className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[200px]"
-              />
-              <button type="submit" className="tc-btn-primary text-xs py-2 px-4">
-                <Plus size={13} />
-                <span>add supporter</span>
-              </button>
-            </form>
-
-            {(settings.supporters ?? []).length === 0 ? (
-              <p className="text-xs text-[var(--sub)]">no supporters listed yet.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {(settings.supporters ?? []).map((name, idx, list) => (
-                  <div
-                    key={`${name}-${idx}`}
-                    className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 text-xs text-[var(--text)]"
-                  >
-                    <span>{name}</span>
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => {
-                        const next = [...list];
-                        [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
-                        void handleSaveSettings({ supporters: next });
-                      }}
-                      title="Move earlier"
-                      className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
-                    >
-                      <ArrowUp size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === list.length - 1}
-                      onClick={() => {
-                        const next = [...list];
-                        [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
-                        void handleSaveSettings({ supporters: next });
-                      }}
-                      title="Move later"
-                      className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] disabled:opacity-25 cursor-pointer"
-                    >
-                      <ArrowDown size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = list.filter((_, i) => i !== idx);
-                        void handleSaveSettings({ supporters: next });
-                      }}
-                      title={`Remove ${name}`}
-                      className="p-0.5 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Two-Factor Authentication (Admin TOTP) */}
-          <AdminMfaCard />
-
-          {/* Support / Donation URL */}
-          <div className="pt-5 border-t border-[var(--bg)] flex flex-col gap-2.5">
-            <div className="text-sm text-[var(--text)]">support / donation url</div>
-            <p className="text-xs text-[var(--sub)]">
-              used by the donate button in the support modal. leave blank to fall back to email (vojtechklep@gmail.com).
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                maxLength={300}
-                value={donationUrlDraft}
-                onChange={(e) => setDonationUrlDraft(e.target.value)}
-                placeholder={settings.donationUrl || "https://hcb.hackclub.com/... or https://ko-fi.com/..."}
-                className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[220px]"
-              />
-              <button
-                type="button"
-                onClick={() => void handleSaveSettings({ donationUrl: donationUrlDraft.trim() })}
-                className="tc-btn-primary text-xs py-2 px-4"
-              >
-                save url
-              </button>
-              {settings.donationUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDonationUrlDraft("");
-                    void handleSaveSettings({ donationUrl: "" });
-                  }}
-                  className="tc-btn-subtle bg-[var(--bg)] text-xs py-2 px-3.5"
-                >
-                  clear
-                </button>
-              )}
-            </div>
-            {settings.donationUrl && (
-              <div className="text-[0.7rem] text-[var(--sub)]">
-                active link: <span className="text-[var(--main)] break-all">{settings.donationUrl}</span>
-              </div>
-            )}
-          </div>
-        </div>
+        <AdminSettingsTab
+          settings={settings}
+          scheduleDraft={scheduleDraft}
+          onScheduleDraftChange={setScheduleDraft}
+          supporterDraft={supporterDraft}
+          onSupporterDraftChange={setSupporterDraft}
+          donationUrlDraft={donationUrlDraft}
+          onDonationUrlDraftChange={setDonationUrlDraft}
+          onSaveSettings={handleSaveSettings}
+          onNotify={notify}
+          askConfirm={askConfirm}
+        />
       )}
 
       {/* USERS TAB */}
@@ -6086,389 +4965,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       )}
 
       {/* MODERATION & AUDIT TAB */}
-      {tab === "moderation" && overview && (() => {
-        const parsedFlagged = overview.flaggedResults.map((r) => ({
-          ...r,
-          parsed: parseFlagReason(r.flagReason),
-        }));
-        const highCount = parsedFlagged.filter((r) => r.parsed.severity === "high").length;
-        const medCount = parsedFlagged.filter((r) => r.parsed.severity === "medium").length;
-        const guestFlaggedIds = parsedFlagged.filter((r) => !r.userId).map((r) => r.id);
-        const userFlaggedCount = parsedFlagged.length - guestFlaggedIds.length;
-
-        const q = modSearch.trim().toLowerCase();
-        const filteredFlagged = parsedFlagged.filter((r) => {
-          if (modSeverity !== "all" && r.parsed.severity !== modSeverity) return false;
-          if (modPlayerType === "users" && !r.userId) return false;
-          if (modPlayerType === "guests" && r.userId) return false;
-          if (q) {
-            const hay = `${r.username} ${r.language} ${r.flagReason}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        });
-
-        const severityTextClass = (sev: FlagSeverity) => {
-          switch (sev) {
-            case "high":
-              return "text-[var(--error)]";
-            case "medium":
-              return "text-[var(--main)]";
-            case "manual":
-              return "text-[var(--text)]";
-            case "low":
-            default:
-              return "text-[var(--sub)]";
-          }
-        };
-
-        const formatAuditDetails = (raw: string) => {
-          try {
-            const obj = JSON.parse(raw) as Record<string, unknown>;
-            const parts: string[] = [];
-            for (const [k, v] of Object.entries(obj)) {
-              if (v === null || v === undefined || v === "") continue;
-              parts.push(`${k}: ${String(v).slice(0, 60)}`);
-            }
-            return parts.length > 0 ? parts.join(" · ") : "—";
-          } catch {
-            return "—";
-          }
-        };
-
-        return (
-          <div className="flex flex-col gap-6">
-            {/* Queue summary KPIs */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
-                <span className="text-xs text-[var(--sub)]">flagged queue</span>
-                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                  {parsedFlagged.length}
-                </span>
-              </div>
-              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
-                <span className="text-xs text-[var(--sub)]">high risk</span>
-                <span className="text-2xl font-medium text-[var(--error)] tabular-nums leading-none">
-                  {highCount}
-                </span>
-              </div>
-              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
-                <span className="text-xs text-[var(--sub)]">medium risk</span>
-                <span className="text-2xl font-medium text-[var(--main)] tabular-nums leading-none">
-                  {medCount}
-                </span>
-              </div>
-              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
-                <span className="text-xs text-[var(--sub)]">users / guests</span>
-                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                  {userFlaggedCount} / {guestFlaggedIds.length}
-                </span>
-              </div>
-            </div>
-
-            {/* Filter bar */}
-            <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={modSearch}
-                  onChange={(e) => setModSearch(e.target.value)}
-                  placeholder="search player or signal"
-                  className="tc-input bg-[var(--bg)] text-xs py-1.5 px-3 w-48"
-                />
-                <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
-                  {(["all", "high", "medium", "low", "manual"] as const).map((sev) => (
-                    <button
-                      key={sev}
-                      type="button"
-                      onClick={() => setModSeverity(sev)}
-                      className={`px-2 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
-                        modSeverity === sev
-                          ? "bg-[var(--bg-alt)] text-[var(--main)]"
-                          : "text-[var(--sub)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {sev}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-1 bg-[var(--bg)] p-0.5 rounded-md">
-                  {(["all", "users", "guests"] as const).map((pt) => (
-                    <button
-                      key={pt}
-                      type="button"
-                      onClick={() => setModPlayerType(pt)}
-                      className={`px-2 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
-                        modPlayerType === pt
-                          ? "bg-[var(--bg-alt)] text-[var(--main)]"
-                          : "text-[var(--sub)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {pt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {guestFlaggedIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    askConfirm({
-                      title: `delete ${guestFlaggedIds.length} guest flagged result(s)?`,
-                      description:
-                        "All anonymous flagged runs in the queue will be permanently deleted.",
-                      confirmLabel: "delete guest flagged",
-                      danger: true,
-                      onConfirm: () => handleBulkModerate("delete", guestFlaggedIds),
-                    })
-                  }
-                  className="px-2.5 py-1.5 rounded-md bg-[var(--bg)] text-[var(--error)] hover:bg-[var(--error)]/15 transition-colors cursor-pointer text-[0.7rem]"
-                >
-                  delete guest flagged ({guestFlaggedIds.length})
-                </button>
-              )}
-            </div>
-
-            <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-              <div className="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[var(--sub)] tabular-nums">
-                  flagged test results ({filteredFlagged.length})
-                </span>
-                {selectedFlagged.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleBulkModerate("approve")}
-                      className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--main)]"
-                    >
-                      approve ({selectedFlagged.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        askConfirm({
-                          title: `delete ${selectedFlagged.length} flagged result(s)?`,
-                          description:
-                            "Selected flagged runs and their replay blobs will be deleted permanently.",
-                          confirmLabel: "delete selected",
-                          danger: true,
-                          onConfirm: () => handleBulkModerate("delete"),
-                        })
-                      }
-                      className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--error)]"
-                    >
-                      delete ({selectedFlagged.length})
-                    </button>
-                  </div>
-                )}
-              </div>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                    <th className="py-2.5 px-4 font-normal w-8">
-                      <CustomCheckbox
-                        ariaLabel="Select all visible flagged results"
-                        checked={
-                          filteredFlagged.length > 0 &&
-                          filteredFlagged.every((r) => selectedFlagged.includes(r.id))
-                        }
-                        onChange={(checked) =>
-                          setSelectedFlagged(checked ? filteredFlagged.map((r) => r.id) : [])
-                        }
-                      />
-                    </th>
-                    <th className="py-2.5 px-3 font-normal">player</th>
-                    <th className="py-2.5 px-3 font-normal">lang / mode</th>
-                    <th className="py-2.5 px-3 font-normal text-right">wpm / raw</th>
-                    <th className="hidden md:table-cell py-2.5 px-3 font-normal text-right">acc / cons</th>
-                    <th className="py-2.5 px-3 font-normal">risk &amp; signals</th>
-                    <th className="hidden lg:table-cell py-2.5 px-3 font-normal text-right">when</th>
-                    <th className="py-2.5 px-4 font-normal text-right">actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredFlagged.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-10 text-center text-[var(--sub)]">
-                        {parsedFlagged.length === 0
-                          ? "no flagged results right now"
-                          : "no flagged results match these filters"}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredFlagged.map((r) => (
-                      <tr
-                        key={r.id}
-                        className="border-b border-[var(--bg)]/60 last:border-b-0 hover:bg-[var(--bg)]/35 transition-colors"
-                      >
-                        <td className="py-2.5 px-4">
-                          <CustomCheckbox
-                            ariaLabel={`Select flagged result by ${r.username}`}
-                            checked={selectedFlagged.includes(r.id)}
-                            onChange={(checked) =>
-                              setSelectedFlagged((prev) =>
-                                checked ? [...prev, r.id] : prev.filter((id) => id !== r.id)
-                              )
-                            }
-                          />
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <span className={r.userId ? "text-[var(--text)]" : "text-[var(--sub)]"}>
-                              {r.username}
-                            </span>
-                            {r.userId && r.flaggedCount >= 2 && (
-                              <span className="text-[0.68rem] text-[var(--error)] tabular-nums">
-                                ({r.flaggedCount} flags)
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="text-[var(--text)]">{r.language}</div>
-                          <div className="text-[0.66rem] text-[var(--sub)]">
-                            {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
-                          <div className="text-[var(--error)]">
-                            {Math.round(r.wpm)}{" "}
-                            <span className="text-[var(--sub)]">/ {Math.round(r.rawWpm)}</span>
-                          </div>
-                          {r.cleanAvgWpm !== null && r.cleanAvgWpm > 0 && (
-                            <div className="text-[0.66rem] text-[var(--sub)]">
-                              avg {Math.round(r.cleanAvgWpm)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="hidden md:table-cell py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
-                          <div className="text-[var(--text)]">{Math.round(r.accuracy)}%</div>
-                          <div className="text-[0.66rem] text-[var(--sub)]">
-                            {Math.round(r.consistency)}%
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 max-w-[260px]">
-                          <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                            <span
-                              className={`text-[0.68rem] leading-none tabular-nums ${severityTextClass(
-                                r.parsed.severity
-                              )}`}
-                            >
-                              {r.parsed.severity}
-                              {r.parsed.score !== null ? ` (${r.parsed.score})` : ""}
-                            </span>
-                          </div>
-                          <div className="text-[0.68rem] text-[var(--sub)] truncate">
-                            {r.parsed.summary}
-                          </div>
-                        </td>
-                        <td className="hidden lg:table-cell py-2.5 px-3 text-right text-[0.68rem] text-[var(--sub)] whitespace-nowrap tabular-nums">
-                          {new Date(r.createdAt).toLocaleString([], {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </td>
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void openResultReview(
-                                  r.id,
-                                  filteredFlagged.map((x) => x.id)
-                                )
-                              }
-                              className="inline-flex items-center gap-1 text-[var(--text)] hover:text-[var(--main)] cursor-pointer"
-                            >
-                              <Eye size={12} />
-                              <span>review</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleModerateResult(r.id, "approve")}
-                              className="inline-flex items-center gap-1 text-[var(--main)] hover:underline cursor-pointer"
-                            >
-                              <CheckCircle2 size={12} />
-                              <span>approve</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                askConfirm({
-                                  title: `delete flagged result by ${r.username}?`,
-                                  description:
-                                    "This run and its replay data will be permanently deleted.",
-                                  confirmLabel: "delete result",
-                                  danger: true,
-                                  onConfirm: () => handleModerateResult(r.id, "delete"),
-                                })
-                              }
-                              className="text-[var(--error)] hover:underline cursor-pointer"
-                            >
-                              delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
-              <div className="px-4 pt-4 pb-2 flex items-center justify-between text-xs">
-                <span className="text-[var(--sub)]">admin audit log</span>
-                <button
-                  type="button"
-                  onClick={exportAuditJson}
-                  className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
-                >
-                  export json
-                </button>
-              </div>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
-                    <th className="py-2.5 px-4 font-normal">action</th>
-                    <th className="py-2.5 px-3 font-normal">admin</th>
-                    <th className="py-2.5 px-3 font-normal">target</th>
-                    <th className="hidden md:table-cell py-2.5 px-3 font-normal">details</th>
-                    <th className="py-2.5 px-4 font-normal text-right">time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.auditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-[var(--sub)]">
-                        audit log is empty
-                      </td>
-                    </tr>
-                  ) : (
-                    overview.auditLogs.map((l) => (
-                      <tr key={l.id} className="border-b border-[var(--bg)]/60 last:border-b-0">
-                        <td className="py-2.5 px-4 text-[var(--main)] whitespace-nowrap">{l.action}</td>
-                        <td className="py-2.5 px-3 text-[var(--text)] whitespace-nowrap">{l.adminUsername}</td>
-                        <td className="py-2.5 px-3 text-[var(--sub)] whitespace-nowrap">
-                          {l.targetType}
-                        </td>
-                        <td className="hidden md:table-cell py-2.5 px-3 text-[0.68rem] text-[var(--sub)] max-w-[320px] truncate">
-                          {formatAuditDetails(l.details)}
-                        </td>
-                        <td className="py-2.5 px-4 text-right text-[var(--sub)] whitespace-nowrap tabular-nums">
-                          {new Date(l.createdAt).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        );
-      })()}
+      {tab === "moderation" && overview && (
+        <AdminModerationTab
+          flaggedResults={overview.flaggedResults}
+          auditLogs={overview.auditLogs}
+          selectedFlagged={selectedFlagged}
+          onSelectedFlaggedChange={setSelectedFlagged}
+          modSearch={modSearch}
+          onModSearchChange={setModSearch}
+          modSeverity={modSeverity}
+          onModSeverityChange={setModSeverity}
+          modPlayerType={modPlayerType}
+          onModPlayerTypeChange={setModPlayerType}
+          onOpenReview={(id, queueIds) => void openResultReview(id, queueIds)}
+          onModerateResult={handleModerateResult}
+          onBulkModerate={handleBulkModerate}
+          onExportAuditJson={exportAuditJson}
+          askConfirm={askConfirm}
+        />
+      )}
 
       {/* RESULT REVIEW MODAL */}
       {reviewResultId && (
