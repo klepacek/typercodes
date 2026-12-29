@@ -61,6 +61,7 @@ import { THEMES } from "@/lib/themes";
 import {
   ALL_ACHIEVEMENT_DEFS,
   TYPING_TIERS,
+  getNextTierId,
   inferCustomTagIcon,
   isCreatorUsername,
   resolveTypingTier,
@@ -4231,7 +4232,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                             <button
                               type="button"
-                              disabled={effectiveTier.id === "godlike"}
+                              disabled={getNextTierId(effectiveTier.id) === null}
                               onClick={async () => {
                                 const r = await handleUpdateUser(managedUser.id, {
                                   action: "level_up",

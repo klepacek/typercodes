@@ -7,6 +7,7 @@ import {
   Cpu,
   Crown,
   Flame,
+  Gem,
   Heart,
   Rocket,
   Shield,
@@ -39,6 +40,8 @@ function TagIcon({ kind, size }: { kind: UserTagIconKind; size: number }) {
       return <Flame {...props} />;
     case "crown":
       return <Crown {...props} />;
+    case "gem":
+      return <Gem {...props} />;
     case "shield":
       return <Shield {...props} />;
     case "award":

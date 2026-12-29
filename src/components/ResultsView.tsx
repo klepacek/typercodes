@@ -15,11 +15,14 @@ import {
   Crown,
   Download,
   Flame,
+  Gem,
   GitBranch,
   Link2,
   Play,
+  Rocket,
   Share2,
   Sprout,
+  Star,
   Swords,
   Target,
   Terminal,
@@ -131,6 +134,12 @@ function renderMilestoneIcon(icon: AchievementIconKind | TypingTierIconKind) {
       return <Wrench {...props} />;
     case "cpu":
       return <Cpu {...props} />;
+    case "star":
+      return <Star {...props} />;
+    case "rocket":
+      return <Rocket {...props} />;
+    case "gem":
+      return <Gem {...props} />;
   }
 }
 

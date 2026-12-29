@@ -6,7 +6,10 @@ export type TypingTierId =
   | "swift"
   | "architect"
   | "mythical"
-  | "godlike";
+  | "legend"
+  | "immortal"
+  | "godlike"
+  | "transcendent";
 
 export type TierTone = "muted" | "text" | "accent";
 
@@ -18,17 +21,18 @@ export type TypingTierIconKind =
   | "zap"
   | "cpu"
   | "flame"
-  | "crown";
+  | "crown"
+  | "star"
+  | "rocket"
+  | "gem";
 
 export type UserTagIconKind =
   | TypingTierIconKind
   | "shield"
   | "award"
-  | "star"
   | "bug"
   | "tag"
-  | "heart"
-  | "rocket";
+  | "heart";
 
 export interface TypingTier {
   id: TypingTierId;
@@ -47,7 +51,10 @@ export const TYPING_TIERS: TypingTier[] = [
   { id: "swift", label: "Swift", minWpm: 70, nextWpm: 85, tone: "text", icon: "zap" },
   { id: "architect", label: "Architect", minWpm: 85, nextWpm: 100, tone: "text", icon: "cpu" },
   { id: "mythical", label: "Mythical", minWpm: 100, nextWpm: 115, tone: "accent", icon: "flame" },
-  { id: "godlike", label: "Godlike", minWpm: 115, nextWpm: null, tone: "accent", icon: "crown" },
+  { id: "legend", label: "Legend", minWpm: 115, nextWpm: 130, tone: "accent", icon: "star" },
+  { id: "immortal", label: "Immortal", minWpm: 130, nextWpm: 150, tone: "accent", icon: "rocket" },
+  { id: "godlike", label: "Godlike", minWpm: 150, nextWpm: 175, tone: "accent", icon: "crown" },
+  { id: "transcendent", label: "Transcendent", minWpm: 175, nextWpm: null, tone: "accent", icon: "gem" },
 ];
 
 export function inferCustomTagIcon(tag: string): UserTagIconKind {
