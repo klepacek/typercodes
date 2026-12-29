@@ -18,7 +18,7 @@ export async function GET(
       getLeaderboardChampionUserId().catch(() => null),
     ]);
     const userRow = await db.first<Record<string, unknown>>(
-      `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.bio,
+      `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_banned, u.ban_reason, u.bio,
               u.github_handle, u.avatar_url, u.custom_tag, u.troll_json, u.totp_enabled,
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
@@ -58,6 +58,7 @@ export async function GET(
         profile: {
           username: String(userRow.username),
           role: String(userRow.role),
+          isOg: Boolean(userRow.is_og),
           bio: "",
           githubHandle: "",
           avatarUrl: String(userRow.avatar_url ?? ""),
@@ -230,6 +231,7 @@ export async function GET(
       profile: {
         username: String(userRow.username),
         role: String(userRow.role),
+        isOg: Boolean(userRow.is_og),
         bio: String(userRow.bio ?? ""),
         githubHandle: visibility.showGithub ? String(userRow.github_handle ?? "") : "",
         discordUsername: visibility.showGithub ? String(userRow.discord_username ?? "") : "",

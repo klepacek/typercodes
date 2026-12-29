@@ -200,6 +200,7 @@ export interface PublicUser {
   username: string;
   email: string;
   role: "user" | "admin";
+  isOg?: boolean;
   bio: string;
   githubHandle: string;
   avatarUrl: string;

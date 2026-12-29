@@ -37,6 +37,7 @@ interface LeaderboardEntry {
   id: string;
   username: string;
   role: "user" | "admin";
+  isOg?: boolean;
   githubHandle: string;
   avatarUrl?: string;
   customTag?: string;
@@ -91,6 +92,7 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
       ) : entry.role === "admin" ? (
         <UserTag icon="shield" label="Admin" size="sm" />
       ) : null}
+      {entry.isOg && <UserTag icon="award" label="OG" size="sm" />}
       {isChampion ? (
         <UserTag
           icon={tier.icon}
@@ -127,6 +129,7 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
 interface LeaderboardPlayerResult {
   username: string;
   role: "user" | "admin";
+  isOg?: boolean;
   avatarUrl: string;
   githubHandle: string;
   customTag: string;
@@ -628,7 +631,11 @@ export default function LeaderboardPage() {
                   const showTier = !p.isPrivate && (p.bestWpm > 0 || Boolean(p.levelOverride));
                   const tier = showTier ? resolveTypingTier(p.bestWpm, p.levelOverride) : null;
                   const hasTags =
-                    isCreator || p.role === "admin" || Boolean(tier) || Boolean(p.customTag);
+                    isCreator ||
+                    p.role === "admin" ||
+                    Boolean(p.isOg) ||
+                    Boolean(tier) ||
+                    Boolean(p.customTag);
                   return (
                     <Link
                       key={p.username}
@@ -653,6 +660,7 @@ export default function LeaderboardPage() {
                           ) : p.role === "admin" ? (
                             <UserTag icon="shield" label="Admin" size="sm" />
                           ) : null}
+                          {p.isOg && <UserTag icon="award" label="OG" size="sm" />}
                           {tier && (
                             <UserTag
                               icon={tier.icon}

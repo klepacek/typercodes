@@ -8,6 +8,7 @@ import {
   getNextTierId,
   isCreatorUsername,
   isValidTierId,
+  isWithinOgAutoGrantWindow,
   parseIdList,
   resolveTypingTier,
 } from "@/lib/gamification";
@@ -60,13 +61,15 @@ export async function GET(req: Request) {
     where.push("u.is_banned = 0");
   } else if (filter === "admins") {
     where.push("u.role = 'admin'");
+  } else if (filter === "og") {
+    where.push("u.is_og = 1");
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const now = new Date().toISOString();
 
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT u.id, u.username, u.email, u.role, u.is_banned, u.ban_reason, u.custom_tag,
+    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_banned, u.ban_reason, u.custom_tag,
             u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
             u.streak_current, u.streak_longest, u.streak_last_day,
@@ -95,6 +98,7 @@ export async function GET(req: Request) {
       username: String(u.username),
       email: String(u.email),
       role: u.role === "admin" ? "admin" : "user",
+      isOg: Boolean(u.is_og),
       isBanned: Boolean(u.is_banned),
       banReason: String(u.ban_reason ?? ""),
       customTag: String(u.custom_tag ?? ""),
@@ -141,6 +145,7 @@ export async function POST(req: Request) {
     email?: string;
     password?: string;
     role?: "user" | "admin";
+    isOg?: boolean;
     customTag?: string;
   };
   try {
@@ -153,6 +158,14 @@ export async function POST(req: Request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const role: "user" | "admin" = body.role === "admin" ? "admin" : "user";
+  const isOg =
+    typeof body.isOg === "boolean"
+      ? body.isOg
+        ? 1
+        : 0
+      : isWithinOgAutoGrantWindow()
+      ? 1
+      : 0;
   const customTag = typeof body.customTag === "string" ? body.customTag.trim().slice(0, 24) : "";
 
   const nameCheck = validateUsername(username);
@@ -179,13 +192,18 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(password);
   await db.run(
-    `INSERT INTO users (id, username, email, password_hash, role, custom_tag, preferences_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, username, email, passwordHash, role, customTag, JSON.stringify(DEFAULT_PREFERENCES), now]
+    `INSERT INTO users (id, username, email, password_hash, role, is_og, custom_tag, preferences_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, username, email, passwordHash, role, isOg, customTag, JSON.stringify(DEFAULT_PREFERENCES), now]
   );
 
-  await logAdminAction(auth.user.id, "user.create", "user", id, { username, role, customTag });
-  return NextResponse.json({ ok: true, id, username, email, role }, { status: 201 });
+  await logAdminAction(auth.user.id, "user.create", "user", id, {
+    username,
+    role,
+    isOg: Boolean(isOg),
+    customTag,
+  });
+  return NextResponse.json({ ok: true, id, username, email, role, isOg: Boolean(isOg) }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
@@ -197,6 +215,7 @@ export async function PATCH(req: Request) {
     ids?: string[];
     bulkAction?: "ban" | "unban" | "kick_sessions" | "clear_trolls";
     role?: "user" | "admin";
+    isOg?: boolean;
     isBanned?: boolean;
     banReason?: string;
     customTag?: string;
@@ -619,6 +638,8 @@ export async function PATCH(req: Request) {
 
   const nextRole =
     body.role === "admin" || body.role === "user" ? body.role : String(target.role);
+  const nextIsOg =
+    typeof body.isOg === "boolean" ? (body.isOg ? 1 : 0) : Number(target.is_og ?? 0);
   const nextBanned =
     typeof body.isBanned === "boolean" ? (body.isBanned ? 1 : 0) : Number(target.is_banned);
   const nextBanReason =
@@ -770,7 +791,7 @@ export async function PATCH(req: Request) {
 
   await db.run(
     `UPDATE users
-     SET username = ?, email = ?, role = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
+     SET username = ?, email = ?, role = ?, is_og = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
          bio = ?, github_handle = ?, avatar_url = ?, level_override = ?,
          streak_current = ?, streak_longest = ?, streak_last_day = ?,
          privacy_json = ?, profile_style_json = ?
@@ -779,6 +800,7 @@ export async function PATCH(req: Request) {
       nextUsername,
       nextEmail,
       nextRole,
+      nextIsOg,
       nextBanned,
       nextBanReason,
       nextCustomTag,
@@ -810,7 +832,11 @@ export async function PATCH(req: Request) {
     await db.run("DELETE FROM sessions WHERE user_id = ?", [targetId]);
   }
 
-  if (nextRole !== target.role || nextBanned !== Number(target.is_banned ?? 0)) {
+  if (
+    nextRole !== target.role ||
+    nextIsOg !== Number(target.is_og ?? 0) ||
+    nextBanned !== Number(target.is_banned ?? 0)
+  ) {
     invalidateChampionCache();
     await Promise.race([
       syncUserDiscordRoles(targetId).catch(() => {}),
@@ -822,6 +848,7 @@ export async function PATCH(req: Request) {
     previousUsername: targetName,
     username: nextUsername,
     role: nextRole,
+    isOg: Boolean(nextIsOg),
     isBanned: Boolean(nextBanned),
     banReason: nextBanReason || undefined,
     customTag: nextCustomTag || undefined,
@@ -837,6 +864,7 @@ export async function PATCH(req: Request) {
       username: nextUsername,
       email: nextEmail,
       role: nextRole,
+      isOg: Boolean(nextIsOg),
       isBanned: Boolean(nextBanned),
       banReason: nextBanReason,
       customTag: nextCustomTag,

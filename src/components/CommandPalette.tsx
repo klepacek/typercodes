@@ -85,6 +85,7 @@ const MAX_RECENT = 4;
 interface PlayerSearchHit {
   username: string;
   role: "user" | "admin";
+  isOg?: boolean;
   avatarUrl: string;
   githubHandle: string;
   customTag: string;
@@ -188,7 +189,12 @@ function PalettePlayerBadges({ player }: { player: PlayerSearchHit }) {
   const isCreator = isCreatorUsername(player.username);
   const showTier = !player.isPrivate && (player.bestWpm > 0 || Boolean(player.levelOverride));
   const tier = showTier ? resolveTypingTier(player.bestWpm, player.levelOverride) : null;
-  const hasAny = isCreator || player.role === "admin" || Boolean(tier) || Boolean(player.customTag);
+  const hasAny =
+    isCreator ||
+    player.role === "admin" ||
+    Boolean(player.isOg) ||
+    Boolean(tier) ||
+    Boolean(player.customTag);
   if (!hasAny) return null;
 
   return (
@@ -198,6 +204,7 @@ function PalettePlayerBadges({ player }: { player: PlayerSearchHit }) {
       ) : player.role === "admin" ? (
         <UserTag icon="shield" label="Admin" size="sm" />
       ) : null}
+      {player.isOg && <UserTag icon="award" label="OG" size="sm" />}
       {tier && (
         <UserTag
           icon={tier.icon}

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowUp,
+  Award,
   Ban,
   ChevronDown,
   Eraser,
@@ -52,6 +53,7 @@ interface ProfileAdminBarProps {
   adminMeta: ProfileAdminMeta;
   currentAdminId: string;
   username: string;
+  isOg: boolean;
   bio: string;
   githubHandle: string;
   customTag: string;
@@ -69,6 +71,7 @@ export function ProfileAdminBar({
   adminMeta,
   currentAdminId,
   username,
+  isOg,
   bio,
   githubHandle,
   customTag,
@@ -162,6 +165,7 @@ export function ProfileAdminBar({
   const [nameDraft, setNameDraft] = useState(username);
   const [emailDraft, setEmailDraft] = useState(adminMeta.email);
   const [tagDraft, setTagDraft] = useState(customTag);
+  const [ogDraft, setOgDraft] = useState(isOg);
   const [ghDraft, setGhDraft] = useState(githubHandle);
   const [bioDraft, setBioDraft] = useState(bio);
   const [tierDraft, setTierDraft] = useState(levelOverride);
@@ -217,6 +221,7 @@ export function ProfileAdminBar({
     setNameDraft(username);
     setEmailDraft(adminMeta.email);
     setTagDraft(customTag);
+    setOgDraft(isOg);
     setGhDraft(githubHandle);
     setBioDraft(bio);
     setTierDraft(levelOverride);
@@ -230,6 +235,7 @@ export function ProfileAdminBar({
     adminMeta.email,
     adminMeta.banReason,
     customTag,
+    isOg,
     githubHandle,
     bio,
     levelOverride,
@@ -420,6 +426,23 @@ export function ProfileAdminBar({
             >
               <Plus size={13} />
               <span>Add score</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={busy}
+              onClick={() => {
+                setMenuOpen(false);
+                const nextOg = !isOg;
+                void patchUser(
+                  { isOg: nextOg },
+                  nextOg ? "OG role granted." : "OG role revoked."
+                );
+              }}
+              className={menuItemCls}
+            >
+              <Award size={13} />
+              <span>{isOg ? "Revoke OG" : "Grant OG"}</span>
             </button>
             <div className="border-t border-[var(--sub-alt)]/50 my-1" />
             <Link
@@ -793,6 +816,11 @@ export function ProfileAdminBar({
                   onChange={(v) => setPrivDraft((p) => ({ ...p, showGithub: v }))}
                   label="show links"
                 />
+                <CustomCheckbox
+                  checked={ogDraft}
+                  onChange={setOgDraft}
+                  label="OG member role"
+                />
               </div>
 
               <div className="flex justify-end">
@@ -805,6 +833,7 @@ export function ProfileAdminBar({
                         newUsername: nameDraft,
                         newEmail: emailDraft,
                         customTag: tagDraft,
+                        isOg: ogDraft,
                         githubHandle: ghDraft,
                         bio: bioDraft,
                         levelOverride: tierDraft,

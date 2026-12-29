@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     } else if (scope === "users") {
       // Explicit safe column list — NEVER export password_hash
       const users = await db.all(
-        `SELECT id, username, email, role, is_banned, ban_reason, custom_tag, bio,
+        `SELECT id, username, email, role, is_og, is_banned, ban_reason, custom_tag, bio,
                 github_handle, level_override, granted_achievements_json, revoked_achievements_json,
                 created_at, last_login_at
          FROM users

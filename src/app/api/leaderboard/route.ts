@@ -100,6 +100,7 @@ export async function GET(req: Request) {
       `SELECT u.id AS user_id,
               u.username,
               u.role,
+              u.is_og,
               u.github_handle,
               u.avatar_url,
               u.custom_tag,
@@ -114,7 +115,7 @@ export async function GET(req: Request) {
        FROM test_results r
        JOIN users u ON u.id = r.user_id
        WHERE ${where.join(" AND ")}
-       GROUP BY u.id, u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override, u.streak_current, u.streak_last_day
+       GROUP BY u.id, u.username, u.role, u.is_og, u.github_handle, u.avatar_url, u.custom_tag, u.level_override, u.streak_current, u.streak_last_day
        ORDER BY xp DESC, avg_wpm DESC
        LIMIT 500`,
       params
@@ -125,6 +126,7 @@ export async function GET(req: Request) {
       id: String(r.user_id),
       username: String(r.username),
       role: r.role === "admin" ? "admin" : "user",
+      isOg: Boolean(r.is_og),
       githubHandle: String(r.github_handle ?? ""),
       avatarUrl: String(r.avatar_url ?? ""),
       customTag: String(r.custom_tag ?? ""),
@@ -211,7 +213,7 @@ export async function GET(req: Request) {
     `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
             r.accuracy, r.consistency, r.duration_sec, r.created_at,
             CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay,
-            u.username, u.role, u.github_handle, u.avatar_url, u.custom_tag, u.level_override,
+            u.username, u.role, u.is_og, u.github_handle, u.avatar_url, u.custom_tag, u.level_override,
             u.streak_current, u.streak_last_day
      FROM test_results r
      JOIN users u ON u.id = r.user_id
@@ -237,6 +239,7 @@ export async function GET(req: Request) {
     id: String(r.id),
     username: String(r.username),
     role: r.role === "admin" ? "admin" : "user",
+    isOg: Boolean(r.is_og),
     githubHandle: String(r.github_handle ?? ""),
     avatarUrl: String(r.avatar_url ?? ""),
     customTag: String(r.custom_tag ?? ""),

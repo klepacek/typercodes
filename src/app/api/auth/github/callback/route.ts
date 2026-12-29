@@ -5,6 +5,7 @@ import { generateToken, hashPassword, newId, timingSafeEqualStr } from "@/lib/au
 import { attachSessionCookie, createSession } from "@/lib/auth/session";
 import { getEnvVar } from "@/lib/env";
 import { validateUsername } from "@/lib/moderation/contentFilter";
+import { isWithinOgAutoGrantWindow } from "@/lib/gamification";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 function clearStateCookie(res: NextResponse, secure: boolean): void {
@@ -122,14 +123,16 @@ export async function GET(req: Request) {
         const exists = await db.first<{ id: string }>("SELECT id FROM users WHERE username = ? LIMIT 1", [candidate]);
         if (exists) candidate = `${candidate.slice(0, 14)}_${Math.floor(Math.random() * 900 + 100)}`;
         const now = new Date().toISOString();
+        const isOg = isWithinOgAutoGrantWindow() ? 1 : 0;
         await db.run(
-          `INSERT INTO users (id, username, email, password_hash, role, bio, github_handle, preferences_json, created_at)
-           VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?)`,
+          `INSERT INTO users (id, username, email, password_hash, role, is_og, bio, github_handle, preferences_json, created_at)
+           VALUES (?, ?, ?, ?, 'user', ?, ?, ?, ?, ?)`,
           [
             userId,
             candidate,
             email,
             await hashPassword(generateToken(24)),
+            isOg,
             (profile.bio || "").slice(0, 200),
             profile.login,
             JSON.stringify(DEFAULT_PREFERENCES),

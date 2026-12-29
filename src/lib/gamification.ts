@@ -87,6 +87,12 @@ export function describeUserTag(params: {
       detail: "Platform moderator & administrator",
     };
   }
+  if (lower === "og") {
+    return {
+      heading: "OG",
+      detail: "Early community member (joined before Feb 1, 2027)",
+    };
+  }
 
   const tier = TYPING_TIERS.find(
     (t) => t.label.toLowerCase() === lower || t.id === lower
@@ -174,6 +180,12 @@ const CREATOR_USERNAMES = new Set(["klepacek", "vojtikk"]);
 
 export function isCreatorUsername(username: string): boolean {
   return CREATOR_USERNAMES.has(username.trim().toLowerCase());
+}
+
+export const OG_AUTO_GRANT_UNTIL_ISO = "2027-02-01T00:00:00.000Z";
+
+export function isWithinOgAutoGrantWindow(date: Date = new Date()): boolean {
+  return date.getTime() < Date.parse(OG_AUTO_GRANT_UNTIL_ISO);
 }
 
 export type AchievementRarity = "common" | "rare" | "epic" | "legendary";

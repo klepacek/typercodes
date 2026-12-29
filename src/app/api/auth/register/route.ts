@@ -4,6 +4,7 @@ import { hashPassword, newId, sha256, timingSafeEqualStr } from "@/lib/auth/cryp
 import { attachSessionCookie, createSession, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidEmail, validateUsername } from "@/lib/moderation/contentFilter";
+import { isWithinOgAutoGrantWindow } from "@/lib/gamification";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 
 export async function POST(req: Request) {
@@ -121,11 +122,12 @@ export async function POST(req: Request) {
 
   const id = newId();
   const now = new Date().toISOString();
+  const isOg = isWithinOgAutoGrantWindow() ? 1 : 0;
   const passwordHash = await hashPassword(password);
   await db.run(
-    `INSERT INTO users (id, username, email, password_hash, role, preferences_json, created_at)
-     VALUES (?, ?, ?, ?, 'user', ?, ?)`,
-    [id, username, email, passwordHash, JSON.stringify(DEFAULT_PREFERENCES), now]
+    `INSERT INTO users (id, username, email, password_hash, role, is_og, preferences_json, created_at)
+     VALUES (?, ?, ?, ?, 'user', ?, ?, ?)`,
+    [id, username, email, passwordHash, isOg, JSON.stringify(DEFAULT_PREFERENCES), now]
   );
 
   const row = await db.first<Record<string, unknown>>("SELECT * FROM users WHERE id = ?", [id]);

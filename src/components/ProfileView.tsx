@@ -86,6 +86,7 @@ interface ProfilePayload {
   profile: {
     username: string;
     role: string;
+    isOg?: boolean;
     bio: string;
     githubHandle: string;
     discordUsername?: string;
@@ -856,6 +857,8 @@ export function ProfileView({ username }: { username: string }) {
                     <UserTag icon="shield" label="Admin" size="md" />
                   ) : null}
 
+                  {data.profile.isOg && <UserTag icon="award" label="OG" size="md" />}
+
                   {isChampion ? (
                     <UserTag
                       icon={tier.icon}
@@ -1023,6 +1026,7 @@ export function ProfileView({ username }: { username: string }) {
                       adminMeta={data.adminMeta}
                       currentAdminId={user.id}
                       username={data.profile.username}
+                      isOg={Boolean(data.profile.isOg)}
                       bio={data.profile.bio}
                       githubHandle={data.profile.githubHandle}
                       customTag={data.profile.customTag}

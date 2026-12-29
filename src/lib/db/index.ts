@@ -258,6 +258,16 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     }
   }
 
+  // One-time OG column migration + backfill for accounts created before Feb 1, 2027 UTC
+  try {
+    await client.run("ALTER TABLE users ADD COLUMN is_og INTEGER NOT NULL DEFAULT 0");
+    await client.run(
+      "UPDATE users SET is_og = 1 WHERE created_at < '2027-02-01T00:00:00.000Z'"
+    );
+  } catch {
+    // Column already exists — preserve any admin revocations
+  }
+
   const securityTables = [
     `CREATE TABLE IF NOT EXISTS rate_limits (
       key TEXT PRIMARY KEY,
@@ -743,6 +753,7 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     username: String(row.username),
     email: String(row.email),
     role: row.role === "admin" ? "admin" : "user",
+    isOg: Boolean(row.is_og),
     bio: String(row.bio ?? ""),
     githubHandle: String(row.github_handle ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),

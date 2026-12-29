@@ -259,6 +259,7 @@ interface AdminUserRow {
   username: string;
   email: string;
   role: "user" | "admin";
+  isOg?: boolean;
   isBanned: boolean;
   banReason?: string;
   customTag?: string;
@@ -458,7 +459,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins" | "og">("all");
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
   const [manageTab, setManageTab] = useState<
     "profile" | "appearance" | "badges" | "scores" | "messages" | "moderation"
@@ -511,6 +512,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   }) => setConfirmState(spec);
   const [banReasonDraft, setBanReasonDraft] = useState("");
   const [tagDraft, setTagDraft] = useState("");
+  const [ogDraft, setOgDraft] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
   const [githubDraft, setGithubDraft] = useState("");
@@ -601,7 +603,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "", filter: "all" | "active" | "banned" | "admins" = "all") => {
+  const loadUsers = useCallback(async (q = "", filter: "all" | "active" | "banned" | "admins" | "og" = "all") => {
     const res = await fetch(
       `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
       { cache: "no-store" }
@@ -1353,6 +1355,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     setManageTab("profile");
     setBanReasonDraft(u.banReason ?? "");
     setTagDraft(u.customTag ?? "");
+    setOgDraft(Boolean(u.isOg));
     setRenameDraft(u.username);
     setEmailDraft(u.email);
     setBioDraft(u.bio ?? "");
@@ -1379,6 +1382,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     targetId: string,
     patch: {
       role?: "user" | "admin";
+      isOg?: boolean;
       isBanned?: boolean;
       banReason?: string;
       customTag?: string;
@@ -4337,7 +4341,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 />
               </div>
               <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
-                {(["all", "active", "banned", "admins"] as const).map((f) => (
+                {(["all", "active", "banned", "admins", "og"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -4368,12 +4372,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <button
                 type="button"
                 onClick={() => {
-                  const header = "username,email,role,banned,ban_reason,custom_tag,tests,best_wpm,created_at";
+                  const header = "username,email,role,is_og,banned,ban_reason,custom_tag,tests,best_wpm,created_at";
                   const rows = users.map((u) =>
                     [
                       u.username,
                       u.email,
                       u.role,
+                      Boolean(u.isOg),
                       u.isBanned,
                       `"${(u.banReason ?? "").replace(/"/g, '""')}"`,
                       `"${(u.customTag ?? "").replace(/"/g, '""')}"`,
@@ -4577,6 +4582,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           ) : u.role === "admin" ? (
                             <UserTag icon="shield" label="Admin" size="sm" />
                           ) : null}
+                          {u.isOg && <UserTag icon="award" label="OG" size="sm" />}
                           <UserTag icon={tier.icon} label={tier.label} size="sm" />
                           {u.customTag && (
                             <UserTag
@@ -4773,6 +4779,12 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         />
                       </div>
                     </div>
+
+                    <CustomCheckbox
+                      checked={ogDraft}
+                      onChange={setOgDraft}
+                      label="OG role (site badge + Discord OG role)"
+                    />
 
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs text-[var(--sub)]">bio</label>
@@ -5018,6 +5030,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             newUsername: renameDraft,
                             newEmail: emailDraft,
                             customTag: tagDraft,
+                            isOg: ogDraft,
                             bio: bioDraft,
                             githubHandle: githubDraft,
                             streakCurrent: Number(streakCurDraft) || 0,
@@ -5032,6 +5045,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               username: renameDraft.trim() || managedUser.username,
                               email: emailDraft.trim() || managedUser.email,
                               customTag: tagDraft.trim(),
+                              isOg: ogDraft,
                               bio: bioDraft.trim(),
                               githubHandle: githubDraft.trim(),
                               streakCurrent: Number(streakCurDraft) || 0,

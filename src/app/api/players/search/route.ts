@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
   const [db, championId] = await Promise.all([getDb(), getLeaderboardChampionUserId()]);
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT u.id, u.username, u.role, u.avatar_url, u.github_handle, u.custom_tag,
+    `SELECT u.id, u.username, u.role, u.is_og, u.avatar_url, u.github_handle, u.custom_tag,
             u.level_override, u.privacy_json, u.streak_current, u.streak_last_day,
             COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) AS best_wpm,
             COUNT(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN 1 END) AS tests
@@ -54,6 +54,7 @@ export async function GET(req: Request) {
     return {
       username: String(r.username),
       role: r.role === "admin" ? "admin" : "user",
+      isOg: Boolean(r.is_og),
       avatarUrl: String(r.avatar_url ?? ""),
       githubHandle: privacy.isPrivate || !privacy.showGithub ? "" : String(r.github_handle ?? ""),
       customTag: String(r.custom_tag ?? ""),

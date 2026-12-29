@@ -9,6 +9,7 @@ export const MANAGED_DISCORD_ROLES = [
   "Creator",
   "#1 Champion",
   "Supporter",
+  "OG",
   "150+ WPM",
   "120+ WPM",
   "100+ WPM",
@@ -54,6 +55,7 @@ export function computeDesiredDiscordRoleNames(opts: {
   bestWpm: number;
   isChampion: boolean;
   supporters: string[];
+  isOg?: boolean;
 }): string[] {
   const desired: string[] = [];
   if (isCreatorUsername(opts.username) || opts.role === "admin") {
@@ -65,6 +67,9 @@ export function computeDesiredDiscordRoleNames(opts: {
   const lower = opts.username.trim().toLowerCase();
   if (opts.supporters.some((s) => s.trim().toLowerCase() === lower)) {
     desired.push("Supporter");
+  }
+  if (opts.isOg) {
+    desired.push("OG");
   }
   if (opts.bestWpm >= 150) desired.push("150+ WPM");
   else if (opts.bestWpm >= 120) desired.push("120+ WPM");
@@ -165,10 +170,11 @@ export async function syncUserDiscordRoles(
       id: string;
       username: string;
       role: string;
+      is_og: number;
       is_banned: number;
       discord_id: string;
     }>(
-      "SELECT id, username, role, is_banned, discord_id FROM users WHERE id = ? LIMIT 1",
+      "SELECT id, username, role, is_og, is_banned, discord_id FROM users WHERE id = ? LIMIT 1",
       [userId]
     ),
     db.first<{ best_wpm: number | null }>(
@@ -196,6 +202,7 @@ export async function syncUserDiscordRoles(
         bestWpm,
         isChampion,
         supporters: settings.supporters ?? [],
+        isOg: Boolean(userRow.is_og),
       });
 
   const roleMap = await getGuildRoleMap(cfg.guildId, cfg.botToken);
@@ -295,11 +302,12 @@ export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult
       id: string;
       username: string;
       role: string;
+      is_og: number;
       is_banned: number;
       discord_id: string;
       best_wpm: number | null;
     }>(
-      `SELECT u.id, u.username, u.role, u.is_banned, u.discord_id,
+      `SELECT u.id, u.username, u.role, u.is_og, u.is_banned, u.discord_id,
               MAX(r.wpm) AS best_wpm
        FROM users u
        LEFT JOIN test_results r
@@ -351,6 +359,7 @@ export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult
           bestWpm,
           isChampion,
           supporters: settings.supporters ?? [],
+          isOg: Boolean(u.is_og),
         });
     const desiredIds = desiredNames
       .map((name) => roleMap.get(name))
