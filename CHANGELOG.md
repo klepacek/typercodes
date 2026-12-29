@@ -7,6 +7,18 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.31.1] — Dec 29, 2026
+*Compact profile admin menu & smart Discord changelog pings*
+
+### Improvements
+- impr(profile): collapsed the 4 inline profile admin buttons into a single compact Admin dropdown menu (Send message, Manage user, Add score, Admin panel) with animated popover and modal transitions ([@klepacek](https://github.com/klepacek)) ([`24f4500`](https://github.com/klepacek/typercodes/commit/24f4500))
+- impr(discord): updated the Discord changelog webhook so @changelog pings are only triggered for major and minor releases (x.0.0 / x.y.0), posting patch updates silently ([@klepacek](https://github.com/klepacek)) ([`92c290d`](https://github.com/klepacek/typercodes/commit/92c290d))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- test(ci): added optional entry.ping override, --ping/--no-ping CLI flags, and unit tests for shouldPingChangelog in tests/changelog-ping.test.mjs ([@klepacek](https://github.com/klepacek)) ([`92c290d`](https://github.com/klepacek/typercodes/commit/92c290d))
+
 ## [v2.31.0] — Dec 29, 2026
 *Fluid motion, animated achievement unlocks, redesigned auth & fixes*
 

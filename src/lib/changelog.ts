@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.31.1",
+    date: "Dec 29, 2026",
+    title: "Compact profile admin menu & smart Discord changelog pings",
+    changes: [
+      { kind: "impr", prefix: "impr(profile)", text: "collapsed the 4 inline profile admin buttons into a single compact Admin dropdown menu (Send message, Manage user, Add score, Admin panel) with animated popover and modal transitions", commit: "24f4500" },
+      { kind: "impr", prefix: "impr(discord)", text: "updated the Discord changelog webhook so @changelog pings are only triggered for major and minor releases (x.0.0 / x.y.0), posting patch updates silently", commit: "92c290d" },
+      { kind: "nerd", prefix: "test(ci)", text: "added optional entry.ping override, --ping/--no-ping CLI flags, and unit tests for shouldPingChangelog in tests/changelog-ping.test.mjs", commit: "92c290d" },
+    ],
+  },
+  {
     version: "v2.31.0",
     date: "Dec 29, 2026",
     title: "Fluid motion, animated achievement unlocks, redesigned auth & fixes",
