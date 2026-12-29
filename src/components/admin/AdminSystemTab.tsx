@@ -66,6 +66,7 @@ interface AdminSystemTabProps {
   onRefresh: () => void;
   onRunAction: (action: SystemActionType) => Promise<void> | void;
   onSendStreakReminders: () => Promise<void> | void;
+  onSendTestStreakEmail: () => Promise<void> | void;
   askConfirm: (opts: AskConfirmOpts) => void;
 }
 
@@ -78,6 +79,7 @@ export function AdminSystemTab({
   onRefresh,
   onRunAction,
   onSendStreakReminders,
+  onSendTestStreakEmail,
   askConfirm,
 }: AdminSystemTabProps) {
   return (
@@ -314,6 +316,14 @@ export function AdminSystemTab({
           >
             <span>send streak reminders</span>
             <span className="text-[var(--main)]">email</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void onSendTestStreakEmail()}
+            className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+          >
+            <span>send test streak email</span>
+            <span className="text-[var(--main)]">preview</span>
           </button>
         </div>
       </div>

@@ -749,6 +749,30 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     notify("ok", `Checked ${data.checked ?? 0} at-risk users · sent ${data.sent ?? 0} reminders.`);
   };
 
+  const handleSendTestStreakEmail = async () => {
+    const res = await fetch("/api/cron/streak-reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ test: true }),
+    });
+    const data = await safeJson<{
+      ok?: boolean;
+      to?: string;
+      provider?: string;
+      delivered?: boolean;
+      error?: string;
+    }>(res, {});
+    if (!res.ok || !data.ok) {
+      notify("err", data.error || "Could not send test streak email.");
+      return;
+    }
+    if (data.provider === "console") {
+      notify("ok", `Preview logged to server console for ${data.to || "your account"}.`);
+      return;
+    }
+    notify("ok", `Sent test streak email to ${data.to || "your account"}.`);
+  };
+
   const loadSessions = useCallback(async () => {
     setSessionsLoading(true);
     try {
@@ -2793,6 +2817,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   onRefresh={() => void loadSystemInfo()}
                   onRunAction={runSystemAction}
                   onSendStreakReminders={handleSendStreakReminders}
+                  onSendTestStreakEmail={handleSendTestStreakEmail}
                   askConfirm={askConfirm}
                 />
               ) : (
