@@ -37,6 +37,7 @@ import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
+import { ActivityHeatmap } from "./ActivityHeatmap";
 import {
   computeAchievements,
   isCreatorUsername,
@@ -116,6 +117,7 @@ interface ProfilePayload {
     createdAt: string;
   }>;
   heatmap: Record<string, number>;
+  heatmapTotal?: number;
   recentTests: Array<{
     id: string;
     language: LanguageId;
@@ -491,22 +493,6 @@ export function ProfileView({ username }: { username: string }) {
       cancelled = true;
     };
   }, [username]);
-
-  const heatmapDays = useMemo(() => {
-    const out: Array<{ date: string; count: number }> = [];
-    const today = new Date();
-    for (let i = 83; i >= 0; i--) {
-      const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
-      const iso = d.toISOString().slice(0, 10);
-      out.push({ date: iso, count: data?.heatmap[iso] ?? 0 });
-    }
-    return out;
-  }, [data]);
-
-  const activeDaysCount = useMemo(
-    () => heatmapDays.filter((d) => d.count > 0).length,
-    [heatmapDays]
-  );
 
   const achievements = useMemo(() => {
     if (!data) return [];
@@ -1684,100 +1670,58 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </section>
 
-      {/* Primary visual moment: Activity calendar & Personal bests */}
-      {(vis.showActivity || vis.showStats) && (
-      <section className={`grid grid-cols-1 ${vis.showActivity && vis.showStats ? "md:grid-cols-[1.35fr_1fr]" : ""} gap-6`}>
-        {vis.showActivity && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-sm font-medium text-[var(--text)]">Activity</h2>
-            <span className="text-xs text-[var(--sub)] tabular-nums">
-              {activeDaysCount} active {activeDaysCount === 1 ? "day" : "days"} · 12 weeks
-            </span>
-          </div>
+      {/* Primary visual moment: Full-width 12-month UTC activity heatmap & Personal bests */}
+      {vis.showActivity && (
+        <section>
+          <ActivityHeatmap
+            heatmap={data.heatmap}
+            accent={accent}
+            totalTests={data.heatmapTotal}
+          />
+        </section>
+      )}
 
-          <div className="overflow-x-auto pb-1">
-            <div className="grid grid-flow-col grid-rows-7 gap-1.5 min-w-[320px]">
-              {heatmapDays.map((day) => {
-                const opacity =
-                  day.count === 0 ? 0.14 : day.count <= 2 ? 0.4 : day.count <= 5 ? 0.7 : 1;
-                return (
-                  <div
-                    key={day.date}
-                    title={`${day.date}: ${day.count} test${day.count === 1 ? "" : "s"}`}
-                    className="aspect-square min-w-[14px] rounded-[4px] transition-opacity duration-150 hover:opacity-100"
-                    style={{
-                      backgroundColor: day.count === 0 ? "var(--sub)" : accent,
-                      opacity,
-                    }}
+      {vis.showStats && (
+      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
+          <span className="text-xs text-[var(--sub)] tabular-nums">
+            {data.personalBests.length} {data.personalBests.length === 1 ? "language" : "languages"}
+          </span>
+        </div>
+
+        {sortedBests.length === 0 ? (
+          <p className="text-xs text-[var(--sub)] py-4">No tests recorded yet</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-0 divide-y divide-[var(--bg)] sm:divide-y-0">
+            {sortedBests.map((pb, idx) => (
+              <div
+                key={pb.language}
+                className="py-2 flex items-center justify-between gap-4 text-sm border-b border-[var(--bg)]/80"
+              >
+                <span className="inline-flex items-center gap-2 text-[var(--text)] min-w-0 truncate">
+                  <LanguageIcon
+                    language={pb.language}
+                    size={14}
+                    className={idx === 0 ? "text-[var(--main)] shrink-0" : "text-[var(--sub)] shrink-0"}
                   />
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 text-xs text-[var(--sub)]">
-            <span>Less</span>
-            <div className="flex items-center gap-1">
-              {[0.14, 0.4, 0.7, 1].map((op, i) => (
-                <span
-                  key={i}
-                  className="w-3 h-3 rounded-[4px]"
-                  style={{
-                    backgroundColor: i === 0 ? "var(--sub)" : accent,
-                    opacity: op,
-                  }}
-                />
-              ))}
-            </div>
-            <span>More</span>
-          </div>
-        </div>
-        )}
-
-        {vis.showStats && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
-            <span className="text-xs text-[var(--sub)] tabular-nums">
-              {data.personalBests.length} {data.personalBests.length === 1 ? "language" : "languages"}
-            </span>
-          </div>
-
-          {sortedBests.length === 0 ? (
-            <p className="text-xs text-[var(--sub)] py-4">No tests recorded yet</p>
-          ) : (
-            <div className="flex flex-col divide-y divide-[var(--bg)]">
-              {sortedBests.map((pb, idx) => (
-                <div
-                  key={pb.language}
-                  className="py-2 flex items-center justify-between gap-4 text-sm"
-                >
-                  <span className="inline-flex items-center gap-2 text-[var(--text)] min-w-0 truncate">
-                    <LanguageIcon
-                      language={pb.language}
-                      size={14}
-                      className={idx === 0 ? "text-[var(--main)] shrink-0" : "text-[var(--sub)] shrink-0"}
-                    />
-                    <span className="truncate">{LANGUAGE_MAP[pb.language]?.name || pb.language}</span>
+                  <span className="truncate">{LANGUAGE_MAP[pb.language]?.name || pb.language}</span>
+                </span>
+                <div className="flex items-baseline gap-4 shrink-0 tabular-nums">
+                  <span
+                    className={`font-medium ${
+                      idx === 0 ? "text-[var(--main)]" : "text-[var(--text)]"
+                    }`}
+                  >
+                    {Math.round(pb.wpm)} wpm
                   </span>
-                  <div className="flex items-baseline gap-4 shrink-0 tabular-nums">
-                    <span
-                      className={`font-medium ${
-                        idx === 0 ? "text-[var(--main)]" : "text-[var(--text)]"
-                      }`}
-                    >
-                      {Math.round(pb.wpm)} wpm
-                    </span>
-                    <span className="w-12 text-right text-xs text-[var(--sub)]">
-                      {pb.accuracy.toFixed(1)}%
-                    </span>
-                  </div>
+                  <span className="w-12 text-right text-xs text-[var(--sub)]">
+                    {pb.accuracy.toFixed(1)}%
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            ))}
+          </div>
         )}
       </section>
       )}

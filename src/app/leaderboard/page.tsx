@@ -456,12 +456,9 @@ export default function LeaderboardPage() {
                     type="button"
                     onClick={() => setActiveReplayId(entry.id)}
                     aria-label={`Watch ${entry.username}'s replay`}
-                    className={`inline-flex items-center gap-1 rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer ${
-                      entry.rank === 1 ? "px-2 py-1 text-[0.7rem]" : "p-1.5"
-                    }`}
+                    className="inline-flex items-center justify-center rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer p-1.5"
                   >
                     <Play size={11} />
-                    {entry.rank === 1 && <span className="hidden lg:inline">watch</span>}
                   </button>
                 </CustomTooltip>
                 <CustomTooltip
@@ -471,12 +468,9 @@ export default function LeaderboardPage() {
                   <Link
                     href={`/race/ghost/${encodeURIComponent(entry.id)}`}
                     aria-label={`Race ${entry.username}'s ghost`}
-                    className={`inline-flex items-center gap-1 rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors ${
-                      entry.rank === 1 ? "px-2 py-1 text-[0.7rem]" : "p-1.5"
-                    }`}
+                    className="inline-flex items-center justify-center rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors p-1.5"
                   >
                     <Swords size={11} />
-                    {entry.rank === 1 && <span className="hidden lg:inline">race ghost</span>}
                   </Link>
                 </CustomTooltip>
               </span>

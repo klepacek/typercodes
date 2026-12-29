@@ -80,6 +80,7 @@ export async function GET(
         },
         personalBests: [],
         heatmap: {},
+        heatmapTotal: 0,
         recentTests: [],
       });
     }
@@ -135,10 +136,32 @@ export async function GET(
     }
 
     const heatmap: Record<string, number> = {};
+    let heatmapTotal = 0;
     if (visibility.showActivity) {
-      for (const r of results) {
-        const day = String(r.created_at).slice(0, 10);
-        heatmap[day] = (heatmap[day] ?? 0) + 1;
+      const now = new Date();
+      const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      const queryStartUtc = new Date(todayUtc.getTime());
+      queryStartUtc.setUTCDate(queryStartUtc.getUTCDate() - 371);
+      const yearAgoUtc = new Date(todayUtc.getTime());
+      yearAgoUtc.setUTCDate(yearAgoUtc.getUTCDate() - 364);
+      const queryStartIso = queryStartUtc.toISOString();
+      const yearAgoDay = yearAgoUtc.toISOString().slice(0, 10);
+
+      const dayRows = await db.all<{ day: string; c: number }>(
+        `SELECT SUBSTR(created_at, 1, 10) AS day, COUNT(*) AS c
+         FROM test_results
+         WHERE user_id = ? AND created_at >= ?
+         GROUP BY SUBSTR(created_at, 1, 10)`,
+        [userId, queryStartIso]
+      );
+      for (const row of dayRows) {
+        const day = String(row.day ?? "");
+        const count = Number(row.c ?? 0);
+        if (!day || count <= 0) continue;
+        heatmap[day] = count;
+        if (day >= yearAgoDay) {
+          heatmapTotal += count;
+        }
       }
     }
 
@@ -253,6 +276,7 @@ export async function GET(
         ? Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm)
         : [],
       heatmap,
+      heatmapTotal,
       recentTests: visibility.showActivity
         ? results.slice(0, 20).map((r) => ({
             id: String(r.id),

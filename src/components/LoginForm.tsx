@@ -150,6 +150,22 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     void loadBotChallenge();
   }, [loadBotChallenge]);
 
+  // When Cloudflare Turnstile is active, silently solve the PoW challenge in the
+  // background so the user only sees one human verification widget.
+  useEffect(() => {
+    if (!turnstileSiteKey || !botToken || !botNoncePrefix || botState !== "idle") return;
+    let cancelled = false;
+    setBotState("solving");
+    void solvePow(botNoncePrefix, botDifficulty).then((solved) => {
+      if (cancelled) return;
+      setBotNonce(solved);
+      setBotState("verified");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [turnstileSiteKey, botToken, botNoncePrefix, botDifficulty, botState]);
+
   useEffect(() => {
     if (!turnstileSiteKey) return;
     const renderWidget = () => {
@@ -275,7 +291,30 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
     let nonceToUse = botNonce;
 
     if (regStep === "details") {
-      if (botState !== "verified" || !nonceToUse || (turnstileSiteKey && !turnstileToken)) {
+      if (turnstileSiteKey) {
+        if (!turnstileToken) {
+          setRegError("Please complete the human verification check first.");
+          return;
+        }
+        if (!tokenToUse || !botNoncePrefix) {
+          const fresh = await loadBotChallenge();
+          if (!fresh) {
+            setRegError("Could not initialize verification check. Please try again.");
+            return;
+          }
+          tokenToUse = fresh.token;
+          await new Promise((r) => setTimeout(r, 2100));
+          nonceToUse = await solvePow(fresh.noncePrefix, fresh.difficulty);
+        } else {
+          const elapsed = Date.now() - botIssuedAtRef.current;
+          if (elapsed < 2100) {
+            await new Promise((r) => setTimeout(r, 2100 - elapsed));
+          }
+          if (!nonceToUse) {
+            nonceToUse = await solvePow(botNoncePrefix, botDifficulty);
+          }
+        }
+      } else if (botState !== "verified" || !nonceToUse) {
         setRegError("Please complete the human verification check first.");
         return;
       }
@@ -615,46 +654,48 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
                 className="absolute -left-[9999px] w-px h-px opacity-0 pointer-events-none"
               />
 
-              {/* Anti-bot human verification */}
-              <button
-                type="button"
-                disabled={!siteSettings.registrationOpen || botState === "solving"}
-                onClick={() => void handleRunHumanCheck()}
-                className={`w-full rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs border transition-colors cursor-pointer mt-0.5 ${
-                  botState === "verified"
-                    ? "bg-[var(--bg)] border-[var(--main)]/60 text-[var(--text)]"
-                    : "bg-[var(--bg)] border-[var(--sub-alt)]/70 text-[var(--sub)] hover:text-[var(--text)] hover:border-[var(--sub)]"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span
-                    className={`w-5 h-5 rounded-[4px] flex items-center justify-center border transition-colors ${
-                      botState === "verified"
-                        ? "bg-[var(--main)] border-[var(--main)] text-[var(--bg)]"
-                        : "bg-[var(--bg-alt)] border-[var(--sub-alt)]"
-                    }`}
-                  >
-                    {botState === "solving" ? (
-                      <Loader2 size={12} className="animate-spin text-[var(--main)]" />
-                    ) : botState === "verified" ? (
-                      <Check size={13} strokeWidth={2.8} />
-                    ) : null}
+              {/* Anti-bot human verification: show Turnstile alone when configured, otherwise custom PoW check */}
+              {turnstileSiteKey ? (
+                <div ref={turnstileRef} className="min-h-[65px]" />
+              ) : (
+                <button
+                  type="button"
+                  disabled={!siteSettings.registrationOpen || botState === "solving"}
+                  onClick={() => void handleRunHumanCheck()}
+                  className={`w-full rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs border transition-colors cursor-pointer mt-0.5 ${
+                    botState === "verified"
+                      ? "bg-[var(--bg)] border-[var(--main)]/60 text-[var(--text)]"
+                      : "bg-[var(--bg)] border-[var(--sub-alt)]/70 text-[var(--sub)] hover:text-[var(--text)] hover:border-[var(--sub)]"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      className={`w-5 h-5 rounded-[4px] flex items-center justify-center border transition-colors ${
+                        botState === "verified"
+                          ? "bg-[var(--main)] border-[var(--main)] text-[var(--bg)]"
+                          : "bg-[var(--bg-alt)] border-[var(--sub-alt)]"
+                      }`}
+                    >
+                      {botState === "solving" ? (
+                        <Loader2 size={12} className="animate-spin text-[var(--main)]" />
+                      ) : botState === "verified" ? (
+                        <Check size={13} strokeWidth={2.8} />
+                      ) : null}
+                    </span>
+                    <span>
+                      {botState === "solving"
+                        ? "verifying you're human..."
+                        : botState === "verified"
+                        ? "human verified"
+                        : "verify you are human"}
+                    </span>
                   </span>
-                  <span>
-                    {botState === "solving"
-                      ? "verifying you're human..."
-                      : botState === "verified"
-                      ? "human verified"
-                      : "verify you are human"}
-                  </span>
-                </span>
-                <ShieldCheck
-                  size={15}
-                  className={botState === "verified" ? "text-[var(--main)]" : "text-[var(--sub)]/70"}
-                />
-              </button>
-
-              {turnstileSiteKey && <div ref={turnstileRef} className="min-h-[65px]" />}
+                  <ShieldCheck
+                    size={15}
+                    className={botState === "verified" ? "text-[var(--main)]" : "text-[var(--sub)]/70"}
+                  />
+                </button>
+              )}
             </div>
           ) : (
             <div key="reg-verify" className="flex flex-col gap-3 tc-auth-step flex-1">
@@ -709,7 +750,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
               regLoading ||
               !siteSettings.registrationOpen ||
               (regStep === "details" &&
-                (botState !== "verified" || (Boolean(turnstileSiteKey) && !turnstileToken))) ||
+                (turnstileSiteKey ? !turnstileToken : botState !== "verified")) ||
               (regStep === "verify" && regCode.length !== 6)
             }
             className="tc-btn-primary w-full mt-auto"
