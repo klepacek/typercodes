@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.35.1",
+    date: "Dec 29, 2026",
+    title: "Unify player rank tier & champion badges across all leaderboard filters",
+    changes: [
+      { kind: "fix", prefix: "fix(leaderboard)", text: "resolved each player's rank tier from their true overall personal best (bestWpm) and tied the rainbow #1 Overall champion badge strictly to getLeaderboardChampionUserId() across all-time, mode filters (e.g. time 30), language filters, daily, and weekly XP boards so ranks never change between tabs", commit: "21494c2" },
+    ],
+  },
+  {
     version: "v2.35.0",
     date: "Dec 29, 2026",
     title: "Centered vector logo, studio-grade OG cards & upgraded profile banners",
