@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.35.0",
+    date: "Dec 29, 2026",
+    title: "Centered vector logo, studio-grade OG cards & upgraded profile banners",
+    changes: [
+      { kind: "fix", prefix: "fix(logo)", text: "optically centered {t.c} and balanced the bottom keyboard row symmetrically around x=32.0 in BrandLogo.tsx, and upgraded the downloadable result PNG to use the exact vector brand mark, soft header glow, area WPM chart, raw dashed line, and structured stat tiles", commit: "171a9e6" },
+      { kind: "feat", prefix: "feat(og)", text: "rebuilt the pure-TypeScript 1200x630 OG PNG renderer with rounded-rect clipping (zero corner bleed), Bayer 4x4 ordered dithering (zero dark gradient banding), exact vector BrandLogo rendering, mathematically centered badges, and redesigned Profile, Result, and Challenge cards", commit: "43305f0" },
+      { kind: "impr", prefix: "impr(profile)", text: "upgraded all 5 live profile banner presets (horizon, accent, dots, grid, code) with layered gradients, scanlines, radial spotlight masks, dual-scale blueprint grids, and syntax-highlighted code silhouettes, plus a subtle bottom scrim on uploaded banners", commit: "e18fa56" },
+      { kind: "nerd", prefix: "feat(og-font)", text: "added zero-dependency anti-aliased vector stroke font in src/lib/ogVectorFont.ts for all printable ASCII, fixed Node/Workers CompressionStream deflate backpressure deadlock, bumped OG cache-bust query keys (?v=3 profile, ?v=2 result/challenge), and added tests/og-png.test.mjs (41/41 passing)", commit: "43305f0" },
+    ],
+  },
+  {
     version: "v2.34.0",
     date: "Dec 29, 2026",
     title: "Site-wide local timezone support, fluid activity heatmap & reorganized admin panel",

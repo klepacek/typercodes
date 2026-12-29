@@ -1,6 +1,6 @@
 {
   "name": "typercodes",
-  "version": "2.34.0",
+  "version": "2.35.0",
   "description": "Minimalist, Monkeytype-inspired typing test for developers across 40 programming languages.",
   "license": "MIT",
   "homepage": "https://typer.codes",
