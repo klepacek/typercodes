@@ -37,6 +37,7 @@ async function loadOverallBestWpmMap(
        FROM test_results
        WHERE is_flagged = 0
          AND mode NOT IN ('custom', 'zen')
+         AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))
          AND user_id IN (${placeholders})
        GROUP BY user_id`,
       chunk
@@ -114,6 +115,7 @@ export async function GET(req: Request) {
     const where: string[] = [
       "r.is_flagged = 0",
       "r.mode NOT IN ('custom', 'zen')",
+      "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
       "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
@@ -232,6 +234,7 @@ export async function GET(req: Request) {
   const where: string[] = [
     "r.is_flagged = 0",
     "r.mode NOT IN ('custom', 'zen')",
+    "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
     "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",

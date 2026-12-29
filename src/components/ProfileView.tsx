@@ -2289,7 +2289,9 @@ export function ProfileView({ username }: { username: string }) {
                     }`}
                   >
                     {t.mode} {t.subMode}
-                    {(t.mode === "custom" || t.mode === "zen") && (
+                    {(t.mode === "custom" ||
+                      t.mode === "zen" ||
+                      (t.mode === "time" && !["15", "30", "60", "120"].includes(t.subMode))) && (
                       <span className="ml-2 text-[0.65rem] px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
                         unranked
                       </span>

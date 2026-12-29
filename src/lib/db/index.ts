@@ -607,6 +607,7 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
      JOIN users u ON u.id = r.user_id
      WHERE r.is_flagged = 0
        AND r.mode NOT IN ('custom', 'zen')
+       AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
        AND r.user_id IS NOT NULL
        AND u.is_banned = 0
        AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'

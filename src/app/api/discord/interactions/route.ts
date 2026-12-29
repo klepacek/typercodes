@@ -165,7 +165,8 @@ export async function POST(req: Request) {
         db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
           `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
            FROM test_results
-           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
           [String(userRow.id)]
         ),
         getLeaderboardChampionUserId().catch(() => null),
@@ -225,6 +226,7 @@ export async function POST(req: Request) {
            FROM test_results r
            JOIN users u ON u.id = r.user_id
            WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen')
+             AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
              AND r.created_at >= ?
              AND u.is_banned = 0
              AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
@@ -252,6 +254,7 @@ export async function POST(req: Request) {
       const where: string[] = [
         "r.is_flagged = 0",
         "r.mode NOT IN ('custom', 'zen')",
+        "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
         "u.is_banned = 0",
         `u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'`,
       ];
@@ -417,7 +420,9 @@ export async function POST(req: Request) {
           `SELECT r.wpm, u.username, r.language
            FROM test_results r
            JOIN users u ON u.id = r.user_id
-           WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') AND u.is_banned = 0
+           WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen')
+             AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
+             AND u.is_banned = 0
            ORDER BY r.wpm DESC
            LIMIT 1`
         ),
