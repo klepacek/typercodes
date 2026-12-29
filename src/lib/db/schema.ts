@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
   totp_enabled INTEGER NOT NULL DEFAULT 0,
   totp_recovery_hashes_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL,
-  last_login_at TEXT
+  last_login_at TEXT,
+  last_active_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
