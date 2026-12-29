@@ -27,6 +27,7 @@ export function NotificationDrawer() {
     markAllRead,
     markNotificationRead,
     deleteNotification,
+    clearReadNotifications,
   } = useApp();
 
   const [rendered, setRendered] = useState(drawerOpen);
@@ -101,6 +102,7 @@ export function NotificationDrawer() {
     inboxUnread > 0 ||
     announcementItems.some((i) => i.unread) ||
     notificationItems.some((i) => i.unread);
+  const hasAnyReadPersonal = userNotifications.some((n) => n.isRead);
 
   const renderCard = (item: DrawerItem) => {
     const date = new Date(item.createdAt).toLocaleDateString(undefined, {
@@ -217,6 +219,15 @@ export function NotificationDrawer() {
         <div className="px-5 py-3.5 border-b border-[var(--sub-alt)] flex items-center justify-between text-xs">
           <span className="text-[var(--sub)]">updates</span>
           <div className="flex items-center gap-4">
+            {hasAnyReadPersonal && (
+              <button
+                type="button"
+                onClick={() => void clearReadNotifications()}
+                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                clear read
+              </button>
+            )}
             {hasAnyUnread && (
               <button
                 type="button"

@@ -51,8 +51,8 @@ function mapNotification(row: Record<string, unknown>): UserNotificationDTO {
 
 export async function createUserNotification(
   input: CreateUserNotificationInput
-): Promise<void> {
-  if (!input.userId) return;
+): Promise<string> {
+  if (!input.userId) return "";
   const db = await getDb();
   const id = newId();
   const now = new Date().toISOString();
@@ -90,6 +90,8 @@ export async function createUserNotification(
       [input.userId, input.userId]
     )
     .catch(() => undefined);
+
+  return id;
 }
 
 export async function getUserNotifications(
@@ -157,4 +159,108 @@ export async function clearReadUserNotifications(userId: string): Promise<void> 
   const db = await getDb();
   await db.run("DELETE FROM user_notifications WHERE user_id = ? AND is_read = 1", [userId]);
   invalidateUserNotificationsCache(userId);
+}
+
+export interface AdminNotificationRow extends UserNotificationDTO {
+  userId: string;
+  username: string;
+  avatarUrl: string;
+  role: "user" | "admin";
+}
+
+export async function getAdminUserNotifications(opts?: {
+  userId?: string;
+  q?: string;
+  category?: "all" | "inbox" | "notification";
+  limit?: number;
+}): Promise<AdminNotificationRow[]> {
+  const db = await getDb();
+  const safeLimit = Math.max(1, Math.min(150, Math.floor(opts?.limit ?? 60)));
+  const where: string[] = [];
+  const params: Array<string | number> = [];
+
+  if (opts?.userId?.trim()) {
+    where.push("n.user_id = ?");
+    params.push(opts.userId.trim());
+  }
+  if (opts?.category === "inbox" || opts?.category === "notification") {
+    where.push("n.category = ?");
+    params.push(opts.category);
+  }
+  if (opts?.q?.trim()) {
+    const like = `%${opts.q.trim().slice(0, 64)}%`;
+    where.push("(n.title LIKE ? OR n.message LIKE ? OR n.tag LIKE ? OR u.username LIKE ?)");
+    params.push(like, like, like, like);
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT n.id, n.user_id, n.category, n.tag, n.title, n.message,
+            n.link_text, n.link_url, n.is_read, n.created_at,
+            u.username, u.avatar_url, u.role
+     FROM user_notifications n
+     LEFT JOIN users u ON u.id = n.user_id
+     ${whereSql}
+     ORDER BY n.created_at DESC
+     LIMIT ?`,
+    [...params, safeLimit]
+  );
+
+  return rows.map((row) => ({
+    ...mapNotification(row),
+    userId: String(row.user_id ?? ""),
+    username: row.username ? String(row.username) : "deleted user",
+    avatarUrl: String(row.avatar_url ?? ""),
+    role: row.role === "admin" ? "admin" : "user",
+  }));
+}
+
+export async function deleteAdminUserNotification(
+  id: string
+): Promise<{ deleted: boolean; userId: string | null }> {
+  if (!id) return { deleted: false, userId: null };
+  const db = await getDb();
+  const row = await db.first<{ user_id: string }>(
+    "SELECT user_id FROM user_notifications WHERE id = ? LIMIT 1",
+    [id]
+  );
+  if (!row) return { deleted: false, userId: null };
+  const res = await db.run("DELETE FROM user_notifications WHERE id = ?", [id]);
+  if (row.user_id) invalidateUserNotificationsCache(row.user_id);
+  return { deleted: res.changes > 0, userId: row.user_id || null };
+}
+
+export async function deleteAdminUserNotificationsBulk(ids: string[]): Promise<number> {
+  const clean = ids.filter((id) => typeof id === "string" && id.trim().length > 0).slice(0, 100);
+  if (clean.length === 0) return 0;
+  const db = await getDb();
+  const placeholders = clean.map(() => "?").join(", ");
+  const owners = await db.all<{ user_id: string }>(
+    `SELECT DISTINCT user_id FROM user_notifications WHERE id IN (${placeholders})`,
+    clean
+  );
+  const res = await db.run(
+    `DELETE FROM user_notifications WHERE id IN (${placeholders})`,
+    clean
+  );
+  for (const owner of owners) {
+    if (owner.user_id) invalidateUserNotificationsCache(owner.user_id);
+  }
+  return res.changes;
+}
+
+export async function clearUserNotificationsByAdmin(
+  userId: string,
+  category?: "inbox" | "notification"
+): Promise<number> {
+  if (!userId) return 0;
+  const db = await getDb();
+  const res = category
+    ? await db.run("DELETE FROM user_notifications WHERE user_id = ? AND category = ?", [
+        userId,
+        category,
+      ])
+    : await db.run("DELETE FROM user_notifications WHERE user_id = ?", [userId]);
+  invalidateUserNotificationsCache(userId);
+  return res.changes;
 }

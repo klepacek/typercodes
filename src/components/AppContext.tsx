@@ -38,6 +38,7 @@ interface AppContextValue {
   refreshNotifications: () => Promise<void>;
   markNotificationRead: (id: string) => void;
   deleteNotification: (id: string) => Promise<void>;
+  clearReadNotifications: () => Promise<void>;
   dismissedIds: string[];
   dismissAnnouncement: (id: string) => void;
   readIds: string[];
@@ -441,6 +442,21 @@ export function AppProvider({
     [user]
   );
 
+  const clearReadNotifications = useCallback(async () => {
+    setUserNotifications((prev) => prev.filter((n) => !n.isRead));
+    if (user) {
+      try {
+        await fetch("/api/notifications", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clearRead: true }),
+        });
+      } catch {
+        // ignore
+      }
+    }
+  }, [user]);
+
   const markAllRead = useCallback(() => {
     const ids = announcements.map((a) => a.id);
     setReadIds(ids);
@@ -487,6 +503,7 @@ export function AppProvider({
         refreshNotifications,
         markNotificationRead,
         deleteNotification,
+        clearReadNotifications,
         dismissedIds,
         dismissAnnouncement,
         readIds,
