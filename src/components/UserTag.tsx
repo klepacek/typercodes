@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Atom,
   Award,
   Bug,
   Code2,
@@ -9,12 +10,17 @@ import {
   Flame,
   Gem,
   Heart,
+  Infinity as InfinityIcon,
+  Orbit,
   Rocket,
   Shield,
+  Sparkles,
   Sprout,
   Star,
+  Swords,
   Tag,
   Terminal,
+  Trophy,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -42,6 +48,18 @@ function TagIcon({ kind, size }: { kind: UserTagIconKind; size: number }) {
       return <Crown {...props} />;
     case "gem":
       return <Gem {...props} />;
+    case "sparkles":
+      return <Sparkles {...props} />;
+    case "orbit":
+      return <Orbit {...props} />;
+    case "atom":
+      return <Atom {...props} />;
+    case "infinity":
+      return <InfinityIcon {...props} />;
+    case "trophy":
+      return <Trophy {...props} />;
+    case "swords":
+      return <Swords {...props} />;
     case "shield":
       return <Shield {...props} />;
     case "award":

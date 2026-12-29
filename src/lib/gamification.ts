@@ -9,7 +9,13 @@ export type TypingTierId =
   | "legend"
   | "immortal"
   | "godlike"
-  | "transcendent";
+  | "transcendent"
+  | "celestial"
+  | "ethereal"
+  | "quantum"
+  | "singularity"
+  | "apex"
+  | "omniscient";
 
 export type TierTone = "muted" | "text" | "accent";
 
@@ -24,7 +30,13 @@ export type TypingTierIconKind =
   | "crown"
   | "star"
   | "rocket"
-  | "gem";
+  | "gem"
+  | "sparkles"
+  | "orbit"
+  | "atom"
+  | "infinity"
+  | "trophy"
+  | "swords";
 
 export type UserTagIconKind =
   | TypingTierIconKind
@@ -54,7 +66,13 @@ export const TYPING_TIERS: TypingTier[] = [
   { id: "legend", label: "Legend", minWpm: 115, nextWpm: 130, tone: "accent", icon: "star" },
   { id: "immortal", label: "Immortal", minWpm: 130, nextWpm: 150, tone: "accent", icon: "rocket" },
   { id: "godlike", label: "Godlike", minWpm: 150, nextWpm: 175, tone: "accent", icon: "crown" },
-  { id: "transcendent", label: "Transcendent", minWpm: 175, nextWpm: null, tone: "accent", icon: "gem" },
+  { id: "transcendent", label: "Transcendent", minWpm: 175, nextWpm: 200, tone: "accent", icon: "gem" },
+  { id: "celestial", label: "Celestial", minWpm: 200, nextWpm: 230, tone: "accent", icon: "sparkles" },
+  { id: "ethereal", label: "Ethereal", minWpm: 230, nextWpm: 260, tone: "accent", icon: "orbit" },
+  { id: "quantum", label: "Quantum", minWpm: 260, nextWpm: 300, tone: "accent", icon: "atom" },
+  { id: "singularity", label: "Singularity", minWpm: 300, nextWpm: 350, tone: "accent", icon: "infinity" },
+  { id: "apex", label: "Apex", minWpm: 350, nextWpm: 400, tone: "accent", icon: "trophy" },
+  { id: "omniscient", label: "Omniscient", minWpm: 400, nextWpm: null, tone: "accent", icon: "swords" },
 ];
 
 export function inferCustomTagIcon(tag: string): UserTagIconKind {

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowRight,
+  Atom,
   Award,
   Check,
   ChevronRight,
@@ -17,10 +18,13 @@ import {
   Flame,
   Gem,
   GitBranch,
+  Infinity as InfinityIcon,
   Link2,
+  Orbit,
   Play,
   Rocket,
   Share2,
+  Sparkles,
   Sprout,
   Star,
   Swords,
@@ -140,6 +144,18 @@ function renderMilestoneIcon(icon: AchievementIconKind | TypingTierIconKind) {
       return <Rocket {...props} />;
     case "gem":
       return <Gem {...props} />;
+    case "sparkles":
+      return <Sparkles {...props} />;
+    case "orbit":
+      return <Orbit {...props} />;
+    case "atom":
+      return <Atom {...props} />;
+    case "infinity":
+      return <InfinityIcon {...props} />;
+    case "trophy":
+      return <Trophy {...props} />;
+    case "swords":
+      return <Swords {...props} />;
   }
 }
 
