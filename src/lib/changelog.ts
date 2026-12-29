@@ -12,6 +12,7 @@ export interface ChangelogEntry {
   version: string;
   date: string;
   title: string;
+  ping?: boolean;
   changes: ChangelogChange[];
 }
 

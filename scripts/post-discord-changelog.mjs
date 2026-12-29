@@ -1,12 +1,27 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const CHANGELOG_PATH = path.resolve("src/lib/changelog.ts");
 const SITE_URL = "https://typer.codes";
 const ICON_URL = `${SITE_URL}/icon-512.png`;
 const CHANGELOG_URL = `${SITE_URL}/changelog`;
 const CHANGELOG_PING_ROLE_ID = (process.env.DISCORD_CHANGELOG_PING_ROLE_ID ?? "1586547587798802513").trim();
+
+/**
+ * Only ping @changelog pings for major/minor releases (x.0.0, x.y.0)
+ * unless explicitly overridden by entry.ping or CLI flags (--ping / --no-ping).
+ */
+export function shouldPingChangelog(entry, cliOverride = undefined) {
+  if (cliOverride === true || cliOverride === false) return cliOverride;
+  if (typeof entry?.ping === "boolean") return entry.ping;
+  const match = String(entry?.version ?? "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
+  if (match) {
+    return Number(match[3]) === 0;
+  }
+  return false;
+}
 
 function parseChangelogSource(source) {
   const marker = "export const CHANGELOG_ENTRIES";
@@ -115,15 +130,23 @@ function buildEmbed(entry) {
   };
 }
 
-async function postWebhook(webhookUrl, entry, isLast = false) {
+async function postWebhook(webhookUrl, entry, isLast = false, cliOverride = undefined) {
   const payload = {
     username: "typer.codes changelog",
     avatar_url: ICON_URL,
     embeds: [buildEmbed(entry)],
   };
-  if (isLast && CHANGELOG_PING_ROLE_ID && CHANGELOG_PING_ROLE_ID !== "off") {
+  const pingRole =
+    isLast &&
+    CHANGELOG_PING_ROLE_ID &&
+    CHANGELOG_PING_ROLE_ID !== "off" &&
+    shouldPingChangelog(entry, cliOverride);
+  if (pingRole) {
     payload.content = `<@&${CHANGELOG_PING_ROLE_ID}> · **${entry.version}** is now live on typer.codes`;
     payload.allowed_mentions = { roles: [CHANGELOG_PING_ROLE_ID] };
+  } else if (isLast) {
+    payload.content = `**${entry.version}** is now live on typer.codes`;
+    payload.allowed_mentions = { parse: [] };
   }
   if (isLast) {
     payload.components = [
@@ -145,10 +168,16 @@ async function postWebhook(webhookUrl, entry, isLast = false) {
     const errText = await res.text().catch(() => "");
     throw new Error(`Discord webhook failed HTTP ${res.status}: ${errText}`);
   }
+  return { pingRole };
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  const cliPingOverride = args.includes("--ping")
+    ? true
+    : args.includes("--no-ping")
+    ? false
+    : undefined;
   const currentEntries = parseChangelogSource(fs.readFileSync(CHANGELOG_PATH, "utf8"));
 
   if (args.includes("--dump-json")) {
@@ -156,6 +185,7 @@ async function main() {
       version: entry.version,
       date: entry.date,
       title: entry.title,
+      shouldPing: shouldPingChangelog(entry, cliPingOverride),
       embed: buildEmbed(entry),
     }));
     process.stdout.write(JSON.stringify(out, null, 2));
@@ -164,7 +194,16 @@ async function main() {
 
   if (args.includes("--dry-run")) {
     const latest = currentEntries[0];
-    console.log(JSON.stringify({ embeds: [buildEmbed(latest)] }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          shouldPing: shouldPingChangelog(latest, cliPingOverride),
+          embeds: [buildEmbed(latest)],
+        },
+        null,
+        2
+      )
+    );
     return;
   }
 
@@ -206,15 +245,23 @@ async function main() {
 
   for (let i = 0; i < toPost.length; i++) {
     const entry = toPost[i];
-    await postWebhook(webhookUrl, entry, i === toPost.length - 1);
-    console.log(`Posted ${entry.version} to Discord changelog webhook.`);
-    if (i < toPost.length - 1) {
+    const isLast = i === toPost.length - 1;
+    const { pingRole } = await postWebhook(webhookUrl, entry, isLast, cliPingOverride);
+    console.log(
+      `Posted ${entry.version} to Discord changelog webhook (${pingRole ? "with @changelog pings" : "silent, no role ping"}).`
+    );
+    if (!isLast) {
       await new Promise((r) => setTimeout(r, 600));
     }
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
