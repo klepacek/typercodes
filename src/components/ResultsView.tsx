@@ -151,7 +151,6 @@ export function ResultsView({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
-  const [dailyCopied, setDailyCopied] = useState(false);
   const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
@@ -233,7 +232,7 @@ export function ResultsView({
         setSharePos(null);
         return;
       }
-      const width = 224;
+      const width = 264;
       const bottom = Math.round(window.innerHeight - rect.top + 8);
       const left = Math.max(
         12,
@@ -477,7 +476,35 @@ export function ResultsView({
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 
   const handleCopy = useCallback(async () => {
-    const text = `typer.codes | ${langLabel} (${stats.mode} ${stats.subMode}) — ${Math.round(stats.wpm)} wpm · ${Math.round(stats.accuracy)}% acc · ${Math.round(stats.consistency)}% cons`;
+    let text: string;
+    if (stats.mode === "daily") {
+      const dailyNum = getDailyNumber();
+      const tl = stats.timeline;
+      const blocks: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        if (tl.length >= 2) {
+          const start = Math.floor((i * tl.length) / 5);
+          const end = Math.max(start + 1, Math.floor(((i + 1) * tl.length) / 5));
+          const errs = tl.slice(start, end).reduce((sum, pt) => sum + (pt.errors || 0), 0);
+          blocks.push(errs === 0 ? "🟩" : errs === 1 ? "🟨" : "🟥");
+        } else {
+          const threshold = 98 - i * 4;
+          blocks.push(stats.accuracy >= threshold ? "🟩" : stats.accuracy >= threshold - 8 ? "🟨" : "🟥");
+        }
+      }
+      const shareUrl =
+        stats.resultId && !stats.isFlagged
+          ? `https://typer.codes/r/${stats.resultId}`
+          : "https://typer.codes";
+      text = [
+        `typer.codes daily #${dailyNum} (${langLabel.toLowerCase()})`,
+        `${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`,
+        blocks.join(""),
+        shareUrl,
+      ].join("\n");
+    } else {
+      text = `typer.codes | ${langLabel} (${stats.mode} ${stats.subMode}) — ${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`;
+    }
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -485,41 +512,17 @@ export function ResultsView({
     } catch {
       // ignore
     }
-  }, [langLabel, stats.accuracy, stats.consistency, stats.mode, stats.subMode, stats.wpm]);
-
-  const handleCopyDaily = useCallback(async () => {
-    const dailyNum = getDailyNumber();
-    const tl = stats.timeline;
-    const blocks: string[] = [];
-    for (let i = 0; i < 5; i++) {
-      if (tl.length >= 2) {
-        const start = Math.floor((i * tl.length) / 5);
-        const end = Math.max(start + 1, Math.floor(((i + 1) * tl.length) / 5));
-        const errs = tl.slice(start, end).reduce((sum, pt) => sum + (pt.errors || 0), 0);
-        blocks.push(errs === 0 ? "🟩" : errs === 1 ? "🟨" : "🟥");
-      } else {
-        const threshold = 98 - i * 4;
-        blocks.push(stats.accuracy >= threshold ? "🟩" : stats.accuracy >= threshold - 8 ? "🟨" : "🟥");
-      }
-    }
-    const shareUrl =
-      stats.resultId && !stats.isFlagged
-        ? `https://typer.codes/r/${stats.resultId}`
-        : "https://typer.codes";
-    const text = [
-      `typer.codes daily #${dailyNum} (${langLabel.toLowerCase()})`,
-      `${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`,
-      blocks.join(""),
-      shareUrl,
-    ].join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      setDailyCopied(true);
-      setTimeout(() => setDailyCopied(false), 1800);
-    } catch {
-      // ignore
-    }
-  }, [langLabel, stats.accuracy, stats.consistency, stats.isFlagged, stats.resultId, stats.timeline, stats.wpm]);
+  }, [
+    langLabel,
+    stats.accuracy,
+    stats.consistency,
+    stats.isFlagged,
+    stats.mode,
+    stats.resultId,
+    stats.subMode,
+    stats.timeline,
+    stats.wpm,
+  ]);
 
   // Quick keyboard shortcuts on results screen (ignore held repeat & finish keystroke)
   useEffect(() => {
@@ -1430,27 +1433,6 @@ export function ResultsView({
             <span>replay</span>
           </button>
         )}
-        {stats.mode === "daily" && (
-          <button
-            type="button"
-            onClick={() => void handleCopyDaily()}
-            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
-              dailyCopied ? "text-[var(--main)] border-[var(--main)]/45" : ""
-            }`}
-          >
-            {dailyCopied ? (
-              <>
-                <Check size={13} className="text-[var(--main)]" />
-                <span className="text-[var(--main)]">daily copied</span>
-              </>
-            ) : (
-              <>
-                <Copy size={13} />
-                <span>copy daily</span>
-              </>
-            )}
-          </button>
-        )}
         <button
           ref={shareBtnRef}
           type="button"
@@ -1485,64 +1467,58 @@ export function ResultsView({
             style={{ left: sharePos.left, bottom: sharePos.bottom, width: sharePos.width }}
             className="fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-0.5 tc-modal-panel"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void handleCopy()}
-              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
-                {copied ? (
-                  <Check size={13} className="text-[var(--main)]" />
-                ) : (
-                  <Copy size={13} className="text-[var(--sub)]" />
-                )}
-                <span className={copied ? "text-[var(--main)]" : ""}>
-                  {copied ? "copied" : "copy summary"}
-                </span>
-              </span>
-              <span className="text-[0.68rem] text-[var(--sub)]">c</span>
-            </button>
-
-            {stats.mode === "daily" && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleCopyDaily()}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5">
-                  {dailyCopied ? (
-                    <Check size={13} className="text-[var(--main)]" />
-                  ) : (
-                    <Copy size={13} className="text-[var(--sub)]" />
-                  )}
-                  <span className={dailyCopied ? "text-[var(--main)]" : ""}>
-                    {dailyCopied ? "daily card copied" : "copy daily card"}
-                  </span>
-                </span>
-              </button>
-            )}
-
             {stats.resultId && !stats.isFlagged && (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => void handleShareResult()}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
               >
-                <span className="flex items-center gap-2.5">
-                  {shareCopied ? (
-                    <Check size={13} className="text-[var(--main)]" />
-                  ) : (
-                    <Link2 size={13} className="text-[var(--sub)]" />
-                  )}
+                {shareCopied ? (
+                  <Check size={13} className="text-[var(--main)] shrink-0 mt-0.5" />
+                ) : (
+                  <Link2 size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
+                )}
+                <span className="min-w-0 flex-1 flex flex-col gap-0.5">
                   <span className={shareCopied ? "text-[var(--main)]" : ""}>
-                    {shareCopied ? "link copied" : "copy result link"}
+                    {shareCopied ? "link copied" : "copy link"}
+                  </span>
+                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
+                    shareable page with replay
                   </span>
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleCopy()}
+              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start justify-between gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+            >
+              <span className="flex items-start gap-2.5 min-w-0 flex-1">
+                {copied ? (
+                  <Check size={13} className="text-[var(--main)] shrink-0 mt-0.5" />
+                ) : (
+                  <Copy size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
+                )}
+                <span className="min-w-0 flex flex-col gap-0.5">
+                  <span className={copied ? "text-[var(--main)]" : ""}>
+                    {copied
+                      ? "copied"
+                      : stats.mode === "daily"
+                      ? "copy daily card"
+                      : "copy text"}
+                  </span>
+                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
+                    {stats.mode === "daily"
+                      ? "daily # grid and stats for chat"
+                      : "plain stats summary for chat"}
+                  </span>
+                </span>
+              </span>
+              <span className="text-[0.68rem] text-[var(--sub)] shrink-0 mt-0.5">c</span>
+            </button>
 
             {canChallenge && (
               <button
@@ -1550,15 +1526,15 @@ export function ResultsView({
                 role="menuitem"
                 disabled={challengeState === "creating"}
                 onClick={() => void handleChallengeFriend()}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
               >
-                <span className="flex items-center gap-2.5">
-                  <Swords
-                    size={13}
-                    className={
-                      challengeState === "copied" ? "text-[var(--main)]" : "text-[var(--sub)]"
-                    }
-                  />
+                <Swords
+                  size={13}
+                  className={`shrink-0 mt-0.5 ${
+                    challengeState === "copied" ? "text-[var(--main)]" : "text-[var(--sub)]"
+                  }`}
+                />
+                <span className="min-w-0 flex-1 flex flex-col gap-0.5">
                   <span className={challengeState === "copied" ? "text-[var(--main)]" : ""}>
                     {challengeState === "creating"
                       ? "creating..."
@@ -1568,22 +1544,11 @@ export function ResultsView({
                       ? "failed"
                       : "challenge a friend"}
                   </span>
+                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
+                    send this exact snippet to beat
+                  </span>
                 </span>
               </button>
-            )}
-
-            {stats.hasReplay && stats.resultId && !stats.isFlagged && (
-              <Link
-                role="menuitem"
-                href={`/race/ghost/${encodeURIComponent(stats.resultId)}`}
-                onClick={() => setShareOpen(false)}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Swords size={13} className="text-[var(--sub)]" />
-                  <span>race your ghost</span>
-                </span>
-              </Link>
             )}
 
             <button
@@ -1593,11 +1558,14 @@ export function ResultsView({
                 handleDownloadPng();
                 setShareOpen(false);
               }}
-              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2.5">
-                <Download size={13} className="text-[var(--sub)]" />
-                <span>download png</span>
+              <Download size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
+              <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+                <span>save image</span>
+                <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
+                  1200x630 png result card
+                </span>
               </span>
             </button>
           </div>,
@@ -1612,7 +1580,7 @@ export function ResultsView({
           <span className="tc-kbd">shift + enter</span> repeat
         </span>
         <span>
-          <span className="tc-kbd">c</span> copy summary
+          <span className="tc-kbd">c</span> {stats.mode === "daily" ? "copy daily" : "copy text"}
         </span>
       </div>
 
