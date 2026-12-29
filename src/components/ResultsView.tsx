@@ -232,7 +232,7 @@ export function ResultsView({
         setSharePos(null);
         return;
       }
-      const width = 264;
+      const width = 216;
       const bottom = Math.round(window.innerHeight - rect.top + 8);
       const left = Math.max(
         12,
@@ -326,7 +326,7 @@ export function ResultsView({
     }
   };
 
-  const handleShareResult = async () => {
+  const handleShareResult = useCallback(async () => {
     if (!stats.resultId) return;
     const url = `${window.location.origin}/r/${encodeURIComponent(stats.resultId)}`;
     try {
@@ -336,7 +336,7 @@ export function ResultsView({
     } catch {
       // ignore
     }
-  };
+  }, [stats.resultId]);
 
   const weakSymbols = useMemo(() => getWeakSymbols(stats.syntaxDna, 10), [stats.syntaxDna]);
   const weakKeysWithErrors = useMemo(
@@ -475,36 +475,32 @@ export function ResultsView({
 
   const langLabel = LANGUAGE_MAP[stats.language]?.name || stats.language;
 
-  const handleCopy = useCallback(async () => {
-    let text: string;
-    if (stats.mode === "daily") {
-      const dailyNum = getDailyNumber();
-      const tl = stats.timeline;
-      const blocks: string[] = [];
-      for (let i = 0; i < 5; i++) {
-        if (tl.length >= 2) {
-          const start = Math.floor((i * tl.length) / 5);
-          const end = Math.max(start + 1, Math.floor(((i + 1) * tl.length) / 5));
-          const errs = tl.slice(start, end).reduce((sum, pt) => sum + (pt.errors || 0), 0);
-          blocks.push(errs === 0 ? "🟩" : errs === 1 ? "🟨" : "🟥");
-        } else {
-          const threshold = 98 - i * 4;
-          blocks.push(stats.accuracy >= threshold ? "🟩" : stats.accuracy >= threshold - 8 ? "🟨" : "🟥");
-        }
+  const handleCopyDaily = useCallback(async () => {
+    if (stats.mode !== "daily") return;
+    const dailyNum = getDailyNumber();
+    const tl = stats.timeline;
+    const blocks: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      if (tl.length >= 2) {
+        const start = Math.floor((i * tl.length) / 5);
+        const end = Math.max(start + 1, Math.floor(((i + 1) * tl.length) / 5));
+        const errs = tl.slice(start, end).reduce((sum, pt) => sum + (pt.errors || 0), 0);
+        blocks.push(errs === 0 ? "🟩" : errs === 1 ? "🟨" : "🟥");
+      } else {
+        const threshold = 98 - i * 4;
+        blocks.push(stats.accuracy >= threshold ? "🟩" : stats.accuracy >= threshold - 8 ? "🟨" : "🟥");
       }
-      const shareUrl =
-        stats.resultId && !stats.isFlagged
-          ? `https://typer.codes/r/${stats.resultId}`
-          : "https://typer.codes";
-      text = [
-        `typer.codes daily #${dailyNum} (${langLabel.toLowerCase()})`,
-        `${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`,
-        blocks.join(""),
-        shareUrl,
-      ].join("\n");
-    } else {
-      text = `typer.codes | ${langLabel} (${stats.mode} ${stats.subMode}) — ${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`;
     }
+    const shareUrl =
+      stats.resultId && !stats.isFlagged
+        ? `https://typer.codes/r/${stats.resultId}`
+        : "https://typer.codes";
+    const text = [
+      `typer.codes daily #${dailyNum} (${langLabel.toLowerCase()})`,
+      `${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`,
+      blocks.join(""),
+      shareUrl,
+    ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -519,7 +515,6 @@ export function ResultsView({
     stats.isFlagged,
     stats.mode,
     stats.resultId,
-    stats.subMode,
     stats.timeline,
     stats.wpm,
   ]);
@@ -543,13 +538,18 @@ export function ResultsView({
         return;
       }
       if (e.key.toLowerCase() === "c" && tag !== "button" && tag !== "a") {
-        e.preventDefault();
-        void handleCopy();
+        if (stats.mode === "daily") {
+          e.preventDefault();
+          void handleCopyDaily();
+        } else if (stats.resultId && !stats.isFlagged) {
+          e.preventDefault();
+          void handleShareResult();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleCopy, onNext, onRepeat, triggerTransition]);
+  }, [handleCopyDaily, handleShareResult, onNext, onRepeat, stats.isFlagged, stats.mode, stats.resultId, triggerTransition]);
 
   const handleDownloadPng = () => {
     const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
@@ -1405,56 +1405,66 @@ export function ResultsView({
 
       {/* Action strip */}
       <div className="tc-stagger-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
-        <button type="button" onClick={() => triggerTransition(onNext)} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
-          next test
-        </button>
-        <button type="button" onClick={() => triggerTransition(onRepeat)} className="tc-btn-subtle text-xs px-3.5 py-2.5">
-          repeat
-        </button>
-        {canReview && (
-          <button
-            type="button"
-            aria-pressed={showReview}
-            onClick={() => setShowReview((v) => !v)}
-            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
-              showReview ? "text-[var(--main)] border-[var(--main)]/45" : ""
-            }`}
-          >
-            mistakes
+        <CustomTooltip heading="next test" detail="Loads a fresh snippet with your current mode and language.">
+          <button type="button" onClick={() => triggerTransition(onNext)} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
+            next test
           </button>
+        </CustomTooltip>
+        <CustomTooltip heading="repeat test" detail="Restarts this exact same snippet from the beginning.">
+          <button type="button" onClick={() => triggerTransition(onRepeat)} className="tc-btn-subtle text-xs px-3.5 py-2.5">
+            repeat
+          </button>
+        </CustomTooltip>
+        {canReview && (
+          <CustomTooltip heading="review mistakes" detail="Highlights every character you mistyped in this run.">
+            <button
+              type="button"
+              aria-pressed={showReview}
+              onClick={() => setShowReview((v) => !v)}
+              className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
+                showReview ? "text-[var(--main)] border-[var(--main)]/45" : ""
+              }`}
+            >
+              mistakes
+            </button>
+          </CustomTooltip>
         )}
         {stats.hasReplay && stats.resultId && !stats.isFlagged && (
-          <button
-            type="button"
-            onClick={() => setShowOwnReplay(true)}
-            className="tc-btn-subtle text-xs px-3.5 py-2.5"
-          >
-            <Play size={12} />
-            <span>replay</span>
-          </button>
+          <CustomTooltip heading="watch replay" detail="Play back your keystrokes and race your ghost solo.">
+            <button
+              type="button"
+              onClick={() => setShowOwnReplay(true)}
+              className="tc-btn-subtle text-xs px-3.5 py-2.5"
+            >
+              <Play size={12} />
+              <span>replay</span>
+            </button>
+          </CustomTooltip>
         )}
-        <button
-          ref={shareBtnRef}
-          type="button"
-          aria-expanded={shareOpen}
-          aria-haspopup="menu"
-          onClick={() => setShareOpen((v) => !v)}
-          className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
-            shareOpen ? "text-[var(--main)] border-[var(--main)]/45" : ""
-          }`}
-        >
-          {copied && !shareOpen ? (
-            <>
-              <Check size={13} className="text-[var(--main)]" />
-              <span className="text-[var(--main)]">copied</span>
-            </>
-          ) : (
-            <>
-              <Share2 size={13} />
-              <span>share</span>
-            </>
-          )}
-        </button>
+        <CustomTooltip heading="share result" detail="Copy link, challenge a friend, or save a PNG card.">
+          <button
+            ref={shareBtnRef}
+            type="button"
+            aria-expanded={shareOpen}
+            aria-haspopup="menu"
+            onClick={() => setShareOpen((v) => !v)}
+            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
+              shareOpen ? "text-[var(--main)] border-[var(--main)]/45" : ""
+            }`}
+          >
+            {(copied || shareCopied) && !shareOpen ? (
+              <>
+                <Check size={13} className="text-[var(--main)]" />
+                <span className="text-[var(--main)]">copied</span>
+              </>
+            ) : (
+              <>
+                <Share2 size={13} />
+                <span>share</span>
+              </>
+            )}
+          </button>
+        </CustomTooltip>
       </div>
 
       {shareOpen &&
@@ -1468,73 +1478,80 @@ export function ResultsView({
             className="fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-0.5 tc-modal-panel"
           >
             {stats.resultId && !stats.isFlagged && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleShareResult()}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+              <CustomTooltip
+                className="flex w-full"
+                heading="copy result link"
+                detail="Copies a public URL with your score and live keystroke replay."
               >
-                {shareCopied ? (
-                  <Check size={13} className="text-[var(--main)] shrink-0 mt-0.5" />
-                ) : (
-                  <Link2 size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
-                )}
-                <span className="min-w-0 flex-1 flex flex-col gap-0.5">
-                  <span className={shareCopied ? "text-[var(--main)]" : ""}>
-                    {shareCopied ? "link copied" : "copy link"}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleShareResult()}
+                  className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {shareCopied ? (
+                      <Check size={13} className="text-[var(--main)] shrink-0" />
+                    ) : (
+                      <Link2 size={13} className="text-[var(--sub)] shrink-0" />
+                    )}
+                    <span className={shareCopied ? "text-[var(--main)]" : ""}>
+                      {shareCopied ? "link copied" : "copy link"}
+                    </span>
                   </span>
-                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
-                    shareable page with replay
-                  </span>
-                </span>
-              </button>
+                  {stats.mode !== "daily" && (
+                    <span className="text-[0.68rem] text-[var(--sub)] shrink-0">c</span>
+                  )}
+                </button>
+              </CustomTooltip>
             )}
 
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void handleCopy()}
-              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start justify-between gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
-            >
-              <span className="flex items-start gap-2.5 min-w-0 flex-1">
-                {copied ? (
-                  <Check size={13} className="text-[var(--main)] shrink-0 mt-0.5" />
-                ) : (
-                  <Copy size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
-                )}
-                <span className="min-w-0 flex flex-col gap-0.5">
-                  <span className={copied ? "text-[var(--main)]" : ""}>
-                    {copied
-                      ? "copied"
-                      : stats.mode === "daily"
-                      ? "copy daily card"
-                      : "copy text"}
+            {stats.mode === "daily" && (
+              <CustomTooltip
+                className="flex w-full"
+                heading="copy daily card"
+                detail="Copies today's daily # score and accuracy grid for chat."
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleCopyDaily()}
+                  className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {copied ? (
+                      <Check size={13} className="text-[var(--main)] shrink-0" />
+                    ) : (
+                      <Copy size={13} className="text-[var(--sub)] shrink-0" />
+                    )}
+                    <span className={copied ? "text-[var(--main)]" : ""}>
+                      {copied ? "daily copied" : "copy daily card"}
+                    </span>
                   </span>
-                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
-                    {stats.mode === "daily"
-                      ? "daily # grid and stats for chat"
-                      : "plain stats summary for chat"}
-                  </span>
-                </span>
-              </span>
-              <span className="text-[0.68rem] text-[var(--sub)] shrink-0 mt-0.5">c</span>
-            </button>
+                  <span className="text-[0.68rem] text-[var(--sub)] shrink-0">c</span>
+                </button>
+              </CustomTooltip>
+            )}
 
             {canChallenge && (
-              <button
-                type="button"
-                role="menuitem"
-                disabled={challengeState === "creating"}
-                onClick={() => void handleChallengeFriend()}
-                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+              <CustomTooltip
+                className="flex w-full"
+                heading="challenge a friend"
+                detail="Creates a head-to-head invite link with this exact snippet."
               >
-                <Swords
-                  size={13}
-                  className={`shrink-0 mt-0.5 ${
-                    challengeState === "copied" ? "text-[var(--main)]" : "text-[var(--sub)]"
-                  }`}
-                />
-                <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={challengeState === "creating"}
+                  onClick={() => void handleChallengeFriend()}
+                  className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Swords
+                    size={13}
+                    className={`shrink-0 ${
+                      challengeState === "copied" ? "text-[var(--main)]" : "text-[var(--sub)]"
+                    }`}
+                  />
                   <span className={challengeState === "copied" ? "text-[var(--main)]" : ""}>
                     {challengeState === "creating"
                       ? "creating..."
@@ -1544,30 +1561,28 @@ export function ResultsView({
                       ? "failed"
                       : "challenge a friend"}
                   </span>
-                  <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
-                    send this exact snippet to beat
-                  </span>
-                </span>
-              </button>
+                </button>
+              </CustomTooltip>
             )}
 
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                handleDownloadPng();
-                setShareOpen(false);
-              }}
-              className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-start gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+            <CustomTooltip
+              className="flex w-full"
+              heading="save png card"
+              detail="Downloads a 1200x630 PNG image card of this run."
             >
-              <Download size={13} className="text-[var(--sub)] shrink-0 mt-0.5" />
-              <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  handleDownloadPng();
+                  setShareOpen(false);
+                }}
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center gap-2.5 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+              >
+                <Download size={13} className="text-[var(--sub)] shrink-0" />
                 <span>save image</span>
-                <span className="text-[0.66rem] text-[var(--sub)] leading-tight">
-                  1200x630 png result card
-                </span>
-              </span>
-            </button>
+              </button>
+            </CustomTooltip>
           </div>,
           document.body
         )}
@@ -1579,9 +1594,15 @@ export function ResultsView({
         <span>
           <span className="tc-kbd">shift + enter</span> repeat
         </span>
-        <span>
-          <span className="tc-kbd">c</span> {stats.mode === "daily" ? "copy daily" : "copy text"}
-        </span>
+        {stats.mode === "daily" ? (
+          <span>
+            <span className="tc-kbd">c</span> copy daily
+          </span>
+        ) : stats.resultId && !stats.isFlagged ? (
+          <span>
+            <span className="tc-kbd">c</span> copy link
+          </span>
+        ) : null}
       </div>
 
       <ReplayModal

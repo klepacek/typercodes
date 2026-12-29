@@ -6,10 +6,12 @@ import { createPortal } from "react-dom";
 export function CustomTooltip({
   heading,
   detail,
+  className = "inline-flex items-center",
   children,
 }: {
   heading: string;
   detail?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -68,7 +70,7 @@ export function CustomTooltip({
       onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
-      className="inline-flex items-center"
+      className={className}
     >
       {children}
       {open &&

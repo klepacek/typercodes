@@ -2334,63 +2334,96 @@ export function TypingTest() {
         <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
           {(
             [
-              { id: "time", label: "time", icon: <Clock size={13} strokeWidth={2.2} /> },
-              { id: "lines", label: "lines", icon: <AlignLeft size={13} strokeWidth={2.2} /> },
-              { id: "snippet", label: "snippet", icon: <Quote size={13} strokeWidth={2.2} /> },
-              { id: "github", label: "github", icon: <GitBranch size={13} strokeWidth={2.2} /> },
-              { id: "daily", label: "daily", icon: <Flame size={13} strokeWidth={2.2} /> },
-            ] as Array<{ id: TestMode; label: string; icon: React.ReactNode }>
+              {
+                id: "time",
+                label: "time",
+                icon: <Clock size={13} strokeWidth={2.2} />,
+                heading: "time mode",
+                detail: "Type continuously until the countdown timer reaches zero.",
+              },
+              {
+                id: "lines",
+                label: "lines",
+                icon: <AlignLeft size={13} strokeWidth={2.2} />,
+                heading: "lines mode",
+                detail: "Complete a fixed number of code lines as fast and cleanly as you can.",
+              },
+              {
+                id: "snippet",
+                label: "snippet",
+                icon: <Quote size={13} strokeWidth={2.2} />,
+                heading: "snippet mode",
+                detail: "Type a complete short, medium, or long code snippet end to end.",
+              },
+              {
+                id: "github",
+                label: "github",
+                icon: <GitBranch size={13} strokeWidth={2.2} />,
+                heading: "github mode",
+                detail: "Practice real source code sampled from open-source GitHub repositories.",
+              },
+              {
+                id: "daily",
+                label: "daily",
+                icon: <Flame size={13} strokeWidth={2.2} />,
+                heading: "daily challenge",
+                detail: "Everyone gets the same code snippet today. Resets daily at 00:00 UTC.",
+              },
+            ] as Array<{ id: TestMode; label: string; icon: React.ReactNode; heading: string; detail: string }>
           ).map((mode) => (
+            <CustomTooltip key={mode.id} heading={mode.heading} detail={mode.detail}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (mode.id === "github" && !siteSettings.githubFetcherEnabled) {
+                    setLoadNotice("live github fetcher is currently disabled by admin");
+                    return;
+                  }
+                  setMoreModesOpen(false);
+                  updatePrefs({ mode: mode.id });
+                }}
+                className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                  prefs.mode === mode.id ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+              >
+                {mode.icon}
+                <span>{mode.label}</span>
+              </button>
+            </CustomTooltip>
+          ))}
+          <CustomTooltip heading="more modes" detail="Switch to unranked zen or custom code modes.">
             <button
-              key={mode.id}
+              ref={moreModesBtnRef}
               type="button"
-              onClick={() => {
-                if (mode.id === "github" && !siteSettings.githubFetcherEnabled) {
-                  setLoadNotice("live github fetcher is currently disabled by admin");
-                  return;
-                }
-                setMoreModesOpen(false);
-                updatePrefs({ mode: mode.id });
-              }}
-              className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
-                prefs.mode === mode.id ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              aria-haspopup="menu"
+              aria-expanded={moreModesOpen}
+              onClick={() => setMoreModesOpen((v) => !v)}
+              className={`flex items-center gap-1 cursor-pointer transition-colors duration-150 ${
+                prefs.mode === "zen" || prefs.mode === "custom"
+                  ? "text-[var(--main)]"
+                  : "text-[var(--sub)] hover:text-[var(--text)]"
               }`}
             >
-              {mode.icon}
-              <span>{mode.label}</span>
+              {prefs.mode === "zen" ? (
+                <>
+                  <Triangle size={12} strokeWidth={2.2} />
+                  <span>zen</span>
+                </>
+              ) : prefs.mode === "custom" ? (
+                <>
+                  <Wrench size={13} strokeWidth={2.2} />
+                  <span>custom</span>
+                </>
+              ) : (
+                <span>more</span>
+              )}
+              <ChevronDown
+                size={12}
+                strokeWidth={2.2}
+                className={`transition-transform duration-150 ${moreModesOpen ? "rotate-180" : ""}`}
+              />
             </button>
-          ))}
-          <button
-            ref={moreModesBtnRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={moreModesOpen}
-            onClick={() => setMoreModesOpen((v) => !v)}
-            className={`flex items-center gap-1 cursor-pointer transition-colors duration-150 ${
-              prefs.mode === "zen" || prefs.mode === "custom"
-                ? "text-[var(--main)]"
-                : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
-          >
-            {prefs.mode === "zen" ? (
-              <>
-                <Triangle size={12} strokeWidth={2.2} />
-                <span>zen</span>
-              </>
-            ) : prefs.mode === "custom" ? (
-              <>
-                <Wrench size={13} strokeWidth={2.2} />
-                <span>custom</span>
-              </>
-            ) : (
-              <span>more</span>
-            )}
-            <ChevronDown
-              size={12}
-              strokeWidth={2.2}
-              className={`transition-transform duration-150 ${moreModesOpen ? "rotate-180" : ""}`}
-            />
-          </button>
+          </CustomTooltip>
         </div>
 
         {moreModesOpen &&
@@ -2403,39 +2436,51 @@ export function TypingTest() {
               style={{ left: moreModesPos.left, top: moreModesPos.top }}
               className="fixed z-40 w-36 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.3)] flex flex-col gap-0.5 tc-modal-panel"
             >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMoreModesOpen(false);
-                  updatePrefs({ mode: "zen" });
-                }}
-                className={`w-full rounded-lg px-3 py-2 text-xs flex items-center gap-2 cursor-pointer transition-colors ${
-                  prefs.mode === "zen"
-                    ? "bg-[var(--bg)] text-[var(--main)]"
-                    : "text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)]"
-                }`}
+              <CustomTooltip
+                className="flex w-full"
+                heading="zen mode"
+                detail="Free-type anything with no timer or target. Unranked."
               >
-                <Triangle size={12} strokeWidth={2.2} />
-                <span>zen</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMoreModesOpen(false);
-                  updatePrefs({ mode: "custom" });
-                  openCustomModal("code");
-                }}
-                className={`w-full rounded-lg px-3 py-2 text-xs flex items-center gap-2 cursor-pointer transition-colors ${
-                  prefs.mode === "custom"
-                    ? "bg-[var(--bg)] text-[var(--main)]"
-                    : "text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)]"
-                }`}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreModesOpen(false);
+                    updatePrefs({ mode: "zen" });
+                  }}
+                  className={`w-full rounded-lg px-3 py-2 text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                    prefs.mode === "zen"
+                      ? "bg-[var(--bg)] text-[var(--main)]"
+                      : "text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)]"
+                  }`}
+                >
+                  <Triangle size={12} strokeWidth={2.2} />
+                  <span>zen</span>
+                </button>
+              </CustomTooltip>
+              <CustomTooltip
+                className="flex w-full"
+                heading="custom mode"
+                detail="Paste your own code or import any GitHub file URL. Unranked."
               >
-                <Wrench size={13} strokeWidth={2.2} />
-                <span>custom</span>
-              </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreModesOpen(false);
+                    updatePrefs({ mode: "custom" });
+                    openCustomModal("code");
+                  }}
+                  className={`w-full rounded-lg px-3 py-2 text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                    prefs.mode === "custom"
+                      ? "bg-[var(--bg)] text-[var(--main)]"
+                      : "text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)]"
+                  }`}
+                >
+                  <Wrench size={13} strokeWidth={2.2} />
+                  <span>custom</span>
+                </button>
+              </CustomTooltip>
             </div>,
             document.body
           )}
@@ -2630,15 +2675,19 @@ export function TypingTest() {
               </a>
             )}
             {(prefs.mode === "github" || meta.repo) && (
-              <button
-                type="button"
-                onClick={() => openCustomModal("github")}
-                className="inline-flex items-center gap-1 text-[0.74rem] text-[var(--sub)]/80 hover:text-[var(--main)] transition-colors duration-150 cursor-pointer"
-                title="Paste a GitHub repo or file URL to practice"
+              <CustomTooltip
+                heading="import from github"
+                detail="Paste any owner/repo or GitHub file URL to practice its code."
               >
-                <GitBranch size={12} strokeWidth={2.2} />
-                <span>import repo</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => openCustomModal("github")}
+                  className="inline-flex items-center gap-1 text-[0.74rem] text-[var(--sub)]/80 hover:text-[var(--main)] transition-colors duration-150 cursor-pointer"
+                >
+                  <GitBranch size={12} strokeWidth={2.2} />
+                  <span>import repo</span>
+                </button>
+              </CustomTooltip>
             )}
           </div>
 
