@@ -7,6 +7,26 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.39.0] — Dec 29, 2026
+*High-speed ranks, typing engine fixes, Discord giveaways & UI refresh*
+
+### Features
+- feat(ranks): added Legend (115+ wpm), Immortal (130+ wpm), and Transcendent (175+ wpm) past Mythical, and moved Godlike to 150+ wpm so every high speed tier has a clear milestone ([@klepacek](https://github.com/klepacek)) ([`30d2306`](https://github.com/klepacek/typercodes/commit/30d2306))
+- feat(discord): added /giveaway slash command (create, end, reroll, list) with live Enter Giveaway button counts persisted in D1 (migration 0022_discord_giveaways.sql), admin and Creator host checks, and crypto-random winner draws ([@klepacek](https://github.com/klepacek)) ([`d04d5f0`](https://github.com/klepacek/typercodes/commit/d04d5f0))
+
+### Improvements
+- ui(auth): replaced the uneven two-column auth layout with a single centered tabbed card (sign in / create account) and redesigned the maintenance page with status check and Discord links ([@klepacek](https://github.com/klepacek)) ([`8e0f954`](https://github.com/klepacek/typercodes/commit/8e0f954))
+- docs(brand): added a full branding pack in docs/brand-pack/ with vector-rendered dark, light, and transparent logos, square icon, social banners, and platform bios ([@klepacek](https://github.com/klepacek)) ([`9d35aaf`](https://github.com/klepacek/typercodes/commit/9d35aaf))
+
+### Fixes
+- fix(engine): stopped auto-inserted indentation spaces and auto-close characters from inflating net or raw WPM, normalized CRLF input, and skipped trailing snippet spaces on Enter so pressing Enter at line end is never counted as a typo ([@klepacek](https://github.com/klepacek)) ([`666bc05`](https://github.com/klepacek/typercodes/commit/666bc05))
+- fix(ghost): enforced the exact time control countdown when racing time-mode ghosts, compared progress against the ghost final position, and scored winner by WPM and accuracy instead of forcing full-snippet completion ([@klepacek](https://github.com/klepacek)) ([`f7dbe33`](https://github.com/klepacek/typercodes/commit/f7dbe33))
+- fix(leaderboard): excluded custom time durations outside 15, 30, 60, and 120 seconds from global leaderboards, champion selection, Discord /leaderboard and /profile aggregates, and profile PB stats ([@klepacek](https://github.com/klepacek)) ([`e0bd95c`](https://github.com/klepacek/typercodes/commit/e0bd95c))
+- fix(results): switched the shared result /r/[id] button to new test for signed-in users, removed duplicate race this ghost buttons, and highlighted personal best runs with a PB badge in Recent runs ([@klepacek](https://github.com/klepacek)) ([`0839b93`](https://github.com/klepacek/typercodes/commit/0839b93))
+
+### Nerd stuff
+- nerd: tracked autoInsertedIndicesRef across TypingTest, GhostRaceView, and compileReplayTimeline, added shared computeCharStats and isStandardLeaderboardRun helpers, and extended unit tests in tests/tiers.test.mjs and tests/scoring-and-leaderboard.test.mjs ([@klepacek](https://github.com/klepacek)) ([`666bc05`](https://github.com/klepacek/typercodes/commit/666bc05))
+
 ## [v2.38.3] — Dec 29, 2026
 *Fix vertical clipping on Manage User modal tab bar*
 

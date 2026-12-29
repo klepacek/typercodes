@@ -232,7 +232,7 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
       }
       turnstileWidgetIdRef.current = null;
     };
-  }, [regStep, turnstileSiteKey, mobileTab]);
+  }, [regStep, turnstileSiteKey, authTab]);
 
   const handleRunHumanCheck = async () => {
     if (botState === "solving" || botState === "verified") return;

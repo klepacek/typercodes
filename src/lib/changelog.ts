@@ -18,6 +18,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.39.0",
+    date: "Dec 29, 2026",
+    title: "High-speed ranks, typing engine fixes, Discord giveaways & UI refresh",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(ranks)", text: "added Legend (115+ wpm), Immortal (130+ wpm), and Transcendent (175+ wpm) past Mythical, and moved Godlike to 150+ wpm so every high speed tier has a clear milestone", commit: "30d2306" },
+      { kind: "feat", prefix: "feat(discord)", text: "added /giveaway slash command (create, end, reroll, list) with live Enter Giveaway button counts persisted in D1 (migration 0022_discord_giveaways.sql), admin and Creator host checks, and crypto-random winner draws", commit: "d04d5f0" },
+      { kind: "fix", prefix: "fix(engine)", text: "stopped auto-inserted indentation spaces and auto-close characters from inflating net or raw WPM, normalized CRLF input, and skipped trailing snippet spaces on Enter so pressing Enter at line end is never counted as a typo", commit: "666bc05" },
+      { kind: "fix", prefix: "fix(ghost)", text: "enforced the exact time control countdown when racing time-mode ghosts, compared progress against the ghost final position, and scored winner by WPM and accuracy instead of forcing full-snippet completion", commit: "f7dbe33" },
+      { kind: "fix", prefix: "fix(leaderboard)", text: "excluded custom time durations outside 15, 30, 60, and 120 seconds from global leaderboards, champion selection, Discord /leaderboard and /profile aggregates, and profile PB stats", commit: "e0bd95c" },
+      { kind: "fix", prefix: "fix(results)", text: "switched the shared result /r/[id] button to new test for signed-in users, removed duplicate race this ghost buttons, and highlighted personal best runs with a PB badge in Recent runs", commit: "0839b93" },
+      { kind: "impr", prefix: "ui(auth)", text: "replaced the uneven two-column auth layout with a single centered tabbed card (sign in / create account) and redesigned the maintenance page with status check and Discord links", commit: "8e0f954" },
+      { kind: "impr", prefix: "docs(brand)", text: "added a full branding pack in docs/brand-pack/ with vector-rendered dark, light, and transparent logos, square icon, social banners, and platform bios", commit: "9d35aaf" },
+      { kind: "nerd", prefix: "nerd", text: "tracked autoInsertedIndicesRef across TypingTest, GhostRaceView, and compileReplayTimeline, added shared computeCharStats and isStandardLeaderboardRun helpers, and extended unit tests in tests/tiers.test.mjs and tests/scoring-and-leaderboard.test.mjs", commit: "666bc05" },
+    ],
+  },
+  {
     version: "v2.38.3",
     date: "Dec 29, 2026",
     title: "Fix vertical clipping on Manage User modal tab bar",
