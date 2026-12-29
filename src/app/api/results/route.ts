@@ -23,6 +23,7 @@ import {
   round1,
 } from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
+import { parseTzOffsetMinutes, resolveValidatedLocalDate } from "@/lib/timezone";
 import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
@@ -127,7 +128,8 @@ export async function POST(req: Request) {
   const charsExtra = Math.max(0, Math.floor(Number(body.charsExtra || 0)));
   const charsMissed = Math.max(0, Math.floor(Number(body.charsMissed || 0)));
   const durationSec = round1(Math.max(0, Number(body.durationSec || 0)));
-  const dailyDate = mode === "daily" ? new Date().toISOString().slice(0, 10) : null;
+  const tzOffset = parseTzOffsetMinutes(body.tzOffset);
+  const dailyDate = mode === "daily" ? resolveValidatedLocalDate(body.dailyDate) : null;
   const syntaxDna = Array.isArray(body.syntaxDna)
     ? mergeSyntaxDna((body.syntaxDna as SyntaxDnaEntry[]).slice(0, 100))
     : [];
@@ -421,14 +423,20 @@ export async function POST(req: Request) {
       nextStreak = nextStreakState(
         Number(userMeta.streak_current ?? 0),
         Number(userMeta.streak_longest ?? 0),
-        String(userMeta.streak_last_day ?? "")
+        String(userMeta.streak_last_day ?? ""),
+        new Date(),
+        tzOffset
       );
     } else {
       const dateRows = await db.all<{ created_at: string }>(
         "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen') ORDER BY created_at DESC LIMIT 365",
         [user.id]
       );
-      const backfilled = computeStreaksFromDates(dateRows.map((r) => String(r.created_at)));
+      const backfilled = computeStreaksFromDates(
+        dateRows.map((r) => String(r.created_at)),
+        new Date(),
+        tzOffset
+      );
       nextStreak = {
         current: backfilled.current,
         longest: backfilled.longest,

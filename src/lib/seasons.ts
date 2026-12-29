@@ -136,6 +136,12 @@ export function getUtcMonthDay(now: Date = new Date()): string {
   return `${mm}-${dd}`;
 }
 
+export function getLocalMonthDay(now: Date = new Date()): string {
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${mm}-${dd}`;
+}
+
 export function formatMonthDay(mmdd: string): string {
   if (!isValidMonthDay(mmdd)) return mmdd;
   const [mStr, dStr] = mmdd.split("-");
@@ -148,7 +154,7 @@ export function getScheduledSeason(
   schedule: SeasonalSchedule,
   now: Date = new Date()
 ): SeasonId {
-  const today = getUtcMonthDay(now);
+  const today = getLocalMonthDay(now);
   for (const id of SCHEDULE_PRIORITY) {
     const win = schedule[id];
     if (win?.enabled && isValidMonthDay(win.start) && isValidMonthDay(win.end)) {

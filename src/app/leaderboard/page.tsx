@@ -59,15 +59,14 @@ interface LeaderboardEntry {
 function formatDateTwoLines(iso: string): { date: string; time: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return { date: "—", time: "" };
-  const date = d.toLocaleDateString("en-GB", {
+  const date = d.toLocaleDateString(undefined, {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  const time = d.toLocaleTimeString("en-GB", {
+  const time = d.toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
   });
   return { date, time };
 }

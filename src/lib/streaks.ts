@@ -1,3 +1,5 @@
+import { dayStringForOffset } from "./timezone";
+
 export interface EffectiveStreak {
   current: number;
   longest: number;
@@ -21,9 +23,10 @@ export function resolveEffectiveStreak(
   current: number,
   longest: number,
   lastDay: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  tzOffsetMinutes = 0
 ): EffectiveStreak {
-  const today = utcDayString(now);
+  const today = dayStringForOffset(now, tzOffsetMinutes);
   const yesterday = previousUtcDay(today);
   const safeCurrent = Math.max(0, Math.floor(Number(current) || 0));
   const safeLongest = Math.max(safeCurrent, Math.floor(Number(longest) || 0));
@@ -39,7 +42,7 @@ export function resolveEffectiveStreak(
     };
   }
 
-  if (cleanLast === today) {
+  if (cleanLast === today || cleanLast > today) {
     return {
       current: safeCurrent,
       longest: safeLongest,
@@ -71,12 +74,21 @@ export function resolveEffectiveStreak(
 
 export function computeStreaksFromDates(
   isoDates: string[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  tzOffsetMinutes = 0
 ): EffectiveStreak {
   const daySet = new Set<string>();
   for (const iso of isoDates) {
-    if (typeof iso === "string" && iso.length >= 10) {
-      daySet.add(iso.slice(0, 10));
+    if (typeof iso !== "string" || iso.length < 10) continue;
+    if (iso.length === 10) {
+      daySet.add(iso);
+    } else {
+      const parsed = new Date(iso);
+      if (!Number.isNaN(parsed.getTime())) {
+        daySet.add(dayStringForOffset(parsed, tzOffsetMinutes));
+      } else {
+        daySet.add(iso.slice(0, 10));
+      }
     }
   }
   if (daySet.size === 0) {
@@ -96,27 +108,28 @@ export function computeStreaksFromDates(
   }
 
   const lastDay = sorted[sorted.length - 1]!;
-  return resolveEffectiveStreak(run, longest, lastDay, now);
+  return resolveEffectiveStreak(run, longest, lastDay, now, tzOffsetMinutes);
 }
 
 export function nextStreakState(
   current: number,
   longest: number,
   lastDay: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  tzOffsetMinutes = 0
 ): { current: number; longest: number; lastDay: string } {
-  const today = utcDayString(now);
+  const today = dayStringForOffset(now, tzOffsetMinutes);
   const yesterday = previousUtcDay(today);
   const safeCurrent = Math.max(0, Math.floor(Number(current) || 0));
   const safeLongest = Math.max(safeCurrent, Math.floor(Number(longest) || 0));
   const cleanLast = (lastDay || "").slice(0, 10);
 
-  if (cleanLast === today) {
+  if (cleanLast === today || (cleanLast && cleanLast > today)) {
     const nextCurrent = Math.max(1, safeCurrent);
     return {
       current: nextCurrent,
       longest: Math.max(safeLongest, nextCurrent),
-      lastDay: today,
+      lastDay: cleanLast > today ? cleanLast : today,
     };
   }
 
@@ -154,12 +167,15 @@ export function getNextStreakMilestone(
   return null;
 }
 
-export function getStreakResetCountdown(now: Date = new Date()): string {
-  const nextMidnightMs = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate() + 1
-  );
+export function getStreakResetCountdown(
+  now: Date = new Date(),
+  tzOffsetMinutes = 0
+): string {
+  const offsetMs = Math.max(-720, Math.min(840, Math.trunc(tzOffsetMinutes))) * 60_000;
+  const shifted = new Date(now.getTime() + offsetMs);
+  const nextMidnightMs =
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1) -
+    offsetMs;
   const remainingSec = Math.max(0, Math.floor((nextMidnightMs - now.getTime()) / 1000));
   const hrs = Math.floor(remainingSec / 3600);
   const mins = Math.floor((remainingSec % 3600) / 60);
@@ -172,13 +188,22 @@ const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 export function getRecentStreakDays(
   heatmap: Record<string, number>,
   now: Date = new Date(),
-  count = 7
+  count = 7,
+  tzOffsetMinutes = 0
 ): Array<{ date: string; label: string; active: boolean; isToday: boolean }> {
   const days = Math.max(1, Math.min(14, Math.floor(count)));
-  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const offsetMs = Math.max(-720, Math.min(840, Math.trunc(tzOffsetMinutes))) * 60_000;
+  const shiftedNow = new Date(now.getTime() + offsetMs);
+  const todayShifted = new Date(
+    Date.UTC(
+      shiftedNow.getUTCFullYear(),
+      shiftedNow.getUTCMonth(),
+      shiftedNow.getUTCDate()
+    )
+  );
   const out: Array<{ date: string; label: string; active: boolean; isToday: boolean }> = [];
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(todayUtc.getTime());
+    const d = new Date(todayShifted.getTime());
     d.setUTCDate(d.getUTCDate() - i);
     const iso = utcDayString(d);
     out.push({

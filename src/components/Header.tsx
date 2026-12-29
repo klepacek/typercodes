@@ -27,6 +27,7 @@ import {
   getStreakResetCountdown,
   resolveEffectiveStreak,
 } from "@/lib/streaks";
+import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
 
@@ -186,11 +187,14 @@ export function Header() {
     }
   };
 
+  const tzOffset = getBrowserTzOffsetMinutes();
   const userStreak = user
     ? resolveEffectiveStreak(
         user.streakCurrent ?? 0,
         user.streakLongest ?? 0,
-        user.streakLastDay ?? ""
+        user.streakLastDay ?? "",
+        new Date(),
+        tzOffset
       )
     : null;
 
@@ -367,7 +371,7 @@ export function Header() {
             {userStreak && userStreak.current >= 1 && (() => {
               const nextMilestone = getNextStreakMilestone(userStreak.current);
               const detail = userStreak.atRisk
-                ? `Best ${userStreak.longest}d. At risk — ${getStreakResetCountdown()} left (UTC) to keep it alive.`
+                ? `Best ${userStreak.longest}d. At risk — ${getStreakResetCountdown(new Date(), tzOffset)} left today to keep it alive.`
                 : `Best ${userStreak.longest}d. Secured today${
                     nextMilestone ? ` — ${nextMilestone.remaining}d to ${nextMilestone.target}d` : ""
                   }.`;

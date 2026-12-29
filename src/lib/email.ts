@@ -144,7 +144,7 @@ export async function sendStreakReminderEmail({
           <h2 style="color:#e2b714;margin:0 0 16px;font-size:20px;font-weight:600;">typer.codes</h2>
           <p style="margin:0 0 12px;font-size:14px;line-height:1.5;">hi ${safeName},</p>
           <p style="margin:0 0 20px;font-size:14px;line-height:1.5;">
-            your <strong>${streak}-day</strong> coding streak is still alive — complete one quick test before midnight utc to keep it going.
+            your <strong>${streak}-day</strong> coding streak is still alive — complete one quick test today to keep it going.
           </p>
           <a href="${siteUrl}" style="display:inline-block;background:#e2b714;color:#323437;text-decoration:none;font-weight:600;font-size:13px;padding:10px 20px;border-radius:6px;">
             keep my streak
@@ -154,7 +154,7 @@ export async function sendStreakReminderEmail({
           </p>
         </div>
       `;
-      const text = `hi ${username},\n\nyour ${streak}-day coding streak on typer.codes is at risk today. finish one quick test before midnight UTC to keep it going:\n${siteUrl}\n\nyou can disable these reminders anytime in your profile settings.`;
+      const text = `hi ${username},\n\nyour ${streak}-day coding streak on typer.codes is at risk today. finish one quick test today to keep it going:\n${siteUrl}\n\nyou can disable these reminders anytime in your profile settings.`;
 
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",

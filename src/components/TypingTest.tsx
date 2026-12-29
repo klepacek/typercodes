@@ -43,6 +43,7 @@ import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
+import { getBrowserTzOffsetMinutes, localDayString } from "@/lib/timezone";
 import type {
   BigramDnaEntry,
   CodeSource,
@@ -731,6 +732,7 @@ export function TypingTest() {
           excludeArchetypes: mode !== "daily" ? recentArchetypesRef.current : undefined,
           excludeDomains: mode !== "daily" ? recentDomainsRef.current : undefined,
           daily: mode === "daily",
+          dailyDate: mode === "daily" ? localDayString() : undefined,
         });
         if (mode !== "daily" && data.code) {
           for (let attempt = 0; attempt < 4; attempt++) {
@@ -1209,6 +1211,8 @@ export function TypingTest() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...payload,
+              tzOffset: getBrowserTzOffsetMinutes(),
+              dailyDate: prefs.mode === "daily" ? localDayString() : undefined,
               telemetry: telemetryPayload,
               replayFrames: replayFramesRef.current,
             }),
@@ -2367,7 +2371,7 @@ export function TypingTest() {
                 label: "daily",
                 icon: <Flame size={13} strokeWidth={2.2} />,
                 heading: "daily challenge",
-                detail: "Everyone gets the same code snippet today. Resets daily at 00:00 UTC.",
+                detail: "Everyone gets the same code snippet today. Resets at midnight in your local time.",
               },
             ] as Array<{ id: TestMode; label: string; icon: React.ReactNode; heading: string; detail: string }>
           ).map((mode) => (
@@ -2485,7 +2489,7 @@ export function TypingTest() {
             document.body
           )}
 
-        {/* Pill 3: Sub-mode options + Daily UTC countdown */}
+        {/* Pill 3: Sub-mode options + Daily local countdown */}
         {prefs.mode === "daily" && <DailyStatusBar />}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
           <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">

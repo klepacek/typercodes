@@ -6,6 +6,7 @@ import { getDb, parsePrivacy } from "@/lib/db";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { SharedResultInlineReplay, SharedResultReplayActions } from "@/components/SharedResultReplayActions";
+import { LocalDate } from "@/components/ui/LocalDate";
 import type { ReplayFrame } from "@/lib/replay";
 import type { LanguageId } from "@/lib/types";
 
@@ -107,11 +108,6 @@ export default async function SharedResultPage({
 
   const langName = LANGUAGE_MAP[row.language as LanguageId]?.name || row.language;
   const who = row.username || "guest";
-  const when = new Date(row.created_at).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
 
   let replayFrames: ReplayFrame[] = [];
   if (row.frames_json) {
@@ -146,7 +142,7 @@ export default async function SharedResultPage({
             ) : (
               <span className="text-[var(--text)]">{who}</span>
             )}{" "}
-            · {when}
+            · <LocalDate iso={row.created_at} format="date" />
           </span>
         </div>
 

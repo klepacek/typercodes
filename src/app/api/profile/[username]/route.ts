@@ -4,14 +4,17 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
 import { round1 } from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
+import { dayStringForOffset, parseTzOffsetMinutes, toSqliteOffsetModifier } from "@/lib/timezone";
 import { DEFAULT_PROFILE_CUSTOMIZATION } from "@/lib/types";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ username: string }> }
 ) {
   try {
     const { username } = await context.params;
+    const tzOffset = parseTzOffsetMinutes(new URL(req.url).searchParams.get("tzOffset"));
+    const sqlMod = toSqliteOffsetModifier(tzOffset);
     const [db, viewer, championUserId] = await Promise.all([
       getDb(),
       getCurrentUser().catch(() => null),
@@ -142,20 +145,16 @@ export async function GET(
     let heatmapTotal = 0;
     if (visibility.showActivity) {
       const now = new Date();
-      const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      const queryStartUtc = new Date(todayUtc.getTime());
-      queryStartUtc.setUTCDate(queryStartUtc.getUTCDate() - 371);
-      const yearAgoUtc = new Date(todayUtc.getTime());
-      yearAgoUtc.setUTCDate(yearAgoUtc.getUTCDate() - 364);
+      const queryStartUtc = new Date(now.getTime() - 373 * 86_400_000);
       const queryStartIso = queryStartUtc.toISOString();
-      const yearAgoDay = yearAgoUtc.toISOString().slice(0, 10);
+      const yearAgoDay = dayStringForOffset(new Date(now.getTime() - 364 * 86_400_000), tzOffset);
 
       const dayRows = await db.all<{ day: string; c: number }>(
-        `SELECT SUBSTR(created_at, 1, 10) AS day, COUNT(*) AS c
+        `SELECT SUBSTR(datetime(created_at, ?), 1, 10) AS day, COUNT(*) AS c
          FROM test_results
          WHERE user_id = ? AND created_at >= ?
-         GROUP BY SUBSTR(created_at, 1, 10)`,
-        [userId, queryStartIso]
+         GROUP BY day`,
+        [sqlMod, userId, queryStartIso]
       );
       for (const row of dayRows) {
         const day = String(row.day ?? "");
@@ -172,9 +171,15 @@ export async function GET(
       ? resolveEffectiveStreak(
           Number(userRow.streak_current ?? 0),
           Number(userRow.streak_longest ?? 0),
-          String(userRow.streak_last_day ?? "")
+          String(userRow.streak_last_day ?? ""),
+          new Date(),
+          tzOffset
         )
-      : computeStreaksFromDates(validResults.map((r) => String(r.created_at)));
+      : computeStreaksFromDates(
+          validResults.map((r) => String(r.created_at)),
+          new Date(),
+          tzOffset
+        );
 
     const isAdminViewer = Boolean(viewer && viewer.role === "admin");
     let adminMeta: {

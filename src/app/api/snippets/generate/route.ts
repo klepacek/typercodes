@@ -3,6 +3,7 @@ import { isValidLanguage } from "@/lib/languages";
 import { generateProceduralSnippet } from "@/lib/generator";
 import { getSiteSettings } from "@/lib/db";
 import { resolveEffectiveSeason } from "@/lib/seasons";
+import { resolveValidatedLocalDate } from "@/lib/timezone";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -17,6 +18,7 @@ export async function GET(req: Request) {
   const typesParam = url.searchParams.get("types");
   const symbolsParam = url.searchParams.get("symbols");
   const daily = url.searchParams.get("daily") === "1" || url.searchParams.get("daily") === "true";
+  const dailyDate = daily ? resolveValidatedLocalDate(url.searchParams.get("date")) : undefined;
 
   const seedRaw = url.searchParams.get("seed");
   const seed = seedRaw && /^\d+$/.test(seedRaw) ? Number(seedRaw) : undefined;
@@ -52,6 +54,7 @@ export async function GET(req: Request) {
     excludeDomains,
     seed,
     daily,
+    dailyDate,
     season: (() => {
       const activeSeason = resolveEffectiveSeason(settings.seasonal);
       return activeSeason !== "none" && settings.seasonal.seasonalSnippets

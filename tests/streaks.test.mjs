@@ -94,3 +94,42 @@ test("getRecentStreakDays returns 7 UTC days ending today", () => {
   assert.equal(days[5].active, false);
   assert.equal(days[4].active, true);
 });
+
+test("streak helpers honor positive and negative timezone offsets across midnight", () => {
+  // 2026-12-29T23:30:00Z is already 2026-12-30 00:30 in CET (+60) and still 2026-12-29 18:30 in EST (-300)
+  const lateUtc = new Date("2026-12-29T23:30:00.000Z");
+
+  // CET (+60) sees lastDay=2026-12-29 as yesterday (at risk)
+  const cetStreak = streaks.resolveEffectiveStreak(5, 5, "2026-12-29", lateUtc, 60);
+  assert.equal(cetStreak.activeToday, false);
+  assert.equal(cetStreak.atRisk, true);
+
+  // EST (-300) sees lastDay=2026-12-29 as today (secured)
+  const estStreak = streaks.resolveEffectiveStreak(5, 5, "2026-12-29", lateUtc, -300);
+  assert.equal(estStreak.activeToday, true);
+  assert.equal(estStreak.atRisk, false);
+
+  // nextStreakState increments in CET (+60) to 2026-12-30, holds in EST (-300) on 2026-12-29
+  assert.deepEqual(streaks.nextStreakState(5, 5, "2026-12-29", lateUtc, 60), {
+    current: 6,
+    longest: 6,
+    lastDay: "2026-12-30",
+  });
+  assert.deepEqual(streaks.nextStreakState(5, 5, "2026-12-29", lateUtc, -300), {
+    current: 5,
+    longest: 5,
+    lastDay: "2026-12-29",
+  });
+
+  // Countdown to next local midnight
+  assert.equal(streaks.getStreakResetCountdown(lateUtc, 60), "23h 30m");
+  assert.equal(streaks.getStreakResetCountdown(lateUtc, -300), "5h 30m");
+
+  // Recent days strip ends on local day
+  const cetDays = streaks.getRecentStreakDays({ "2026-12-30": 1 }, lateUtc, 7, 60);
+  assert.equal(cetDays[6].date, "2026-12-30");
+  assert.equal(cetDays[6].active, true);
+  const estDays = streaks.getRecentStreakDays({ "2026-12-29": 1 }, lateUtc, 7, -300);
+  assert.equal(estDays[6].date, "2026-12-29");
+  assert.equal(estDays[6].active, true);
+});

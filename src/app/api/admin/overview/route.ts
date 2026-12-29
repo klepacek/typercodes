@@ -3,6 +3,7 @@ import { getDb, getDbDriver } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
 import { round1 } from "@/lib/scoring";
 import { isValidLanguage } from "@/lib/languages";
+import { parseTzOffsetMinutes, toSqliteOffsetModifier } from "@/lib/timezone";
 
 type RangeKey = "24h" | "7d" | "14d" | "30d" | "all";
 type DeviceFilter = "all" | "desktop" | "mobile" | "tablet";
@@ -50,6 +51,9 @@ export async function GET(req: Request) {
     const playerType: PlayerFilter = VALID_PLAYERS.has(rawPlayer) ? rawPlayer : "all";
 
     const excludeAdmin = sp.get("excludeAdmin") !== "0";
+    const tzOffset = parseTzOffsetMinutes(sp.get("tzOffset"));
+    const sqlMod = toSqliteOffsetModifier(tzOffset);
+    const offsetMs = tzOffset * 60_000;
 
     const now = Date.now();
     const sinceIso =
@@ -132,13 +136,28 @@ export async function GET(req: Request) {
 
     const trendGranularity: "hour" | "day" = range === "24h" ? "hour" : "day";
     const trendDays = range === "7d" ? 7 : range === "14d" ? 14 : 30;
-    const trendStartIso =
+    const trendStartRawMs =
       trendGranularity === "hour"
-        ? new Date(now - 23 * 60 * 60 * 1000).toISOString().slice(0, 13)
-        : new Date(now - (trendDays - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const bucketExpr = trendGranularity === "hour" ? "SUBSTR(e.created_at, 1, 13)" : "SUBSTR(e.created_at, 1, 10)";
-    const signupBucketExpr = trendGranularity === "hour" ? "SUBSTR(created_at, 1, 13)" : "SUBSTR(created_at, 1, 10)";
-    const resultBucketExpr = trendGranularity === "hour" ? "SUBSTR(r.created_at, 1, 13)" : "SUBSTR(r.created_at, 1, 10)";
+        ? now - 23 * 60 * 60 * 1000
+        : now - (trendDays - 1) * 24 * 60 * 60 * 1000;
+    const trendStartUtcIso = new Date(trendStartRawMs - 24 * 60 * 60 * 1000).toISOString();
+    const trendStartShifted = new Date(trendStartRawMs + offsetMs);
+    const trendStartBucket =
+      trendGranularity === "hour"
+        ? trendStartShifted.toISOString().slice(0, 13).replace("T", " ")
+        : trendStartShifted.toISOString().slice(0, 10);
+    const bucketExpr =
+      trendGranularity === "hour"
+        ? "SUBSTR(datetime(e.created_at, ?), 1, 13)"
+        : "SUBSTR(datetime(e.created_at, ?), 1, 10)";
+    const signupBucketExpr =
+      trendGranularity === "hour"
+        ? "SUBSTR(datetime(created_at, ?), 1, 13)"
+        : "SUBSTR(datetime(created_at, ?), 1, 10)";
+    const resultBucketExpr =
+      trendGranularity === "hour"
+        ? "SUBSTR(datetime(r.created_at, ?), 1, 13)"
+        : "SUBSTR(datetime(r.created_at, ?), 1, 10)";
 
     const returningSql = sinceIso
       ? `SELECT COUNT(*) as c FROM (
@@ -252,24 +271,27 @@ export async function GET(req: Request) {
                 SUM(CASE WHEN e.event_type = 'test_start' THEN 1 ELSE 0 END) as started,
                 SUM(CASE WHEN e.event_type = 'test_complete' THEN 1 ELSE 0 END) as completed
          FROM analytics_events e
-         WHERE ${trafficWhere} AND ${bucketExpr} >= ?
-         GROUP BY bucket`,
-        [...trafficParams, trendStartIso]
+         WHERE ${trafficWhere} AND e.created_at >= ?
+         GROUP BY bucket
+         HAVING bucket >= ?`,
+        [sqlMod, ...trafficParams, trendStartUtcIso, trendStartBucket]
       ),
       db.all<{ bucket: string; cnt: number }>(
         `SELECT ${signupBucketExpr} as bucket, COUNT(*) as cnt
          FROM users
-         WHERE ${signupWhere} AND ${signupBucketExpr} >= ?
-         GROUP BY bucket`,
-        [...signupParams, trendStartIso]
+         WHERE ${signupWhere} AND created_at >= ?
+         GROUP BY bucket
+         HAVING bucket >= ?`,
+        [sqlMod, ...signupParams, trendStartUtcIso, trendStartBucket]
       ),
       db.all<{ bucket: string; cnt: number }>(
         `SELECT ${resultBucketExpr} as bucket, COUNT(*) as cnt
          FROM test_results r
          LEFT JOIN users u ON u.id = r.user_id
-         WHERE ${resultWhere} AND ${resultBucketExpr} >= ?
-         GROUP BY bucket`,
-        [...resultParams, trendStartIso]
+         WHERE ${resultWhere} AND r.created_at >= ?
+         GROUP BY bucket
+         HAVING bucket >= ?`,
+        [sqlMod, ...resultParams, trendStartUtcIso, trendStartBucket]
       ),
       db.all<{ path: string; views: number; visitors: number }>(
         `SELECT e.path,
@@ -432,11 +454,11 @@ export async function GET(req: Request) {
     const trend = Array.from({ length: trendCount }, (_, idx) => {
       const dt =
         trendGranularity === "hour"
-          ? new Date(now - (trendCount - 1 - idx) * 60 * 60 * 1000)
-          : new Date(now - (trendCount - 1 - idx) * 24 * 60 * 60 * 1000);
+          ? new Date(now - (trendCount - 1 - idx) * 60 * 60 * 1000 + offsetMs)
+          : new Date(now - (trendCount - 1 - idx) * 24 * 60 * 60 * 1000 + offsetMs);
       const bucket =
         trendGranularity === "hour"
-          ? dt.toISOString().slice(0, 13)
+          ? dt.toISOString().slice(0, 13).replace("T", " ")
           : dt.toISOString().slice(0, 10);
       const label =
         trendGranularity === "hour"

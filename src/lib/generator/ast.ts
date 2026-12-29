@@ -19,6 +19,7 @@ export interface GenerateOptions {
   excludeDomains?: string[];
   seed?: number;
   daily?: boolean;
+  dailyDate?: string;
   season?: SeasonId;
 }
 
@@ -142,7 +143,7 @@ function buildFn(
 }
 
 export function buildProceduralModule(options: GenerateOptions): ProceduralModule {
-  const dailyInfo = options.daily ? dailySeed(options.language) : null;
+  const dailyInfo = options.daily ? dailySeed(options.language, options.dailyDate) : null;
   const seed =
     dailyInfo?.seed ??
     (typeof options.seed === "number" && Number.isFinite(options.seed)
