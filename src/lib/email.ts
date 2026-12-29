@@ -127,11 +127,15 @@ export async function sendStreakReminderEmail({
   username,
   streak,
   siteUrl,
+  unsubscribeUrl,
+  oneClickUnsubscribeUrl,
 }: {
   to: string;
   username: string;
   streak: number;
   siteUrl: string;
+  unsubscribeUrl?: string;
+  oneClickUnsubscribeUrl?: string;
 }): Promise<{ delivered: boolean; provider: "resend" | "console" | "none" }> {
   const apiKey = await getEnvVar("RESEND_API_KEY");
   const from = (await getEnvVar("EMAIL_FROM")) || "typer.codes <noreply@typer.codes>";
@@ -139,6 +143,10 @@ export async function sendStreakReminderEmail({
   if (apiKey) {
     try {
       const safeName = username.replace(/[<>&"]/g, "");
+      const safeUnsubHref = unsubscribeUrl ? unsubscribeUrl.replace(/["<>]/g, "") : "";
+      const footerHtml = safeUnsubHref
+        ? `you can turn off streak reminder emails anytime in your profile settings or <a href="${safeUnsubHref}" style="color:#e2b714;text-decoration:underline;">unsubscribe from streak reminders</a>.`
+        : `you can turn off streak reminder emails anytime in your profile settings.`;
       const html = `
         <div style="background:#323437;color:#d1d0c5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:32px;border-radius:12px;max-width:520px;margin:0 auto;">
           <h2 style="color:#e2b714;margin:0 0 16px;font-size:20px;font-weight:600;">typer.codes</h2>
@@ -150,11 +158,29 @@ export async function sendStreakReminderEmail({
             keep my streak
           </a>
           <p style="margin:24px 0 0;font-size:12px;color:#646669;line-height:1.5;">
-            you can turn off streak reminder emails anytime in your profile settings.
+            ${footerHtml}
           </p>
         </div>
       `;
-      const text = `hi ${username},\n\nyour ${streak}-day coding streak on typer.codes is at risk today. finish one quick test today to keep it going:\n${siteUrl}\n\nyou can disable these reminders anytime in your profile settings.`;
+      const footerText = unsubscribeUrl
+        ? `you can disable these reminders anytime in your profile settings or opt out here:\n${unsubscribeUrl}`
+        : `you can disable these reminders anytime in your profile settings.`;
+      const text = `hi ${username},\n\nyour ${streak}-day coding streak on typer.codes is at risk today. finish one quick test today to keep it going:\n${siteUrl}\n\n${footerText}`;
+
+      const listUnsubTarget = oneClickUnsubscribeUrl || unsubscribeUrl;
+      const emailPayload: Record<string, unknown> = {
+        from,
+        to: [to],
+        subject: `keep your ${streak}-day typer.codes streak alive`,
+        html,
+        text,
+      };
+      if (listUnsubTarget) {
+        emailPayload.headers = {
+          "List-Unsubscribe": `<${listUnsubTarget}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        };
+      }
 
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -162,13 +188,7 @@ export async function sendStreakReminderEmail({
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          subject: `keep your ${streak}-day typer.codes streak alive`,
-          html,
-          text,
-        }),
+        body: JSON.stringify(emailPayload),
       });
       return { delivered: res.ok, provider: "resend" };
     } catch (err) {
@@ -178,7 +198,9 @@ export async function sendStreakReminderEmail({
   }
 
   if (process.env.NODE_ENV !== "production") {
-    console.info(`[typer.codes] Streak reminder for ${username} (${to}): ${streak} days`);
+    console.info(
+      `[typer.codes] Streak reminder for ${username} (${to}): ${streak} days${unsubscribeUrl ? ` | unsub: ${unsubscribeUrl}` : ""}`
+    );
     return { delivered: false, provider: "console" };
   }
 
