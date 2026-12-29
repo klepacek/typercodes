@@ -25,6 +25,7 @@ import {
   LogOut,
   Megaphone,
   Monitor,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -47,6 +48,7 @@ import { useApp } from "./AppContext";
 import { AdminMfaCard } from "./AdminMfaCard";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ReplayPlayer } from "./ReplayPlayer";
 import type { ReplayFrame } from "@/lib/replay";
 import { safeJson } from "@/lib/http";
@@ -76,6 +78,8 @@ import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
 import { PlayerPicker } from "./ui/PlayerPicker";
 import {
+  DEFAULT_PROFILE_CUSTOMIZATION,
+  DEFAULT_PROFILE_PRIVACY,
   DEFAULT_SEASONAL_SCHEDULE,
   type AnnouncementCategory,
   type AnnouncementDTO,
@@ -83,6 +87,10 @@ import {
   type AnnouncementVariant,
   type GithubSourceDTO,
   type LanguageId,
+  type ProfileAvatarRing,
+  type ProfileBannerPreset,
+  type ProfileCustomization,
+  type ProfilePrivacy,
   type SeasonalSchedule,
   type SeasonId,
   type SiteSettingsDTO,
@@ -132,6 +140,8 @@ interface SystemInfoData {
     expiredResetTokens: number;
     auditLogs: number;
     oauthAccounts: number;
+    userNotifications?: number;
+    resultReplays?: number;
   };
 }
 
@@ -181,6 +191,7 @@ function SessionDeviceIcon({ type }: { type?: "desktop" | "mobile" | "tablet" })
 
 interface AdminResultRow {
   id: string;
+  userId?: string | null;
   username: string;
   isGuest: boolean;
   language: string;
@@ -319,6 +330,22 @@ interface OverviewData {
   }>;
 }
 
+interface AdminMessageRow {
+  id: string;
+  userId: string;
+  username: string;
+  avatarUrl: string;
+  role: "user" | "admin";
+  category: "inbox" | "notification";
+  tag: string;
+  title: string;
+  message: string;
+  linkText: string | null;
+  linkUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
 interface AdminUserRow {
   id: string;
   username: string;
@@ -329,11 +356,23 @@ interface AdminUserRow {
   customTag?: string;
   bio?: string;
   avatarUrl?: string;
+  bannerUrl?: string;
   githubHandle?: string;
   levelOverride?: string;
   grantedAchievements?: string[];
   revokedAchievements?: string[];
+  streakCurrent?: number;
+  streakLongest?: number;
+  streakLastDay?: string;
+  discordId?: string;
+  discordUsername?: string;
+  discordRolesSyncedAt?: string;
+  privacy?: ProfilePrivacy;
+  customization?: ProfileCustomization;
+  totpEnabled?: boolean;
   activeSessions?: number;
+  flaggedCount?: number;
+  messageCount?: number;
   hasTroll?: boolean;
   testCount: number;
   bestWpm: number;
@@ -513,14 +552,40 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [userSearch, setUserSearch] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins">("all");
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
-  const [manageTab, setManageTab] = useState<"profile" | "badges" | "moderation" | "message">("profile");
+  const [manageTab, setManageTab] = useState<
+    "profile" | "appearance" | "badges" | "scores" | "messages" | "moderation"
+  >("profile");
   const [dmUserId, setDmUserId] = useState("");
+  const [dmTargetMode, setDmTargetMode] = useState<"single" | "all" | "admins" | "linked_discord">("single");
+  const [dmCategory, setDmCategory] = useState<"inbox" | "notification">("inbox");
   const [dmTitle, setDmTitle] = useState("");
   const [dmMessage, setDmMessage] = useState("");
   const [dmTag, setDmTag] = useState("admin");
   const [dmLinkText, setDmLinkText] = useState("");
   const [dmLinkUrl, setDmLinkUrl] = useState("");
   const [dmSending, setDmSending] = useState(false);
+  const [adminMessages, setAdminMessages] = useState<AdminMessageRow[]>([]);
+  const [adminMessagesLoading, setAdminMessagesLoading] = useState(false);
+  const [msgSearch, setMsgSearch] = useState("");
+  const [msgCategoryFilter, setMsgCategoryFilter] = useState<"all" | "inbox" | "notification">("all");
+  const [selectedMsgIds, setSelectedMsgIds] = useState<string[]>([]);
+  const [managedUserMsgs, setManagedUserMsgs] = useState<AdminMessageRow[]>([]);
+  const [managedUserMsgsLoading, setManagedUserMsgsLoading] = useState(false);
+  const [managedUserScores, setManagedUserScores] = useState<AdminResultRow[]>([]);
+  const [managedUserScoresLoading, setManagedUserScoresLoading] = useState(false);
+  const [scoreModalState, setScoreModalState] = useState<{
+    mode: "create" | "edit";
+    initial?: AdminScoreInitial | null;
+    lockedUser?: { id: string; username: string };
+  } | null>(null);
+  const [emailDraft, setEmailDraft] = useState("");
+  const [streakCurDraft, setStreakCurDraft] = useState("0");
+  const [streakLongDraft, setStreakLongDraft] = useState("0");
+  const [streakLastDraft, setStreakLastDraft] = useState("");
+  const [privDraft, setPrivDraft] = useState<ProfilePrivacy>({ ...DEFAULT_PROFILE_PRIVACY });
+  const [styleDraft, setStyleDraft] = useState<ProfileCustomization>({ ...DEFAULT_PROFILE_CUSTOMIZATION });
+  const [wipeLangDraft, setWipeLangDraft] = useState<string>("typescript");
+  const [pendingDeepLinkUser, setPendingDeepLinkUser] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -757,6 +822,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       | "purge_verification_codes"
       | "prune_analytics"
       | "prune_guest_runs"
+      | "purge_read_notifications"
+      | "purge_orphan_replays"
       | "flush_caches"
   ) => {
     const res = await fetch("/api/admin/system", {
@@ -1026,20 +1093,150 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   };
 
+  const loadAdminMessages = useCallback(async () => {
+    setAdminMessagesLoading(true);
+    try {
+      const qs = new URLSearchParams({ limit: "80", category: msgCategoryFilter });
+      if (msgSearch.trim()) qs.set("q", msgSearch.trim());
+      const res = await fetch(`/api/admin/messages?${qs.toString()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await safeJson<{ messages?: AdminMessageRow[] }>(res, {});
+      setAdminMessages(data.messages ?? []);
+      setSelectedMsgIds([]);
+    } finally {
+      setAdminMessagesLoading(false);
+    }
+  }, [msgCategoryFilter, msgSearch]);
+
+  const loadManagedUserMsgs = useCallback(async (userId: string) => {
+    setManagedUserMsgsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/messages?userId=${encodeURIComponent(userId)}&limit=60`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) return;
+      const data = await safeJson<{ messages?: AdminMessageRow[] }>(res, {});
+      setManagedUserMsgs(data.messages ?? []);
+    } finally {
+      setManagedUserMsgsLoading(false);
+    }
+  }, []);
+
+  const loadManagedUserScores = useCallback(async (userId: string) => {
+    setManagedUserScoresLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/results?userId=${encodeURIComponent(userId)}&limit=100`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) return;
+      const data = await safeJson<{ results?: AdminResultRow[] }>(res, {});
+      setManagedUserScores(data.results ?? []);
+    } finally {
+      setManagedUserScoresLoading(false);
+    }
+  }, []);
+
+  const handleDeleteAdminMessage = async (id: string, alsoRefreshUser?: string) => {
+    const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      notify("err", "Could not delete message.");
+      return;
+    }
+    setAdminMessages((prev) => prev.filter((m) => m.id !== id));
+    setManagedUserMsgs((prev) => prev.filter((m) => m.id !== id));
+    setSelectedMsgIds((prev) => prev.filter((x) => x !== id));
+    notify("ok", "Message deleted.");
+    if (alsoRefreshUser) void loadManagedUserMsgs(alsoRefreshUser);
+  };
+
+  const handleBulkDeleteAdminMessages = async () => {
+    if (selectedMsgIds.length === 0) return;
+    const res = await fetch("/api/admin/messages", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: selectedMsgIds }),
+    });
+    const data = await safeJson<{ deleted?: number; error?: string }>(res, {});
+    if (!res.ok) {
+      notify("err", data.error || "Could not delete selected messages.");
+      return;
+    }
+    notify("ok", `Deleted ${data.deleted ?? 0} message(s).`);
+    setSelectedMsgIds([]);
+    await loadAdminMessages();
+  };
+
+  const handleClearUserMessages = async (userId: string) => {
+    const res = await fetch(
+      `/api/admin/messages?userId=${encodeURIComponent(userId)}&clearAll=1`,
+      { method: "DELETE" }
+    );
+    const data = await safeJson<{ deleted?: number; error?: string }>(res, {});
+    if (!res.ok) {
+      notify("err", data.error || "Could not clear user messages.");
+      return;
+    }
+    setManagedUserMsgs([]);
+    notify("ok", `Cleared ${data.deleted ?? 0} message(s).`);
+    await Promise.all([loadAdminMessages(), loadUsers(userSearch, userFilter)]);
+  };
+
   useEffect(() => {
     if (tab === "system") void loadSystemInfo();
     else if (tab === "results") void loadExplorerResults();
     else if (tab === "sessions") void loadSessions();
     else if (tab === "troll") void loadTroll();
-  }, [loadExplorerResults, loadSessions, loadSystemInfo, loadTroll, tab]);
+    else if (tab === "announcements") void loadAdminMessages();
+  }, [loadAdminMessages, loadExplorerResults, loadSessions, loadSystemInfo, loadTroll, tab]);
+
+  useEffect(() => {
+    if (!managedUser) return;
+    if (manageTab === "messages") void loadManagedUserMsgs(managedUser.id);
+    else if (manageTab === "scores") void loadManagedUserScores(managedUser.id);
+  }, [manageTab, managedUser?.id, loadManagedUserMsgs, loadManagedUserScores]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get("tab") as TabId | null;
+    const validTabs: TabId[] = [
+      "overview",
+      "users",
+      "sessions",
+      "troll",
+      "announcements",
+      "sources",
+      "results",
+      "moderation",
+      "settings",
+      "system",
+      "backups",
+    ];
+    if (t && validTabs.includes(t)) {
+      setTab(t);
+    }
+    const targetUser = sp.get("user");
+    if (targetUser) {
+      setUserSearch(targetUser);
+      setPendingDeepLinkUser(targetUser.toLowerCase());
+    }
+  }, []);
 
   const handleSendDirectMessage = async (
     targetUserId: string,
-    opts?: { onSuccess?: () => void }
+    opts?: {
+      targetGroup?: "all" | "admins" | "linked_discord";
+      category?: "inbox" | "notification";
+      onSuccess?: () => void;
+    }
   ) => {
     const title = dmTitle.trim();
     const message = dmMessage.trim();
-    if (!targetUserId) {
+    if (!opts?.targetGroup && !targetUserId) {
       notify("err", "Select a recipient user.");
       return;
     }
@@ -1053,7 +1250,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId: targetUserId,
+          ...(opts?.targetGroup
+            ? { targetGroup: opts.targetGroup }
+            : { userId: targetUserId }),
+          category: opts?.category ?? dmCategory,
           title,
           message,
           tag: dmTag.trim() || "admin",
@@ -1061,7 +1261,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           linkUrl: dmLinkUrl.trim() || undefined,
         }),
       });
-      const data = await safeJson<{ username?: string; error?: string }>(res, {});
+      const data = await safeJson<{
+        username?: string;
+        sentCount?: number;
+        error?: string;
+      }>(res, {});
       if (!res.ok) {
         notify("err", data.error || "Could not send message.");
         return;
@@ -1070,8 +1274,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       setDmMessage("");
       setDmLinkText("");
       setDmLinkUrl("");
-      notify("ok", `Message delivered to ${data.username || "user"}'s inbox.`);
+      if (opts?.targetGroup) {
+        notify("ok", `Broadcast delivered to ${data.sentCount ?? 0} user(s).`);
+      } else {
+        notify("ok", `Message delivered to ${data.username || "user"}'s ${opts?.category ?? dmCategory}.`);
+      }
       opts?.onSuccess?.();
+      if (tab === "announcements") void loadAdminMessages();
+      if (managedUser && manageTab === "messages") void loadManagedUserMsgs(managedUser.id);
     } catch {
       notify("err", "Network error sending message.");
     } finally {
@@ -1230,17 +1440,32 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     await Promise.all([refreshAuth(), refreshAnnouncements(), loadOverview()]);
   };
 
-  const openManageUser = (u: AdminUserRow) => {
+  const openManageUser = useCallback((u: AdminUserRow) => {
     setManagedUser(u);
     setManageTab("profile");
     setBanReasonDraft(u.banReason ?? "");
     setTagDraft(u.customTag ?? "");
     setRenameDraft(u.username);
+    setEmailDraft(u.email);
     setBioDraft(u.bio ?? "");
     setGithubDraft(u.githubHandle ?? "");
+    setStreakCurDraft(String(u.streakCurrent ?? 0));
+    setStreakLongDraft(String(u.streakLongest ?? 0));
+    setStreakLastDraft(u.streakLastDay ?? "");
+    setPrivDraft(u.privacy ?? { ...DEFAULT_PROFILE_PRIVACY });
+    setStyleDraft(u.customization ?? { ...DEFAULT_PROFILE_CUSTOMIZATION });
     setTempPwDraft("");
     setConfirmDeleteUser(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingDeepLinkUser || users.length === 0) return;
+    const match = users.find((u) => u.username.toLowerCase() === pendingDeepLinkUser);
+    if (match) {
+      openManageUser(match);
+      setPendingDeepLinkUser(null);
+    }
+  }, [pendingDeepLinkUser, users, openManageUser]);
 
   const handleUpdateUser = async (
     targetId: string,
@@ -1252,16 +1477,37 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       bio?: string;
       githubHandle?: string;
       avatarUrl?: string;
+      bannerUrl?: string;
       newUsername?: string;
+      newEmail?: string;
       newPassword?: string;
+      streakCurrent?: number;
+      streakLongest?: number;
+      streakLastDay?: string;
+      privacy?: Partial<ProfilePrivacy>;
+      customization?: Partial<ProfileCustomization>;
+      language?: string;
       levelOverride?: string;
       achievementId?: string;
       action?:
         | "kick_sessions"
         | "clear_profile"
+        | "clear_banner"
+        | "reset_appearance"
+        | "reset_privacy"
+        | "reset_streak"
+        | "unlink_discord"
+        | "sync_discord"
         | "wipe_scores"
+        | "wipe_flagged_scores"
+        | "wipe_language_scores"
         | "grant_achievement"
         | "revoke_achievement"
+        | "grant_all_achievements"
+        | "clear_achievements"
+        | "reset_preferences"
+        | "disable_mfa"
+        | "clear_messages"
         | "level_up"
         | "generate_reset_link";
     }
@@ -2621,6 +2867,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     { k: "reset_tokens", v: systemInfo?.counts.passwordResetTokens ?? 0, sub: `${systemInfo?.counts.expiredResetTokens ?? 0} expired` },
                     { k: "audit_logs", v: systemInfo?.counts.auditLogs ?? 0 },
                     { k: "oauth_accounts", v: systemInfo?.counts.oauthAccounts ?? 0 },
+                    { k: "user_notifications", v: systemInfo?.counts.userNotifications ?? 0 },
+                    { k: "result_replays", v: systemInfo?.counts.resultReplays ?? 0 },
                   ].map((row) => (
                     <div key={row.k} className="rounded-lg bg-[var(--bg)] px-3 py-2.5 flex flex-col gap-0.5">
                       <span className="text-[0.66rem] text-[var(--sub)] font-mono-code">{row.k}</span>
@@ -2746,6 +2994,44 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
+                    onClick={() =>
+                      askConfirm({
+                        title: `purge read notifications older than ${pruneDays} days?`,
+                        description:
+                          "Deletes already-read user notifications older than the selected window.",
+                        confirmLabel: "purge read",
+                        danger: true,
+                        onConfirm: () => runSystemAction("purge_read_notifications"),
+                      })
+                    }
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>purge read notifications (&gt;{pruneDays}d)</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.userNotifications ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      askConfirm({
+                        title: "purge orphan replay blobs?",
+                        description:
+                          "Deletes stored keystroke replays whose parent test_result no longer exists.",
+                        confirmLabel: "purge orphans",
+                        danger: true,
+                        onConfirm: () => runSystemAction("purge_orphan_replays"),
+                      })
+                    }
+                    className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
+                  >
+                    <span>purge orphan replays</span>
+                    <span className="text-[var(--main)] tabular-nums">
+                      {systemInfo?.counts.resultReplays ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void handleSendStreakReminders()}
                     className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
                   >
@@ -2834,6 +3120,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 >
                   <RefreshCw size={12} className={explorerLoading ? "animate-spin" : ""} />
                   <span>apply</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScoreModalState({ mode: "create", initial: null })}
+                  className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--main)] text-[var(--bg)] text-[0.72rem] font-medium cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>add score</span>
                 </button>
               </div>
 
@@ -2927,6 +3221,32 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           </td>
                           <td className="py-2.5 px-4 text-right">
                             <div className="inline-flex items-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setScoreModalState({
+                                    mode: "edit",
+                                    initial: {
+                                      id: r.id,
+                                      userId: r.userId ?? null,
+                                      username: r.username,
+                                      language: r.language,
+                                      mode: r.mode,
+                                      subMode: r.subMode,
+                                      wpm: r.wpm,
+                                      rawWpm: r.rawWpm,
+                                      accuracy: r.accuracy,
+                                      consistency: r.consistency,
+                                      durationSec: r.durationSec,
+                                      isFlagged: r.isFlagged,
+                                      flagReason: r.flagReason,
+                                    },
+                                  })
+                                }
+                                className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                              >
+                                edit
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -3747,25 +4067,65 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void handleSendDirectMessage(dmUserId);
+              if (dmTargetMode !== "single") {
+                const groupLabel =
+                  dmTargetMode === "all"
+                    ? "all active (non-banned) users"
+                    : dmTargetMode === "admins"
+                    ? "all admin users"
+                    : "all Discord-linked users";
+                askConfirm({
+                  title: `broadcast message to ${groupLabel}?`,
+                  description: `Sends "${dmTitle.trim()}" into each matching user's ${dmCategory}.`,
+                  confirmLabel: "send broadcast",
+                  danger: false,
+                  onConfirm: () =>
+                    handleSendDirectMessage("", {
+                      targetGroup: dmTargetMode,
+                      category: dmCategory,
+                    }),
+                });
+                return;
+              }
+              void handleSendDirectMessage(dmUserId, { category: dmCategory });
             }}
             className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-3.5"
           >
             <div>
-              <h2 className="text-sm font-medium text-[var(--main)]">direct message user</h2>
+              <h2 className="text-sm font-medium text-[var(--main)]">direct message / broadcast</h2>
               <p className="text-xs text-[var(--sub)] mt-0.5">
-                send a private message straight into a player&apos;s inbox.
+                send a private message to one player or broadcast to a group&apos;s inbox or notifications.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-[0.68rem] text-[var(--sub)]">recipient</label>
-                <PlayerPicker
-                  value={dmUserId}
-                  onChange={setDmUserId}
-                  users={users}
-                  allowGlobal={false}
-                  placeholder="select user..."
+                <label className="text-[0.68rem] text-[var(--sub)]">target</label>
+                <CustomSelect
+                  ariaLabel="Message target mode"
+                  value={dmTargetMode}
+                  onChange={(v) =>
+                    setDmTargetMode(v as "single" | "all" | "admins" | "linked_discord")
+                  }
+                  buttonClassName="py-2 text-xs"
+                  options={[
+                    { value: "single", label: "single user" },
+                    { value: "all", label: "all active users" },
+                    { value: "admins", label: "all admins" },
+                    { value: "linked_discord", label: "discord-linked users" },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">category</label>
+                <CustomSelect
+                  ariaLabel="Message category"
+                  value={dmCategory}
+                  onChange={(v) => setDmCategory(v as "inbox" | "notification")}
+                  buttonClassName="py-2 text-xs"
+                  options={[
+                    { value: "inbox", label: "inbox" },
+                    { value: "notification", label: "notification" },
+                  ]}
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -3780,6 +4140,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 />
               </div>
             </div>
+            {dmTargetMode === "single" && (
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">recipient</label>
+                <PlayerPicker
+                  value={dmUserId}
+                  onChange={setDmUserId}
+                  users={users}
+                  allowGlobal={false}
+                  placeholder="select user..."
+                />
+              </div>
+            )}
             <input
               type="text"
               maxLength={90}
@@ -3819,13 +4191,150 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             <div className="flex justify-end">
               <button
                 type="submit"
-                disabled={dmSending || !dmUserId}
+                disabled={dmSending || (dmTargetMode === "single" && !dmUserId)}
                 className="tc-btn-primary text-xs py-2 px-4"
               >
-                {dmSending ? "sending..." : "send to inbox"}
+                {dmSending
+                  ? "sending..."
+                  : dmTargetMode === "single"
+                  ? `send to ${dmCategory}`
+                  : `broadcast to ${dmTargetMode.replace("_", " ")}`}
               </button>
             </div>
           </form>
+
+          {/* Messages Manager */}
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-medium text-[var(--text)]">sent messages &amp; inbox manager</h2>
+                <p className="text-xs text-[var(--sub)] mt-0.5">
+                  inspect and delete personal inbox messages or notifications across all users.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {selectedMsgIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      askConfirm({
+                        title: `delete ${selectedMsgIds.length} selected message(s)?`,
+                        description: "Removes these items from each recipient's inbox permanently.",
+                        confirmLabel: "delete selected",
+                        danger: true,
+                        onConfirm: handleBulkDeleteAdminMessages,
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-md bg-[var(--error)] text-white text-xs font-medium cursor-pointer"
+                  >
+                    delete selected ({selectedMsgIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void loadAdminMessages()}
+                  className="tc-mt-btn bg-[var(--bg)] py-1.5 px-3 text-xs"
+                >
+                  <RefreshCw size={12} className={adminMessagesLoading ? "animate-spin" : ""} />
+                  <span>refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <input
+                type="text"
+                value={msgSearch}
+                onChange={(e) => setMsgSearch(e.target.value)}
+                placeholder="search user, title, body, tag..."
+                className="tc-input bg-[var(--bg)] text-xs py-1.5 px-3 flex-1 min-w-[180px]"
+              />
+              <CustomSelect
+                ariaLabel="Filter messages by category"
+                value={msgCategoryFilter}
+                onChange={(v) => setMsgCategoryFilter(v as "all" | "inbox" | "notification")}
+                className="min-w-[140px]"
+                buttonClassName="py-1.5 text-xs"
+                options={[
+                  { value: "all", label: "all categories" },
+                  { value: "inbox", label: "inbox" },
+                  { value: "notification", label: "notifications" },
+                ]}
+              />
+              <button
+                type="button"
+                onClick={() => void loadAdminMessages()}
+                className="tc-mt-btn bg-[var(--bg)] py-1.5 px-3 text-xs"
+              >
+                apply
+              </button>
+            </div>
+
+            {adminMessages.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--sub)] bg-[var(--bg)] rounded-lg">
+                {adminMessagesLoading ? "loading messages..." : "no messages found."}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
+                {adminMessages.map((m) => {
+                  const checked = selectedMsgIds.includes(m.id);
+                  return (
+                    <div
+                      key={m.id}
+                      className="rounded-lg bg-[var(--bg)] px-3.5 py-2.5 flex items-start gap-3 text-xs"
+                    >
+                      <div className="pt-0.5">
+                        <CustomCheckbox
+                          checked={checked}
+                          onChange={(next) =>
+                            setSelectedMsgIds((prev) =>
+                              next ? [...prev, m.id] : prev.filter((id) => id !== m.id)
+                            )
+                          }
+                          ariaLabel={`Select message ${m.title}`}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-[var(--text)]">{m.username}</span>
+                          <span className="text-[0.68rem] text-[var(--sub)]">{m.category}</span>
+                          {m.tag && (
+                            <span className="text-[0.68rem] text-[var(--main)]">{m.tag}</span>
+                          )}
+                          <span className="text-[0.66rem] text-[var(--sub)]">
+                            {m.isRead ? "read" : "unread"}
+                          </span>
+                          <span className="text-[0.65rem] text-[var(--sub)] ml-auto tabular-nums">
+                            {new Date(m.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="text-[var(--text)]/90 font-medium mt-0.5">{m.title}</div>
+                        <p className="text-[0.72rem] text-[var(--sub)] leading-snug mt-0.5 break-words">
+                          {m.message}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Delete message ${m.title}`}
+                        onClick={() =>
+                          askConfirm({
+                            title: "delete message?",
+                            description: `Remove "${m.title}" from ${m.username}'s ${m.category}.`,
+                            confirmLabel: "delete",
+                            danger: true,
+                            onConfirm: () => handleDeleteAdminMessage(m.id),
+                          })
+                        }
+                        className="p-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer shrink-0"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -5027,20 +5536,22 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 </div>
 
                 {/* Modal section tabs */}
-                <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-xs">
+                <div className="flex items-center gap-1 overflow-x-auto tc-no-scrollbar bg-[var(--bg-alt)] p-1 rounded-lg text-xs">
                   {(
                     [
                       { id: "profile", label: "profile" },
-                      { id: "badges", label: "rank & badges" },
-                      { id: "moderation", label: "moderation" },
-                      { id: "message", label: "message" },
+                      { id: "appearance", label: "appearance" },
+                      { id: "badges", label: "badges" },
+                      { id: "scores", label: "scores" },
+                      { id: "messages", label: "messages" },
+                      { id: "moderation", label: "mod" },
                     ] as const
                   ).map((mt) => (
                     <button
                       key={mt.id}
                       type="button"
                       onClick={() => setManageTab(mt.id)}
-                      className={`flex-1 py-1.5 px-3 rounded-md cursor-pointer transition-colors ${
+                      className={`flex-1 shrink-0 whitespace-nowrap py-1.5 px-2.5 rounded-md cursor-pointer transition-colors ${
                         manageTab === mt.id
                           ? "bg-[var(--bg)] text-[var(--main)] font-medium"
                           : "text-[var(--sub)] hover:text-[var(--text)]"
@@ -5080,6 +5591,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-[var(--sub)]">email</label>
+                        <input
+                          type="email"
+                          value={emailDraft}
+                          onChange={(e) => setEmailDraft(e.target.value)}
+                          className="tc-input text-xs py-2"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1.5">
                         <label className="text-xs text-[var(--sub)] flex items-center gap-1">
                           <Tag size={11} /> custom tag
                         </label>
@@ -5092,18 +5615,17 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           className="tc-input text-xs py-2"
                         />
                       </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs text-[var(--sub)]">github handle</label>
-                      <input
-                        type="text"
-                        maxLength={39}
-                        placeholder="username without @"
-                        value={githubDraft}
-                        onChange={(e) => setGithubDraft(e.target.value.replace(/^@/, ""))}
-                        className="tc-input text-xs py-2"
-                      />
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs text-[var(--sub)]">github handle</label>
+                        <input
+                          type="text"
+                          maxLength={39}
+                          placeholder="username without @"
+                          value={githubDraft}
+                          onChange={(e) => setGithubDraft(e.target.value.replace(/^@/, ""))}
+                          className="tc-input text-xs py-2"
+                        />
+                      </div>
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -5115,6 +5637,177 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         onChange={(e) => setBioDraft(e.target.value)}
                         className="tc-input text-xs py-2 resize-y"
                       />
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-alt)] p-3 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-[var(--sub)]">streak</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `reset streak for ${managedUser.username}?`,
+                              description: "Sets current and longest streak to 0.",
+                              confirmLabel: "reset streak",
+                              danger: true,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "reset_streak",
+                                });
+                                if (r.ok) {
+                                  setStreakCurDraft("0");
+                                  setStreakLongDraft("0");
+                                  setStreakLastDraft("");
+                                  setManagedUser({
+                                    ...managedUser,
+                                    streakCurrent: 0,
+                                    streakLongest: 0,
+                                    streakLastDay: "",
+                                  });
+                                }
+                              },
+                            })
+                          }
+                          className="text-[0.68rem] text-[var(--error)] hover:underline cursor-pointer"
+                        >
+                          reset
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={36500}
+                          value={streakCurDraft}
+                          onChange={(e) => setStreakCurDraft(e.target.value)}
+                          placeholder="current"
+                          className="tc-input bg-[var(--bg)] text-xs py-1.5 tabular-nums"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={36500}
+                          value={streakLongDraft}
+                          onChange={(e) => setStreakLongDraft(e.target.value)}
+                          placeholder="longest"
+                          className="tc-input bg-[var(--bg)] text-xs py-1.5 tabular-nums"
+                        />
+                        <input
+                          type="text"
+                          value={streakLastDraft}
+                          onChange={(e) => setStreakLastDraft(e.target.value)}
+                          placeholder="YYYY-MM-DD"
+                          className="tc-input bg-[var(--bg)] text-xs py-1.5 tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-alt)] p-3 flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-[var(--sub)]">privacy</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `reset privacy for ${managedUser.username}?`,
+                              description: "Resets all privacy toggles back to public defaults.",
+                              confirmLabel: "reset",
+                              danger: false,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "reset_privacy",
+                                });
+                                if (r.ok) setPrivDraft({ ...DEFAULT_PROFILE_PRIVACY });
+                              },
+                            })
+                          }
+                          className="text-[0.68rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          reset defaults
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        <CustomCheckbox
+                          checked={privDraft.isPrivate}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, isPrivate: v }))}
+                          label="private"
+                        />
+                        <CustomCheckbox
+                          checked={privDraft.showStats}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, showStats: v }))}
+                          label="stats"
+                        />
+                        <CustomCheckbox
+                          checked={privDraft.showActivity}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, showActivity: v }))}
+                          label="activity"
+                        />
+                        <CustomCheckbox
+                          checked={privDraft.showAchievements}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, showAchievements: v }))}
+                          label="badges"
+                        />
+                        <CustomCheckbox
+                          checked={privDraft.showGithub}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, showGithub: v }))}
+                          label="links"
+                        />
+                        <CustomCheckbox
+                          checked={privDraft.showOnLeaderboard}
+                          onChange={(v) => setPrivDraft((p) => ({ ...p, showOnLeaderboard: v }))}
+                          label="leaderboard"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-alt)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--sub)]">
+                        discord:{" "}
+                        <span className="text-[var(--text)]">
+                          {managedUser.discordId
+                            ? `@${managedUser.discordUsername || managedUser.discordId}`
+                            : "not linked"}
+                        </span>
+                      </span>
+                      {managedUser.discordId && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleUpdateUser(managedUser.id, { action: "sync_discord" })
+                            }
+                            className="tc-mt-btn bg-[var(--bg)] py-1 px-2.5 text-[0.7rem]"
+                          >
+                            sync roles
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askConfirm({
+                                title: `unlink discord for ${managedUser.username}?`,
+                                description: "Stops automatic Discord role sync until they reconnect.",
+                                confirmLabel: "unlink",
+                                danger: true,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    action: "unlink_discord",
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({
+                                      ...managedUser,
+                                      discordId: "",
+                                      discordUsername: "",
+                                    });
+                                  }
+                                },
+                              })
+                            }
+                            className="tc-mt-btn bg-[var(--bg)] py-1 px-2.5 text-[0.7rem] text-[var(--error)]"
+                          >
+                            unlink
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -5130,44 +5823,75 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const r = await handleUpdateUser(managedUser.id, {
-                            action: "generate_reset_link",
-                          });
-                          if (r.ok && typeof r.data?.resetPath === "string") {
-                            const fullUrl = `${window.location.origin}${r.data.resetPath}`;
-                            try {
-                              await navigator.clipboard.writeText(fullUrl);
-                              notify("ok", "One-time reset link copied to clipboard (30m expiry).");
-                            } catch {
-                              notify("ok", `Reset link: ${r.data.resetPath}`);
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await handleUpdateUser(managedUser.id, {
+                              action: "generate_reset_link",
+                            });
+                            if (r.ok && typeof r.data?.resetPath === "string") {
+                              const fullUrl = `${window.location.origin}${r.data.resetPath}`;
+                              try {
+                                await navigator.clipboard.writeText(fullUrl);
+                                notify("ok", "One-time reset link copied to clipboard (30m expiry).");
+                              } catch {
+                                notify("ok", `Reset link: ${r.data.resetPath}`);
+                              }
                             }
+                          }}
+                          className="tc-btn-subtle text-xs py-2 px-3"
+                        >
+                          copy reset link
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `reset preferences for ${managedUser.username}?`,
+                              description: "Restores default theme, font, and typing preferences.",
+                              confirmLabel: "reset prefs",
+                              danger: true,
+                              onConfirm: async () => {
+                                await handleUpdateUser(managedUser.id, {
+                                  action: "reset_preferences",
+                                });
+                              },
+                            })
                           }
-                        }}
-                        className="tc-btn-subtle text-xs py-2 px-3"
-                      >
-                        copy reset link
-                      </button>
+                          className="tc-btn-subtle text-xs py-2 px-3"
+                        >
+                          reset prefs
+                        </button>
+                      </div>
 
                       <button
                         type="button"
                         onClick={async () => {
                           const r = await handleUpdateUser(managedUser.id, {
                             newUsername: renameDraft,
+                            newEmail: emailDraft,
                             customTag: tagDraft,
                             bio: bioDraft,
                             githubHandle: githubDraft,
+                            streakCurrent: Number(streakCurDraft) || 0,
+                            streakLongest: Number(streakLongDraft) || 0,
+                            streakLastDay: streakLastDraft,
+                            privacy: privDraft,
                             newPassword: tempPwDraft || undefined,
                           });
                           if (r.ok) {
                             setManagedUser({
                               ...managedUser,
                               username: renameDraft.trim() || managedUser.username,
+                              email: emailDraft.trim() || managedUser.email,
                               customTag: tagDraft.trim(),
                               bio: bioDraft.trim(),
                               githubHandle: githubDraft.trim(),
+                              streakCurrent: Number(streakCurDraft) || 0,
+                              streakLongest: Number(streakLongDraft) || 0,
+                              streakLastDay: streakLastDraft.trim(),
+                              privacy: privDraft,
                             });
                             setTempPwDraft("");
                           }
@@ -5175,6 +5899,189 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         className="tc-btn-primary text-xs py-2 px-4"
                       >
                         save profile changes
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* MODAL TAB: APPEARANCE */}
+                {manageTab === "appearance" && (
+                  <div className="flex flex-col gap-3.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">banner preset</label>
+                        <CustomSelect
+                          ariaLabel="Banner preset"
+                          value={styleDraft.bannerPreset}
+                          onChange={(v) =>
+                            setStyleDraft((s) => ({ ...s, bannerPreset: v as ProfileBannerPreset }))
+                          }
+                          buttonClassName="py-2 text-xs"
+                          options={["none", "accent", "dots", "grid", "horizon", "code"].map((p) => ({
+                            value: p,
+                            label: p,
+                          }))}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">avatar ring</label>
+                        <CustomSelect
+                          ariaLabel="Avatar ring"
+                          value={styleDraft.avatarRing}
+                          onChange={(v) =>
+                            setStyleDraft((s) => ({ ...s, avatarRing: v as ProfileAvatarRing }))
+                          }
+                          buttonClassName="py-2 text-xs"
+                          options={["subtle", "accent", "double", "none"].map((p) => ({
+                            value: p,
+                            label: p,
+                          }))}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">accent hex (optional)</label>
+                        <input
+                          type="text"
+                          maxLength={7}
+                          value={styleDraft.accentColor}
+                          onChange={(e) => setStyleDraft((s) => ({ ...s, accentColor: e.target.value }))}
+                          placeholder="#e2b714"
+                          className="tc-input text-xs py-2 font-mono-code"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">favorite language</label>
+                        <CustomSelect
+                          ariaLabel="Favorite language"
+                          value={styleDraft.favoriteLang}
+                          searchable
+                          searchPlaceholder="language..."
+                          onChange={(v) =>
+                            setStyleDraft((s) => ({ ...s, favoriteLang: v as LanguageId | "" }))
+                          }
+                          buttonClassName="py-2 text-xs"
+                          options={[
+                            { value: "", label: "none" },
+                            ...LANGUAGES.map((l) => ({ value: l.id, label: l.name })),
+                          ]}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">keyboard</label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={styleDraft.keyboard}
+                          onChange={(e) => setStyleDraft((s) => ({ ...s, keyboard: e.target.value }))}
+                          placeholder="HHKB Hybrid Type-S"
+                          className="tc-input text-xs py-2"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[var(--sub)]">x / twitter handle</label>
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={styleDraft.twitterHandle}
+                          onChange={(e) =>
+                            setStyleDraft((s) => ({
+                              ...s,
+                              twitterHandle: e.target.value.replace(/^@/, ""),
+                            }))
+                          }
+                          placeholder="handle"
+                          className="tc-input text-xs py-2"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[var(--sub)]">website url</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={styleDraft.website}
+                        onChange={(e) => setStyleDraft((s) => ({ ...s, website: e.target.value }))}
+                        placeholder="https://..."
+                        className="tc-input text-xs py-2"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[var(--sub)]">pinned quote</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={styleDraft.pinnedQuote}
+                        onChange={(e) => setStyleDraft((s) => ({ ...s, pinnedQuote: e.target.value }))}
+                        placeholder="short quote shown on profile"
+                        className="tc-input text-xs py-2"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `clear banner for ${managedUser.username}?`,
+                              description: "Removes the user's custom uploaded banner image.",
+                              confirmLabel: "clear banner",
+                              danger: true,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "clear_banner",
+                                });
+                                if (r.ok) setManagedUser({ ...managedUser, bannerUrl: "" });
+                              },
+                            })
+                          }
+                          className="tc-btn-subtle text-xs py-2 px-3"
+                        >
+                          clear banner
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `reset appearance for ${managedUser.username}?`,
+                              description:
+                                "Clears custom banner and resets banner preset, accent, links, and quote.",
+                              confirmLabel: "reset appearance",
+                              danger: true,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "reset_appearance",
+                                });
+                                if (r.ok) {
+                                  setStyleDraft({ ...DEFAULT_PROFILE_CUSTOMIZATION });
+                                  setManagedUser({
+                                    ...managedUser,
+                                    bannerUrl: "",
+                                    customization: { ...DEFAULT_PROFILE_CUSTOMIZATION },
+                                  });
+                                }
+                              },
+                            })
+                          }
+                          className="tc-btn-subtle text-xs py-2 px-3 text-[var(--error)]"
+                        >
+                          reset all
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await handleUpdateUser(managedUser.id, {
+                            customization: styleDraft,
+                          });
+                          if (r.ok) {
+                            setManagedUser({ ...managedUser, customization: styleDraft });
+                          }
+                        }}
+                        className="tc-btn-primary text-xs py-2 px-4"
+                      >
+                        save appearance
                       </button>
                     </div>
                   </div>
@@ -5244,9 +6151,65 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     })()}
 
                     <div className="flex flex-col gap-2">
-                      <div className="text-xs text-[var(--sub)] flex items-center gap-1.5">
-                        <Award size={13} strokeWidth={1.75} />
-                        <span>achievements</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs text-[var(--sub)] flex items-center gap-1.5">
+                          <Award size={13} strokeWidth={1.75} />
+                          <span>achievements</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[0.7rem]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askConfirm({
+                                title: `grant ALL achievements to ${managedUser.username}?`,
+                                description: "Unlocks every badge override for this user.",
+                                confirmLabel: "grant all",
+                                danger: false,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    action: "grant_all_achievements",
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({
+                                      ...managedUser,
+                                      grantedAchievements: r.data?.grantedAchievements as string[],
+                                      revokedAchievements: [],
+                                    });
+                                  }
+                                },
+                              })
+                            }
+                            className="text-[var(--main)] hover:underline cursor-pointer"
+                          >
+                            grant all
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askConfirm({
+                                title: `clear achievement overrides for ${managedUser.username}?`,
+                                description: "Resets all manual grants and revocations back to automatic.",
+                                confirmLabel: "clear overrides",
+                                danger: true,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    action: "clear_achievements",
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({
+                                      ...managedUser,
+                                      grantedAchievements: [],
+                                      revokedAchievements: [],
+                                    });
+                                  }
+                                },
+                              })
+                            }
+                            className="text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
+                          >
+                            clear overrides
+                          </button>
+                        </div>
                       </div>
                       <div className="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto pr-1">
                         {ALL_ACHIEVEMENT_DEFS.map((ach) => {
@@ -5323,10 +6286,202 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </div>
                 )}
 
+                {/* MODAL TAB: SCORES */}
+                {manageTab === "scores" && (
+                  <div className="flex flex-col gap-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setScoreModalState({
+                            mode: "create",
+                            initial: null,
+                            lockedUser: { id: managedUser.id, username: managedUser.username },
+                          })
+                        }
+                        className="tc-btn-primary text-xs py-1.5 px-3"
+                      >
+                        <Plus size={12} />
+                        <span>add score</span>
+                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `wipe flagged scores for ${managedUser.username}?`,
+                              description: "Permanently deletes all flagged runs for this user.",
+                              confirmLabel: "wipe flagged",
+                              danger: true,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "wipe_flagged_scores",
+                                });
+                                if (r.ok) void loadManagedUserScores(managedUser.id);
+                              },
+                            })
+                          }
+                          className="tc-mt-btn py-1.5 px-2.5 text-[0.7rem] text-[var(--error)]"
+                        >
+                          wipe flagged
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askConfirm({
+                              title: `wipe ALL scores for ${managedUser.username}?`,
+                              description:
+                                "Permanently deletes every saved result, leaderboard rank, and replay.",
+                              confirmLabel: "wipe all",
+                              danger: true,
+                              onConfirm: async () => {
+                                const r = await handleUpdateUser(managedUser.id, {
+                                  action: "wipe_scores",
+                                });
+                                if (r.ok) void loadManagedUserScores(managedUser.id);
+                              },
+                            })
+                          }
+                          className="tc-mt-btn py-1.5 px-2.5 text-[0.7rem] text-[var(--error)]"
+                        >
+                          wipe all
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-alt)] p-2.5 flex flex-wrap items-center gap-2">
+                      <span className="text-[0.68rem] text-[var(--sub)]">wipe language:</span>
+                      <CustomSelect
+                        ariaLabel="Language to wipe"
+                        value={wipeLangDraft}
+                        searchable
+                        searchPlaceholder="language..."
+                        onChange={setWipeLangDraft}
+                        className="flex-1 min-w-[140px]"
+                        buttonClassName="py-1 text-xs"
+                        options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          askConfirm({
+                            title: `wipe all ${wipeLangDraft} scores for ${managedUser.username}?`,
+                            description: `Deletes every ${wipeLangDraft} run and replay for this user.`,
+                            confirmLabel: "wipe language",
+                            danger: true,
+                            onConfirm: async () => {
+                              const r = await handleUpdateUser(managedUser.id, {
+                                action: "wipe_language_scores",
+                                language: wipeLangDraft,
+                              });
+                              if (r.ok) void loadManagedUserScores(managedUser.id);
+                            },
+                          })
+                        }
+                        className="tc-mt-btn bg-[var(--bg)] py-1 px-2.5 text-[0.7rem] text-[var(--error)]"
+                      >
+                        wipe
+                      </button>
+                    </div>
+
+                    {managedUserScoresLoading && managedUserScores.length === 0 ? (
+                      <div className="py-6 text-center text-[var(--sub)]">loading scores...</div>
+                    ) : managedUserScores.length === 0 ? (
+                      <div className="py-6 text-center text-[var(--sub)] bg-[var(--bg-alt)] rounded-lg">
+                        no saved runs for this user.
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto pr-1">
+                        {managedUserScores.map((r) => (
+                          <div
+                            key={r.id}
+                            className={`rounded-lg px-3 py-2 flex items-center justify-between gap-2 ${
+                              r.isFlagged
+                                ? "bg-[var(--error)]/14 text-[var(--error)]"
+                                : "bg-[var(--bg-alt)]"
+                            }`}
+                          >
+                            <div className="min-w-0 flex items-center gap-2.5 tabular-nums">
+                              <span className="font-medium w-12">{Math.round(r.wpm)} wpm</span>
+                              <span className="text-[var(--sub)]">{Math.round(r.accuracy)}%</span>
+                              <span className="truncate">{r.language}</span>
+                              <span className="text-[0.68rem] text-[var(--sub)] hidden sm:inline">
+                                {r.mode} {r.subMode !== r.mode ? r.subMode : ""}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setScoreModalState({
+                                    mode: "edit",
+                                    lockedUser: {
+                                      id: managedUser.id,
+                                      username: managedUser.username,
+                                    },
+                                    initial: {
+                                      id: r.id,
+                                      userId: managedUser.id,
+                                      username: managedUser.username,
+                                      language: r.language,
+                                      mode: r.mode,
+                                      subMode: r.subMode,
+                                      wpm: r.wpm,
+                                      rawWpm: r.rawWpm,
+                                      accuracy: r.accuracy,
+                                      consistency: r.consistency,
+                                      durationSec: r.durationSec,
+                                      isFlagged: r.isFlagged,
+                                      flagReason: r.flagReason,
+                                    },
+                                  })
+                                }
+                                className="text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                              >
+                                edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openResultReview(
+                                    r.id,
+                                    managedUserScores.map((x) => x.id)
+                                  )
+                                }
+                                className="text-[var(--main)] hover:underline cursor-pointer"
+                              >
+                                review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  askConfirm({
+                                    title: "delete this score?",
+                                    description: `Delete ${Math.round(r.wpm)} wpm ${r.language} run permanently.`,
+                                    confirmLabel: "delete",
+                                    danger: true,
+                                    onConfirm: async () => {
+                                      await handleDeleteExplorerResult(r.id);
+                                      void loadManagedUserScores(managedUser.id);
+                                    },
+                                  })
+                                }
+                                className="text-[var(--error)] hover:underline cursor-pointer"
+                              >
+                                del
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* MODAL TAB: MODERATION */}
                 {manageTab === "moderation" && (
                   <div className="flex flex-col gap-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       <button
                         type="button"
                         onClick={() =>
@@ -5375,6 +6530,47 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         type="button"
                         onClick={() =>
                           askConfirm({
+                            title: `clear banner for ${managedUser.username}?`,
+                            description: "Removes the user's custom uploaded banner image.",
+                            confirmLabel: "clear banner",
+                            danger: true,
+                            onConfirm: async () => {
+                              const r = await handleUpdateUser(managedUser.id, {
+                                action: "clear_banner",
+                              });
+                              if (r.ok) setManagedUser({ ...managedUser, bannerUrl: "" });
+                            },
+                          })
+                        }
+                        className="tc-mt-btn py-2 text-xs"
+                      >
+                        <Eraser size={13} strokeWidth={1.75} />
+                        <span>clear banner</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          askConfirm({
+                            title: `wipe flagged scores for ${managedUser.username}?`,
+                            description: "Permanently removes flagged runs and their replays.",
+                            confirmLabel: "wipe flagged",
+                            danger: true,
+                            onConfirm: async () => {
+                              await handleUpdateUser(managedUser.id, {
+                                action: "wipe_flagged_scores",
+                              });
+                            },
+                          })
+                        }
+                        className="tc-mt-btn py-2 text-xs text-[var(--error)]"
+                      >
+                        <Trash2 size={13} strokeWidth={1.75} />
+                        <span>wipe flagged</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          askConfirm({
                             title: `wipe all scores for ${managedUser.username}?`,
                             description:
                               "Permanently delete every saved typing result, leaderboard rank, and replay belonging to this user. This cannot be undone.",
@@ -5390,6 +6586,34 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         <Trash2 size={13} strokeWidth={1.75} />
                         <span>wipe scores</span>
                       </button>
+                      {managedUser.totpEnabled &&
+                        (!isCreatorUsername(managedUser.username) ||
+                          managedUser.id === currentAdminId) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askConfirm({
+                                title: `disable 2FA for ${managedUser.username}?`,
+                                description:
+                                  "Clears TOTP secret and recovery codes immediately.",
+                                confirmLabel: "disable 2FA",
+                                danger: true,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    action: "disable_mfa",
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({ ...managedUser, totpEnabled: false });
+                                  }
+                                },
+                              })
+                            }
+                            className="tc-mt-btn py-2 text-xs text-[var(--error)]"
+                          >
+                            <Shield size={13} strokeWidth={1.75} />
+                            <span>disable 2FA</span>
+                          </button>
+                        )}
                     </div>
 
                     {managedUser.id !== currentAdminId && !isCreatorUsername(managedUser.username) ? (
@@ -5503,74 +6727,161 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </div>
                 )}
 
-                {/* MODAL TAB: DIRECT MESSAGE */}
-                {manageTab === "message" && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void handleSendDirectMessage(managedUser.id);
-                    }}
-                    className="flex flex-col gap-3"
-                  >
-                    <p className="text-xs text-[var(--sub)]">
-                      Send a direct inbox message to <span className="text-[var(--text)]">{managedUser.username}</span>.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-2.5">
-                      <input
-                        type="text"
-                        maxLength={90}
+                {/* MODAL TAB: DIRECT MESSAGE & USER MESSAGES */}
+                {manageTab === "messages" && (
+                  <div className="flex flex-col gap-4">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSendDirectMessage(managedUser.id, { category: dmCategory });
+                      }}
+                      className="flex flex-col gap-3"
+                    >
+                      <p className="text-xs text-[var(--sub)]">
+                        Send a direct message to <span className="text-[var(--text)]">{managedUser.username}</span>.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_130px] gap-2.5">
+                        <input
+                          type="text"
+                          maxLength={90}
+                          required
+                          value={dmTitle}
+                          onChange={(e) => setDmTitle(e.target.value)}
+                          placeholder="title"
+                          className="tc-input text-xs py-2"
+                        />
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={dmTag}
+                          onChange={(e) => setDmTag(e.target.value)}
+                          placeholder="tag"
+                          className="tc-input text-xs py-2"
+                        />
+                        <CustomSelect
+                          ariaLabel="Message category"
+                          value={dmCategory}
+                          onChange={(v) => setDmCategory(v as "inbox" | "notification")}
+                          buttonClassName="py-2 text-xs"
+                          options={[
+                            { value: "inbox", label: "inbox" },
+                            { value: "notification", label: "notification" },
+                          ]}
+                        />
+                      </div>
+                      <textarea
+                        rows={3}
+                        maxLength={500}
                         required
-                        value={dmTitle}
-                        onChange={(e) => setDmTitle(e.target.value)}
-                        placeholder="title"
-                        className="tc-input text-xs py-2"
+                        value={dmMessage}
+                        onChange={(e) => setDmMessage(e.target.value)}
+                        placeholder="write your message..."
+                        className="tc-input text-xs py-2 resize-y"
                       />
-                      <input
-                        type="text"
-                        maxLength={24}
-                        value={dmTag}
-                        onChange={(e) => setDmTag(e.target.value)}
-                        placeholder="tag (admin)"
-                        className="tc-input text-xs py-2"
-                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={dmLinkText}
+                          onChange={(e) => setDmLinkText(e.target.value)}
+                          placeholder="optional link text"
+                          className="tc-input text-xs py-2"
+                        />
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={dmLinkUrl}
+                          onChange={(e) => setDmLinkUrl(e.target.value)}
+                          placeholder="optional link url (/ or https://)"
+                          className="tc-input text-xs py-2"
+                        />
+                      </div>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="submit"
+                          disabled={dmSending}
+                          className="tc-btn-primary text-xs py-2 px-4"
+                        >
+                          {dmSending ? "sending..." : `send to ${dmCategory}`}
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="pt-3 border-t border-[var(--bg-alt)] flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--sub)] tabular-nums">
+                          user messages ({managedUserMsgs.length})
+                        </span>
+                        {managedUserMsgs.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              askConfirm({
+                                title: `clear all messages for ${managedUser.username}?`,
+                                description: `Deletes all ${managedUserMsgs.length} message(s) for this user.`,
+                                confirmLabel: "clear all",
+                                danger: true,
+                                onConfirm: () => handleClearUserMessages(managedUser.id),
+                              })
+                            }
+                            className="text-[var(--error)] hover:underline cursor-pointer text-[0.7rem]"
+                          >
+                            clear all
+                          </button>
+                        )}
+                      </div>
+                      {managedUserMsgsLoading && managedUserMsgs.length === 0 ? (
+                        <div className="py-5 text-center text-xs text-[var(--sub)]">loading...</div>
+                      ) : managedUserMsgs.length === 0 ? (
+                        <div className="py-5 text-center text-xs text-[var(--sub)] bg-[var(--bg-alt)] rounded-lg">
+                          no messages.
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto pr-1">
+                          {managedUserMsgs.map((m) => (
+                            <div
+                              key={m.id}
+                              className="rounded-lg bg-[var(--bg-alt)] px-3 py-2 flex items-start justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-medium text-[var(--text)] truncate">
+                                    {m.title}
+                                  </span>
+                                  <span className="text-[0.65rem] text-[var(--sub)]">{m.category}</span>
+                                  {m.tag && (
+                                    <span className="text-[0.65rem] text-[var(--main)]">{m.tag}</span>
+                                  )}
+                                  <span className="text-[0.64rem] text-[var(--sub)]">
+                                    {m.isRead ? "read" : "unread"}
+                                  </span>
+                                </div>
+                                <p className="text-[0.7rem] text-[var(--sub)] mt-0.5 break-words">
+                                  {m.message}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Delete message ${m.title}`}
+                                onClick={() =>
+                                  askConfirm({
+                                    title: "delete message?",
+                                    description: `Remove "${m.title}" from ${managedUser.username}'s ${m.category}.`,
+                                    confirmLabel: "delete",
+                                    danger: true,
+                                    onConfirm: () => handleDeleteAdminMessage(m.id, managedUser.id),
+                                  })
+                                }
+                                className="p-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer shrink-0"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <textarea
-                      rows={4}
-                      maxLength={500}
-                      required
-                      value={dmMessage}
-                      onChange={(e) => setDmMessage(e.target.value)}
-                      placeholder="write your message..."
-                      className="tc-input text-xs py-2 resize-y"
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="text"
-                        maxLength={40}
-                        value={dmLinkText}
-                        onChange={(e) => setDmLinkText(e.target.value)}
-                        placeholder="optional link text"
-                        className="tc-input text-xs py-2"
-                      />
-                      <input
-                        type="text"
-                        maxLength={300}
-                        value={dmLinkUrl}
-                        onChange={(e) => setDmLinkUrl(e.target.value)}
-                        placeholder="optional link url (/ or https://)"
-                        className="tc-input text-xs py-2"
-                      />
-                    </div>
-                    <div className="flex justify-end pt-1">
-                      <button
-                        type="submit"
-                        disabled={dmSending}
-                        className="tc-btn-primary text-xs py-2 px-4"
-                      >
-                        {dmSending ? "sending..." : "send to inbox"}
-                      </button>
-                    </div>
-                  </form>
+                  </div>
                 )}
               </div>
             </div>
@@ -6003,6 +7314,35 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 )}
               </div>
               <div className="flex items-center gap-1.5">
+                {reviewData?.result && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setScoreModalState({
+                        mode: "edit",
+                        initial: {
+                          id: reviewData.result.id,
+                          userId: reviewData.result.userId,
+                          username: reviewData.result.username,
+                          language: reviewData.result.language,
+                          mode: reviewData.result.mode,
+                          subMode: reviewData.result.subMode,
+                          wpm: reviewData.result.wpm,
+                          rawWpm: reviewData.result.rawWpm,
+                          accuracy: reviewData.result.accuracy,
+                          consistency: reviewData.result.consistency,
+                          durationSec: reviewData.result.durationSec,
+                          isFlagged: reviewData.result.isFlagged,
+                          flagReason: reviewData.result.flagReason,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                  >
+                    <Pencil size={12} />
+                    <span>edit</span>
+                  </button>
+                )}
                 {reviewQueueIds.length > 1 && (
                   <>
                     <button
@@ -6366,6 +7706,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
         </div>
       )}
+      <AdminScoreModal
+        open={Boolean(scoreModalState)}
+        mode={scoreModalState?.mode ?? "create"}
+        initial={scoreModalState?.initial ?? null}
+        lockedUser={scoreModalState?.lockedUser}
+        users={users}
+        onClose={() => setScoreModalState(null)}
+        onSaved={async (msg) => {
+          notify("ok", msg);
+          await Promise.all([
+            loadOverview(),
+            ...(tab === "results" ? [loadExplorerResults()] : []),
+            ...(managedUser && manageTab === "scores"
+              ? [loadManagedUserScores(managedUser.id)]
+              : []),
+            ...(reviewResultId ? [openResultReview(reviewResultId)] : []),
+          ]);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(confirmState)}
         title={confirmState?.title || ""}
