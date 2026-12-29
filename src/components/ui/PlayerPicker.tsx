@@ -55,12 +55,16 @@ export function PlayerPicker({
   users,
   activeTrollUserIds,
   hasGlobalTroll = false,
+  allowGlobal = true,
+  placeholder = "select player...",
 }: {
   value: string;
   onChange: (value: string) => void;
   users: PickerPlayer[];
   activeTrollUserIds?: Set<string>;
   hasGlobalTroll?: boolean;
+  allowGlobal?: boolean;
+  placeholder?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -161,7 +165,7 @@ export function PlayerPicker({
         }`}
       >
         <span className="flex items-center gap-2 min-w-0">
-          {value === "global" || !selectedPlayer ? (
+          {allowGlobal && (value === "global" || !selectedPlayer) ? (
             <>
               <span className="w-5 h-5 rounded-full bg-[var(--bg-alt)] inline-flex items-center justify-center shrink-0 text-[var(--main)]">
                 <Globe size={12} />
@@ -171,6 +175,8 @@ export function PlayerPicker({
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" title="Active troll" />
               )}
             </>
+          ) : !selectedPlayer ? (
+            <span className="text-[var(--sub)] truncate">{placeholder}</span>
           ) : (
             <>
               <PlayerAvatar
@@ -226,30 +232,34 @@ export function PlayerPicker({
             </div>
 
             <div className="max-h-64 overflow-y-auto py-1">
-              <button
-                type="button"
-                role="option"
-                aria-selected={value === "global"}
-                onClick={() => select("global")}
-                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-5 h-5 rounded-full bg-[var(--bg-alt)] inline-flex items-center justify-center shrink-0 text-[var(--main)]">
-                    <Globe size={12} />
-                  </span>
-                  <span className={value === "global" ? "text-[var(--main)] font-medium truncate" : "text-[var(--text)] truncate"}>
-                    everyone (non-admins)
-                  </span>
-                  {hasGlobalTroll && (
-                    <span className="text-[0.6rem] px-1.5 py-0.5 rounded bg-[var(--main)]/15 text-[var(--main)]">
-                      active
+              {allowGlobal && (
+                <>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={value === "global"}
+                    onClick={() => select("global")}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="w-5 h-5 rounded-full bg-[var(--bg-alt)] inline-flex items-center justify-center shrink-0 text-[var(--main)]">
+                        <Globe size={12} />
+                      </span>
+                      <span className={value === "global" ? "text-[var(--main)] font-medium truncate" : "text-[var(--text)] truncate"}>
+                        everyone (non-admins)
+                      </span>
+                      {hasGlobalTroll && (
+                        <span className="text-[0.68rem] text-[var(--main)]">
+                          active
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                {value === "global" && <Check size={12} className="text-[var(--main)] shrink-0" />}
-              </button>
+                    {value === "global" && <Check size={12} className="text-[var(--main)] shrink-0" />}
+                  </button>
 
-              <div className="my-1 border-t border-[var(--sub-alt)]/45" />
+                  <div className="my-1 border-t border-[var(--sub-alt)]/45" />
+                </>
+              )}
 
               {filtered.length === 0 ? (
                 <div className="px-3 py-3 text-center text-[0.72rem] text-[var(--sub)]">

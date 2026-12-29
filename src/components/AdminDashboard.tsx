@@ -512,7 +512,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [userSearch, setUserSearch] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "active" | "banned" | "admins">("all");
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
-  const [manageTab, setManageTab] = useState<"profile" | "badges" | "moderation">("profile");
+  const [manageTab, setManageTab] = useState<"profile" | "badges" | "moderation" | "message">("profile");
+  const [dmUserId, setDmUserId] = useState("");
+  const [dmTitle, setDmTitle] = useState("");
+  const [dmMessage, setDmMessage] = useState("");
+  const [dmTag, setDmTag] = useState("admin");
+  const [dmLinkText, setDmLinkText] = useState("");
+  const [dmLinkUrl, setDmLinkUrl] = useState("");
+  const [dmSending, setDmSending] = useState(false);
   const [banReasonDraft, setBanReasonDraft] = useState("");
   const [tagDraft, setTagDraft] = useState("");
   const [renameDraft, setRenameDraft] = useState("");
@@ -968,9 +975,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            userId: reviewData.player.id,
-            action: "ban",
-            reason: reviewReasonDraft.trim() || "anti-cheat violation",
+            id: reviewData.player.id,
+            isBanned: true,
+            banReason: reviewReasonDraft.trim() || "anti-cheat violation",
           }),
         });
         notify("ok", `Deleted result and banned ${reviewData.player.username}`);
@@ -1009,6 +1016,52 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     else if (tab === "sessions") void loadSessions();
     else if (tab === "troll") void loadTroll();
   }, [loadExplorerResults, loadSessions, loadSystemInfo, loadTroll, tab]);
+
+  const handleSendDirectMessage = async (
+    targetUserId: string,
+    opts?: { onSuccess?: () => void }
+  ) => {
+    const title = dmTitle.trim();
+    const message = dmMessage.trim();
+    if (!targetUserId) {
+      notify("err", "Select a recipient user.");
+      return;
+    }
+    if (!title || !message) {
+      notify("err", "Title and message are required.");
+      return;
+    }
+    setDmSending(true);
+    try {
+      const res = await fetch("/api/admin/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: targetUserId,
+          title,
+          message,
+          tag: dmTag.trim() || "admin",
+          linkText: dmLinkText.trim() || undefined,
+          linkUrl: dmLinkUrl.trim() || undefined,
+        }),
+      });
+      const data = await safeJson<{ username?: string; error?: string }>(res, {});
+      if (!res.ok) {
+        notify("err", data.error || "Could not send message.");
+        return;
+      }
+      setDmTitle("");
+      setDmMessage("");
+      setDmLinkText("");
+      setDmLinkUrl("");
+      notify("ok", `Message delivered to ${data.username || "user"}'s inbox.`);
+      opts?.onSuccess?.();
+    } catch {
+      notify("err", "Network error sending message.");
+    } finally {
+      setDmSending(false);
+    }
+  };
 
   const resetAnnForm = () => {
     setEditingAnnId(null);
@@ -3627,6 +3680,89 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
             ))}
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSendDirectMessage(dmUserId);
+            }}
+            className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-3.5"
+          >
+            <div>
+              <h2 className="text-sm font-medium text-[var(--main)]">direct message user</h2>
+              <p className="text-xs text-[var(--sub)] mt-0.5">
+                send a private message straight into a player&apos;s inbox.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">recipient</label>
+                <PlayerPicker
+                  value={dmUserId}
+                  onChange={setDmUserId}
+                  users={users}
+                  allowGlobal={false}
+                  placeholder="select user..."
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[0.68rem] text-[var(--sub)]">tag</label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={dmTag}
+                  onChange={(e) => setDmTag(e.target.value)}
+                  placeholder="admin"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+            </div>
+            <input
+              type="text"
+              maxLength={90}
+              required
+              value={dmTitle}
+              onChange={(e) => setDmTitle(e.target.value)}
+              placeholder="message title"
+              className="tc-input bg-[var(--bg)] text-xs py-2"
+            />
+            <textarea
+              rows={3}
+              maxLength={500}
+              required
+              value={dmMessage}
+              onChange={(e) => setDmMessage(e.target.value)}
+              placeholder="write your message..."
+              className="tc-input bg-[var(--bg)] text-xs py-2 resize-y"
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                type="text"
+                maxLength={40}
+                value={dmLinkText}
+                onChange={(e) => setDmLinkText(e.target.value)}
+                placeholder="optional link text (e.g. view profile)"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <input
+                type="text"
+                maxLength={300}
+                value={dmLinkUrl}
+                onChange={(e) => setDmLinkUrl(e.target.value)}
+                placeholder="optional link url (/path or https://...)"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={dmSending || !dmUserId}
+                className="tc-btn-primary text-xs py-2 px-4"
+              >
+                {dmSending ? "sending..." : "send to inbox"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -4786,6 +4922,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       { id: "profile", label: "profile" },
                       { id: "badges", label: "rank & badges" },
                       { id: "moderation", label: "moderation" },
+                      { id: "message", label: "message" },
                     ] as const
                   ).map((mt) => (
                     <button
@@ -5194,6 +5331,76 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </p>
                     )}
                   </div>
+                )}
+
+                {/* MODAL TAB: DIRECT MESSAGE */}
+                {manageTab === "message" && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleSendDirectMessage(managedUser.id);
+                    }}
+                    className="flex flex-col gap-3"
+                  >
+                    <p className="text-xs text-[var(--sub)]">
+                      Send a direct inbox message to <span className="text-[var(--text)]">{managedUser.username}</span>.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-2.5">
+                      <input
+                        type="text"
+                        maxLength={90}
+                        required
+                        value={dmTitle}
+                        onChange={(e) => setDmTitle(e.target.value)}
+                        placeholder="title"
+                        className="tc-input text-xs py-2"
+                      />
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={dmTag}
+                        onChange={(e) => setDmTag(e.target.value)}
+                        placeholder="tag (admin)"
+                        className="tc-input text-xs py-2"
+                      />
+                    </div>
+                    <textarea
+                      rows={4}
+                      maxLength={500}
+                      required
+                      value={dmMessage}
+                      onChange={(e) => setDmMessage(e.target.value)}
+                      placeholder="write your message..."
+                      className="tc-input text-xs py-2 resize-y"
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={dmLinkText}
+                        onChange={(e) => setDmLinkText(e.target.value)}
+                        placeholder="optional link text"
+                        className="tc-input text-xs py-2"
+                      />
+                      <input
+                        type="text"
+                        maxLength={300}
+                        value={dmLinkUrl}
+                        onChange={(e) => setDmLinkUrl(e.target.value)}
+                        placeholder="optional link url (/ or https://)"
+                        className="tc-input text-xs py-2"
+                      />
+                    </div>
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        disabled={dmSending}
+                        className="tc-btn-primary text-xs py-2 px-4"
+                      >
+                        {dmSending ? "sending..." : "send to inbox"}
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
             </div>
