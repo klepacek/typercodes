@@ -18,6 +18,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.32.0",
+    date: "Dec 29, 2026",
+    title: "Durable Objects 1v1 WebSockets, 12-month heatmap, daily share cards, switch audio & repo hygiene",
+    changes: [
+      { kind: "feat", prefix: "feat(race)", text: "replaced D1 polling in live 1v1 races with Cloudflare Durable Objects (SQLite-backed RaceRoomDO) and hibernatable WebSockets with 60ms throttled live sync, exponential backoff reconnect, and HTTP polling fallback", commit: "cff96d7" },
+      { kind: "feat", prefix: "feat(profile)", text: "upgraded the profile activity calendar to a full-width 53-week (12-month) UTC heatmap with 5-level legend, weekday/month labels, and accurate full-year D1 aggregation", commit: "bfcd08a" },
+      { kind: "feat", prefix: "feat(daily)", text: "added a live UTC daily challenge number and countdown timer in daily mode plus a Wordle-style copy daily share card with a 5-block accuracy grid on the results screen", commit: "c377f09" },
+      { kind: "feat", prefix: "feat(results)", text: "embedded an interactive inline replay preview directly on /r/[id] shared result pages and upgraded dynamic result OG cards with a top accent bar, NEW PB/DAILY/REPLAY badges, accuracy bar, and metric dividers", commit: "f7f331b" },
+      { kind: "feat", prefix: "feat(audio)", text: "added thock, creamy, and tactile synthesized mechanical switch sound profiles plus a subtle warm harmonic chime on new PBs and milestone unlocks", commit: "f8b7fc5" },
+      { kind: "impr", prefix: "impr(typing)", text: "trimmed the mode bar to 5 core modes with a portaled more popover for zen and custom, and added a quick import repo button in GitHub mode and next to repo attribution", commit: "c377f09" },
+      { kind: "fix", prefix: "fix(auth,ui)", text: "removed duplicate human verification on /login by silently solving PoW when Cloudflare Turnstile is active, and made rank #1 watch/race ghost leaderboard buttons compact icon-only to match ranks #2+", commit: "bfcd08a" },
+      { kind: "security", prefix: "sec(deps)", text: "resolved the medium fflate Dependabot alert via npm override (>=0.7.5, resolving to 0.8.4) and enforced Origin + session/HMAC cookie auth on WebSocket race upgrades", commit: "ddfb874" },
+      { kind: "nerd", prefix: "refactor(ui)", text: "extracted CustomCodeModal, CustomAmountModal, and DailyStatusBar from TypingTest, plus AdminSystemTab, AdminSessionsTab, and AdminMessagesSection from AdminDashboard (-853 lines)", commit: "d600f1b" },
+      { kind: "nerd", prefix: "chore(ci)", text: "replaced broken eslint script with zero-dependency scripts/lint.mjs (typecheck, forbidden UI/CSS scan, changelog SHA verification) and added Node 20-compatible scoring and GitHub URL unit tests", commit: "ddfb874" },
+    ],
+  },
+  {
     version: "v2.31.1",
     date: "Dec 29, 2026",
     title: "Compact profile admin menu & smart Discord changelog pings",

@@ -4,7 +4,7 @@
   <p>A minimalist, keyboard-first typing test built for developers.</p>
   <p>
     <a href="https://typer.codes"><img src="https://img.shields.io/badge/live-typer.codes-e2b714?style=flat-square&labelColor=2c2e31" alt="Live at typer.codes" /></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.31.1-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.31.1" /></a>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.32.0-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Version v2.32.0" /></a>
     <img src="https://img.shields.io/badge/languages-40-d1d0c5?style=flat-square&labelColor=2c2e31" alt="40 languages" />
     <img src="https://img.shields.io/badge/runtime-Cloudflare%20Workers%20%2B%20D1-d1d0c5?style=flat-square&labelColor=2c2e31" alt="Cloudflare Workers and D1" />
     <a href="https://github.com/klepacek/typercodes/actions/workflows/ci.yml"><img src="https://github.com/klepacek/typercodes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -36,7 +36,7 @@ No account is required to start typing.
 - **Live GitHub mode** — Pulls real public source files directly from open-source repositories (or your own `owner/repo` / blob URL). Automatically strips license/copyright headers, block comments, triple-quoted docstrings, and multi-line comment runs, collapses extra blank lines, enforces flush-left line 1 starts, and respects the `@ comments` toggle.
 - **Syntax DNA & weak-symbol drills** — Tracks per-symbol and bigram accuracy/latency after every run, highlights problem keys, and lets you generate targeted drills with one click.
 - **Test modes** — `time` (15/30/60/120 or custom), `lines` (6/12/24/40 or custom), `snippet`, `github`, `daily`, `zen`, and `custom`.
-- **Live multiplayer races** — Create shareable race rooms with adaptive 400 ms polling during active races and throttled progress updates.
+- **Live multiplayer races** — Create shareable race rooms coordinated by SQLite-backed Cloudflare Durable Objects (`RaceRoomDO`) with hibernatable WebSockets, 60 ms live cursor sync, automatic reconnect, and HTTP polling fallback.
 - **Accounts, leaderboards & progression** — All-time, weekly XP, and daily leaderboards; public profiles (`/u/<username>`) with dynamic social cards, heatmaps, personal bests, typing speed ranks (`Novice` → `Godlike`), 15 achievements, and interactive avatar cropping/uploading.
 - **Keyboard-first UX** — Smooth GPU-accelerated caret (no layout thrash), 9 switchable coding fonts with optional ligatures, **22 themes + live 8-color custom theme builder** (`serika dark` default), **16 synthesized Web Audio sound packs**, `esc` command palette, custom portal UI controls (zero native browser selects/sliders/pickers), inline mistake review, and client-side `1200×630` PNG result cards.
 - **Hardened security** — PBKDF2-SHA256 password hashing, SHA-256 session digests in HTTP-only cookies, stealth `404` admin panel protected by Cloudflare Access Zero Trust + optional TOTP 2FA, Turnstile bot verification, persistent D1 rate limiting, WAF edge rules, strict CSRF Origin/Fetch Metadata checks, per-request CSP nonces, SSRF-locked GitHub imports, and single-use hashed email verification/reset tokens via Resend.
@@ -78,7 +78,7 @@ typercodes/
     │   ├── about/            # Stats histogram, docs, credits
     │   ├── changelog/        # Release notes page
     │   ├── leaderboard/      # All-time / weekly XP / daily leaderboards
-    │   ├── race/             # Live SSE multiplayer race lobby & rooms
+    │   ├── race/             # Live Durable Object WebSocket race lobby & rooms
     │   ├── settings/         # Collapsible Monkeytype-style settings
     │   └── u/[username]/     # Public developer profiles & metadata
     ├── components/           # Typing engine, Results, Header, Modals, Admin UI

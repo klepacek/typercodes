@@ -7,6 +7,31 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.32.0] — Dec 29, 2026
+*Durable Objects 1v1 WebSockets, 12-month heatmap, daily share cards, switch audio & repo hygiene*
+
+### Features
+- feat(race): replaced D1 polling in live 1v1 races with Cloudflare Durable Objects (SQLite-backed RaceRoomDO) and hibernatable WebSockets with 60ms throttled live sync, exponential backoff reconnect, and HTTP polling fallback ([@klepacek](https://github.com/klepacek)) ([`cff96d7`](https://github.com/klepacek/typercodes/commit/cff96d7))
+- feat(profile): upgraded the profile activity calendar to a full-width 53-week (12-month) UTC heatmap with 5-level legend, weekday/month labels, and accurate full-year D1 aggregation ([@klepacek](https://github.com/klepacek)) ([`bfcd08a`](https://github.com/klepacek/typercodes/commit/bfcd08a))
+- feat(daily): added a live UTC daily challenge number and countdown timer in daily mode plus a Wordle-style copy daily share card with a 5-block accuracy grid on the results screen ([@klepacek](https://github.com/klepacek)) ([`c377f09`](https://github.com/klepacek/typercodes/commit/c377f09))
+- feat(results): embedded an interactive inline replay preview directly on /r/[id] shared result pages and upgraded dynamic result OG cards with a top accent bar, NEW PB/DAILY/REPLAY badges, accuracy bar, and metric dividers ([@klepacek](https://github.com/klepacek)) ([`f7f331b`](https://github.com/klepacek/typercodes/commit/f7f331b))
+- feat(audio): added thock, creamy, and tactile synthesized mechanical switch sound profiles plus a subtle warm harmonic chime on new PBs and milestone unlocks ([@klepacek](https://github.com/klepacek)) ([`f8b7fc5`](https://github.com/klepacek/typercodes/commit/f8b7fc5))
+
+### Improvements
+- impr(typing): trimmed the mode bar to 5 core modes with a portaled more popover for zen and custom, and added a quick import repo button in GitHub mode and next to repo attribution ([@klepacek](https://github.com/klepacek)) ([`c377f09`](https://github.com/klepacek/typercodes/commit/c377f09))
+
+### Fixes
+- fix(auth,ui): removed duplicate human verification on /login by silently solving PoW when Cloudflare Turnstile is active, and made rank #1 watch/race ghost leaderboard buttons compact icon-only to match ranks #2+ ([@klepacek](https://github.com/klepacek)) ([`bfcd08a`](https://github.com/klepacek/typercodes/commit/bfcd08a))
+
+### Security
+- sec(deps): resolved the medium fflate Dependabot alert via npm override (>=0.7.5, resolving to 0.8.4) and enforced Origin + session/HMAC cookie auth on WebSocket race upgrades ([@klepacek](https://github.com/klepacek)) ([`ddfb874`](https://github.com/klepacek/typercodes/commit/ddfb874))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- refactor(ui): extracted CustomCodeModal, CustomAmountModal, and DailyStatusBar from TypingTest, plus AdminSystemTab, AdminSessionsTab, and AdminMessagesSection from AdminDashboard (-853 lines) ([@klepacek](https://github.com/klepacek)) ([`d600f1b`](https://github.com/klepacek/typercodes/commit/d600f1b))
+- chore(ci): replaced broken eslint script with zero-dependency scripts/lint.mjs (typecheck, forbidden UI/CSS scan, changelog SHA verification) and added Node 20-compatible scoring and GitHub URL unit tests ([@klepacek](https://github.com/klepacek)) ([`ddfb874`](https://github.com/klepacek/typercodes/commit/ddfb874))
+
 ## [v2.31.1] — Dec 29, 2026
 *Compact profile admin menu & smart Discord changelog pings*
 
