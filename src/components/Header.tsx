@@ -20,8 +20,13 @@ import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
 import { SeasonalBurst, type SeasonalBurstState } from "./SeasonalBurst";
 import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
+import { CustomTooltip } from "./ui/CustomTooltip";
 import { resolveEffectiveSeason } from "@/lib/seasons";
-import { resolveEffectiveStreak } from "@/lib/streaks";
+import {
+  getNextStreakMilestone,
+  getStreakResetCountdown,
+  resolveEffectiveStreak,
+} from "@/lib/streaks";
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
 
@@ -359,22 +364,30 @@ export function Header() {
 
         {user ? (
           <div className="flex items-center gap-2 sm:gap-3">
-            {userStreak && userStreak.current >= 1 && (
-              <Link
-                href="/profile"
-                title={
-                  userStreak.atRisk
-                    ? `${userStreak.current}-day streak — complete a test today to keep it!`
-                    : `${userStreak.current}-day streak`
-                }
-                className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] tabular-nums transition-colors ${
-                  userStreak.atRisk ? "text-[var(--text)]" : "text-[var(--main)]"
-                }`}
-              >
-                <Flame size={12} strokeWidth={2.2} />
-                <span>{userStreak.current}</span>
-              </Link>
-            )}
+            {userStreak && userStreak.current >= 1 && (() => {
+              const nextMilestone = getNextStreakMilestone(userStreak.current);
+              const detail = userStreak.atRisk
+                ? `Best ${userStreak.longest}d. At risk — ${getStreakResetCountdown()} left (UTC) to keep it alive.`
+                : `Best ${userStreak.longest}d. Secured today${
+                    nextMilestone ? ` — ${nextMilestone.remaining}d to ${nextMilestone.target}d` : ""
+                  }.`;
+              return (
+                <CustomTooltip
+                  heading={`${userStreak.current}-day streak`}
+                  detail={detail}
+                >
+                  <Link
+                    href="/profile"
+                    className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] tabular-nums transition-colors ${
+                      userStreak.atRisk ? "text-[var(--error)]" : "text-[var(--main)]"
+                    }`}
+                  >
+                    <Flame size={12} strokeWidth={2.2} />
+                    <span>{userStreak.current}</span>
+                  </Link>
+                </CustomTooltip>
+              );
+            })()}
             <Link
               href="/profile"
               onMouseEnter={() => router.prefetch("/profile")}

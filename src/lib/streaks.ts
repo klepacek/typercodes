@@ -135,3 +135,58 @@ export function nextStreakState(
     lastDay: today,
   };
 }
+
+export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 365] as const;
+
+export function getNextStreakMilestone(
+  current: number
+): { target: number; remaining: number; progress: number } | null {
+  const safe = Math.max(0, Math.floor(Number(current) || 0));
+  for (const target of STREAK_MILESTONES) {
+    if (safe < target) {
+      return {
+        target,
+        remaining: target - safe,
+        progress: Math.min(1, Math.max(0, safe / target)),
+      };
+    }
+  }
+  return null;
+}
+
+export function getStreakResetCountdown(now: Date = new Date()): string {
+  const nextMidnightMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1
+  );
+  const remainingSec = Math.max(0, Math.floor((nextMidnightMs - now.getTime()) / 1000));
+  const hrs = Math.floor(remainingSec / 3600);
+  const mins = Math.floor((remainingSec % 3600) / 60);
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  return `${Math.max(1, mins)}m`;
+}
+
+const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"] as const;
+
+export function getRecentStreakDays(
+  heatmap: Record<string, number>,
+  now: Date = new Date(),
+  count = 7
+): Array<{ date: string; label: string; active: boolean; isToday: boolean }> {
+  const days = Math.max(1, Math.min(14, Math.floor(count)));
+  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const out: Array<{ date: string; label: string; active: boolean; isToday: boolean }> = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(todayUtc.getTime());
+    d.setUTCDate(d.getUTCDate() - i);
+    const iso = utcDayString(d);
+    out.push({
+      date: iso,
+      label: WEEKDAY_INITIALS[d.getUTCDay()] ?? "?",
+      active: (heatmap[iso] ?? 0) > 0,
+      isToday: i === 0,
+    });
+  }
+  return out;
+}

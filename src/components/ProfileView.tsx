@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -11,6 +12,7 @@ import {
   Code2,
   Crown,
   Download,
+  ExternalLink,
   Flag,
   Flame,
   GitBranch,
@@ -37,6 +39,11 @@ import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { formatLastActive, isUserRecentlyActive } from "@/lib/activity";
+import {
+  getNextStreakMilestone,
+  getRecentStreakDays,
+  getStreakResetCountdown,
+} from "@/lib/streaks";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -272,6 +279,8 @@ export function ProfileView({ username }: { username: string }) {
   const [privacyDraft, setPrivacyDraft] = useState<ProfilePrivacy>(DEFAULT_PROFILE_PRIVACY);
   const [privacySaving, setPrivacySaving] = useState(false);
   const [styleSaving, setStyleSaving] = useState(false);
+  const [showAllBests, setShowAllBests] = useState(false);
+  const [achFilter, setAchFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [shared, setShared] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
@@ -514,7 +523,13 @@ export function ProfileView({ username }: { username: string }) {
   }, [data]);
 
   const visibleAchievements = useMemo(() => {
-    return [...achievements].sort((a, b) => {
+    const filtered =
+      achFilter === "unlocked"
+        ? achievements.filter((a) => a.unlocked)
+        : achFilter === "locked"
+        ? achievements.filter((a) => !a.unlocked)
+        : achievements;
+    return [...filtered].sort((a, b) => {
       if (a.unlocked !== b.unlocked) return Number(b.unlocked) - Number(a.unlocked);
       if (a.unlocked && b.unlocked) {
         if (a.id === "creator") return -1;
@@ -525,7 +540,7 @@ export function ProfileView({ username }: { username: string }) {
       const ratioB = b.progress / Math.max(1, b.target);
       return ratioB - ratioA;
     });
-  }, [achievements]);
+  }, [achFilter, achievements]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -754,7 +769,11 @@ export function ProfileView({ username }: { username: string }) {
     year: "numeric",
   });
 
-  const sortedBests = [...data.personalBests].sort((a, b) => b.wpm - a.wpm).slice(0, 6);
+  const allSortedBests = [...data.personalBests].sort((a, b) => b.wpm - a.wpm);
+  const topBestLang = allSortedBests[0]?.language ?? null;
+  const sortedBests = showAllBests ? allSortedBests : allSortedBests.slice(0, 6);
+  const recentStreakDays = getRecentStreakDays(data.heatmap);
+  const nextMilestone = data.streak ? getNextStreakMilestone(data.streak.current) : null;
   const cleanWebsiteHost = (() => {
     if (!custom.website) return "";
     try {
@@ -1093,6 +1112,11 @@ export function ProfileView({ username }: { username: string }) {
                   >
                     {Math.round(data.stats.bestWpm)}
                   </span>
+                  {topBestLang && (
+                    <span className="text-[0.68rem] text-[var(--sub)] truncate">
+                      {LANGUAGE_MAP[topBestLang]?.name || topBestLang}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-[var(--sub)]">Tests</span>
@@ -1108,19 +1132,34 @@ export function ProfileView({ username }: { username: string }) {
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-[var(--sub)]">Streak</span>
-                  <span
-                    className="inline-flex items-center gap-1 text-2xl font-medium tabular-nums leading-none"
-                    style={{ color: (data.streak?.current ?? 0) > 0 ? accent : "var(--text)" }}
-                    title={
+                  <CustomTooltip
+                    heading={`${data.streak?.current ?? 0}-day streak`}
+                    detail={
                       data.streak
-                        ? `Longest streak: ${data.streak.longest} day${data.streak.longest === 1 ? "" : "s"}${
-                            data.streak.atRisk ? " · play today to keep it alive" : ""
-                          }`
+                        ? data.streak.atRisk
+                          ? `Best ${data.streak.longest}d. At risk — ${getStreakResetCountdown()} left (UTC) to keep it.`
+                          : `Best ${data.streak.longest}d.${
+                              data.streak.activeToday ? " Secured today." : " Complete a ranked test today to start."
+                            }`
                         : "Daily typing streak"
                     }
                   >
-                    <Flame size={18} strokeWidth={2} />
-                    <span>{data.streak?.current ?? 0}d</span>
+                    <span
+                      className="inline-flex items-center gap-1 text-2xl font-medium tabular-nums leading-none"
+                      style={{
+                        color: data.streak?.atRisk
+                          ? "var(--error)"
+                          : (data.streak?.current ?? 0) > 0
+                          ? accent
+                          : "var(--text)",
+                      }}
+                    >
+                      <Flame size={18} strokeWidth={2} />
+                      <span>{data.streak?.current ?? 0}d</span>
+                    </span>
+                  </CustomTooltip>
+                  <span className="text-[0.68rem] text-[var(--sub)] tabular-nums">
+                    best {data.streak?.longest ?? 0}d
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -1720,6 +1759,122 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </section>
 
+      {/* Dedicated Streak Card */}
+      {vis.showStats && data.streak && (
+        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:p-6 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[0.7rem] text-[var(--sub)]">Current streak</span>
+                <span
+                  className="inline-flex items-center gap-1.5 text-2xl font-medium tabular-nums leading-none"
+                  style={{
+                    color: data.streak.atRisk
+                      ? "var(--error)"
+                      : data.streak.current > 0
+                      ? accent
+                      : "var(--text)",
+                  }}
+                >
+                  <Flame size={18} strokeWidth={2} />
+                  <span>{data.streak.current}d</span>
+                </span>
+              </div>
+              <div className="h-8 w-px bg-[var(--sub-alt)]/55" />
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[0.7rem] text-[var(--sub)]">Longest streak</span>
+                <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
+                  {data.streak.longest}d
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span
+                className={
+                  data.streak.atRisk
+                    ? "text-[var(--error)]"
+                    : data.streak.activeToday
+                    ? "text-[var(--main)]"
+                    : "text-[var(--sub)]"
+                }
+              >
+                {data.streak.atRisk
+                  ? `at risk — ${getStreakResetCountdown()} left (UTC)`
+                  : data.streak.activeToday
+                  ? "secured today"
+                  : "complete a ranked test today"}
+              </span>
+              {isOwner && (
+                <button
+                  type="button"
+                  disabled={reminderSaving}
+                  onClick={() => void handleToggleStreakReminders()}
+                  className={`rounded-md px-2.5 py-1 border text-[0.7rem] cursor-pointer transition-colors ${
+                    data.streak.remindersEnabled
+                      ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
+                      : "bg-[var(--bg)] border-[var(--sub-alt)]/55 text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  reminders: {data.streak.remindersEnabled ? "on" : "off"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-5 items-center pt-3 border-t border-[var(--bg)]">
+            {/* Last 7 UTC days mini strip */}
+            <div className="flex items-center gap-2">
+              {recentStreakDays.map((day) => (
+                <CustomTooltip
+                  key={day.date}
+                  heading={day.date}
+                  detail={day.active ? "Active typing day (UTC)" : day.isToday ? "No test yet today (UTC)" : "No activity (UTC)"}
+                >
+                  <div className="flex flex-col items-center gap-1">
+                    <span
+                      className={`w-7 h-7 rounded-[6px] border flex items-center justify-center text-[0.68rem] font-medium ${
+                        day.active
+                          ? "border-transparent text-[var(--bg)]"
+                          : day.isToday
+                          ? "bg-[var(--bg)] border-[var(--main)]/65 text-[var(--text)]"
+                          : "bg-[var(--bg)] border-[var(--sub-alt)]/45 text-[var(--sub)]"
+                      }`}
+                      style={day.active ? { backgroundColor: accent } : undefined}
+                    >
+                      {day.label}
+                    </span>
+                  </div>
+                </CustomTooltip>
+              ))}
+            </div>
+
+            {/* Next milestone progress */}
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--sub)]">
+                <span>
+                  {nextMilestone ? `Next milestone: ${nextMilestone.target} days` : "All streak milestones reached"}
+                </span>
+                <span className="tabular-nums">
+                  {nextMilestone
+                    ? `${data.streak.current} / ${nextMilestone.target}d`
+                    : `${data.streak.current}d`}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                <div
+                  className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{
+                    backgroundColor: data.streak.atRisk ? "var(--error)" : accent,
+                    transform: `scaleX(${nextMilestone ? nextMilestone.progress : 1})`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Primary visual moment: Full-width 12-month UTC activity heatmap & Personal bests */}
       {vis.showActivity && (
         <section>
@@ -1735,9 +1890,20 @@ export function ProfileView({ username }: { username: string }) {
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
-          <span className="text-xs text-[var(--sub)] tabular-nums">
-            {data.personalBests.length} {data.personalBests.length === 1 ? "language" : "languages"}
-          </span>
+          <div className="flex items-center gap-3 text-xs text-[var(--sub)]">
+            {allSortedBests.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllBests((v) => !v)}
+                className="text-[var(--main)] hover:underline cursor-pointer"
+              >
+                {showAllBests ? "show less" : `show all (${allSortedBests.length})`}
+              </button>
+            )}
+            <span className="tabular-nums">
+              {data.personalBests.length} {data.personalBests.length === 1 ? "language" : "languages"}
+            </span>
+          </div>
         </div>
 
         {sortedBests.length === 0 ? (
@@ -1779,11 +1945,29 @@ export function ProfileView({ username }: { username: string }) {
       {/* Achievements */}
       {vis.showAchievements && (
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
-        <div className="flex items-baseline gap-3">
-          <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
-          <span className="text-xs text-[var(--sub)] tabular-nums">
-            {unlockedCount} / {achievements.length} unlocked
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
+            <span className="text-xs text-[var(--sub)] tabular-nums">
+              {unlockedCount} / {achievements.length} unlocked
+            </span>
+          </div>
+          <div className="flex items-center gap-1 rounded-lg bg-[var(--bg)] p-0.5 text-[0.7rem]">
+            {(["all", "unlocked", "locked"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setAchFilter(f)}
+                className={`px-2.5 py-1 rounded-[5px] cursor-pointer transition-colors ${
+                  achFilter === f
+                    ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
+                    : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1914,11 +2098,22 @@ export function ProfileView({ username }: { username: string }) {
                         : "text-[var(--text)]"
                     }`}
                   >
-                    {Math.round(t.wpm)}
-                    {t.isFlagged && (
-                      <span className="ml-2 text-[0.7rem] font-medium px-1.5 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)]">
-                        Flagged
-                      </span>
+                    {t.isFlagged ? (
+                      <>
+                        {Math.round(t.wpm)}
+                        <span className="ml-2 text-[0.7rem] font-medium px-1.5 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)]">
+                          Flagged
+                        </span>
+                      </>
+                    ) : (
+                      <Link
+                        href={`/r/${encodeURIComponent(t.id)}`}
+                        className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
+                        title="Open shared result"
+                      >
+                        <span>{Math.round(t.wpm)}</span>
+                        <ExternalLink size={11} className="opacity-55" />
+                      </Link>
                     )}
                   </td>
                   <td
