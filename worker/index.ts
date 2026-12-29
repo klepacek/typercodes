@@ -109,6 +109,18 @@ const worker = {
     ctx: ExecutionContext
   ): Promise<Response> {
     const url = new URL(request.url);
+
+    // Prevent missing content-hashed static assets from being cached immutably as 404s.
+    if (url.pathname.startsWith("/_next/static/")) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      });
+    }
+
     const match = RACE_WS_RE.exec(url.pathname);
     if (match && request.headers.get("upgrade")?.toLowerCase() === "websocket") {
       if (!env.RACE_ROOMS) {

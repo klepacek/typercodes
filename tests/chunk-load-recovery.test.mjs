@@ -42,9 +42,11 @@ function createHarness({ now = 100_000, storageThrows = false } = {}) {
   });
 
   return {
-    dispatch() {
+    window,
+    dispatch(type = "vite:preloadError", extra = {}) {
       let prevented = false;
-      listeners.get("vite:preloadError")({
+      listeners.get(type)({
+        ...extra,
         preventDefault() {
           prevented = true;
         },
@@ -97,4 +99,60 @@ test("does not reload when session storage is unavailable", () => {
 
   assert.equal(harness.dispatch(), false);
   assert.equal(harness.reloadCount, 0);
+});
+
+test("recovers from Safari unhandledrejection dynamic import failure", () => {
+  const harness = createHarness();
+
+  const prevented = harness.dispatch("unhandledrejection", {
+    reason: new TypeError("Importing a module script failed."),
+  });
+  assert.equal(prevented, true);
+  assert.equal(harness.reloadCount, 1);
+});
+
+test("recovers from Chromium unhandledrejection dynamic import failure", () => {
+  const harness = createHarness();
+
+  const prevented = harness.dispatch("unhandledrejection", {
+    reason: new TypeError(
+      "Failed to fetch dynamically imported module: https://typer.codes/_next/static/chunks/old.js"
+    ),
+  });
+  assert.equal(prevented, true);
+  assert.equal(harness.reloadCount, 1);
+});
+
+test("recovers from capture-phase static chunk script error", () => {
+  const harness = createHarness();
+
+  harness.dispatch("error", {
+    target: {
+      tagName: "SCRIPT",
+      src: "https://typer.codes/_next/static/chunks/CceSDMcy.js",
+    },
+  });
+  assert.equal(harness.reloadCount, 1);
+});
+
+test("window.__tcRecoverChunkError ignores unrelated errors and respects retry window", () => {
+  const harness = createHarness();
+
+  assert.equal(
+    harness.window.__tcRecoverChunkError(new Error("Cannot read properties of undefined")),
+    false
+  );
+  assert.equal(harness.reloadCount, 0);
+
+  assert.equal(
+    harness.window.__tcRecoverChunkError(new TypeError("Importing a module script failed.")),
+    true
+  );
+  assert.equal(harness.reloadCount, 1);
+
+  assert.equal(
+    harness.window.__tcRecoverChunkError(new TypeError("Importing a module script failed.")),
+    false
+  );
+  assert.equal(harness.reloadCount, 1);
 });
