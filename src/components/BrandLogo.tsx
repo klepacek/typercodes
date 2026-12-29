@@ -41,23 +41,23 @@ export function BrandLogo({
       />
       {/* t */}
       <path
-        d="M23.2 10.4V22.4Q23.2 25.0 25.8 25.0H26.9"
+        d="M22.2 10.4V22.4Q22.2 25.0 24.8 25.0H25.8"
         stroke="var(--main)"
         strokeWidth="3.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M19.8 14.8H26.6"
+        d="M19.0 14.8H25.6"
         stroke="var(--main)"
         strokeWidth="3.1"
         strokeLinecap="round"
       />
       {/* . */}
-      <circle cx="32.2" cy="23.6" r="2.0" fill="var(--main)" />
+      <circle cx="30.8" cy="23.6" r="1.9" fill="var(--main)" />
       {/* c */}
       <path
-        d="M44.2 16.4A5.1 5.1 0 1 0 44.2 23.0"
+        d="M44.6 16.4A5.1 5.1 0 1 0 44.6 23.0"
         stroke="var(--main)"
         strokeWidth="3.3"
         strokeLinecap="round"
@@ -70,26 +70,26 @@ export function BrandLogo({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* Bottom keyboard row */}
+      {/* Bottom keyboard row (balanced symmetrically around x=32.0) */}
       <path
-        d="M10.5 32.0H13.6"
+        d="M10.4 32.2H14.0"
         stroke="var(--main)"
         strokeWidth="3.0"
         strokeLinecap="round"
       />
       <path
-        d="M19.2 32.0H28.8"
+        d="M19.0 32.2H29.4"
         stroke="var(--main)"
         strokeWidth="3.0"
         strokeLinecap="round"
       />
       <path
-        d="M38.2 32.0H46.8"
+        d="M34.6 32.2H45.0"
         stroke="var(--main)"
         strokeWidth="3.0"
         strokeLinecap="round"
       />
-      <circle cx="52.6" cy="32.0" r="1.7" fill="var(--main)" />
+      <circle cx="51.8" cy="32.2" r="1.8" fill="var(--main)" />
 
       {/* Seasonal toppers perched cleanly on the corner of {t.c} */}
       {season === "christmas" && (

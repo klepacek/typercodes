@@ -559,110 +559,335 @@ export function ResultsView({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Background
+    const hexToRgba = (hex: string, alpha: number) => {
+      const m = /^#?([0-9a-f]{6})$/i.exec((hex || "").trim());
+      if (!m) return `rgba(226, 183, 20, ${alpha})`;
+      const n = parseInt(m[1]!, 16);
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    };
+
+    const cardX = 48;
+    const cardY = 48;
+    const cardW = 1104;
+    const cardH = 534;
+    const cardR = 24;
+    const headerH = 92;
+
+    // Outer dark canvas backdrop
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, 1200, 630);
 
-    // Subtle inner card
-    ctx.fillStyle = theme.bgAlt;
-    ctx.beginPath();
-    ctx.roundRect(64, 64, 1072, 502, 24);
-    ctx.fill();
+    // Subtle ambient corner glow behind card
+    const bgGlow = ctx.createRadialGradient(260, 80, 20, 260, 80, 560);
+    bgGlow.addColorStop(0, hexToRgba(theme.main, 0.08));
+    bgGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bgGlow;
+    ctx.fillRect(0, 0, 1200, 630);
 
-    // Brand mark (rounded {t.c} keyboard frame) + wordmark
+    // Main card clipped region for top glow banner
     ctx.save();
-    ctx.translate(116, 108);
-    ctx.scale(0.84, 0.84);
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+    ctx.fillStyle = theme.bgAlt;
+    ctx.fill();
+    ctx.clip();
+
+    // Header banner glow
+    const bannerGlow = ctx.createRadialGradient(cardX + 180, cardY + headerH * 0.5, 10, cardX + 260, cardY + headerH * 0.5, 580);
+    bannerGlow.addColorStop(0, hexToRgba(theme.main, 0.16));
+    bannerGlow.addColorStop(0.55, hexToRgba(theme.main, 0.05));
+    bannerGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bannerGlow;
+    ctx.fillRect(cardX, cardY, cardW, headerH + 6);
+
+    // Top 3px accent bar
+    const topBar = ctx.createLinearGradient(cardX, 0, cardX + cardW, 0);
+    topBar.addColorStop(0, hexToRgba(theme.main, 0.9));
+    topBar.addColorStop(0.5, hexToRgba(theme.main, 0.45));
+    topBar.addColorStop(1, hexToRgba(theme.main, 0.1));
+    ctx.fillStyle = topBar;
+    ctx.fillRect(cardX, cardY, cardW, 3);
+
+    // Header bottom hairline
+    ctx.fillStyle = hexToRgba(theme.subAlt, 0.85);
+    ctx.fillRect(cardX, cardY + headerH, cardW, 1);
+    ctx.restore();
+
+    // Card outer hairline border
+    ctx.strokeStyle = hexToRgba(theme.subAlt, 0.9);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+    ctx.stroke();
+
+    // Exact vector {t.c} brand mark matching BrandLogo.tsx
+    const logoScale = 1.05;
+    const logoW = 64 * logoScale;
+    const logoH = 42 * logoScale;
+    const logoX = cardX + 48;
+    const logoY = cardY + (headerH - logoH) / 2 + 1;
+    ctx.save();
+    ctx.translate(logoX, logoY);
+    ctx.scale(logoScale, logoScale);
     ctx.strokeStyle = theme.main;
     ctx.fillStyle = theme.main;
-    ctx.lineWidth = 3.6;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.roundRect(2.5, 2.5, 59, 37, 10);
     ctx.stroke();
-
-    // {t.c} label
-    ctx.font = "700 20px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("{t.c}", 32, 18.5);
-
-    // Bottom keyboard key row
+    // {
+    ctx.lineWidth = 3.1;
+    ctx.beginPath();
+    ctx.moveTo(15.8, 9.2);
+    ctx.lineTo(14.5, 9.2);
+    ctx.quadraticCurveTo(12.2, 9.2, 12.2, 11.6);
+    ctx.lineTo(12.2, 15.4);
+    ctx.quadraticCurveTo(12.2, 17.5, 10.2, 17.8);
+    ctx.quadraticCurveTo(12.2, 18.1, 12.2, 20.2);
+    ctx.lineTo(12.2, 24.0);
+    ctx.quadraticCurveTo(12.2, 26.4, 14.5, 26.4);
+    ctx.lineTo(15.8, 26.4);
+    ctx.stroke();
+    // t
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.moveTo(22.2, 10.4);
+    ctx.lineTo(22.2, 22.4);
+    ctx.quadraticCurveTo(22.2, 25.0, 24.8, 25.0);
+    ctx.lineTo(25.8, 25.0);
+    ctx.stroke();
+    ctx.lineWidth = 3.1;
+    ctx.beginPath();
+    ctx.moveTo(19.0, 14.8);
+    ctx.lineTo(25.6, 14.8);
+    ctx.stroke();
+    // .
+    ctx.beginPath();
+    ctx.arc(30.8, 23.6, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    // c
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.arc(40.1, 19.7, 5.1, 0.71, -0.71, false);
+    ctx.stroke();
+    // }
+    ctx.lineWidth = 3.1;
+    ctx.beginPath();
+    ctx.moveTo(48.2, 9.2);
+    ctx.lineTo(49.5, 9.2);
+    ctx.quadraticCurveTo(51.8, 9.2, 51.8, 11.6);
+    ctx.lineTo(51.8, 15.4);
+    ctx.quadraticCurveTo(51.8, 17.5, 53.8, 17.8);
+    ctx.quadraticCurveTo(51.8, 18.1, 51.8, 20.2);
+    ctx.lineTo(51.8, 24.0);
+    ctx.quadraticCurveTo(51.8, 26.4, 49.5, 26.4);
+    ctx.lineTo(48.2, 26.4);
+    ctx.stroke();
+    // Bottom keyboard row
     ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.moveTo(10.5, 32);
-    ctx.lineTo(13.6, 32);
-    ctx.moveTo(19.2, 32);
-    ctx.lineTo(28.8, 32);
-    ctx.moveTo(38.2, 32);
-    ctx.lineTo(46.8, 32);
+    ctx.moveTo(10.4, 32.2);
+    ctx.lineTo(14.0, 32.2);
+    ctx.moveTo(19.0, 32.2);
+    ctx.lineTo(29.4, 32.2);
+    ctx.moveTo(34.6, 32.2);
+    ctx.lineTo(45.0, 32.2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(52.6, 32, 1.7, 0, Math.PI * 2);
+    ctx.arc(51.8, 32.2, 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
+    const monoFont = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+
+    // Wordmark vertically centered with logo
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = theme.text;
+    ctx.font = `600 30px ${monoFont}`;
+    ctx.fillText("typer.codes", logoX + logoW + 18, cardY + headerH / 2 + 1);
+
+    // Right-aligned status pills
+    const pills: Array<{ label: string; filled: boolean }> = [];
+    if (stats.isNewPb) pills.push({ label: "NEW PB", filled: true });
+    if (stats.mode === "daily") pills.push({ label: "DAILY", filled: false });
+    let pillRight = cardX + cardW - 48;
+    ctx.font = `600 14px ${monoFont}`;
+    for (let i = pills.length - 1; i >= 0; i--) {
+      const p = pills[i]!;
+      const pw = Math.ceil(ctx.measureText(p.label).width) + 28;
+      const ph = 32;
+      const px = pillRight - pw;
+      const py = cardY + (headerH - ph) / 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 8);
+      if (p.filled) {
+        ctx.fillStyle = theme.main;
+        ctx.fill();
+        ctx.fillStyle = theme.bg;
+      } else {
+        ctx.fillStyle = theme.bg;
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(theme.main, 0.7);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = theme.main;
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.label, px + pw / 2, py + ph / 2 + 0.5);
+      pillRight = px - 10;
+    }
+
+    // Mode metadata
+    const contentX = cardX + 48;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = theme.sub;
+    ctx.font = `400 20px ${monoFont}`;
+    ctx.fillText(`${langLabel}   ${stats.mode} ${stats.subMode}`, contentX, cardY + headerH + 46);
+
+    // Left hero figures: WPM + ACC
+    ctx.fillStyle = theme.sub;
+    ctx.font = `500 18px ${monoFont}`;
+    ctx.fillText("WPM", contentX, cardY + headerH + 104);
+    ctx.fillStyle = theme.main;
+    ctx.font = `700 108px ${monoFont}`;
+    ctx.fillText(`${Math.round(stats.wpm)}`, contentX - 2, cardY + headerH + 196);
+
+    ctx.fillStyle = theme.sub;
+    ctx.font = `500 18px ${monoFont}`;
+    ctx.fillText("ACCURACY", contentX, cardY + headerH + 252);
     ctx.fillStyle = theme.text;
-    ctx.font = "600 34px monospace";
-    ctx.fillText("typer.codes", 184, 137);
+    ctx.font = `700 68px ${monoFont}`;
+    ctx.fillText(`${Math.round(stats.accuracy)}%`, contentX - 1, cardY + headerH + 314);
 
-    ctx.fillStyle = theme.sub;
-    ctx.font = "400 22px monospace";
-    ctx.fillText(`${langLabel} · ${stats.mode} ${stats.subMode}${stats.isNewPb ? " · new pb" : ""}`, 116, 178);
-
-    // Hero numbers
-    ctx.fillStyle = theme.sub;
-    ctx.font = "400 26px monospace";
-    ctx.fillText("wpm", 116, 260);
-    ctx.fillStyle = theme.main;
-    ctx.font = "700 104px monospace";
-    ctx.fillText(`${Math.round(stats.wpm)}`, 116, 355);
-
-    ctx.fillStyle = theme.sub;
-    ctx.font = "400 26px monospace";
-    ctx.fillText("acc", 116, 420);
-    ctx.fillStyle = theme.main;
-    ctx.font = "700 84px monospace";
-    ctx.fillText(`${Math.round(stats.accuracy)}%`, 116, 500);
-
-    // Mini WPM graph on right
-    const gx = 460;
-    const gy = 225;
-    const gw = 610;
-    const gh = 220;
+    // Right column: Smooth WPM + Raw area chart
+    const gx = 452;
+    const gy = cardY + headerH + 78;
+    const gw = cardX + cardW - 48 - gx;
+    const gh = 224;
     const pts = chart.pts;
 
-    ctx.strokeStyle = theme.subAlt;
-    ctx.lineWidth = 2;
+    // Subtle chart backdrop
+    ctx.fillStyle = hexToRgba(theme.bg, 0.55);
     ctx.beginPath();
-    ctx.moveTo(gx, gy + gh);
-    ctx.lineTo(gx + gw, gy + gh);
+    ctx.roundRect(gx - 20, gy - 18, gw + 40, gh + 38, 14);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(theme.subAlt, 0.45);
+    ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.strokeStyle = theme.main;
-    ctx.lineWidth = 5;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    pts.forEach((p, i) => {
-      const px = gx + (i / Math.max(1, pts.length - 1)) * gw;
-      const py = gy + gh - (p.wpm / chart.maxVal) * gh;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    // Horizontal guide lines
+    for (let g = 0; g <= 3; g++) {
+      const ly = gy + (gh / 3) * g;
+      ctx.strokeStyle = hexToRgba(theme.subAlt, g === 3 ? 0.8 : 0.35);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(gx, ly);
+      ctx.lineTo(gx + gw, ly);
+      ctx.stroke();
+    }
+
+    if (pts.length >= 2) {
+      const toX = (i: number) => gx + (i / (pts.length - 1)) * gw;
+      const toY = (v: number) => gy + gh - (Math.max(0, v) / Math.max(1, chart.maxVal)) * gh;
+
+      // Dashed raw WPM curve
+      ctx.save();
+      ctx.strokeStyle = hexToRgba(theme.sub, 0.65);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const px = toX(i);
+        const py = toY(p.raw);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // Gradient area under net WPM curve
+      const areaGrad = ctx.createLinearGradient(0, gy, 0, gy + gh);
+      areaGrad.addColorStop(0, hexToRgba(theme.main, 0.28));
+      areaGrad.addColorStop(1, hexToRgba(theme.main, 0.01));
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const px = toX(i);
+        const py = toY(p.wpm);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.lineTo(toX(pts.length - 1), gy + gh);
+      ctx.lineTo(toX(0), gy + gh);
+      ctx.closePath();
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+
+      // Net WPM line
+      ctx.strokeStyle = theme.main;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const px = toX(i);
+        const py = toY(p.wpm);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Subtle error markers
+      ctx.strokeStyle = theme.error || "#ca4754";
+      ctx.lineWidth = 2.2;
+      pts.forEach((p, i) => {
+        if (p.errors > 0) {
+          const ex = toX(i);
+          const ey = toY(p.wpm);
+          ctx.beginPath();
+          ctx.moveTo(ex - 4, ey - 4);
+          ctx.lineTo(ex + 4, ey + 4);
+          ctx.moveTo(ex + 4, ey - 4);
+          ctx.lineTo(ex - 4, ey + 4);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Bottom stat tiles row
+    const tiles = [
+      { label: "RAW", val: `${Math.round(stats.rawWpm)}` },
+      { label: "CPM", val: `${stats.cpm}` },
+      { label: "CONS", val: `${Math.round(stats.consistency)}%` },
+      { label: "TIME", val: `${stats.durationSec.toFixed(1)}s` },
+    ];
+    const tileGap = 14;
+    const tileW = (gw + 40 - tileGap * (tiles.length - 1)) / tiles.length;
+    const tileY = cardY + cardH - 110;
+    const tileH = 74;
+    tiles.forEach((t, i) => {
+      const tx = gx - 20 + i * (tileW + tileGap);
+      ctx.fillStyle = theme.bg;
+      ctx.beginPath();
+      ctx.roundRect(tx, tileY, tileW, tileH, 12);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(theme.subAlt, 0.55);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = theme.sub;
+      ctx.font = `500 13px ${monoFont}`;
+      ctx.fillText(t.label, tx + 16, tileY + 26);
+      ctx.fillStyle = theme.text;
+      ctx.font = `600 24px ${monoFont}`;
+      ctx.fillText(t.val, tx + 16, tileY + 56);
     });
-    ctx.stroke();
-
-    // Footer meta inside card
-    ctx.fillStyle = theme.sub;
-    ctx.font = "400 22px monospace";
-    ctx.fillText(
-      `raw ${Math.round(stats.rawWpm)}   cpm ${stats.cpm}   cons ${Math.round(stats.consistency)}%   time ${stats.durationSec.toFixed(1)}s`,
-      460,
-      500
-    );
 
     canvas.toBlob((blob) => {
       if (!blob) return;
