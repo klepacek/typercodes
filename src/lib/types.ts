@@ -107,14 +107,14 @@ export interface CustomThemeColors {
 }
 
 export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
-  bg: "#323437",
-  bgAlt: "#2c2e31",
-  main: "#e2b714",
-  caret: "#e2b714",
-  sub: "#646669",
-  subAlt: "#45474a",
-  text: "#d1d0c5",
-  error: "#ca4754",
+  bg: "#111318",
+  bgAlt: "#181b22",
+  main: "#34d399",
+  caret: "#34d399",
+  sub: "#6e7681",
+  subAlt: "#252a35",
+  text: "#e6edf3",
+  error: "#f87171",
 };
 export type FunboxMode =
   | "none"
@@ -303,7 +303,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: "serika-dark",
+  theme: "typer-dark",
   language: "typescript",
   mode: "time",
   timeSubMode: 30,

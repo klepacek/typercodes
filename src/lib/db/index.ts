@@ -35,7 +35,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   bannerEnabled: true,
   githubFetcherEnabled: true,
   defaultLanguage: "typescript",
-  defaultTheme: "serika-dark",
+  defaultTheme: "typer-dark",
   enabledLanguages: LANGUAGES.map((l) => l.id),
   supporters: ["Pacewoven", "My girlfriend"],
   donationUrl: "",

@@ -2203,7 +2203,7 @@ function SettingsContent() {
               rows={6}
               value={importDraft}
               onChange={(e) => setImportDraft(e.target.value)}
-              placeholder='{"theme": "serika-dark", ...}'
+              placeholder='{"theme": "typer-dark", ...}'
               className="tc-input bg-[var(--bg-alt)] text-xs font-mono-code resize-y"
               autoFocus
             />

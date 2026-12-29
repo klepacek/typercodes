@@ -428,7 +428,7 @@ export function ResultsView({
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     confettiFiredRef.current = true;
 
-    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("typer-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -577,7 +577,7 @@ export function ResultsView({
   }, [handleCopyDaily, handleShareResult, onNext, onRepeat, stats.isFlagged, stats.mode, stats.resultId, triggerTransition]);
 
   const handleDownloadPng = () => {
-    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("typer-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
     canvas.height = 630;
@@ -965,7 +965,7 @@ export function ResultsView({
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     milestoneBurstFiredRef.current = true;
 
-    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("serika-dark")!;
+    const theme = findThemeById(prefs.theme, partnerThemeDefs) ?? findThemeById("typer-dark")!;
     const canvas = document.createElement("canvas");
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;

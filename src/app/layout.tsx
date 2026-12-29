@@ -90,7 +90,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#323437",
+  themeColor: "#111318",
 };
 
 export const dynamic = "force-dynamic";
@@ -115,9 +115,9 @@ export default async function RootLayout({
 
   const partnerThemeDefs = partnerThemes.map(partnerThemeToDefinition);
   const initialThemeId = resolveAccessibleThemeId(
-    user?.preferences?.theme || settings.defaultTheme || "serika-dark",
+    user?.preferences?.theme || settings.defaultTheme || "typer-dark",
     settings.seasonal,
-    settings.defaultTheme || "serika-dark",
+    settings.defaultTheme || "typer-dark",
     partnerThemeDefs
   );
   const cssVars = getThemeCssVars(initialThemeId, partnerThemeDefs);

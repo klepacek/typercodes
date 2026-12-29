@@ -120,11 +120,11 @@ test("partnerThemeToDefinition integrates with theme lookup helpers", () => {
   assert.equal(themes.findThemeById("partner-neon-coder", [def])?.name, "neon coder");
   assert.equal(themes.isThemeAccessible("partner-neon-coder", null, [def]), true);
   assert.equal(
-    themes.resolveAccessibleThemeId("partner-neon-coder", null, "serika-dark", [def]),
+    themes.resolveAccessibleThemeId("partner-neon-coder", null, "typer-dark", [def]),
     "partner-neon-coder"
   );
   assert.equal(
-    themes.resolveAccessibleThemeId("partner-missing", null, "serika-dark", [def]),
-    "serika-dark"
+    themes.resolveAccessibleThemeId("partner-missing", null, "typer-dark", [def]),
+    "typer-dark"
   );
 });

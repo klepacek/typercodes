@@ -9,8 +9,8 @@ import { isValidLanguage } from "@/lib/languages";
 import { createRaceRoom } from "@/lib/race";
 import { utcDayString } from "@/lib/streaks";
 
-const GOLD = 0xe2b714;
-const SLATE = 0x45474a;
+const GOLD = 0x34d399;
+const SLATE = 0x252a35;
 const EPHEMERAL_FLAG = 64;
 
 interface DiscordOption {

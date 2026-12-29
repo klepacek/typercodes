@@ -144,7 +144,7 @@ export function Footer() {
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
             <Palette size={13} />
-            <span>{prefs.themeMode === "custom" ? "custom" : (activeTheme?.name || "serika dark")}</span>
+            <span>{prefs.themeMode === "custom" ? "custom" : (activeTheme?.name || "typer dark")}</span>
           </button>
           <button
             type="button"

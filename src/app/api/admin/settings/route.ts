@@ -98,7 +98,7 @@ export async function PATCH(req: Request) {
       ? candidateTheme
       : isThemeAccessible(current.defaultTheme, seasonal)
       ? current.defaultTheme
-      : "serika-dark";
+      : "typer-dark";
 
   const next: SiteSettingsDTO = {
     siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,

@@ -169,7 +169,7 @@ const RING_OPTIONS: Array<{ id: ProfileAvatarRing; label: string }> = [
 
 const ACCENT_SWATCHES = [
   { hex: "", label: "Theme" },
-  { hex: "#e2b714", label: "Serika" },
+  { hex: "#34d399", label: "Emerald" },
   { hex: "#56f09f", label: "Mint" },
   { hex: "#4facfe", label: "Sky" },
   { hex: "#c471ed", label: "Lavender" },

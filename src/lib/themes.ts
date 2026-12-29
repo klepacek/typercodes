@@ -53,6 +53,26 @@ export interface ThemeDefinition {
 
 export const CORE_THEMES: ThemeDefinition[] = [
   {
+    id: "typer-dark",
+    name: "typer dark",
+    bg: "#111318",
+    bgAlt: "#181b22",
+    main: "#34d399",
+    caret: "#34d399",
+    sub: "#6e7681",
+    subAlt: "#252a35",
+    text: "#e6edf3",
+    error: "#f87171",
+    errorExtra: "#6e2228",
+    synKw: "#34d399",
+    synType: "#38bdf8",
+    synFn: "#e6edf3",
+    synStr: "#fbbf24",
+    synNum: "#fb923c",
+    synCmt: "#8b949e",
+    synOp: "#94a3b8",
+  },
+  {
     id: "high-contrast-dark",
     name: "high contrast dark",
     bg: "#111214",
@@ -71,26 +91,6 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synNum: "#fdba74",
     synCmt: "#cbd5e1",
     synOp: "#e2e8f0",
-  },
-  {
-    id: "serika-dark",
-    name: "serika dark",
-    bg: "#323437",
-    bgAlt: "#2c2e31",
-    main: "#e2b714",
-    caret: "#e2b714",
-    sub: "#646669",
-    subAlt: "#45474a",
-    text: "#d1d0c5",
-    error: "#ca4754",
-    errorExtra: "#7e2a33",
-    synKw: "#e2b714",
-    synType: "#c5a75b",
-    synFn: "#e6dec8",
-    synStr: "#a3b88c",
-    synNum: "#d99b66",
-    synCmt: "#b8b8b0",
-    synOp: "#b5b4a8",
   },
   {
     id: "carbon-dark",
@@ -902,12 +902,12 @@ export function isThemeAccessible(
 export function resolveAccessibleThemeId(
   themeId: string,
   seasonal?: SeasonalSettings | null,
-  fallback = "serika-dark",
+  fallback = "typer-dark",
   partnerThemes?: ThemeDefinition[]
 ): string {
   if (isThemeAccessible(themeId, seasonal, partnerThemes)) return themeId;
   if (isThemeAccessible(fallback, seasonal, partnerThemes)) return fallback;
-  return "serika-dark";
+  return "typer-dark";
 }
 
 export function applyThemeToDom(

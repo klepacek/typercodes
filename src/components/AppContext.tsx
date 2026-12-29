@@ -19,7 +19,7 @@ import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
 const PREFS_STORAGE_KEY = "typercodes:prefs";
-const SERIKA_MIGRATION_KEY = "typercodes:serika_v4";
+const SERIKA_MIGRATION_KEY = "typercodes:typer_dark_v7";
 const SIZE_MIGRATION_KEY = "typercodes:size_v5";
 const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
@@ -123,10 +123,14 @@ export function AppProvider({
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
         let changed = false;
         if (!serikaMigrated) {
-          parsed.theme = "serika-dark";
+          parsed.theme = "typer-dark";
           parsed.showLiveWpm = false;
           parsed.showLiveAcc = false;
           localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
+          changed = true;
+        }
+        if (parsed.theme === "serika-dark") {
+          parsed.theme = "typer-dark";
           changed = true;
         }
         if (!sizeMigrated) {
@@ -144,8 +148,8 @@ export function AppProvider({
         }
         const resolvedTheme =
           !serikaMigrated
-            ? "serika-dark"
-            : initialUser?.preferences?.theme || parsed.theme || initialSettings.defaultTheme || "serika-dark";
+            ? "typer-dark"
+            : initialUser?.preferences?.theme || parsed.theme || initialSettings.defaultTheme || "typer-dark";
         const merged = {
           ...DEFAULT_PREFERENCES,
           language: initialSettings.defaultLanguage || DEFAULT_PREFERENCES.language,
@@ -171,8 +175,8 @@ export function AppProvider({
         if (!errSoundMigrated) localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
         const fallbackTheme =
           !serikaMigrated
-            ? "serika-dark"
-            : initialUser?.preferences?.theme || initialSettings.defaultTheme || "serika-dark";
+            ? "typer-dark"
+            : initialUser?.preferences?.theme || initialSettings.defaultTheme || "typer-dark";
         applyUserThemeToDom(
           resolveAccessibleThemeId(fallbackTheme, initialSettings.seasonal, initialSettings.defaultTheme, partnerThemeDefs),
           initialUser?.preferences?.themeMode,
@@ -191,7 +195,7 @@ export function AppProvider({
       const savedRead = localStorage.getItem(READ_KEY);
       if (savedRead) setReadIds(JSON.parse(savedRead));
     } catch {
-      applyUserThemeToDom("serika-dark", "preset");
+      applyUserThemeToDom("typer-dark", "preset");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
