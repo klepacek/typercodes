@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
-import { DiscordIcon, InstagramIcon, TikTokIcon } from "./SocialIcons";
+import { DiscordIcon, InstagramIcon, TikTokIcon, XIcon } from "./SocialIcons";
 import { findThemeById } from "@/lib/themes";
 import { APP_VERSION } from "@/lib/changelog";
 
@@ -95,6 +95,15 @@ export function Footer() {
           >
             <InstagramIcon size={13} />
             <span>instagram</span>
+          </a>
+          <a
+            href="https://x.com/typercodes"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+          >
+            <XIcon size={12} />
+            <span>x</span>
           </a>
           <Link
             href="/terms"
