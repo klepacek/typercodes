@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowUp,
   Ban,
+  ChevronDown,
   Eraser,
   ExternalLink,
   LogOut,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { TYPING_TIERS, isCreatorUsername } from "@/lib/gamification";
 import { safeJson } from "@/lib/http";
+import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import type { ProfilePrivacy } from "@/lib/types";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
@@ -79,8 +81,71 @@ export function ProfileAdminBar({
   onRefresh,
   onNotice,
 }: ProfileAdminBarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [dmOpen, setDmOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; openUp: boolean } | null>(
+    null
+  );
+  const lastMenuPosRef = useRef(menuPos);
+  if (menuOpen && menuPos) lastMenuPosRef.current = menuPos;
+  const { mounted: menuMounted, closing: menuClosing } = useAnimatedPresence(
+    menuOpen && Boolean(menuPos),
+    120
+  );
+  const activeMenuPos = menuOpen && menuPos ? menuPos : lastMenuPosRef.current;
+  const { mounted: dmMounted, closing: dmClosing } = useAnimatedPresence(dmOpen, 130);
+  const { mounted: manageMounted, closing: manageClosing } = useAnimatedPresence(manageOpen, 130);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const updatePos = () => {
+      const el = triggerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const menuWidth = 208;
+      const estHeight = 204;
+      const openUp = window.innerHeight - rect.bottom < estHeight && rect.top > estHeight;
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
+      setMenuPos({
+        top: openUp ? rect.top - 6 : rect.bottom + 6,
+        left,
+        openUp,
+      });
+    };
+    updatePos();
+    window.addEventListener("resize", updatePos, { passive: true });
+    window.addEventListener("scroll", updatePos, true);
+    return () => {
+      window.removeEventListener("resize", updatePos);
+      window.removeEventListener("scroll", updatePos, true);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [menuOpen]);
 
   // Direct message modal state
   const [dmTitle, setDmTitle] = useState("");
@@ -273,48 +338,120 @@ export function ProfileAdminBar({
     await onRefresh();
   };
 
-  const btnCls =
-    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/90 hover:border-[var(--main)] hover:text-[var(--main)] transition-colors duration-150 cursor-pointer whitespace-nowrap";
+  const triggerCls = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border text-[var(--text)]/90 hover:border-[var(--main)] hover:text-[var(--main)] transition-colors duration-150 cursor-pointer whitespace-nowrap text-xs ${
+    menuOpen ? "border-[var(--main)] text-[var(--main)]" : "border-[var(--sub-alt)]/70"
+  }`;
+
+  const menuItemCls =
+    "w-full px-3 py-2 text-left text-xs flex items-center gap-2 rounded-lg text-[var(--text)]/90 hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer";
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" onClick={() => setDmOpen(true)} className={btnCls}>
-          <Mail size={12} />
-          <span>Message</span>
-        </button>
-        <button type="button" onClick={() => setManageOpen(true)} className={btnCls}>
-          <SlidersHorizontal size={12} />
-          <span>Manage</span>
-        </button>
-        <button type="button" onClick={onAddScore} className={btnCls}>
-          <Plus size={12} />
-          <span>Score</span>
-        </button>
-        <Link
-          href={`/admin?tab=users&user=${encodeURIComponent(username)}`}
-          className={btnCls}
-          title="Open user in full Admin Dashboard"
-        >
-          <Shield size={12} />
-          <span>Admin panel</span>
-          <ExternalLink size={10} className="opacity-70" />
-        </Link>
-      </div>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((v) => !v)}
+        className={triggerCls}
+      >
+        <Shield size={12} />
+        <span>Admin</span>
+        <ChevronDown
+          size={11}
+          className={`transition-transform duration-150 ${menuOpen ? "rotate-180" : ""}`}
+        />
+      </button>
 
-      {/* Direct Message & User Inbox Manager Modal */}
-      {dmOpen &&
+      {menuMounted &&
+        activeMenuPos &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center px-4 py-6 bg-black/70 tc-modal-backdrop"
+            ref={menuRef}
+            role="menu"
+            aria-label={`Admin actions for ${username}`}
+            style={{
+              position: "fixed",
+              left: `${activeMenuPos.left}px`,
+              ...(activeMenuPos.openUp
+                ? { bottom: `${window.innerHeight - activeMenuPos.top}px` }
+                : { top: `${activeMenuPos.top}px` }),
+            }}
+            className={`z-[55] w-52 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] shadow-[0_14px_36px_rgba(0,0,0,0.42)] p-1.5 flex flex-col gap-0.5 ${
+              activeMenuPos.openUp ? "origin-bottom-left" : "origin-top-left"
+            } ${menuClosing ? "tc-popover-out pointer-events-none" : "tc-popover-in"}`}
+          >
+            <div className="px-3 py-1.5 text-[0.68rem] text-[var(--sub)] tabular-nums border-b border-[var(--sub-alt)]/50 mb-0.5">
+              {adminMeta.activeSessions} sessions · {adminMeta.messageCount} msgs
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                setDmOpen(true);
+              }}
+              className={menuItemCls}
+            >
+              <Mail size={13} />
+              <span>Send message</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                setManageOpen(true);
+              }}
+              className={menuItemCls}
+            >
+              <SlidersHorizontal size={13} />
+              <span>Manage user</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onAddScore();
+              }}
+              className={menuItemCls}
+            >
+              <Plus size={13} />
+              <span>Add score</span>
+            </button>
+            <div className="border-t border-[var(--sub-alt)]/50 my-1" />
+            <Link
+              href={`/admin?tab=users&user=${encodeURIComponent(username)}`}
+              role="menuitem"
+              onClick={() => setMenuOpen(false)}
+              className={menuItemCls}
+            >
+              <ExternalLink size={13} />
+              <span>Admin panel</span>
+            </Link>
+          </div>,
+          document.body
+        )}
+
+      {/* Direct Message & User Inbox Manager Modal */}
+      {dmMounted &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className={`fixed inset-0 z-[60] flex items-center justify-center px-4 py-6 bg-black/70 ${
+              dmClosing ? "tc-modal-backdrop-out pointer-events-none" : "tc-modal-backdrop"
+            }`}
             onMouseDown={() => setDmOpen(false)}
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={`Message ${username}`}
-              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-5 tc-modal-panel"
+              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-5 ${
+                dmClosing ? "tc-modal-panel-out" : "tc-modal-panel"
+              }`}
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
@@ -500,18 +637,22 @@ export function ProfileAdminBar({
         )}
 
       {/* Quick Manage User Modal */}
-      {manageOpen &&
+      {manageMounted &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center px-4 py-6 bg-black/70 tc-modal-backdrop"
+            className={`fixed inset-0 z-[60] flex items-center justify-center px-4 py-6 bg-black/70 ${
+              manageClosing ? "tc-modal-backdrop-out pointer-events-none" : "tc-modal-backdrop"
+            }`}
             onMouseDown={() => setManageOpen(false)}
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={`Manage ${username}`}
-              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-4 tc-modal-panel"
+              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-4 ${
+                manageClosing ? "tc-modal-panel-out" : "tc-modal-panel"
+              }`}
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
