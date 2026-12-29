@@ -7,6 +7,20 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.40.0] — Dec 29, 2026
+*New Typer Dark default theme, ranks up to 400+ WPM & X social link*
+
+### Features
+- feat(theme): removed Serika Dark and launched our own signature default theme, Typer Dark (deep obsidian slate #111318 with Terminal Emerald #34d399), across the site, favicon, manifest, error screens, emails, OG cards, Discord embeds, and partner starter palette ([@klepacek](https://github.com/klepacek)) ([`0b0263b`](https://github.com/klepacek/typercodes/commit/0b0263b))
+- feat(ranks): expanded typing rank tiers all the way up to 400+ WPM with Celestial (200+), Ethereal (230+), Quantum (260+), Singularity (300+), Apex (350+), and Omniscient (400+) ([@klepacek](https://github.com/klepacek)) ([`99d6155`](https://github.com/klepacek/typercodes/commit/99d6155))
+- feat(socials): added X (@typercodes) icon and link in the footer and About page alongside Discord, TikTok, and Instagram ([@klepacek](https://github.com/klepacek)) ([`17f11b4`](https://github.com/klepacek/typercodes/commit/17f11b4))
+
+### Improvements
+- docs(brand): re-rendered all 10 branding pack PNGs in docs/brand-pack/ with the new Typer Dark obsidian and emerald palette ([@klepacek](https://github.com/klepacek)) ([`f9ab0bd`](https://github.com/klepacek/typercodes/commit/f9ab0bd))
+
+### Nerd stuff
+- nerd: bumped localStorage migration key to typercodes:typer_dark_v7 to seamlessly migrate existing Serika Dark users to Typer Dark, updated UserTag and ResultsView icon switches, and expanded tests/tiers.test.mjs and tests/partner-themes.test.mjs ([@klepacek](https://github.com/klepacek)) ([`0b0263b`](https://github.com/klepacek/typercodes/commit/0b0263b))
+
 ## [v2.39.0] — Dec 29, 2026
 *High-speed ranks, typing engine fixes, Discord giveaways & UI refresh*
 

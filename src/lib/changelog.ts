@@ -18,6 +18,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.40.0",
+    date: "Dec 29, 2026",
+    title: "New Typer Dark default theme, ranks up to 400+ WPM & X social link",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(theme)", text: "removed Serika Dark and launched our own signature default theme, Typer Dark (deep obsidian slate #111318 with Terminal Emerald #34d399), across the site, favicon, manifest, error screens, emails, OG cards, Discord embeds, and partner starter palette", commit: "0b0263b" },
+      { kind: "feat", prefix: "feat(ranks)", text: "expanded typing rank tiers all the way up to 400+ WPM with Celestial (200+), Ethereal (230+), Quantum (260+), Singularity (300+), Apex (350+), and Omniscient (400+)", commit: "99d6155" },
+      { kind: "feat", prefix: "feat(socials)", text: "added X (@typercodes) icon and link in the footer and About page alongside Discord, TikTok, and Instagram", commit: "17f11b4" },
+      { kind: "impr", prefix: "docs(brand)", text: "re-rendered all 10 branding pack PNGs in docs/brand-pack/ with the new Typer Dark obsidian and emerald palette", commit: "f9ab0bd" },
+      { kind: "nerd", prefix: "nerd", text: "bumped localStorage migration key to typercodes:typer_dark_v7 to seamlessly migrate existing Serika Dark users to Typer Dark, updated UserTag and ResultsView icon switches, and expanded tests/tiers.test.mjs and tests/partner-themes.test.mjs", commit: "0b0263b" },
+    ],
+  },
+  {
     version: "v2.39.0",
     date: "Dec 29, 2026",
     title: "High-speed ranks, typing engine fixes, Discord giveaways & UI refresh",
