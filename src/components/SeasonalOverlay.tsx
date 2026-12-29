@@ -3,9 +3,20 @@
 import { useEffect, useRef } from "react";
 import { useApp } from "./AppContext";
 import { resolveEffectiveSeason } from "@/lib/seasons";
+import {
+  drawBat,
+  drawFlower,
+  drawGhost,
+  drawHeart,
+  drawPetal,
+  drawSnowflake,
+  drawSun,
+  drawWave,
+  type SeasonalSpriteKind,
+} from "@/lib/seasonalSprites";
 import type { ActiveSeasonId } from "@/lib/types";
 
-type SpriteKind = "snowflake" | "ghost" | "bat" | "heart" | "flower" | "petal" | "sun" | "wave";
+type SpriteKind = Exclude<SeasonalSpriteKind, "spark">;
 
 interface Sprite {
   x: number;
@@ -163,152 +174,6 @@ function createSprites(season: ActiveSeasonId, w: number, h: number): Sprite[] {
   }
 
   return [];
-}
-
-function drawSnowflake(ctx: CanvasRenderingContext2D, r: number, color: string) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1, r * 0.14);
-  ctx.lineCap = "round";
-  for (let i = 0; i < 6; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI) / 3);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -r);
-    // Symmetric V-branches along arm
-    const b1 = r * 0.52;
-    const b2 = r * 0.76;
-    ctx.moveTo(0, -b1);
-    ctx.lineTo(-r * 0.26, -(b1 + r * 0.22));
-    ctx.moveTo(0, -b1);
-    ctx.lineTo(r * 0.26, -(b1 + r * 0.22));
-    ctx.moveTo(0, -b2);
-    ctx.lineTo(-r * 0.18, -(b2 + r * 0.16));
-    ctx.moveTo(0, -b2);
-    ctx.lineTo(r * 0.18, -(b2 + r * 0.16));
-    ctx.stroke();
-    ctx.restore();
-  }
-}
-
-function drawGhost(ctx: CanvasRenderingContext2D, s: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(0, -s * 0.2, s * 0.65, Math.PI, 0, false);
-  ctx.lineTo(s * 0.65, s * 0.58);
-  // 3 soft scalloped waves at bottom
-  ctx.quadraticCurveTo(s * 0.44, s * 0.36, s * 0.22, s * 0.58);
-  ctx.quadraticCurveTo(0, s * 0.36, -s * 0.22, s * 0.58);
-  ctx.quadraticCurveTo(-s * 0.44, s * 0.36, -s * 0.65, s * 0.58);
-  ctx.closePath();
-  ctx.fill();
-
-  // Subtle dark oval eyes
-  ctx.fillStyle = "rgba(18, 14, 29, 0.75)";
-  ctx.beginPath();
-  ctx.ellipse(-s * 0.22, -s * 0.2, s * 0.11, s * 0.15, 0, 0, Math.PI * 2);
-  ctx.ellipse(s * 0.22, -s * 0.2, s * 0.11, s * 0.15, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function drawBat(ctx: CanvasRenderingContext2D, s: number, flap: number, color: string) {
-  ctx.fillStyle = color;
-  const wingLift = flap * s * 0.38;
-  // Body + ears
-  ctx.beginPath();
-  ctx.ellipse(0, 0, s * 0.22, s * 0.32, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.16, -s * 0.2);
-  ctx.lineTo(-s * 0.24, -s * 0.48);
-  ctx.lineTo(-s * 0.02, -s * 0.26);
-  ctx.moveTo(s * 0.16, -s * 0.2);
-  ctx.lineTo(s * 0.24, -s * 0.48);
-  ctx.lineTo(s * 0.02, -s * 0.26);
-  ctx.fill();
-  // Left wing
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.14, -s * 0.05);
-  ctx.quadraticCurveTo(-s * 0.7, -s * 0.6 - wingLift, -s * 1.15, -s * 0.08 - wingLift);
-  ctx.quadraticCurveTo(-s * 0.78, s * 0.05 - wingLift * 0.4, -s * 0.52, s * 0.22);
-  ctx.quadraticCurveTo(-s * 0.34, s * 0.05, -s * 0.14, s * 0.16);
-  ctx.closePath();
-  ctx.fill();
-  // Right wing
-  ctx.beginPath();
-  ctx.moveTo(s * 0.14, -s * 0.05);
-  ctx.quadraticCurveTo(s * 0.7, -s * 0.6 - wingLift, s * 1.15, -s * 0.08 - wingLift);
-  ctx.quadraticCurveTo(s * 0.78, s * 0.05 - wingLift * 0.4, s * 0.52, s * 0.22);
-  ctx.quadraticCurveTo(s * 0.34, s * 0.05, s * 0.14, s * 0.16);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, size: number, color: string) {
-  ctx.fillStyle = color;
-  const s = size * 0.72;
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.85);
-  ctx.bezierCurveTo(-s * 1.45, -s * 0.1, -s * 1.15, -s * 1.35, 0, -s * 0.38);
-  ctx.bezierCurveTo(s * 1.15, -s * 1.35, s * 1.45, -s * 0.1, 0, s * 0.85);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawFlower(ctx: CanvasRenderingContext2D, s: number, color: string) {
-  ctx.fillStyle = color;
-  for (let i = 0; i < 5; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 5);
-    ctx.beginPath();
-    ctx.ellipse(0, -s * 0.56, s * 0.32, s * 0.48, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.fillStyle = "#fde68a";
-  ctx.beginPath();
-  ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function drawPetal(ctx: CanvasRenderingContext2D, s: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(0, -s * 0.8);
-  ctx.quadraticCurveTo(s * 0.65, -s * 0.15, 0, s * 0.8);
-  ctx.quadraticCurveTo(-s * 0.65, -s * 0.15, 0, -s * 0.8);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawSun(ctx: CanvasRenderingContext2D, r: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.2, r * 0.14);
-  ctx.lineCap = "round";
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(angle) * r * 0.68, Math.sin(angle) * r * 0.68);
-    ctx.lineTo(Math.cos(angle) * r * 1.0, Math.sin(angle) * r * 1.0);
-    ctx.stroke();
-  }
-}
-
-function drawWave(ctx: CanvasRenderingContext2D, s: number, color: string) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.lineCap = "round";
-  for (const dy of [-3, 3]) {
-    ctx.beginPath();
-    ctx.moveTo(-s, dy);
-    ctx.quadraticCurveTo(-s * 0.5, dy - 4.2, 0, dy);
-    ctx.quadraticCurveTo(s * 0.5, dy + 4.2, s, dy);
-    ctx.stroke();
-  }
 }
 
 const FIREWORK_COLORS = ["#f3cf7a", "#7ee8fa", "#e879f9", "#ffffff"];

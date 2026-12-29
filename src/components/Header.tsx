@@ -53,8 +53,7 @@ export function Header() {
   const logoSeason = siteSettings.seasonal?.headerBadge
     ? resolveEffectiveSeason(siteSettings.seasonal)
     : "none";
-  const canCelebrate =
-    logoSeason !== "none" && Boolean(siteSettings.seasonal?.festiveConfetti);
+  const canCelebrate = logoSeason !== "none";
 
   useEffect(() => {
     try {
@@ -228,31 +227,44 @@ export function Header() {
       }`}
     >
       {/* Left: Brand mark + wordmark */}
-      <div className="order-1 relative shrink-0">
+      <div className="order-1 relative flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="relative inline-flex shrink-0">
+          <Link
+            href="/"
+            onClick={handleGoHome}
+            aria-label={siteSettings.siteName || "typer.codes"}
+            className="flex items-center no-focus-ring shrink-0"
+          >
+            <BrandLogo
+              width={40}
+              height={26}
+              season={logoSeason}
+              className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
+            />
+          </Link>
+          {canCelebrate && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleSeasonalBurst(e);
+              }}
+              aria-label={`Celebrate ${logoSeason} with themed confetti`}
+              title={`celebrate ${logoSeason}`}
+              className={`absolute -top-2 z-10 w-6 h-5 cursor-pointer rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--main)] ${
+                ["christmas", "halloween", "new-year"].includes(logoSeason) ? "left-0" : "right-0"
+              }`}
+            />
+          )}
+        </div>
         <Link
           href="/"
           onClick={handleGoHome}
-          className="flex items-center gap-2 sm:gap-2.5 group no-focus-ring"
+          className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)] no-focus-ring shrink-0"
         >
-          <BrandLogo
-            width={40}
-            height={26}
-            season={logoSeason}
-            className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
-          />
-          <span className="font-brand text-[1.4rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
-            {siteSettings.siteName || "typer.codes"}
-          </span>
+          {siteSettings.siteName || "typer.codes"}
         </Link>
-        {canCelebrate && (
-          <button
-            type="button"
-            onClick={handleSeasonalBurst}
-            aria-label={`Celebrate ${logoSeason} with themed confetti`}
-            title={`celebrate ${logoSeason}`}
-            className={`absolute -top-2.5 z-10 h-4 w-4 cursor-pointer rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--main)] ${["christmas", "halloween", "new-year"].includes(logoSeason) ? "left-0" : "-right-1"}`}
-          />
-        )}
         <SeasonalBurst burst={seasonalBurst} />
       </div>
 
