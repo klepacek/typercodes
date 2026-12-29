@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.38.0",
+    date: "Dec 29, 2026",
+    title: "Upgraded Discord community, serverless bot slash commands & daily digests",
+    changes: [
+      { kind: "feat", prefix: "feat(discord)", text: "added a serverless Discord bot interactions endpoint (/api/discord/interactions) with 6 live slash commands: /profile (defaults to your linked account), /leaderboard, /daily, /race, /stats, and /link — all styled in Serika-Dark gold with clickable link buttons and full profile privacy respect", commit: "0e7ecf4" },
+      { kind: "feat", prefix: "feat(discord)", text: "added automatic Partner role syncing across the Discord bot, silent 30-minute background sync, and instant admin role grants/revokes so partnered theme creators automatically receive their hoisted Partner role", commit: "0e7ecf4" },
+      { kind: "feat", prefix: "feat(discord)", text: "added automated Daily Coding Challenge drops in #daily-challenge (with yesterday's winner & @Daily Pings) and Monday Weekly Top Typists recaps in #wpm-flex via /api/cron/discord-digest and GitHub Actions", commit: "4082252" },
+      { kind: "nerd", prefix: "security(discord)", text: "implemented pure Web Crypto Ed25519 request signature verification in src/lib/discordInteractions.ts, added unit tests in tests/discord-interactions.test.mjs and tests/og-role.test.mjs (53/53 passing), and upgraded the live Discord guild with a COMPETE category, custom branded emojis, layout/ping onboarding, phishing AutoMod, and a weekly Saturday race sprint event", commit: "0e7ecf4" },
+    ],
+  },
+  {
     version: "v2.37.0",
     date: "Dec 29, 2026",
     title: "Partner Theme Studio, creator review queue & streak email opt-out",
