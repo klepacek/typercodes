@@ -1,113 +1,34 @@
 // Pure-TypeScript 1200x630 OpenGraph PNG renderer for Cloudflare Workers & Node.
 // Zero native or WASM dependencies — uses Web CompressionStream("deflate").
+// Features: exact rounded-rect clipping, Bayer 4x4 dithering (zero gradient banding),
+// anti-aliased vector stroke typography, exact vector BrandLogo, and layered banners.
+
+import { getGlyphPrimitives, getGlyphScale, getGlyphStep, measureVectorText } from "./ogVectorFont";
 
 const W = 1200;
 const H = 630;
 
-// Compact 5x7 uppercase/lowercase/symbol bitmap glyphs (each string is 5 cols x 7 rows, packed as 7 row numbers 0..31)
-const FONT_5X7: Record<string, number[]> = {
-  " ": [0, 0, 0, 0, 0, 0, 0],
-  "!": [4, 4, 4, 4, 4, 0, 4],
-  '"': [10, 10, 10, 0, 0, 0, 0],
-  "#": [10, 10, 31, 10, 31, 10, 10],
-  "$": [4, 15, 20, 14, 5, 30, 4],
-  "%": [24, 25, 2, 4, 8, 19, 3],
-  "&": [12, 18, 20, 8, 21, 18, 13],
-  "'": [4, 4, 8, 0, 0, 0, 0],
-  "(": [2, 4, 8, 8, 8, 4, 2],
-  ")": [8, 4, 2, 2, 2, 4, 8],
-  "*": [0, 4, 21, 14, 21, 4, 0],
-  "+": [0, 4, 4, 31, 4, 4, 0],
-  ",": [0, 0, 0, 0, 12, 4, 8],
-  "-": [0, 0, 0, 31, 0, 0, 0],
-  ".": [0, 0, 0, 0, 0, 12, 12],
-  "/": [0, 1, 2, 4, 8, 16, 0],
-  "0": [14, 17, 19, 21, 25, 17, 14],
-  "1": [4, 12, 4, 4, 4, 4, 14],
-  "2": [14, 17, 1, 6, 8, 16, 31],
-  "3": [31, 2, 4, 6, 1, 17, 14],
-  "4": [2, 6, 10, 18, 31, 2, 2],
-  "5": [31, 16, 30, 1, 1, 17, 14],
-  "6": [6, 8, 16, 30, 17, 17, 14],
-  "7": [31, 1, 2, 4, 8, 8, 8],
-  "8": [14, 17, 17, 14, 17, 17, 14],
-  "9": [14, 17, 17, 15, 1, 2, 12],
-  ":": [0, 12, 12, 0, 12, 12, 0],
-  ";": [0, 12, 12, 0, 12, 4, 8],
-  "<": [2, 4, 8, 16, 8, 4, 2],
-  "=": [0, 0, 31, 0, 31, 0, 0],
-  ">": [8, 4, 2, 1, 2, 4, 8],
-  "?": [14, 17, 1, 2, 4, 0, 4],
-  "@": [14, 17, 1, 13, 21, 21, 14],
-  "A": [14, 17, 17, 31, 17, 17, 17],
-  "B": [30, 17, 17, 30, 17, 17, 30],
-  "C": [14, 17, 16, 16, 16, 17, 14],
-  "D": [28, 18, 17, 17, 17, 18, 28],
-  "E": [31, 16, 16, 30, 16, 16, 31],
-  "F": [31, 16, 16, 30, 16, 16, 16],
-  "G": [14, 17, 16, 23, 17, 17, 15],
-  "H": [17, 17, 17, 31, 17, 17, 17],
-  "I": [14, 4, 4, 4, 4, 4, 14],
-  "J": [7, 2, 2, 2, 2, 18, 12],
-  "K": [17, 18, 20, 24, 20, 18, 17],
-  "L": [16, 16, 16, 16, 16, 16, 31],
-  "M": [17, 27, 21, 21, 17, 17, 17],
-  "N": [17, 25, 21, 19, 17, 17, 17],
-  "O": [14, 17, 17, 17, 17, 17, 14],
-  "P": [30, 17, 17, 30, 16, 16, 16],
-  "Q": [14, 17, 17, 17, 21, 18, 13],
-  "R": [30, 17, 17, 30, 20, 18, 17],
-  "S": [15, 16, 16, 14, 1, 1, 30],
-  "T": [31, 4, 4, 4, 4, 4, 4],
-  "U": [17, 17, 17, 17, 17, 17, 14],
-  "V": [17, 17, 17, 17, 17, 10, 4],
-  "W": [17, 17, 17, 21, 21, 27, 17],
-  "X": [17, 17, 10, 4, 10, 17, 17],
-  "Y": [17, 17, 10, 4, 4, 4, 4],
-  "Z": [31, 1, 2, 4, 8, 16, 31],
-  "[": [14, 8, 8, 8, 8, 8, 14],
-  "\\": [0, 16, 8, 4, 2, 1, 0],
-  "]": [14, 2, 2, 2, 2, 2, 14],
-  "^": [4, 10, 17, 0, 0, 0, 0],
-  "_": [0, 0, 0, 0, 0, 0, 31],
-  "`": [8, 4, 2, 0, 0, 0, 0],
-  "a": [0, 0, 14, 1, 15, 17, 15],
-  "b": [16, 16, 22, 25, 17, 17, 30],
-  "c": [0, 0, 14, 16, 16, 17, 14],
-  "d": [1, 1, 13, 19, 17, 17, 15],
-  "e": [0, 0, 14, 17, 31, 16, 14],
-  "f": [6, 9, 8, 28, 8, 8, 8],
-  "g": [0, 15, 17, 17, 15, 1, 14],
-  "h": [16, 16, 22, 25, 17, 17, 17],
-  "i": [4, 0, 12, 4, 4, 4, 14],
-  "j": [2, 0, 6, 2, 2, 18, 12],
-  "k": [16, 16, 18, 20, 24, 20, 18],
-  "l": [12, 4, 4, 4, 4, 4, 14],
-  "m": [0, 0, 26, 21, 21, 17, 17],
-  "n": [0, 0, 22, 25, 17, 17, 17],
-  "o": [0, 0, 14, 17, 17, 17, 14],
-  "p": [0, 0, 30, 17, 30, 16, 16],
-  "q": [0, 0, 13, 19, 15, 1, 1],
-  "r": [0, 0, 22, 25, 16, 16, 16],
-  "s": [0, 0, 14, 16, 14, 1, 30],
-  "t": [8, 8, 28, 8, 8, 9, 6],
-  "u": [0, 0, 17, 17, 17, 19, 13],
-  "v": [0, 0, 17, 17, 17, 10, 4],
-  "w": [0, 0, 17, 17, 21, 21, 10],
-  "x": [0, 0, 17, 10, 4, 10, 17],
-  "y": [0, 0, 17, 17, 15, 1, 14],
-  "z": [0, 0, 31, 2, 4, 8, 31],
-  "{": [2, 4, 4, 8, 4, 4, 2],
-  "|": [4, 4, 4, 4, 4, 4, 4],
-  "}": [8, 4, 4, 2, 4, 4, 8],
-  "~": [0, 0, 8, 21, 2, 0, 0],
-};
+// 4x4 Bayer matrix normalized to [-0.5, +0.5] to eliminate dark-on-dark gradient banding
+const BAYER_4X4 = [
+  [0 / 16 - 0.5, 8 / 16 - 0.5, 2 / 16 - 0.5, 10 / 16 - 0.5],
+  [12 / 16 - 0.5, 4 / 16 - 0.5, 14 / 16 - 0.5, 6 / 16 - 0.5],
+  [3 / 16 - 0.5, 11 / 16 - 0.5, 1 / 16 - 0.5, 9 / 16 - 0.5],
+  [15 / 16 - 0.5, 7 / 16 - 0.5, 13 / 16 - 0.5, 5 / 16 - 0.5],
+];
 
 interface Rgba {
   r: number;
   g: number;
   b: number;
   a: number;
+}
+
+interface ClipRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
 }
 
 function parseHex(hex: string, fallback: Rgba): Rgba {
@@ -118,34 +39,71 @@ function parseHex(hex: string, fallback: Rgba): Rgba {
 }
 
 function withAlpha(c: Rgba, alpha01: number): Rgba {
-  return { r: c.r, g: c.g, b: c.b, a: Math.round(Math.max(0, Math.min(1, alpha01)) * 255) };
+  return {
+    r: c.r,
+    g: c.g,
+    b: c.b,
+    a: Math.round(Math.max(0, Math.min(1, alpha01)) * 255),
+  };
 }
 
 function rgbColor(hex: string): Rgba {
   return parseHex(hex, { r: 226, g: 183, b: 20, a: 255 });
 }
 
+function roundedRectSdf(px: number, py: number, x: number, y: number, w: number, h: number, r: number): number {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  const qx = Math.abs(px - (x + w / 2)) - (w / 2 - rad);
+  const qy = Math.abs(py - (y + h / 2)) - (h / 2 - rad);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad;
+}
+
 class Canvas {
   readonly data = new Uint8Array(W * H * 4);
+  private clip: ClipRect | null = null;
 
-  blend(x: number, y: number, c: Rgba) {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    if (ix < 0 || ix >= W || iy < 0 || iy >= H || c.a <= 0) return;
+  setClipRoundedRect(x: number, y: number, w: number, h: number, r: number) {
+    this.clip = { x, y, w, h, r };
+  }
+
+  clearClip() {
+    this.clip = null;
+  }
+
+  blendAlpha(ix: number, iy: number, r: number, g: number, b: number, sa: number) {
+    if (ix < 0 || ix >= W || iy < 0 || iy >= H || sa <= 0.001) return;
+    let eff = sa;
+    if (this.clip) {
+      const sdf = roundedRectSdf(
+        ix + 0.5,
+        iy + 0.5,
+        this.clip.x,
+        this.clip.y,
+        this.clip.w,
+        this.clip.h,
+        this.clip.r
+      );
+      if (sdf >= 0.5) return;
+      if (sdf > -0.5) eff *= 0.5 - sdf;
+      if (eff <= 0.001) return;
+    }
     const idx = (iy * W + ix) * 4;
-    const sa = c.a / 255;
-    if (sa >= 1) {
-      this.data[idx] = c.r;
-      this.data[idx + 1] = c.g;
-      this.data[idx + 2] = c.b;
+    if (eff >= 0.999) {
+      this.data[idx] = r;
+      this.data[idx + 1] = g;
+      this.data[idx + 2] = b;
       this.data[idx + 3] = 255;
       return;
     }
-    const inv = 1 - sa;
-    this.data[idx] = Math.round(c.r * sa + this.data[idx]! * inv);
-    this.data[idx + 1] = Math.round(c.g * sa + this.data[idx + 1]! * inv);
-    this.data[idx + 2] = Math.round(c.b * sa + this.data[idx + 2]! * inv);
+    const inv = 1 - eff;
+    this.data[idx] = Math.round(r * eff + this.data[idx]! * inv);
+    this.data[idx + 1] = Math.round(g * eff + this.data[idx + 1]! * inv);
+    this.data[idx + 2] = Math.round(b * eff + this.data[idx + 2]! * inv);
     this.data[idx + 3] = 255;
+  }
+
+  blend(x: number, y: number, c: Rgba) {
+    this.blendAlpha(Math.round(x), Math.round(y), c.r, c.g, c.b, c.a / 255);
   }
 
   fill(c: Rgba) {
@@ -162,80 +120,48 @@ class Canvas {
     const y0 = Math.max(0, Math.floor(y));
     const x1 = Math.min(W, Math.ceil(x + w));
     const y1 = Math.min(H, Math.ceil(y + h));
+    const sa = c.a / 255;
     for (let py = y0; py < y1; py++) {
       for (let px = x0; px < x1; px++) {
-        this.blend(px, py, c);
+        this.blendAlpha(px, py, c.r, c.g, c.b, sa);
       }
     }
   }
 
   fillRoundedRect(x: number, y: number, w: number, h: number, r: number, c: Rgba) {
-    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
-    const x0 = Math.max(0, Math.floor(x));
-    const y0 = Math.max(0, Math.floor(y));
-    const x1 = Math.min(W, Math.ceil(x + w));
-    const y1 = Math.min(H, Math.ceil(y + h));
+    const x0 = Math.max(0, Math.floor(x - 1));
+    const y0 = Math.max(0, Math.floor(y - 1));
+    const x1 = Math.min(W, Math.ceil(x + w + 1));
+    const y1 = Math.min(H, Math.ceil(y + h + 1));
+    const sa = c.a / 255;
     for (let py = y0; py < y1; py++) {
       for (let px = x0; px < x1; px++) {
-        const cx = Math.max(x + rad, Math.min(px + 0.5, x + w - rad));
-        const cy = Math.max(y + rad, Math.min(py + 0.5, y + h - rad));
-        const dx = px + 0.5 - cx;
-        const dy = py + 0.5 - cy;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= rad - 0.5) {
-          this.blend(px, py, c);
-        } else if (dist < rad + 0.5) {
-          this.blend(px, py, withAlpha(c, (c.a / 255) * (rad + 0.5 - dist)));
+        const sdf = roundedRectSdf(px + 0.5, py + 0.5, x, y, w, h, r);
+        if (sdf <= -0.5) {
+          this.blendAlpha(px, py, c.r, c.g, c.b, sa);
+        } else if (sdf < 0.5) {
+          this.blendAlpha(px, py, c.r, c.g, c.b, sa * (0.5 - sdf));
         }
       }
     }
   }
 
   strokeRoundedRect(x: number, y: number, w: number, h: number, r: number, thickness: number, c: Rgba) {
-    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
     const half = thickness / 2;
     const x0 = Math.max(0, Math.floor(x - half - 1));
     const y0 = Math.max(0, Math.floor(y - half - 1));
     const x1 = Math.min(W, Math.ceil(x + w + half + 1));
     const y1 = Math.min(H, Math.ceil(y + h + half + 1));
+    const sa = c.a / 255;
     for (let py = y0; py < y1; py++) {
       for (let px = x0; px < x1; px++) {
-        const qx = Math.abs(px + 0.5 - (x + w / 2)) - (w / 2 - rad);
-        const qy = Math.abs(py + 0.5 - (y + h / 2)) - (h / 2 - rad);
-        const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
-        const inside = Math.min(Math.max(qx, qy), 0);
-        const sdf = out + inside - rad;
+        const sdf = roundedRectSdf(px + 0.5, py + 0.5, x, y, w, h, r);
         const d = Math.abs(sdf) - half;
         if (d <= -0.5) {
-          this.blend(px, py, c);
+          this.blendAlpha(px, py, c.r, c.g, c.b, sa);
         } else if (d < 0.5) {
-          this.blend(px, py, withAlpha(c, (c.a / 255) * (0.5 - d)));
+          this.blendAlpha(px, py, c.r, c.g, c.b, sa * (0.5 - d));
         }
-      }
-    }
-  }
-
-  drawHorizontalGradient(x: number, y: number, w: number, h: number, stops: Rgba[]) {
-    if (stops.length < 2) return;
-    const x0 = Math.max(0, Math.floor(x));
-    const y0 = Math.max(0, Math.floor(y));
-    const x1 = Math.min(W, Math.ceil(x + w));
-    const y1 = Math.min(H, Math.ceil(y + h));
-    for (let px = x0; px < x1; px++) {
-      const t = Math.max(0, Math.min(1, (px - x) / Math.max(1, w)));
-      const seg = t * (stops.length - 1);
-      const i = Math.min(stops.length - 2, Math.floor(seg));
-      const f = seg - i;
-      const a = stops[i]!;
-      const b = stops[i + 1]!;
-      const c: Rgba = {
-        r: Math.round(a.r + (b.r - a.r) * f),
-        g: Math.round(a.g + (b.g - a.g) * f),
-        b: Math.round(a.b + (b.b - a.b) * f),
-        a: Math.round(a.a + (b.a - a.a) * f),
-      };
-      for (let py = y0; py < y1; py++) {
-        this.blend(px, py, c);
       }
     }
   }
@@ -245,84 +171,421 @@ class Canvas {
     const y0 = Math.max(0, Math.floor(cy - r - 1));
     const x1 = Math.min(W, Math.ceil(cx + r + 1));
     const y1 = Math.min(H, Math.ceil(cy + r + 1));
+    const sa = c.a / 255;
     for (let py = y0; py < y1; py++) {
       for (let px = x0; px < x1; px++) {
-        const dist = Math.hypot(px + 0.5 - cx, py + 0.5 - cy);
-        if (dist <= r - 0.5) this.blend(px, py, c);
-        else if (dist < r + 0.5) this.blend(px, py, withAlpha(c, (c.a / 255) * (r + 0.5 - dist)));
+        const d = Math.hypot(px + 0.5 - cx, py + 0.5 - cy) - r;
+        if (d <= -0.5) this.blendAlpha(px, py, c.r, c.g, c.b, sa);
+        else if (d < 0.5) this.blendAlpha(px, py, c.r, c.g, c.b, sa * (0.5 - d));
       }
     }
   }
 
+  drawSegment(x1: number, y1: number, x2: number, y2: number, thickness: number, c: Rgba) {
+    const half = thickness / 2;
+    const x0 = Math.max(0, Math.floor(Math.min(x1, x2) - half - 1));
+    const y0 = Math.max(0, Math.floor(Math.min(y1, y2) - half - 1));
+    const xm = Math.min(W, Math.ceil(Math.max(x1, x2) + half + 1));
+    const ym = Math.min(H, Math.ceil(Math.max(y1, y2) + half + 1));
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    const sa = c.a / 255;
+
+    for (let py = y0; py < ym; py++) {
+      for (let px = x0; px < xm; px++) {
+        const rx = px + 0.5 - x1;
+        const ry = py + 0.5 - y1;
+        const t = lenSq > 0 ? Math.max(0, Math.min(1, (rx * dx + ry * dy) / lenSq)) : 0;
+        const d = Math.hypot(rx - dx * t, ry - dy * t) - half;
+        if (d <= -0.5) this.blendAlpha(px, py, c.r, c.g, c.b, sa);
+        else if (d < 0.5) this.blendAlpha(px, py, c.r, c.g, c.b, sa * (0.5 - d));
+      }
+    }
+  }
+
+  drawQuadBezier(
+    x1: number,
+    y1: number,
+    cx: number,
+    cy: number,
+    x2: number,
+    y2: number,
+    thickness: number,
+    c: Rgba,
+    steps = 8
+  ) {
+    let px = x1;
+    let py = y1;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const nx = mt * mt * x1 + 2 * mt * t * cx + t * t * x2;
+      const ny = mt * mt * y1 + 2 * mt * t * cy + t * t * y2;
+      this.drawSegment(px, py, nx, ny, thickness, c);
+      px = nx;
+      py = ny;
+    }
+  }
+
+  drawEllipseArc(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    startDeg: number,
+    endDeg: number,
+    thickness: number,
+    c: Rgba
+  ) {
+    const span = Math.abs(endDeg - startDeg);
+    const steps = Math.max(8, Math.ceil((span / 360) * 28));
+    let px = cx + Math.cos((startDeg * Math.PI) / 180) * rx;
+    let py = cy + Math.sin((startDeg * Math.PI) / 180) * ry;
+    for (let i = 1; i <= steps; i++) {
+      const deg = startDeg + ((endDeg - startDeg) * i) / steps;
+      const rad = (deg * Math.PI) / 180;
+      const nx = cx + Math.cos(rad) * rx;
+      const ny = cy + Math.sin(rad) * ry;
+      this.drawSegment(px, py, nx, ny, thickness, c);
+      px = nx;
+      py = ny;
+    }
+  }
+
+  drawHorizontalGradient(x: number, y: number, w: number, h: number, stops: Rgba[]) {
+    if (stops.length < 2) return;
+    const x0 = Math.max(0, Math.floor(x));
+    const y0 = Math.max(0, Math.floor(y));
+    const x1 = Math.min(W, Math.ceil(x + w));
+    const y1 = Math.min(H, Math.ceil(y + h));
+    for (let py = y0; py < y1; py++) {
+      const bRow = BAYER_4X4[py & 3]!;
+      for (let px = x0; px < x1; px++) {
+        const t = Math.max(0, Math.min(1, (px - x) / Math.max(1, w)));
+        const seg = t * (stops.length - 1);
+        const i = Math.min(stops.length - 2, Math.floor(seg));
+        const f = seg - i;
+        const a = stops[i]!;
+        const b = stops[i + 1]!;
+        const dither = bRow[px & 3]! * 0.9;
+        const r = Math.max(0, Math.min(255, Math.round(a.r + (b.r - a.r) * f + dither)));
+        const g = Math.max(0, Math.min(255, Math.round(a.g + (b.g - a.g) * f + dither)));
+        const bl = Math.max(0, Math.min(255, Math.round(a.b + (b.b - a.b) * f + dither)));
+        const sa = (a.a + (b.a - a.a) * f) / 255;
+        this.blendAlpha(px, py, r, g, bl, sa);
+      }
+    }
+  }
+
+  drawLinearGradient(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    angleDeg: number,
+    stops: Rgba[]
+  ) {
+    if (stops.length < 2) return;
+    const rad = (angleDeg * Math.PI) / 180;
+    const vx = Math.cos(rad);
+    const vy = Math.sin(rad);
+    const corners = [
+      vx * 0 + vy * 0,
+      vx * w + vy * 0,
+      vx * 0 + vy * h,
+      vx * w + vy * h,
+    ];
+    const minP = Math.min(...corners);
+    const maxP = Math.max(...corners);
+    const span = Math.max(1, maxP - minP);
+
+    const x0 = Math.max(0, Math.floor(x));
+    const y0 = Math.max(0, Math.floor(y));
+    const x1 = Math.min(W, Math.ceil(x + w));
+    const y1 = Math.min(H, Math.ceil(y + h));
+    for (let py = y0; py < y1; py++) {
+      const bRow = BAYER_4X4[py & 3]!;
+      const ly = py - y;
+      for (let px = x0; px < x1; px++) {
+        const lx = px - x;
+        const t = Math.max(0, Math.min(1, (vx * lx + vy * ly - minP) / span));
+        const seg = t * (stops.length - 1);
+        const i = Math.min(stops.length - 2, Math.floor(seg));
+        const f = seg - i;
+        const a = stops[i]!;
+        const b = stops[i + 1]!;
+        const dither = bRow[px & 3]! * 0.9;
+        const r = Math.max(0, Math.min(255, Math.round(a.r + (b.r - a.r) * f + dither)));
+        const g = Math.max(0, Math.min(255, Math.round(a.g + (b.g - a.g) * f + dither)));
+        const bl = Math.max(0, Math.min(255, Math.round(a.b + (b.b - a.b) * f + dither)));
+        const sa = Math.max(0, Math.min(1, (a.a + (b.a - a.a) * f) / 255 + bRow[px & 3]! * 0.008));
+        this.blendAlpha(px, py, r, g, bl, sa);
+      }
+    }
+  }
+
+  drawRadialGlow(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    c: Rgba,
+    peakAlpha: number,
+    clipBounds?: { x: number; y: number; w: number; h: number }
+  ) {
+    const x0 = Math.max(clipBounds ? Math.floor(clipBounds.x) : 0, Math.floor(cx - rx));
+    const y0 = Math.max(clipBounds ? Math.floor(clipBounds.y) : 0, Math.floor(cy - ry));
+    const x1 = Math.min(clipBounds ? Math.ceil(clipBounds.x + clipBounds.w) : W, Math.ceil(cx + rx));
+    const y1 = Math.min(clipBounds ? Math.ceil(clipBounds.y + clipBounds.h) : H, Math.ceil(cy + ry));
+
+    for (let py = y0; py < y1; py++) {
+      const bRow = BAYER_4X4[py & 3]!;
+      const ny = (py + 0.5 - cy) / ry;
+      const ny2 = ny * ny;
+      for (let px = x0; px < x1; px++) {
+        const nx = (px + 0.5 - cx) / rx;
+        const dist = Math.sqrt(nx * nx + ny2);
+        if (dist >= 1) continue;
+        // Smooth cubic falloff + Bayer ordered dithering to eliminate banding
+        const t = 1 - dist;
+        const falloff = t * t * (3 - 2 * t);
+        const sa = Math.max(0, Math.min(1, peakAlpha * falloff + bRow[px & 3]! * 0.01));
+        if (sa > 0.002) {
+          this.blendAlpha(px, py, c.r, c.g, c.b, sa);
+        }
+      }
+    }
+  }
+
+  drawRoundedGradientPill(x: number, y: number, w: number, h: number, r: number, stops: Rgba[]) {
+    const prevClip = this.clip;
+    this.setClipRoundedRect(x, y, w, h, r);
+    this.drawHorizontalGradient(x, y, w, h, stops);
+    this.clip = prevClip;
+  }
+
+  drawVectorText(
+    text: string,
+    x: number,
+    y: number,
+    fontSize: number,
+    c: Rgba,
+    opts?: { weight?: number; tracking?: number }
+  ) {
+    if (!text) return;
+    const tracking = opts?.tracking ?? 0.04;
+    const weight = opts?.weight ?? 0.115;
+    const scale = getGlyphScale(fontSize);
+    const step = getGlyphStep(fontSize, tracking);
+    const stroke = Math.max(1.2, fontSize * weight);
+
+    let cursorX = x;
+    for (let i = 0; i < text.length; i++) {
+      const prims = getGlyphPrimitives(text[i]!);
+      for (let j = 0; j < prims.length; j++) {
+        const p = prims[j]!;
+        if (p.k === "L") {
+          this.drawSegment(
+            cursorX + p.x1 * scale,
+            y + p.y1 * scale,
+            cursorX + p.x2 * scale,
+            y + p.y2 * scale,
+            stroke,
+            c
+          );
+        } else if (p.k === "Q") {
+          this.drawQuadBezier(
+            cursorX + p.x1 * scale,
+            y + p.y1 * scale,
+            cursorX + p.cx * scale,
+            y + p.cy * scale,
+            cursorX + p.x2 * scale,
+            y + p.y2 * scale,
+            stroke,
+            c,
+            7
+          );
+        } else if (p.k === "C") {
+          this.drawCircle(
+            cursorX + p.cx * scale,
+            y + p.cy * scale,
+            Math.max(stroke * 0.56, p.r * scale),
+            c
+          );
+        } else if (p.k === "A") {
+          this.drawEllipseArc(
+            cursorX + p.cx * scale,
+            y + p.cy * scale,
+            p.rx * scale,
+            p.ry * scale,
+            p.s,
+            p.e,
+            stroke,
+            c
+          );
+        }
+      }
+      cursorX += step;
+    }
+  }
+
+  /**
+   * Draws the exact optically centered vector {t.c} keyboard logo matching BrandLogo.tsx
+   * (64x42 viewBox scaled by `scale`).
+   */
+  drawBrandMark(x: number, y: number, scale: number, accent: Rgba) {
+    const px = (vx: number) => x + vx * scale;
+    const py = (vy: number) => y + vy * scale;
+
+    // Outer rounded keyboard frame
+    this.strokeRoundedRect(px(2.5), py(2.5), 59 * scale, 37 * scale, 10 * scale, 3.6 * scale, accent);
+
+    // {
+    const braceW = 3.1 * scale;
+    this.drawSegment(px(15.8), py(9.2), px(14.5), py(9.2), braceW, accent);
+    this.drawQuadBezier(px(14.5), py(9.2), px(12.2), py(9.2), px(12.2), py(11.6), braceW, accent, 6);
+    this.drawSegment(px(12.2), py(11.6), px(12.2), py(15.4), braceW, accent);
+    this.drawQuadBezier(px(12.2), py(15.4), px(12.2), py(17.5), px(10.2), py(17.8), braceW, accent, 6);
+    this.drawQuadBezier(px(10.2), py(17.8), px(12.2), py(18.1), px(12.2), py(20.2), braceW, accent, 6);
+    this.drawSegment(px(12.2), py(20.2), px(12.2), py(24.0), braceW, accent);
+    this.drawQuadBezier(px(12.2), py(24.0), px(12.2), py(26.4), px(14.5), py(26.4), braceW, accent, 6);
+    this.drawSegment(px(14.5), py(26.4), px(15.8), py(26.4), braceW, accent);
+
+    // t (matches centered BrandLogo.tsx)
+    this.drawSegment(px(22.2), py(10.4), px(22.2), py(22.4), 3.3 * scale, accent);
+    this.drawQuadBezier(px(22.2), py(22.4), px(22.2), py(25.0), px(24.8), py(25.0), 3.3 * scale, accent, 6);
+    this.drawSegment(px(24.8), py(25.0), px(25.8), py(25.0), 3.3 * scale, accent);
+    this.drawSegment(px(19.0), py(14.8), px(25.6), py(14.8), 3.1 * scale, accent);
+
+    // . (dead-center between t and c)
+    this.drawCircle(px(30.8), py(23.6), 1.9 * scale, accent);
+
+    // c
+    this.drawEllipseArc(px(40.1), py(19.7), 5.1 * scale, 5.1 * scale, 41, 319, 3.3 * scale, accent);
+
+    // }
+    this.drawSegment(px(48.2), py(9.2), px(49.5), py(9.2), braceW, accent);
+    this.drawQuadBezier(px(49.5), py(9.2), px(51.8), py(9.2), px(51.8), py(11.6), braceW, accent, 6);
+    this.drawSegment(px(51.8), py(11.6), px(51.8), py(15.4), braceW, accent);
+    this.drawQuadBezier(px(51.8), py(15.4), px(51.8), py(17.5), px(53.8), py(17.8), braceW, accent, 6);
+    this.drawQuadBezier(px(53.8), py(17.8), px(51.8), py(18.1), px(51.8), py(20.2), braceW, accent, 6);
+    this.drawSegment(px(51.8), py(20.2), px(51.8), py(24.0), braceW, accent);
+    this.drawQuadBezier(px(51.8), py(24.0), px(51.8), py(26.4), px(49.5), py(26.4), braceW, accent, 6);
+    this.drawSegment(px(49.5), py(26.4), px(48.2), py(26.4), braceW, accent);
+
+    // Symmetrical bottom keyboard row (span 10.4..53.6, center 32.0)
+    const rowW = 3.0 * scale;
+    this.drawSegment(px(10.4), py(32.2), px(14.0), py(32.2), rowW, accent);
+    this.drawSegment(px(19.0), py(32.2), px(29.4), py(32.2), rowW, accent);
+    this.drawSegment(px(34.6), py(32.2), px(45.0), py(32.2), rowW, accent);
+    this.drawCircle(px(51.8), py(32.2), 1.8 * scale, accent);
+  }
+
+  /**
+   * Renders rich, studio-grade profile banners. Always called inside setClipRoundedRect().
+   */
   drawBanner(preset: string, x: number, y: number, w: number, h: number, accent: Rgba) {
-    if (preset === "dots") {
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.06));
-      for (let py = y + 12; py < y + h; py += 20) {
-        for (let px = x + 12; px < x + w; px += 20) {
-          this.drawCircle(px, py, 2, withAlpha(accent, 0.3));
+    const bounds = { x, y, w, h };
+
+    if (preset === "horizon") {
+      // Smooth warm radial glow rising from the bottom-center horizon + subtle altitude lines
+      this.fillRect(x, y, w, h, withAlpha(accent, 0.04));
+      this.drawRadialGlow(x + w * 0.5, y + h + 18, w * 0.54, h * 1.18, accent, 0.28, bounds);
+      this.drawRadialGlow(x + w * 0.18, y + h * 0.15, w * 0.26, h * 0.9, accent, 0.09, bounds);
+      // Quiet horizontal scanlines
+      for (let ly = y + 24; ly < y + h; ly += 24) {
+        this.fillRect(x, ly, w, 1, withAlpha(accent, 0.06));
+      }
+      // Crisp glowing bottom horizon rim line
+      this.drawHorizontalGradient(x, y + h - 2, w, 2, [
+        withAlpha(accent, 0.04),
+        withAlpha(accent, 0.55),
+        withAlpha(accent, 0.04),
+      ]);
+    } else if (preset === "accent") {
+      // Smooth 115-degree studio sweep + soft upper-right highlight
+      this.drawLinearGradient(x, y, w, h, 115, [
+        withAlpha(accent, 0.25),
+        withAlpha(accent, 0.09),
+        withAlpha(accent, 0.01),
+      ]);
+      this.drawRadialGlow(x + w * 0.85, y + h * 0.2, w * 0.35, h * 1.1, accent, 0.1, bounds);
+      this.drawHorizontalGradient(x, y + h - 2, w, 2, [
+        withAlpha(accent, 0.45),
+        withAlpha(accent, 0.12),
+        withAlpha(accent, 0.0),
+      ]);
+    } else if (preset === "dots") {
+      // Spotlight-masked precision dot matrix over soft tinted base
+      this.fillRect(x, y, w, h, withAlpha(accent, 0.04));
+      this.drawRadialGlow(x + w * 0.72, y + h * 0.5, w * 0.45, h * 1.1, accent, 0.14, bounds);
+      const spacing = 18;
+      for (let py = y + 12; py < y + h - 6; py += spacing) {
+        for (let px = x + 12; px < x + w - 6; px += spacing) {
+          const dRight = Math.hypot((px - (x + w * 0.74)) / (w * 0.48), (py - (y + h * 0.5)) / (h * 1.05));
+          const mask = Math.max(0.18, Math.min(1, 1.1 - dRight * 0.85));
+          this.drawCircle(px, py, 1.65, withAlpha(accent, 0.34 * mask));
         }
       }
+      this.fillRect(x, y + h - 1, w, 1, withAlpha(accent, 0.22));
     } else if (preset === "grid") {
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.05));
-      for (let px = x; px < x + w; px += 28) {
-        this.fillRect(px, y, 1, h, withAlpha(accent, 0.16));
+      // Dual-scale blueprint grid with crisp intersection crosshairs and vignette fade
+      this.fillRect(x, y, w, h, withAlpha(accent, 0.035));
+      this.drawRadialGlow(x + w * 0.55, y + h * 0.5, w * 0.48, h * 1.15, accent, 0.12, bounds);
+      const minor = 24;
+      const major = 72;
+      for (let gx = x; gx <= x + w; gx += minor) {
+        const isMajor = (gx - x) % major === 0;
+        this.fillRect(gx, y, 1, h, withAlpha(accent, isMajor ? 0.16 : 0.065));
       }
-      for (let py = y; py < y + h; py += 28) {
-        this.fillRect(x, py, w, 1, withAlpha(accent, 0.16));
+      for (let gy = y; gy <= y + h; gy += minor) {
+        const isMajor = (gy - y) % major === 0;
+        this.fillRect(x, gy, w, 1, withAlpha(accent, isMajor ? 0.16 : 0.065));
       }
-    } else if (preset === "code") {
-      this.fillRect(x, y, w, h, withAlpha(accent, 0.06));
-      for (let i = -h; i < w; i += 22) {
-        for (let d = 0; d < h; d += 2) {
-          this.fillRect(x + i + d, y + d, 2, 2, withAlpha(accent, 0.1));
+      // Subtle + ticks at major intersections
+      for (let gy = y + major; gy < y + h; gy += major) {
+        for (let gx = x + major; gx < x + w; gx += major) {
+          this.fillRect(gx - 4, gy, 9, 1, withAlpha(accent, 0.34));
+          this.fillRect(gx, gy - 4, 1, 9, withAlpha(accent, 0.34));
         }
       }
-    } else if (preset === "horizon" || preset === "accent") {
-      this.drawHorizontalGradient(x, y, w, h, [
+      this.fillRect(x, y + h - 1, w, 1, withAlpha(accent, 0.25));
+    } else if (preset === "code") {
+      // Dark developer banner with soft diagonal sheen + dimmed right-aligned code lines
+      this.drawLinearGradient(x, y, w, h, 125, [
+        withAlpha(accent, 0.12),
+        withAlpha(accent, 0.03),
+        withAlpha(accent, 0.06),
+      ]);
+      // Subtle dimmed syntax lines placed cleanly in the open middle band (left of right pill)
+      const lines = [
+        { text: "const pace = measure(stream);", col: withAlpha(accent, 0.2), yOff: 26 },
+        { text: "type Score = Result<Wpm, Acc>;", col: withAlpha(rgbColor("#8be9fd"), 0.14), yOff: 56 },
+        { text: "fn streak() -> Days { ok() }", col: withAlpha(rgbColor("#56f09f"), 0.14), yOff: 86 },
+        { text: "// minimal coding benchmark", col: withAlpha(rgbColor("#a1a3a8"), 0.12), yOff: 116 },
+      ];
+      lines.forEach((line) => {
+        const lw = measureVectorText(line.text, 13, 0.03);
+        const lx = x + w - 280 - lw;
+        if (lx > x + 380) {
+          this.drawVectorText(line.text, lx, y + line.yOff, 13, line.col, { weight: 0.1, tracking: 0.03 });
+        }
+      });
+      this.drawHorizontalGradient(x, y + h - 2, w, 2, [
         withAlpha(accent, 0.28),
         withAlpha(accent, 0.08),
-        withAlpha(accent, 0.02),
+        withAlpha(accent, 0.28),
       ]);
+    } else {
+      // Default ("none"): refined subtle ambient glow so even clean profiles feel crafted
+      this.drawRadialGlow(x + 150, y + h * 0.5, 420, 180, accent, 0.11, bounds);
     }
-  }
-
-  measureText(text: string, scale: number, tracking = 1): number {
-    if (!text) return 0;
-    return text.length * (5 * scale + tracking * scale) - tracking * scale;
-  }
-
-  drawText(text: string, x: number, y: number, scale: number, c: Rgba, tracking = 1) {
-    let cursor = Math.round(x);
-    const step = (5 + tracking) * scale;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i]!;
-      const glyph = FONT_5X7[ch] ?? FONT_5X7[ch.toUpperCase()] ?? FONT_5X7[" "]!;
-      for (let row = 0; row < 7; row++) {
-        const bits = glyph[row]!;
-        for (let col = 0; col < 5; col++) {
-          if ((bits >> (4 - col)) & 1) {
-            this.fillRect(cursor + col * scale, y + row * scale, scale, scale, c);
-          }
-        }
-      }
-      cursor += step;
-    }
-  }
-
-  drawBrandMark(x: number, y: number, accent: Rgba) {
-    this.strokeRoundedRect(x, y, 64, 42, 11, 4, accent);
-    this.drawText("{t.c}", x + 9, y + 10, 2, accent, 0.5);
-    this.fillRect(x + 12, y + 31, 6, 3, accent);
-    this.fillRect(x + 22, y + 31, 13, 3, accent);
-    this.fillRect(x + 40, y + 31, 10, 3, accent);
-    this.drawCircle(x + 54, y + 32.5, 2, accent);
   }
 }
 
 function sanitizeAscii(input: string, maxLen: number): string {
-  const cleaned = (input || "")
-    .replace(/[^\x20-\x7e]/g, "")
-    .trim();
+  const cleaned = (input || "").replace(/[^\x20-\x7e]/g, "").trim();
   if (cleaned.length <= maxLen) return cleaned;
   return `${cleaned.slice(0, Math.max(1, maxLen - 3))}...`;
 }
@@ -371,10 +634,10 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
 async function zlibDeflate(raw: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream("deflate");
   const writer = cs.writable.getWriter();
+  const readPromise = new Response(cs.readable).arrayBuffer();
   await writer.write(new Uint8Array(raw));
   await writer.close();
-  const res = new Response(cs.readable);
-  return new Uint8Array(await res.arrayBuffer());
+  return new Uint8Array(await readPromise);
 }
 
 async function encodePng(canvas: Canvas): Promise<Uint8Array> {
@@ -382,7 +645,7 @@ async function encodePng(canvas: Canvas): Promise<Uint8Array> {
   const raw = new Uint8Array(H * (1 + stride));
   for (let y = 0; y < H; y++) {
     const dst = y * (1 + stride);
-    raw[dst] = 0; // filter: None
+    raw[dst] = 0;
     raw.set(canvas.data.subarray(y * stride, (y + 1) * stride), dst + 1);
   }
   const compressed = await zlibDeflate(raw);
@@ -391,8 +654,8 @@ async function encodePng(canvas: Canvas): Promise<Uint8Array> {
   const ihdrData = new Uint8Array(13);
   writeU32(ihdrData, 0, W);
   writeU32(ihdrData, 4, H);
-  ihdrData[8] = 8; // bit depth
-  ihdrData[9] = 6; // color type RGBA
+  ihdrData[8] = 8;
+  ihdrData[9] = 6;
   ihdrData[10] = 0;
   ihdrData[11] = 0;
   ihdrData[12] = 0;
@@ -403,19 +666,24 @@ async function encodePng(canvas: Canvas): Promise<Uint8Array> {
 
   const out = new Uint8Array(signature.length + ihdr.length + idat.length + iend.length);
   let p = 0;
-  out.set(signature, p); p += signature.length;
-  out.set(ihdr, p); p += ihdr.length;
-  out.set(idat, p); p += idat.length;
+  out.set(signature, p);
+  p += signature.length;
+  out.set(ihdr, p);
+  p += ihdr.length;
+  out.set(idat, p);
+  p += idat.length;
   out.set(iend, p);
   return out;
 }
 
-const BG = rgbColor("#323437");
-const BG_ALT = rgbColor("#2c2e31");
-const TEXT = rgbColor("#d1d0c5");
-const SUB = rgbColor("#646669");
-const SUB_ALT = rgbColor("#45474a");
-const DARK_TEXT = rgbColor("#111214");
+const OUTER_BG = rgbColor("#222427");
+const CARD_BG = rgbColor("#2c2e31");
+const TILE_BG = rgbColor("#232528");
+const TEXT = rgbColor("#e5e4dc");
+const SUB = rgbColor("#8b8d92");
+const MUTED = rgbColor("#67696e");
+const BORDER = rgbColor("#3d3f43");
+const DARK_TEXT = rgbColor("#16171a");
 
 const RGB_STOPS = [
   rgbColor("#ff5f6d"),
@@ -424,6 +692,54 @@ const RGB_STOPS = [
   rgbColor("#4facfe"),
   rgbColor("#c471ed"),
 ];
+
+const CARD_X = 52;
+const CARD_Y = 52;
+const CARD_W = W - CARD_X * 2; // 1096
+const CARD_H = H - CARD_Y * 2; // 526
+const CARD_R = 24;
+
+function drawBadgePill(
+  c: Canvas,
+  label: string,
+  rightX: number,
+  centerY: number,
+  opts: {
+    fontSize?: number;
+    height?: number;
+    padX?: number;
+    radius?: number;
+    fill?: Rgba;
+    stroke?: Rgba;
+    gradient?: Rgba[];
+    textColor: Rgba;
+  }
+): number {
+  const fontSize = opts.fontSize ?? 16;
+  const height = opts.height ?? 38;
+  const padX = opts.padX ?? 18;
+  const radius = opts.radius ?? 10;
+  const textW = measureVectorText(label, fontSize, 0.05);
+  const pw = Math.round(textW + padX * 2);
+  const px = Math.round(rightX - pw);
+  const py = Math.round(centerY - height / 2);
+
+  if (opts.gradient) {
+    c.drawRoundedGradientPill(px, py, pw, height, radius, opts.gradient);
+  } else if (opts.fill) {
+    c.fillRoundedRect(px, py, pw, height, radius, opts.fill);
+  }
+  if (opts.stroke) {
+    c.strokeRoundedRect(px, py, pw, height, radius, 1.5, opts.stroke);
+  }
+
+  // Exact cap-height vertical centering (cap runs 0.8..13.4 in 0..14 glyph box)
+  const capOffsetY = fontSize * (0.5 + 0.01);
+  const tx = px + (pw - textW) / 2;
+  const ty = py + height / 2 - capOffsetY;
+  c.drawVectorText(label, tx, ty, fontSize, opts.textColor, { weight: 0.135, tracking: 0.05 });
+  return px;
+}
 
 export async function renderProfileOgPng(opts: {
   username: string;
@@ -439,62 +755,100 @@ export async function renderProfileOgPng(opts: {
 }): Promise<Uint8Array> {
   const accent = parseHex(opts.accentHex || "", rgbColor("#e2b714"));
   const c = new Canvas();
-  c.fill(BG);
-  c.fillRoundedRect(54, 54, W - 108, H - 108, 24, BG_ALT);
-  c.strokeRoundedRect(54, 54, W - 108, H - 108, 24, 2, SUB_ALT);
 
-  if (opts.bannerPreset && opts.bannerPreset !== "none") {
-    c.drawBanner(opts.bannerPreset, 56, 56, W - 112, 118, accent);
-    c.fillRect(56, 174, W - 112, 1, SUB_ALT);
-  }
+  // Outer backdrop with gentle ambient glow
+  c.fill(OUTER_BG);
+  c.drawRadialGlow(W * 0.25, 40, 480, 280, accent, 0.06);
 
-  c.drawBrandMark(104, 96, accent);
-  c.drawText("typer.codes", 188, 102, 4, TEXT, 1);
+  // Main card with rounded-rect clipping for banner
+  c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
+  c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
 
-  const safeUser = sanitizeAscii(opts.username, 22);
-  c.drawText(safeUser, 104, 220, 7, TEXT, 1);
+  const bannerH = 148;
+  const bannerPreset = opts.bannerPreset && opts.bannerPreset !== "none" ? opts.bannerPreset : "none";
+  c.drawBanner(bannerPreset, CARD_X, CARD_Y, CARD_W, bannerH, accent);
+  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
 
-  // Rank badge
+  c.clearClip();
+  c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
+
+  // Centered brand mark + wordmark inside banner
+  const padX = 52;
+  const headerCenterY = CARD_Y + bannerH / 2;
+  const logoScale = 1.12;
+  const logoH = 42 * logoScale;
+  const logoW = 64 * logoScale;
+  c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
+  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 20, headerCenterY - 15.5, 30, TEXT, {
+    weight: 0.125,
+    tracking: 0.03,
+  });
+
+  // Right-aligned rank badge inside banner
   const rankText = sanitizeAscii(opts.isChampion ? `#1 ${opts.rankLabel}` : opts.rankLabel, 18);
-  const badgeW = c.measureText(rankText, 3, 1) + 34;
-  const badgeX = Math.min(W - 104 - badgeW, 104 + c.measureText(safeUser, 7, 1) + 28);
-  const badgeY = 224;
-  if (opts.isChampion) {
-    c.drawHorizontalGradient(badgeX, badgeY, badgeW, 40, RGB_STOPS);
-    c.drawText(rankText, badgeX + 17, badgeY + 10, 3, DARK_TEXT, 1);
-  } else {
-    c.fillRoundedRect(badgeX, badgeY, badgeW, 40, 8, accent);
-    c.drawText(rankText, badgeX + 17, badgeY + 10, 3, DARK_TEXT, 1);
-  }
+  drawBadgePill(c, rankText, CARD_X + CARD_W - padX, headerCenterY, {
+    fontSize: 17,
+    height: 40,
+    padX: 20,
+    radius: 10,
+    gradient: opts.isChampion ? RGB_STOPS : undefined,
+    fill: opts.isChampion ? undefined : accent,
+    textColor: DARK_TEXT,
+  });
 
-  const sub = sanitizeAscii(opts.subtitle || "coding typing profile on typer.codes", 52);
-  c.drawText(sub, 104, 294, 3, SUB, 1);
+  // Username & bio
+  const safeUser = sanitizeAscii(opts.username, 22);
+  c.drawVectorText(safeUser, CARD_X + padX, CARD_Y + bannerH + 40, 52, TEXT, {
+    weight: 0.118,
+    tracking: 0.03,
+  });
 
-  // Stats strip with measured dynamic column spacing so wide values (e.g. 100.0%) never collide
-  const statsY = 376;
-  const valScale = 6;
-  const cols = [
+  const sub = sanitizeAscii(opts.subtitle || "coding typing profile on typer.codes", 58);
+  c.drawVectorText(sub, CARD_X + padX, CARD_Y + bannerH + 114, 19, SUB, {
+    weight: 0.1,
+    tracking: 0.025,
+  });
+
+  // 4 equal stat cards
+  const stats = [
     { label: "BEST WPM", val: String(Math.round(opts.bestWpm)), col: accent },
     { label: "AVG ACC", val: `${opts.avgAcc.toFixed(1)}%`, col: TEXT },
     { label: "TESTS", val: String(opts.tests), col: TEXT },
     { label: "STREAK", val: `${opts.streak}d`, col: opts.streak > 0 ? accent : TEXT },
   ];
-  const colWidths = cols.map((item) =>
-    Math.max(c.measureText(item.label, 3, 1), c.measureText(item.val, valScale, 1))
-  );
-  const totalW = colWidths.reduce((sum, w) => sum + w, 0);
-  const innerW = W - 208; // 104px left + 104px right padding
-  const gap = Math.max(36, Math.floor((innerW - totalW) / Math.max(1, cols.length - 1)));
-  let cx = 104;
-  cols.forEach((item, i) => {
-    c.drawText(item.label, cx, statsY, 3, SUB, 1);
-    c.drawText(item.val, cx, statsY + 36, valScale, item.col, 1);
-    cx += colWidths[i]! + gap;
+  const tileGap = 18;
+  const innerW = CARD_W - padX * 2;
+  const tileW = Math.floor((innerW - tileGap * (stats.length - 1)) / stats.length);
+  const tileY = CARD_Y + bannerH + 168;
+  const tileH = 128;
+
+  stats.forEach((item, i) => {
+    const tx = CARD_X + padX + i * (tileW + tileGap);
+    c.fillRoundedRect(tx, tileY, tileW, tileH, 14, TILE_BG);
+    c.strokeRoundedRect(tx, tileY, tileW, tileH, 14, 1, BORDER);
+    c.drawVectorText(item.label, tx + 24, tileY + 26, 13, MUTED, {
+      weight: 0.12,
+      tracking: 0.08,
+    });
+    c.drawVectorText(item.val, tx + 24, tileY + 58, 42, item.col, {
+      weight: 0.13,
+      tracking: 0.02,
+    });
   });
 
-  // Footer rule
-  c.fillRect(104, 520, W - 208, 2, SUB_ALT);
-  c.drawText(`typer.codes/u/${sanitizeAscii(opts.username, 28)}`, 104, 538, 2, SUB, 1);
+  // Footer
+  const footerY = CARD_Y + CARD_H - 42;
+  c.drawVectorText(`typer.codes/u/${sanitizeAscii(opts.username, 28)}`, CARD_X + padX, footerY, 14, MUTED, {
+    weight: 0.1,
+    tracking: 0.03,
+  });
+  const rightTag = "developer typing benchmark";
+  const rightW = measureVectorText(rightTag, 14, 0.03);
+  c.drawVectorText(rightTag, CARD_X + CARD_W - padX - rightW, footerY, 14, MUTED, {
+    weight: 0.1,
+    tracking: 0.03,
+  });
+
   return encodePng(c);
 }
 
@@ -514,76 +868,123 @@ export async function renderResultOgPng(opts: {
 }): Promise<Uint8Array> {
   const accent = parseHex(opts.accentHex || "", rgbColor("#e2b714"));
   const c = new Canvas();
-  c.fill(BG);
-  c.fillRoundedRect(54, 54, W - 108, H - 108, 24, BG_ALT);
-  c.strokeRoundedRect(54, 54, W - 108, H - 108, 24, 2, SUB_ALT);
-  // 6px top accent bar
-  c.fillRect(56, 56, W - 112, 6, accent);
 
-  c.drawBrandMark(104, 96, accent);
-  c.drawText("typer.codes", 188, 102, 4, TEXT, 1);
+  c.fill(OUTER_BG);
+  c.drawRadialGlow(W * 0.2, 50, 500, 260, accent, 0.06);
 
-  // Right-aligned badge (NEW PB / DAILY / REPLAY)
+  c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
+  c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
+
+  const bannerH = 112;
+  c.drawBanner("accent", CARD_X, CARD_Y, CARD_W, bannerH, accent);
+  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 4, [
+    withAlpha(accent, 0.95),
+    withAlpha(accent, 0.4),
+    withAlpha(accent, 0.08),
+  ]);
+  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
+
+  c.clearClip();
+  c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
+
+  const padX = 52;
+  const headerCenterY = CARD_Y + bannerH / 2;
+  const logoScale = 1.04;
+  const logoW = 64 * logoScale;
+  const logoH = 42 * logoScale;
+  c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
+  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 18, headerCenterY - 14.5, 28, TEXT, {
+    weight: 0.125,
+    tracking: 0.03,
+  });
+
+  // Right-aligned badges
   const badges: string[] = [];
   if (opts.isPb) badges.push("NEW PB");
   if (opts.isDaily) badges.push("DAILY");
   if (opts.hasReplay) badges.push("REPLAY");
   if (badges.length > 0) {
-    let bx = W - 104;
+    let bx = CARD_X + CARD_W - padX;
     for (let i = badges.length - 1; i >= 0; i--) {
       const label = badges[i]!;
-      const bw = c.measureText(label, 2, 1) + 26;
-      bx -= bw;
       const isPrimary = label === "NEW PB" || label === "DAILY";
-      c.fillRoundedRect(bx, 101, bw, 32, 7, isPrimary ? accent : BG);
-      if (!isPrimary) {
-        c.strokeRoundedRect(bx, 101, bw, 32, 7, 1.5, SUB_ALT);
-      }
-      c.drawText(label, bx + 13, 110, 2, isPrimary ? DARK_TEXT : TEXT, 1);
-      bx -= 12;
+      const leftEdge = drawBadgePill(c, label, bx, headerCenterY, {
+        fontSize: 13,
+        height: 34,
+        padX: 16,
+        radius: 9,
+        fill: isPrimary ? accent : TILE_BG,
+        stroke: isPrimary ? undefined : BORDER,
+        textColor: isPrimary ? DARK_TEXT : TEXT,
+      });
+      bx = leftEdge - 10;
     }
   }
 
-  const meta = sanitizeAscii(`${opts.languageName}  |  ${opts.modeLabel}`, 48);
-  c.drawText(meta, 104, 172, 3, SUB, 1);
+  // Mode meta
+  const meta = sanitizeAscii(`${opts.languageName}  /  ${opts.modeLabel}`, 48);
+  c.drawVectorText(meta, CARD_X + padX, CARD_Y + bannerH + 34, 18, SUB, {
+    weight: 0.1,
+    tracking: 0.03,
+  });
 
   // Hero WPM & Accuracy
-  c.drawText("WPM", 104, 232, 4, SUB, 1);
-  c.drawText(String(Math.round(opts.wpm)), 104, 274, 15, accent, 1);
+  const heroY = CARD_Y + bannerH + 86;
+  c.drawVectorText("WPM", CARD_X + padX, heroY, 15, MUTED, { weight: 0.12, tracking: 0.08 });
+  c.drawVectorText(String(Math.round(opts.wpm)), CARD_X + padX, heroY + 34, 96, accent, {
+    weight: 0.125,
+    tracking: 0.02,
+  });
 
-  c.drawText("ACCURACY", 560, 232, 4, SUB, 1);
+  const accX = CARD_X + Math.round(CARD_W * 0.5);
   const accVal = Math.max(0, Math.min(100, Number(opts.accuracy) || 0));
-  c.drawText(`${Math.round(accVal)}%`, 560, 274, 15, TEXT, 1);
+  c.drawVectorText("ACCURACY", accX, heroY, 15, MUTED, { weight: 0.12, tracking: 0.08 });
+  c.drawVectorText(`${Math.round(accVal)}%`, accX, heroY + 34, 96, TEXT, {
+    weight: 0.125,
+    tracking: 0.02,
+  });
 
-  // Visual accuracy bar
-  const barX = 104;
-  const barY = 404;
-  const barW = W - 208;
+  // Smooth accuracy bar
+  const barX = CARD_X + padX;
+  const barY = heroY + 154;
+  const barW = CARD_W - padX * 2;
   const barH = 10;
-  c.fillRoundedRect(barX, barY, barW, barH, 5, BG);
+  c.fillRoundedRect(barX, barY, barW, barH, 5, TILE_BG);
   const fillW = Math.max(10, Math.round((accVal / 100) * barW));
   c.fillRoundedRect(barX, barY, fillW, barH, 5, accent);
 
-  // Secondary metrics row with vertical dividers
-  const rowY = 446;
-  c.fillRect(104, rowY - 16, W - 208, 2, SUB_ALT);
+  // Bottom 4 stat tiles
   const metrics = [
     { label: "RAW", val: String(Math.round(opts.rawWpm)), col: TEXT },
-    { label: "CONS", val: `${Math.round(opts.consistency)}%`, col: TEXT },
+    { label: "CONSISTENCY", val: `${Math.round(opts.consistency)}%`, col: TEXT },
     { label: "TIME", val: `${opts.durationSec.toFixed(1)}s`, col: TEXT },
-    { label: "BY", val: sanitizeAscii(opts.username, 18), col: accent },
+    { label: "PLAYER", val: sanitizeAscii(opts.username, 14), col: accent },
   ];
-  const cellW = Math.floor((W - 208) / metrics.length);
+  const tileGap = 16;
+  const tileW = Math.floor((barW - tileGap * (metrics.length - 1)) / metrics.length);
+  const tileY = barY + 36;
+  const tileH = 88;
   metrics.forEach((m, i) => {
-    const mx = 104 + i * cellW;
-    if (i > 0) {
-      c.fillRect(mx - 14, rowY - 2, 2, 46, SUB_ALT);
-    }
-    c.drawText(m.label, mx, rowY, 2, SUB, 1);
-    c.drawText(m.val, mx, rowY + 22, 3, m.col, 1);
+    const tx = barX + i * (tileW + tileGap);
+    c.fillRoundedRect(tx, tileY, tileW, tileH, 12, TILE_BG);
+    c.strokeRoundedRect(tx, tileY, tileW, tileH, 12, 1, BORDER);
+    c.drawVectorText(m.label, tx + 20, tileY + 20, 12, MUTED, { weight: 0.12, tracking: 0.08 });
+    c.drawVectorText(m.val, tx + 20, tileY + 46, 26, m.col, { weight: 0.125, tracking: 0.02 });
   });
 
-  c.drawText("try beating this run on typer.codes", 104, 530, 2, SUB, 1);
+  // Quiet footer
+  const footerY = CARD_Y + CARD_H - 36;
+  c.drawVectorText("typer.codes", CARD_X + padX, footerY, 13, MUTED, { weight: 0.11, tracking: 0.03 });
+  const rText = "beat this run";
+  c.drawVectorText(
+    rText,
+    CARD_X + CARD_W - padX - measureVectorText(rText, 13, 0.03),
+    footerY,
+    13,
+    MUTED,
+    { weight: 0.1, tracking: 0.03 }
+  );
+
   return encodePng(c);
 }
 
@@ -597,33 +998,101 @@ export async function renderChallengeOgPng(opts: {
 }): Promise<Uint8Array> {
   const accent = rgbColor("#e2b714");
   const c = new Canvas();
-  c.fill(BG);
-  c.fillRoundedRect(54, 54, W - 108, H - 108, 24, BG_ALT);
-  c.strokeRoundedRect(54, 54, W - 108, H - 108, 24, 2, SUB_ALT);
-  c.drawHorizontalGradient(56, 56, W - 112, 8, RGB_STOPS);
 
-  c.drawBrandMark(104, 96, accent);
-  c.drawText("HEAD-TO-HEAD CHALLENGE", 188, 106, 3, accent, 1);
+  c.fill(OUTER_BG);
+  c.drawRadialGlow(W * 0.5, 40, 560, 260, accent, 0.07);
+
+  c.fillRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, CARD_BG);
+  c.setClipRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R);
+
+  const bannerH = 112;
+  c.drawBanner("horizon", CARD_X, CARD_Y, CARD_W, bannerH, accent);
+  c.drawHorizontalGradient(CARD_X, CARD_Y, CARD_W, 5, RGB_STOPS);
+  c.fillRect(CARD_X, CARD_Y + bannerH, CARD_W, 1, BORDER);
+
+  c.clearClip();
+  c.strokeRoundedRect(CARD_X, CARD_Y, CARD_W, CARD_H, CARD_R, 1.5, BORDER);
+
+  const padX = 52;
+  const headerCenterY = CARD_Y + bannerH / 2;
+  const logoScale = 1.04;
+  const logoW = 64 * logoScale;
+  const logoH = 42 * logoScale;
+  c.drawBrandMark(CARD_X + padX, headerCenterY - logoH / 2, logoScale, accent);
+  c.drawVectorText("typer.codes", CARD_X + padX + logoW + 18, headerCenterY - 14.5, 28, TEXT, {
+    weight: 0.125,
+    tracking: 0.03,
+  });
+
+  drawBadgePill(c, "1V1 CHALLENGE", CARD_X + CARD_W - padX, headerCenterY, {
+    fontSize: 13,
+    height: 36,
+    padX: 18,
+    radius: 9,
+    gradient: RGB_STOPS,
+    textColor: DARK_TEXT,
+  });
 
   const headline = sanitizeAscii(`${opts.creatorName} challenged you`, 30);
-  c.drawText(headline, 104, 198, 5, TEXT, 1);
+  c.drawVectorText(headline, CARD_X + padX, CARD_Y + bannerH + 40, 38, TEXT, {
+    weight: 0.12,
+    tracking: 0.025,
+  });
 
-  c.drawText(
-    sanitizeAscii(`${opts.languageName}  |  ${opts.modeLabel}`, 44),
-    104,
-    252,
-    3,
+  c.drawVectorText(
+    sanitizeAscii(`${opts.languageName}  /  ${opts.modeLabel}`, 44),
+    CARD_X + padX,
+    CARD_Y + bannerH + 96,
+    18,
     SUB,
-    1
+    { weight: 0.1, tracking: 0.03 }
   );
 
-  c.drawText("TARGET TO BEAT", 104, 326, 3, SUB, 1);
-  c.drawText(`${Math.round(opts.targetWpm)} WPM`, 104, 362, 11, accent, 1);
+  // Split target hero card + stacked accuracy/time tiles
+  const bodyY = CARD_Y + bannerH + 142;
+  const bodyH = 190;
+  const innerW = CARD_W - padX * 2;
+  const leftW = Math.round(innerW * 0.62);
+  const rightX = CARD_X + padX + leftW + 20;
+  const rightW = innerW - leftW - 20;
 
-  c.drawText(`ACC ${opts.accuracy.toFixed(1)}%`, 660, 368, 4, TEXT, 1);
-  c.drawText(`TIME ${opts.durationSec.toFixed(1)}s`, 660, 418, 4, TEXT, 1);
+  c.fillRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 16, TILE_BG);
+  c.strokeRoundedRect(CARD_X + padX, bodyY, leftW, bodyH, 16, 1, BORDER);
+  c.drawVectorText("TARGET TO BEAT", CARD_X + padX + 32, bodyY + 30, 14, MUTED, {
+    weight: 0.12,
+    tracking: 0.08,
+  });
+  c.drawVectorText(`${Math.round(opts.targetWpm)} WPM`, CARD_X + padX + 32, bodyY + 72, 72, accent, {
+    weight: 0.13,
+    tracking: 0.02,
+  });
 
-  c.fillRect(104, 496, W - 208, 2, SUB_ALT);
-  c.drawText("type the exact same snippet on typer.codes", 104, 520, 3, SUB, 1);
+  const miniH = Math.floor((bodyH - 16) / 2);
+  c.fillRoundedRect(rightX, bodyY, rightW, miniH, 14, TILE_BG);
+  c.strokeRoundedRect(rightX, bodyY, rightW, miniH, 14, 1, BORDER);
+  c.drawVectorText("ACCURACY", rightX + 24, bodyY + 18, 12, MUTED, { weight: 0.12, tracking: 0.08 });
+  c.drawVectorText(`${opts.accuracy.toFixed(1)}%`, rightX + 24, bodyY + 42, 30, TEXT, {
+    weight: 0.125,
+    tracking: 0.02,
+  });
+
+  c.fillRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 14, TILE_BG);
+  c.strokeRoundedRect(rightX, bodyY + miniH + 16, rightW, miniH, 14, 1, BORDER);
+  c.drawVectorText("TIME", rightX + 24, bodyY + miniH + 16 + 18, 12, MUTED, {
+    weight: 0.12,
+    tracking: 0.08,
+  });
+  c.drawVectorText(`${opts.durationSec.toFixed(1)}s`, rightX + 24, bodyY + miniH + 16 + 42, 30, TEXT, {
+    weight: 0.125,
+    tracking: 0.02,
+  });
+
+  // Footer
+  const footerY = CARD_Y + CARD_H - 40;
+  c.drawVectorText("Type the exact same snippet on typer.codes", CARD_X + padX, footerY, 15, MUTED, {
+    weight: 0.1,
+    tracking: 0.025,
+  });
+
   return encodePng(c);
 }
