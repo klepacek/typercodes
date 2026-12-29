@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -10,6 +11,7 @@ import {
   Code2,
   Crown,
   Download,
+  Flag,
   Flame,
   GitBranch,
   Globe,
@@ -17,11 +19,13 @@ import {
   Lock,
   Palette,
   Pencil,
+  Plus,
   Quote,
   Share2,
   Shield,
   Target,
   Terminal,
+  Trash2,
   Trophy,
   Upload,
   User,
@@ -31,6 +35,8 @@ import {
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
+import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import {
   computeAchievements,
   isCreatorUsername,
@@ -59,6 +65,7 @@ import {
 interface ProfilePayload {
   privateProfile?: boolean;
   isLeaderboardChampion?: boolean;
+  adminMeta?: ProfileAdminMeta;
   visibility?: {
     showStats: boolean;
     showActivity: boolean;
@@ -121,6 +128,7 @@ interface ProfilePayload {
     consistency: number;
     durationSec: number;
     isFlagged: boolean;
+    flagReason?: string | null;
     createdAt: string;
   }>;
 }
@@ -262,6 +270,10 @@ export function ProfileView({ username }: { username: string }) {
   const [shared, setShared] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
   const [discordBusy, setDiscordBusy] = useState(false);
+  const [scoreModalMode, setScoreModalMode] = useState<"create" | "edit" | null>(null);
+  const [scoreModalInitial, setScoreModalInitial] = useState<AdminScoreInitial | null>(null);
+  const [flagTargetId, setFlagTargetId] = useState<string | null>(null);
+  const [flagReasonDraft, setFlagReasonDraft] = useState("suspected macro / bot");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -404,12 +416,8 @@ export function ProfileView({ username }: { username: string }) {
     }
   };
 
-  useEffect(() => {
-    const key = username.toLowerCase();
-    const cached = profileCache.get(key);
-    let cancelled = false;
-
-    const applyPayload = (payload: ProfilePayload) => {
+  const applyProfilePayload = useCallback(
+    (payload: ProfilePayload) => {
       setData(payload);
       setBioDraft(payload.profile.bio);
       setGhDraft(payload.profile.githubHandle);
@@ -418,6 +426,32 @@ export function ProfileView({ username }: { username: string }) {
       else if (user?.privacy && user.username.toLowerCase() === payload.profile.username.toLowerCase()) {
         setPrivacyDraft(user.privacy);
       }
+    },
+    [user]
+  );
+
+  const reloadProfile = useCallback(async () => {
+    const key = username.toLowerCase();
+    profileCache.delete(key);
+    try {
+      const res = await fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const payload = await safeJson<ProfilePayload | null>(res, null);
+      if (!payload) return;
+      profileCache.set(key, { data: payload, ts: Date.now() });
+      applyProfilePayload(payload);
+    } catch {
+      // ignore reload errors
+    }
+  }, [username, applyProfilePayload]);
+
+  useEffect(() => {
+    const key = username.toLowerCase();
+    const cached = profileCache.get(key);
+    let cancelled = false;
+
+    const applyPayload = (payload: ProfilePayload) => {
+      applyProfilePayload(payload);
     };
 
     if (cached) {
@@ -692,6 +726,7 @@ export function ProfileView({ username }: { username: string }) {
     );
   }
 
+  const isAdminViewer = Boolean(user?.role === "admin" && data.adminMeta);
   const isCreator = isCreatorUsername(data.profile.username);
   const hasRoleTag = isCreator || data.profile.role === "admin";
   const tier = resolveTypingTier(data.stats.bestWpm, data.profile.levelOverride);
@@ -997,7 +1032,51 @@ export function ProfileView({ username }: { username: string }) {
                       </span>
                     </button>
                   )}
+                  {isAdminViewer && data.adminMeta && user && (
+                    <ProfileAdminBar
+                      adminMeta={data.adminMeta}
+                      currentAdminId={user.id}
+                      username={data.profile.username}
+                      bio={data.profile.bio}
+                      githubHandle={data.profile.githubHandle}
+                      customTag={data.profile.customTag}
+                      levelOverride={data.profile.levelOverride ?? ""}
+                      streakCurrent={data.streak?.current ?? 0}
+                      streakLongest={data.streak?.longest ?? 0}
+                      discordLinked={Boolean(data.profile.discordLinked)}
+                      privacy={data.privacy}
+                      onAddScore={() => {
+                        setScoreModalInitial(null);
+                        setScoreModalMode("create");
+                      }}
+                      onRefresh={reloadProfile}
+                      onNotice={(kind, text) => setMsg({ kind, text })}
+                    />
+                  )}
                 </div>
+                {isAdminViewer && data.adminMeta && (data.adminMeta.isBanned || data.adminMeta.isPrivate) && (
+                  <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
+                    {data.adminMeta.isBanned && (
+                      <span className="text-[var(--error)]">
+                        banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
+                      </span>
+                    )}
+                    {data.adminMeta.isPrivate && (
+                      <span className="text-[var(--sub)]">
+                        private profile (visible to admins)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {msg && !manageOpen && (
+                  <div
+                    className={`text-xs pt-1 ${
+                      msg.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1783,9 +1862,24 @@ export function ProfileView({ username }: { username: string }) {
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-x-auto">
         <div className="px-6 pt-5 pb-3 flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Recent runs</h2>
-          <span className="text-xs text-[var(--sub)] tabular-nums">
-            {data.recentTests.length} {data.recentTests.length === 1 ? "run" : "runs"}
-          </span>
+          <div className="flex items-center gap-3">
+            {isAdminViewer && (
+              <button
+                type="button"
+                onClick={() => {
+                  setScoreModalInitial(null);
+                  setScoreModalMode("create");
+                }}
+                className="inline-flex items-center gap-1 text-xs text-[var(--main)] hover:underline cursor-pointer"
+              >
+                <Plus size={12} />
+                <span>Add score</span>
+              </button>
+            )}
+            <span className="text-xs text-[var(--sub)] tabular-nums">
+              {data.recentTests.length} {data.recentTests.length === 1 ? "run" : "runs"}
+            </span>
+          </div>
         </div>
         <table className="w-full text-left text-xs border-collapse">
           <thead>
@@ -1797,12 +1891,13 @@ export function ProfileView({ username }: { username: string }) {
               <th className="py-3 px-4 font-normal">Language</th>
               <th className="py-3 px-4 font-normal">Mode</th>
               <th className="py-3 px-6 font-normal text-right">Date</th>
+              {isAdminViewer && <th className="py-3 px-4 font-normal text-right">Admin</th>}
             </tr>
           </thead>
           <tbody>
             {data.recentTests.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-[var(--sub)]">
+                <td colSpan={isAdminViewer ? 8 : 7} className="py-8 text-center text-[var(--sub)]">
                   No runs saved yet
                 </td>
               </tr>
@@ -1886,6 +1981,99 @@ export function ProfileView({ username }: { username: string }) {
                   >
                     {new Date(t.createdAt).toLocaleDateString()}
                   </td>
+                  {isAdminViewer && (
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          title="Edit score"
+                          aria-label="Edit score"
+                          onClick={() => {
+                            setScoreModalInitial({
+                              id: t.id,
+                              userId: data.adminMeta?.userId,
+                              username: data.profile.username,
+                              language: t.language,
+                              mode: t.mode,
+                              subMode: t.subMode,
+                              wpm: t.wpm,
+                              rawWpm: t.rawWpm,
+                              accuracy: t.accuracy,
+                              consistency: t.consistency,
+                              durationSec: t.durationSec,
+                              isFlagged: t.isFlagged,
+                              flagReason: t.flagReason ?? null,
+                            });
+                            setScoreModalMode("edit");
+                          }}
+                          className="p-1 text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          title={t.isFlagged ? "Approve run" : "Flag run"}
+                          aria-label={t.isFlagged ? "Approve run" : "Flag run"}
+                          onClick={async () => {
+                            if (t.isFlagged) {
+                              const res = await fetch(
+                                `/api/admin/results/${encodeURIComponent(t.id)}`,
+                                {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ isFlagged: false }),
+                                }
+                              );
+                              if (res.ok) {
+                                setMsg({ kind: "ok", text: "Run approved." });
+                                await reloadProfile();
+                              } else {
+                                setMsg({ kind: "err", text: "Could not approve run." });
+                              }
+                            } else {
+                              setFlagReasonDraft("suspected macro / bot");
+                              setFlagTargetId(t.id);
+                            }
+                          }}
+                          className={`p-1 cursor-pointer ${
+                            t.isFlagged
+                              ? "text-[var(--main)] hover:opacity-80"
+                              : "text-[var(--sub)] hover:text-[var(--error)]"
+                          }`}
+                        >
+                          {t.isFlagged ? <Check size={12} /> : <Flag size={12} />}
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete run"
+                          aria-label="Delete run"
+                          onClick={() =>
+                            setConfirmState({
+                              title: "delete this test result?",
+                              description: `Permanently delete this ${Math.round(t.wpm)} wpm ${t.language} run and any stored replay.`,
+                              confirmLabel: "delete",
+                              danger: true,
+                              onConfirm: async () => {
+                                const res = await fetch(
+                                  `/api/admin/results/${encodeURIComponent(t.id)}`,
+                                  { method: "DELETE" }
+                                );
+                                if (res.ok) {
+                                  setMsg({ kind: "ok", text: "Run deleted." });
+                                  await reloadProfile();
+                                } else {
+                                  setMsg({ kind: "err", text: "Could not delete run." });
+                                }
+                              },
+                            })
+                          }
+                          className="p-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
@@ -1919,6 +2107,90 @@ export function ProfileView({ username }: { username: string }) {
           />
         </>
       )}
+
+      {isAdminViewer && data.adminMeta && (
+        <AdminScoreModal
+          open={scoreModalMode !== null}
+          mode={scoreModalMode ?? "create"}
+          initial={scoreModalInitial}
+          lockedUser={{ id: data.adminMeta.userId, username: data.profile.username }}
+          onClose={() => setScoreModalMode(null)}
+          onSaved={async (notice) => {
+            setMsg({ kind: "ok", text: notice });
+            await reloadProfile();
+          }}
+        />
+      )}
+
+      {flagTargetId &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[65] flex items-center justify-center px-4 bg-black/70 tc-modal-backdrop"
+            onMouseDown={() => setFlagTargetId(null)}
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await fetch(`/api/admin/results/${encodeURIComponent(flagTargetId)}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    isFlagged: true,
+                    flagReason: flagReasonDraft.trim() || "flagged by admin",
+                  }),
+                });
+                if (res.ok) {
+                  setMsg({ kind: "ok", text: "Run flagged." });
+                  setFlagTargetId(null);
+                  await reloadProfile();
+                } else {
+                  setMsg({ kind: "err", text: "Could not flag run." });
+                }
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Flag run"
+              className="w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-3 tc-modal-panel"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-medium text-[var(--text)]">flag test result</h2>
+                <button
+                  type="button"
+                  onClick={() => setFlagTargetId(null)}
+                  className="p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <input
+                type="text"
+                maxLength={180}
+                value={flagReasonDraft}
+                onChange={(e) => setFlagReasonDraft(e.target.value)}
+                placeholder="reason for flagging"
+                className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFlagTargetId(null)}
+                  className="tc-btn-subtle text-xs py-1.5 px-3"
+                >
+                  cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-md bg-[var(--error)] text-white text-xs font-medium cursor-pointer"
+                >
+                  flag run
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         open={Boolean(confirmState)}
