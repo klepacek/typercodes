@@ -1,0 +1,22 @@
+name: Discord Daily & Weekly Digest
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post daily challenge drop and Monday weekly recap
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET not set — skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "https://typer.codes/api/cron/discord-digest" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "User-Agent: Mozilla/5.0 (compatible; typercodes-cron/1.0)"
