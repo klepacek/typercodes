@@ -13,26 +13,75 @@ const VALID_RANGES = new Set<RangeKey>(["24h", "7d", "14d", "30d", "all"]);
 const VALID_DEVICES = new Set<DeviceFilter>(["all", "desktop", "mobile", "tablet"]);
 const VALID_PLAYERS = new Set<PlayerFilter>(["all", "users", "guests"]);
 
-const NORM_REF_SQL = `CASE
-  WHEN e.referrer_host = '' THEN 'direct'
-  WHEN e.referrer_host IN ('com.reddit.frontpage', 'old.reddit.com', 'out.reddit.com', 'm.reddit.com', 'amp.reddit.com', 'np.reddit.com', 'sh.reddit.com', 'new.reddit.com') THEN 'reddit.com'
-  WHEN e.referrer_host IN ('m.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'com.zhiliaoapp.musically', 'com.ss.android.ugc.trill') THEN 'tiktok.com'
-  WHEN e.referrer_host IN ('youtu.be', 'm.youtube.com') THEN 'youtube.com'
-  WHEN e.referrer_host IN ('t.co', 'twitter.com', 'mobile.twitter.com') THEN 'x.com'
-  WHEN e.referrer_host IN ('l.instagram.com', 'm.instagram.com') THEN 'instagram.com'
-  WHEN e.referrer_host IN ('l.facebook.com', 'lm.facebook.com', 'm.facebook.com') THEN 'facebook.com'
-  WHEN e.referrer_host LIKE 'google.%' THEN 'google.com'
-  ELSE e.referrer_host
-END`;
+const OVERVIEW_CACHE_TTL_MS = 60_000;
+const OVERVIEW_CACHE_MAX = 20;
+const COUNTRY_CACHE_TTL_MS = 5 * 60_000;
 
-const SESSION_KEY_SQL = `CASE WHEN e.session_id != '' THEN e.session_id ELSE e.visitor_hash || ':' || SUBSTR(e.created_at, 1, 13) END`;
+const globalForOverview = globalThis as typeof globalThis & {
+  __typercodesAdminOverviewCache?: Map<string, { data: unknown; expiresAt: number }>;
+  __typercodesAdminCountriesCache?: { data: string[]; expiresAt: number };
+};
+
+function getOverviewCache() {
+  if (!globalForOverview.__typercodesAdminOverviewCache) {
+    globalForOverview.__typercodesAdminOverviewCache = new Map();
+  }
+  return globalForOverview.__typercodesAdminOverviewCache;
+}
+
+const REDDIT_HOSTS = new Set([
+  "com.reddit.frontpage",
+  "old.reddit.com",
+  "out.reddit.com",
+  "m.reddit.com",
+  "amp.reddit.com",
+  "np.reddit.com",
+  "sh.reddit.com",
+  "new.reddit.com",
+]);
+const TIKTOK_HOSTS = new Set([
+  "m.tiktok.com",
+  "vm.tiktok.com",
+  "vt.tiktok.com",
+  "com.zhiliaoapp.musically",
+  "com.ss.android.ugc.trill",
+]);
+const YOUTUBE_HOSTS = new Set(["youtu.be", "m.youtube.com"]);
+const X_HOSTS = new Set(["t.co", "twitter.com", "mobile.twitter.com"]);
+const IG_HOSTS = new Set(["l.instagram.com", "m.instagram.com"]);
+const FB_HOSTS = new Set(["l.facebook.com", "lm.facebook.com", "m.facebook.com"]);
+
+function normalizeReferrerHost(raw: string): string {
+  const h = (raw || "").trim().toLowerCase();
+  if (!h) return "direct";
+  if (REDDIT_HOSTS.has(h)) return "reddit.com";
+  if (TIKTOK_HOSTS.has(h)) return "tiktok.com";
+  if (YOUTUBE_HOSTS.has(h)) return "youtube.com";
+  if (X_HOSTS.has(h)) return "x.com";
+  if (IG_HOSTS.has(h)) return "instagram.com";
+  if (FB_HOSTS.has(h)) return "facebook.com";
+  if (h.startsWith("google.")) return "google.com";
+  return h;
+}
+
+interface AnalyticsEventRow {
+  event_type: string;
+  path: string;
+  referrer_host: string;
+  language: string;
+  device: string;
+  browser: string;
+  country: string;
+  visitor_hash: string;
+  session_id: string;
+  created_at: string;
+}
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
 
   try {
-    const [db, driver] = await Promise.all([getDb(), getDbDriver()]);
     const sp = new URL(req.url).searchParams;
 
     const rawRange = (sp.get("range") || "7d") as RangeKey;
@@ -52,10 +101,22 @@ export async function GET(req: Request) {
 
     const excludeAdmin = sp.get("excludeAdmin") !== "0";
     const tzOffset = parseTzOffsetMinutes(sp.get("tzOffset"));
+    const bypassCache = sp.get("fresh") === "1";
+
+    const cacheKey = `${range}:${device}:${country}:${language}:${playerType}:${excludeAdmin ? 1 : 0}:${tzOffset}`;
+    const cache = getOverviewCache();
+    const now = Date.now();
+    if (!bypassCache) {
+      const hit = cache.get(cacheKey);
+      if (hit && hit.expiresAt > now) {
+        return NextResponse.json(hit.data);
+      }
+    }
+
+    const [db, driver] = await Promise.all([getDb(), getDbDriver()]);
     const sqlMod = toSqliteOffsetModifier(tzOffset);
     const offsetMs = tzOffset * 60_000;
 
-    const now = Date.now();
     const sinceIso =
       range === "24h"
         ? new Date(now - 24 * 60 * 60 * 1000).toISOString()
@@ -91,15 +152,6 @@ export async function GET(req: Request) {
       trafficConds.push("e.user_id IS NULL");
     }
     const trafficWhere = trafficConds.length > 0 ? trafficConds.join(" AND ") : "1 = 1";
-
-    // Test event filter (adds language filter when selected)
-    const testEventConds = [...trafficConds];
-    const testEventParams = [...trafficParams];
-    if (language !== "all") {
-      testEventConds.push("e.language = ?");
-      testEventParams.push(language);
-    }
-    const testEventWhere = testEventConds.length > 0 ? testEventConds.join(" AND ") : "1 = 1";
 
     // Build parameterized WHERE clauses for test_results (results)
     const resultConds: string[] = [];
@@ -146,10 +198,6 @@ export async function GET(req: Request) {
       trendGranularity === "hour"
         ? trendStartShifted.toISOString().slice(0, 13).replace("T", " ")
         : trendStartShifted.toISOString().slice(0, 10);
-    const bucketExpr =
-      trendGranularity === "hour"
-        ? "SUBSTR(datetime(e.created_at, ?), 1, 13)"
-        : "SUBSTR(datetime(e.created_at, ?), 1, 10)";
     const signupBucketExpr =
       trendGranularity === "hour"
         ? "SUBSTR(datetime(created_at, ?), 1, 13)"
@@ -159,55 +207,41 @@ export async function GET(req: Request) {
         ? "SUBSTR(datetime(r.created_at, ?), 1, 13)"
         : "SUBSTR(datetime(r.created_at, ?), 1, 10)";
 
-    const returningSql = sinceIso
-      ? `SELECT COUNT(*) as c FROM (
-           SELECT e.visitor_hash
-           FROM analytics_events e
-           WHERE ${trafficWhere}
-           GROUP BY e.visitor_hash
-           HAVING COUNT(DISTINCT SUBSTR(e.created_at, 1, 10)) > 1
-              OR (CAST(strftime('%s', MAX(e.created_at)) AS INTEGER) - CAST(strftime('%s', MIN(e.created_at)) AS INTEGER)) >= 1800
-              OR EXISTS (
-                SELECT 1 FROM analytics_events prev
-                WHERE prev.visitor_hash = e.visitor_hash AND prev.created_at < ?
-              )
-         )`
-      : `SELECT COUNT(*) as c FROM (
-           SELECT e.visitor_hash
-           FROM analytics_events e
-           WHERE ${trafficWhere}
-           GROUP BY e.visitor_hash
-           HAVING COUNT(DISTINCT SUBSTR(e.created_at, 1, 10)) > 1
-              OR (CAST(strftime('%s', MAX(e.created_at)) AS INTEGER) - CAST(strftime('%s', MIN(e.created_at)) AS INTEGER)) >= 1800
-         )`;
-    const returningParams = sinceIso ? [...trafficParams, sinceIso] : [...trafficParams];
+    const cachedCountries = globalForOverview.__typercodesAdminCountriesCache;
+    const countriesPromise =
+      !bypassCache && cachedCountries && cachedCountries.expiresAt > now
+        ? Promise.resolve(cachedCountries.data)
+        : db
+            .all<{ country: string }>(
+              "SELECT DISTINCT country FROM analytics_events WHERE country != '' ORDER BY country ASC"
+            )
+            .then((rows) => {
+              const list = rows.map((r) => r.country);
+              globalForOverview.__typercodesAdminCountriesCache = {
+                data: list,
+                expiresAt: now + COUNTRY_CACHE_TTL_MS,
+              };
+              return list;
+            });
 
+    // Single scan of analytics_events replaces 11 separate full-table scans
     const [
       totalUsersRow,
       newUsersRow,
       activeAnnRow,
       flaggedRow,
       cacheRow,
-      trafficAggRow,
-      returningRow,
-      sessionAggRow,
-      testEvAggRows,
+      analyticsRows,
       resultsAggRow,
-      trendEvRows,
       trendSignupRows,
       trendResultRows,
-      topPages,
-      topReferrers,
-      topCountries,
-      byDevice,
-      byBrowser,
       byLanguage,
       byMode,
       bySource,
       recentTests,
       flaggedResults,
       auditLogs,
-      countryOptionsRows,
+      countryOptions,
       languageOptionsRows,
     ] = await Promise.all([
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"),
@@ -215,35 +249,12 @@ export async function GET(req: Request) {
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements WHERE is_active = 1"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results WHERE is_flagged = 1"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM snippet_cache"),
-      db.first<{ unique_visitors: number; page_views: number }>(
-        `SELECT COUNT(DISTINCT e.visitor_hash) as unique_visitors,
-                SUM(CASE WHEN e.event_type = 'page_view' THEN 1 ELSE 0 END) as page_views
+      db.all<AnalyticsEventRow>(
+        `SELECT e.event_type, e.path, e.referrer_host, e.language, e.device, e.browser,
+                e.country, e.visitor_hash, e.session_id, e.created_at
          FROM analytics_events e
          WHERE ${trafficWhere}`,
         trafficParams
-      ),
-      db.first<{ c: number }>(returningSql, returningParams),
-      db.first<{ sessions: number; bounces: number }>(
-        `SELECT COUNT(*) as sessions,
-                SUM(CASE WHEN cnt = 1 AND test_ev = 0 THEN 1 ELSE 0 END) as bounces
-         FROM (
-           SELECT ${SESSION_KEY_SQL} as sid,
-                  COUNT(*) as cnt,
-                  SUM(CASE WHEN e.event_type IN ('test_start', 'test_complete') THEN 1 ELSE 0 END) as test_ev
-           FROM analytics_events e
-           WHERE ${trafficWhere}
-           GROUP BY sid
-         )`,
-        trafficParams
-      ),
-      db.all<{ event_type: string; total: number; unique_visitors: number }>(
-        `SELECT e.event_type,
-                COUNT(*) as total,
-                COUNT(DISTINCT e.visitor_hash) as unique_visitors
-         FROM analytics_events e
-         WHERE ${testEventWhere} AND e.event_type IN ('test_start', 'test_complete')
-         GROUP BY e.event_type`,
-        testEventParams
       ),
       db.first<{
         total: number;
@@ -264,18 +275,6 @@ export async function GET(req: Request) {
          WHERE ${resultWhere}`,
         resultParams
       ),
-      db.all<{ bucket: string; visitors: number; page_views: number; started: number; completed: number }>(
-        `SELECT ${bucketExpr} as bucket,
-                COUNT(DISTINCT e.visitor_hash) as visitors,
-                SUM(CASE WHEN e.event_type = 'page_view' THEN 1 ELSE 0 END) as page_views,
-                SUM(CASE WHEN e.event_type = 'test_start' THEN 1 ELSE 0 END) as started,
-                SUM(CASE WHEN e.event_type = 'test_complete' THEN 1 ELSE 0 END) as completed
-         FROM analytics_events e
-         WHERE ${trafficWhere} AND e.created_at >= ?
-         GROUP BY bucket
-         HAVING bucket >= ?`,
-        [sqlMod, ...trafficParams, trendStartUtcIso, trendStartBucket]
-      ),
       db.all<{ bucket: string; cnt: number }>(
         `SELECT ${signupBucketExpr} as bucket, COUNT(*) as cnt
          FROM users
@@ -292,56 +291,6 @@ export async function GET(req: Request) {
          GROUP BY bucket
          HAVING bucket >= ?`,
         [sqlMod, ...resultParams, trendStartUtcIso, trendStartBucket]
-      ),
-      db.all<{ path: string; views: number; visitors: number }>(
-        `SELECT e.path,
-                COUNT(*) as views,
-                COUNT(DISTINCT e.visitor_hash) as visitors
-         FROM analytics_events e
-         WHERE ${trafficWhere} AND e.event_type = 'page_view'
-         GROUP BY e.path
-         ORDER BY views DESC
-         LIMIT 10`,
-        trafficParams
-      ),
-      db.all<{ host: string; views: number; visitors: number }>(
-        `SELECT ${NORM_REF_SQL} as host,
-                COUNT(*) as views,
-                COUNT(DISTINCT e.visitor_hash) as visitors
-         FROM analytics_events e
-         WHERE ${trafficWhere} AND e.event_type = 'page_view'
-         GROUP BY host
-         ORDER BY visitors DESC, views DESC
-         LIMIT 10`,
-        trafficParams
-      ),
-      db.all<{ country: string; visitors: number; views: number }>(
-        `SELECT e.country,
-                COUNT(DISTINCT e.visitor_hash) as visitors,
-                SUM(CASE WHEN e.event_type = 'page_view' THEN 1 ELSE 0 END) as views
-         FROM analytics_events e
-         WHERE ${trafficWhere} AND e.country != ''
-         GROUP BY e.country
-         ORDER BY visitors DESC
-         LIMIT 12`,
-        trafficParams
-      ),
-      db.all<{ device: string; visitors: number }>(
-        `SELECT e.device, COUNT(DISTINCT e.visitor_hash) as visitors
-         FROM analytics_events e
-         WHERE ${trafficWhere}
-         GROUP BY e.device
-         ORDER BY visitors DESC`,
-        trafficParams
-      ),
-      db.all<{ browser: string; visitors: number }>(
-        `SELECT e.browser, COUNT(DISTINCT e.visitor_hash) as visitors
-         FROM analytics_events e
-         WHERE ${trafficWhere}
-         GROUP BY e.browser
-         ORDER BY visitors DESC
-         LIMIT 10`,
-        trafficParams
       ),
       db.all<{ language: string; count: number; avg_wpm: number; guest_count: number }>(
         `SELECT r.language,
@@ -411,29 +360,162 @@ export async function GET(req: Request) {
          ORDER BY a.created_at DESC
          LIMIT 50`
       ),
-      db.all<{ country: string }>(
-        "SELECT DISTINCT country FROM analytics_events WHERE country != '' ORDER BY country ASC"
-      ),
+      countriesPromise,
       db.all<{ language: string }>(
         "SELECT DISTINCT language FROM test_results WHERE language != '' ORDER BY language ASC"
       ),
     ]);
 
-    const uniqueVisitors = Number(trafficAggRow?.unique_visitors ?? 0);
-    const pageViews = Number(trafficAggRow?.page_views ?? 0);
-    const returningVisitors = Math.min(uniqueVisitors, Number(returningRow?.c ?? 0));
-    const sessions = Number(sessionAggRow?.sessions ?? 0);
-    const bounces = Number(sessionAggRow?.bounces ?? 0);
+    // Single-pass in-memory aggregation of all analytics_events metrics
+    const uniqueVisitorSet = new Set<string>();
+    const starterSet = new Set<string>();
+    const completerSet = new Set<string>();
+    let pageViews = 0;
+    let testsStarted = 0;
+    let testsCompletedFromEvents = 0;
+
+    const visitorStats = new Map<string, { firstDay: string; multiDay: boolean; minTs: number; maxTs: number }>();
+    const sessionStats = new Map<string, { count: number; hasTestEvent: boolean }>();
+    const evTrendMap = new Map<string, { visitors: Set<string>; pageViews: number; started: number; completed: number }>();
+    const pageMap = new Map<string, { views: number; visitors: Set<string> }>();
+    const refMap = new Map<string, { views: number; visitors: Set<string> }>();
+    const countryMap = new Map<string, { views: number; visitors: Set<string> }>();
+    const deviceMap = new Map<string, Set<string>>();
+    const browserMap = new Map<string, Set<string>>();
+
+    for (const e of analyticsRows) {
+      const vh = e.visitor_hash || "";
+      const et = e.event_type;
+      const createdAt = e.created_at || "";
+      const day = createdAt.slice(0, 10);
+      const ts = Date.parse(createdAt);
+
+      if (vh) {
+        uniqueVisitorSet.add(vh);
+        let vs = visitorStats.get(vh);
+        if (!vs) {
+          vs = {
+            firstDay: day,
+            multiDay: false,
+            minTs: Number.isFinite(ts) ? ts : 0,
+            maxTs: Number.isFinite(ts) ? ts : 0,
+          };
+          visitorStats.set(vh, vs);
+        } else {
+          if (day && vs.firstDay && day !== vs.firstDay) vs.multiDay = true;
+          if (Number.isFinite(ts)) {
+            if (ts < vs.minTs) vs.minTs = ts;
+            if (ts > vs.maxTs) vs.maxTs = ts;
+          }
+        }
+      }
+
+      const sid = e.session_id ? e.session_id : `${vh}:${createdAt.slice(0, 13)}`;
+      let ss = sessionStats.get(sid);
+      if (!ss) {
+        ss = { count: 1, hasTestEvent: et === "test_start" || et === "test_complete" };
+        sessionStats.set(sid, ss);
+      } else {
+        ss.count += 1;
+        if (et === "test_start" || et === "test_complete") ss.hasTestEvent = true;
+      }
+
+      if (et === "page_view") {
+        pageViews += 1;
+        const p = e.path || "/";
+        let pe = pageMap.get(p);
+        if (!pe) {
+          pe = { views: 0, visitors: new Set<string>() };
+          pageMap.set(p, pe);
+        }
+        pe.views += 1;
+        if (vh) pe.visitors.add(vh);
+
+        const host = normalizeReferrerHost(e.referrer_host);
+        let re = refMap.get(host);
+        if (!re) {
+          re = { views: 0, visitors: new Set<string>() };
+          refMap.set(host, re);
+        }
+        re.views += 1;
+        if (vh) re.visitors.add(vh);
+      }
+
+      const matchesLang = language === "all" || e.language === language;
+      if (matchesLang) {
+        if (et === "test_start") {
+          testsStarted += 1;
+          if (vh) starterSet.add(vh);
+        } else if (et === "test_complete") {
+          testsCompletedFromEvents += 1;
+          if (vh) completerSet.add(vh);
+        }
+      }
+
+      if (e.country) {
+        let ce = countryMap.get(e.country);
+        if (!ce) {
+          ce = { views: 0, visitors: new Set<string>() };
+          countryMap.set(e.country, ce);
+        }
+        if (et === "page_view") ce.views += 1;
+        if (vh) ce.visitors.add(vh);
+      }
+
+      const dev = e.device || "desktop";
+      let ds = deviceMap.get(dev);
+      if (!ds) {
+        ds = new Set<string>();
+        deviceMap.set(dev, ds);
+      }
+      if (vh) ds.add(vh);
+
+      const br = e.browser || "other";
+      let bs = browserMap.get(br);
+      if (!bs) {
+        bs = new Set<string>();
+        browserMap.set(br, bs);
+      }
+      if (vh) bs.add(vh);
+
+      if (createdAt >= trendStartUtcIso && Number.isFinite(ts)) {
+        const shiftedIso = new Date(ts + offsetMs).toISOString();
+        const bucket =
+          trendGranularity === "hour"
+            ? shiftedIso.slice(0, 13).replace("T", " ")
+            : shiftedIso.slice(0, 10);
+        if (bucket >= trendStartBucket) {
+          let te = evTrendMap.get(bucket);
+          if (!te) {
+            te = { visitors: new Set<string>(), pageViews: 0, started: 0, completed: 0 };
+            evTrendMap.set(bucket, te);
+          }
+          if (vh) te.visitors.add(vh);
+          if (et === "page_view") te.pageViews += 1;
+          if (et === "test_start") te.started += 1;
+          if (et === "test_complete") te.completed += 1;
+        }
+      }
+    }
+
+    const uniqueVisitors = uniqueVisitorSet.size;
+    let returningVisitors = 0;
+    for (const vs of visitorStats.values()) {
+      if (vs.multiDay || vs.maxTs - vs.minTs >= 1800_000) returningVisitors += 1;
+    }
+    returningVisitors = Math.min(uniqueVisitors, returningVisitors);
+
+    const sessions = sessionStats.size;
+    let bounces = 0;
+    for (const ss of sessionStats.values()) {
+      if (ss.count === 1 && !ss.hasTestEvent) bounces += 1;
+    }
     const bounceRate = sessions > 0 ? round1((bounces / sessions) * 100) : 0;
     const pagesPerSession = sessions > 0 ? round1(pageViews / sessions) : 0;
 
-    const startAgg = testEvAggRows.find((r) => r.event_type === "test_start");
-    const completeAgg = testEvAggRows.find((r) => r.event_type === "test_complete");
-    const testsStarted = Number(startAgg?.total ?? 0);
-    const uniqueStarters = Number(startAgg?.unique_visitors ?? 0);
-    const uniqueCompleters = Number(completeAgg?.unique_visitors ?? 0);
+    const uniqueStarters = starterSet.size;
+    const uniqueCompleters = completerSet.size;
     const resultsTotal = Number(resultsAggRow?.total ?? 0);
-    const testsCompletedFromEvents = Number(completeAgg?.total ?? 0);
     const testsCompleted =
       device !== "all" || country !== "all"
         ? testsCompletedFromEvents
@@ -445,8 +527,30 @@ export async function GET(req: Request) {
       uniqueVisitors > 0 ? round1(Math.min(100, (uniqueStarters / uniqueVisitors) * 100)) : 0;
     const newUsersInRange = Number(newUsersRow?.c ?? 0);
 
-    // Zero-filled trend buckets (hourly for 24h, daily otherwise)
-    const evByBucket = new Map(trendEvRows.map((r) => [r.bucket, r]));
+    const topPages = Array.from(pageMap.entries())
+      .map(([path, v]) => ({ path, views: v.views, visitors: v.visitors.size }))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, 10);
+
+    const topReferrers = Array.from(refMap.entries())
+      .map(([host, v]) => ({ host, views: v.views, visitors: v.visitors.size }))
+      .sort((a, b) => (b.visitors !== a.visitors ? b.visitors - a.visitors : b.views - a.views))
+      .slice(0, 10);
+
+    const topCountries = Array.from(countryMap.entries())
+      .map(([c, v]) => ({ country: c, visitors: v.visitors.size, views: v.views }))
+      .sort((a, b) => b.visitors - a.visitors)
+      .slice(0, 12);
+
+    const byDevice = Array.from(deviceMap.entries())
+      .map(([d, set]) => ({ device: d, visitors: set.size }))
+      .sort((a, b) => b.visitors - a.visitors);
+
+    const byBrowser = Array.from(browserMap.entries())
+      .map(([b, set]) => ({ browser: b, visitors: set.size }))
+      .sort((a, b) => b.visitors - a.visitors)
+      .slice(0, 10);
+
     const signupByBucket = new Map(trendSignupRows.map((r) => [r.bucket, Number(r.cnt ?? 0)]));
     const resultByBucket = new Map(trendResultRows.map((r) => [r.bucket, Number(r.cnt ?? 0)]));
 
@@ -464,26 +568,26 @@ export async function GET(req: Request) {
         trendGranularity === "hour"
           ? `${dt.toISOString().slice(11, 13)}:00`
           : dt.toISOString().slice(5, 10);
-      const ev = evByBucket.get(bucket);
-      const completedEv = Number(ev?.completed ?? 0);
+      const ev = evTrendMap.get(bucket);
+      const completedEv = ev ? ev.completed : 0;
       const completedRes =
         device !== "all" || country !== "all" ? 0 : resultByBucket.get(bucket) ?? 0;
       return {
         bucket,
         label,
-        visitors: Number(ev?.visitors ?? 0),
-        pageViews: Number(ev?.page_views ?? 0),
-        started: Number(ev?.started ?? 0),
+        visitors: ev ? ev.visitors.size : 0,
+        pageViews: ev ? ev.pageViews : 0,
+        started: ev ? ev.started : 0,
         completed: Math.max(completedEv, completedRes),
         signups: signupByBucket.get(bucket) ?? 0,
       };
     });
 
-    return NextResponse.json({
+    const payload = {
       driver,
       filters: { range, device, country, language, playerType, excludeAdmin },
       filterOptions: {
-        countries: countryOptionsRows.map((r) => r.country),
+        countries: countryOptions,
         languages: languageOptionsRows.map((r) => r.language),
       },
       metrics: {
@@ -516,29 +620,11 @@ export async function GET(req: Request) {
       },
       trendGranularity,
       trend,
-      topPages: topPages.map((r) => ({
-        path: r.path,
-        views: Number(r.views),
-        visitors: Number(r.visitors),
-      })),
-      topReferrers: topReferrers.map((r) => ({
-        host: r.host,
-        views: Number(r.views),
-        visitors: Number(r.visitors),
-      })),
-      topCountries: topCountries.map((r) => ({
-        country: r.country,
-        visitors: Number(r.visitors),
-        views: Number(r.views),
-      })),
-      byDevice: byDevice.map((r) => ({
-        device: r.device,
-        visitors: Number(r.visitors),
-      })),
-      byBrowser: byBrowser.map((r) => ({
-        browser: r.browser,
-        visitors: Number(r.visitors),
-      })),
+      topPages,
+      topReferrers,
+      topCountries,
+      byDevice,
+      byBrowser,
       byLanguage: byLanguage.map((r) => ({
         language: r.language,
         count: Number(r.count),
@@ -594,7 +680,15 @@ export async function GET(req: Request) {
         details: String(l.details_json ?? "{}"),
         createdAt: String(l.created_at),
       })),
-    });
+    };
+
+    if (cache.size >= OVERVIEW_CACHE_MAX) {
+      const oldest = cache.keys().next().value;
+      if (oldest) cache.delete(oldest);
+    }
+    cache.set(cacheKey, { data: payload, expiresAt: now + OVERVIEW_CACHE_TTL_MS });
+
+    return NextResponse.json(payload);
   } catch (err) {
     console.error("[api/admin/overview] GET failed:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

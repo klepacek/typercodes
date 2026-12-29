@@ -347,4 +347,6 @@ CREATE INDEX IF NOT EXISTS idx_partner_themes_creator ON partner_themes(creator_
 CREATE INDEX IF NOT EXISTS idx_partner_themes_status ON partner_themes(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_partner_theme_reviews_theme ON partner_theme_reviews(theme_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_discord_giveaways_status ON discord_giveaways(status, ends_at);
+CREATE INDEX IF NOT EXISTS idx_analytics_country ON analytics_events(country);
+CREATE INDEX IF NOT EXISTS idx_results_flagged ON test_results(is_flagged, created_at DESC);
 `;

@@ -537,7 +537,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (fresh = false) => {
     setOverviewLoading(true);
     try {
       const qs = new URLSearchParams({
@@ -549,6 +549,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         excludeAdmin: excludeAdmin ? "1" : "0",
         tzOffset: String(getBrowserTzOffsetMinutes()),
       });
+      if (fresh) qs.set("fresh", "1");
       const res = await fetch(`/api/admin/overview?${qs.toString()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await safeJson<OverviewData | null>(res, null);
@@ -1857,7 +1858,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void loadOverview()}
+                    onClick={() => void loadOverview(true)}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] text-[0.7rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors"
                     title="Refresh analytics"
                   >
