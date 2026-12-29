@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.32.2",
+    date: "Dec 29, 2026",
+    title: "Remove featured badge and add OG tag visibility toggle",
+    changes: [
+      { kind: "feat", prefix: "feat(profile)", text: "added an OG tag visibility toggle in Edit Profile and Privacy settings so OG members can show or hide their OG badge across profiles, leaderboards, and player search", commit: "9b74e83" },
+      { kind: "impr", prefix: "impr(profile)", text: "removed the featured badge selector from Edit Profile and its badge chip from profile headers for a cleaner layout", commit: "9b74e83" },
+      { kind: "nerd", prefix: "test(profile)", text: "added showOgTag default and opt-out parsing tests for parsePrivacy in tests/og-role.test.mjs while keeping legacy featuredBadgeId JSON fields backwards-compatible", commit: "9b74e83" },
+    ],
+  },
+  {
     version: "v2.32.1",
     date: "Dec 29, 2026",
     title: "OG role badge, Discord OG sync & early-member auto-grant",

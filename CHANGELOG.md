@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.32.2] — Dec 29, 2026
+*Remove featured badge and add OG tag visibility toggle*
+
+### Features
+- feat(profile): added an OG tag visibility toggle in Edit Profile and Privacy settings so OG members can show or hide their OG badge across profiles, leaderboards, and player search ([@klepacek](https://github.com/klepacek)) ([`9b74e83`](https://github.com/klepacek/typercodes/commit/9b74e83))
+
+### Improvements
+- impr(profile): removed the featured badge selector from Edit Profile and its badge chip from profile headers for a cleaner layout ([@klepacek](https://github.com/klepacek)) ([`9b74e83`](https://github.com/klepacek/typercodes/commit/9b74e83))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+- test(profile): added showOgTag default and opt-out parsing tests for parsePrivacy in tests/og-role.test.mjs while keeping legacy featuredBadgeId JSON fields backwards-compatible ([@klepacek](https://github.com/klepacek)) ([`9b74e83`](https://github.com/klepacek/typercodes/commit/9b74e83))
+
 ## [v2.32.1] — Dec 29, 2026
 *OG role badge, Discord OG sync & early-member auto-grant*
 
