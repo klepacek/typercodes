@@ -56,8 +56,9 @@ test("describeUserTag returns dedicated OG tooltip copy", () => {
   assert.match(desc.detail, /Feb 1, 2027/);
 });
 
-test("MANAGED_DISCORD_ROLES includes OG", () => {
+test("MANAGED_DISCORD_ROLES includes OG and Partner", () => {
   assert.ok(discord.MANAGED_DISCORD_ROLES.includes("OG"));
+  assert.ok(discord.MANAGED_DISCORD_ROLES.includes("Partner"));
 });
 
 test("computeDesiredDiscordRoleNames toggles OG based on isOg flag", () => {
@@ -82,6 +83,29 @@ test("computeDesiredDiscordRoleNames toggles OG based on isOg flag", () => {
   });
   assert.equal(withoutOg.includes("OG"), false);
   assert.ok(withoutOg.includes("80+ WPM"));
+});
+
+test("computeDesiredDiscordRoleNames toggles Partner based on isPartner flag", () => {
+  const withPartner = discord.computeDesiredDiscordRoleNames({
+    username: "creator",
+    role: "user",
+    bestWpm: 110,
+    isChampion: false,
+    supporters: [],
+    isPartner: true,
+  });
+  assert.ok(withPartner.includes("Partner"));
+  assert.ok(withPartner.includes("100+ WPM"));
+
+  const withoutPartner = discord.computeDesiredDiscordRoleNames({
+    username: "creator",
+    role: "user",
+    bestWpm: 110,
+    isChampion: false,
+    supporters: [],
+    isPartner: false,
+  });
+  assert.equal(withoutPartner.includes("Partner"), false);
 });
 
 test("parsePrivacy defaults showOgTag to true and respects false", () => {

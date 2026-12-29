@@ -24,7 +24,10 @@
     { "pattern": "www.typer.codes", "custom_domain": true }
   ],
   "vars": {
-    "SITE_URL": "https://typer.codes"
+    "SITE_URL": "https://typer.codes",
+    "DISCORD_PUBLIC_KEY": "b82dc43991f18b34a8c4d3ee48ad0a8a8f8c7f921780cead431459d29fdb9a27",
+    "DISCORD_DAILY_CHANNEL_ID": "1587529822979235860",
+    "DISCORD_FLEX_CHANNEL_ID": "1586544102697337013"
   },
   "d1_databases": [
     {

@@ -856,6 +856,7 @@ export async function PATCH(req: Request) {
   if (
     nextRole !== target.role ||
     nextIsOg !== Number(target.is_og ?? 0) ||
+    nextIsPartner !== prevIsPartner ||
     nextBanned !== Number(target.is_banned ?? 0)
   ) {
     invalidateChampionCache();

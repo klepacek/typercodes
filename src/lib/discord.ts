@@ -7,6 +7,7 @@ export const DISCORD_INVITE_URL = "https://discord.gg/tvscv9AXXz";
 
 export const MANAGED_DISCORD_ROLES = [
   "Creator",
+  "Partner",
   "#1 Champion",
   "Supporter",
   "OG",
@@ -56,10 +57,14 @@ export function computeDesiredDiscordRoleNames(opts: {
   isChampion: boolean;
   supporters: string[];
   isOg?: boolean;
+  isPartner?: boolean;
 }): string[] {
   const desired: string[] = [];
   if (isCreatorUsername(opts.username) || opts.role === "admin") {
     desired.push("Creator");
+  }
+  if (opts.isPartner) {
+    desired.push("Partner");
   }
   if (opts.isChampion) {
     desired.push("#1 Champion");
@@ -171,10 +176,11 @@ export async function syncUserDiscordRoles(
       username: string;
       role: string;
       is_og: number;
+      is_partner: number;
       is_banned: number;
       discord_id: string;
     }>(
-      "SELECT id, username, role, is_og, is_banned, discord_id FROM users WHERE id = ? LIMIT 1",
+      "SELECT id, username, role, is_og, is_partner, is_banned, discord_id FROM users WHERE id = ? LIMIT 1",
       [userId]
     ),
     db.first<{ best_wpm: number | null }>(
@@ -203,6 +209,7 @@ export async function syncUserDiscordRoles(
         isChampion,
         supporters: settings.supporters ?? [],
         isOg: Boolean(userRow.is_og),
+        isPartner: Boolean(userRow.is_partner),
       });
 
   const roleMap = await getGuildRoleMap(cfg.guildId, cfg.botToken);
@@ -303,11 +310,12 @@ export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult
       username: string;
       role: string;
       is_og: number;
+      is_partner: number;
       is_banned: number;
       discord_id: string;
       best_wpm: number | null;
     }>(
-      `SELECT u.id, u.username, u.role, u.is_og, u.is_banned, u.discord_id,
+      `SELECT u.id, u.username, u.role, u.is_og, u.is_partner, u.is_banned, u.discord_id,
               MAX(r.wpm) AS best_wpm
        FROM users u
        LEFT JOIN test_results r
@@ -360,6 +368,7 @@ export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult
           isChampion,
           supporters: settings.supporters ?? [],
           isOg: Boolean(u.is_og),
+          isPartner: Boolean(u.is_partner),
         });
     const desiredIds = desiredNames
       .map((name) => roleMap.get(name))
