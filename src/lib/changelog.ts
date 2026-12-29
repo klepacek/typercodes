@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.33.2",
+    date: "Dec 29, 2026",
+    title: "Ensure missing static chunks return 404 no-store in Cloudflare production",
+    changes: [
+      { kind: "fix", prefix: "fix(worker)", text: "routed /_next/static/* through a lightweight env.ASSETS.fetch() fast-path in worker/index.ts by setting run_worker_first to [\"/*\"], keeping 1-year immutable caching on valid hashed assets while guaranteeing 404 no-store on missing chunks", commit: "582f57e" },
+    ],
+  },
+  {
     version: "v2.33.1",
     date: "Dec 29, 2026",
     title: "Fix stale chunk crashes after deploys & stop caching chunk 404s",

@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.33.2] — Dec 29, 2026
+*Ensure missing static chunks return 404 no-store in Cloudflare production*
+
+### Fixes
+- fix(worker): routed /_next/static/* through a lightweight env.ASSETS.fetch() fast-path in worker/index.ts by setting run_worker_first to ["/*"], keeping 1-year immutable caching on valid hashed assets while guaranteeing 404 no-store on missing chunks ([@klepacek](https://github.com/klepacek)) ([`582f57e`](https://github.com/klepacek/typercodes/commit/582f57e))
+
 ## [v2.33.1] — Dec 29, 2026
 *Fix stale chunk crashes after deploys & stop caching chunk 404s*
 
