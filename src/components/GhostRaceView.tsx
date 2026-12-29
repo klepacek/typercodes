@@ -19,7 +19,7 @@ import {
   getReplayStepAt,
   type ReplayDataDTO,
 } from "@/lib/replay";
-import { calcAccuracy, calcWpm } from "@/lib/scoring";
+import { calcAccuracy, calcWpm, computeCharStats } from "@/lib/scoring";
 import { playKeySound } from "@/lib/sound";
 
 type GhostPhase = "ready" | "countdown" | "racing" | "finished";
@@ -45,6 +45,8 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
   const typedRef = useRef("");
   const keystrokesRef = useRef(0);
   const errorsRef = useRef(0);
+  const autoInsertedIndicesRef = useRef<Set<number>>(new Set());
+  const finishedRef = useRef(false);
   const raceStartPerfRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   typedRef.current = typed;
@@ -107,11 +109,24 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
     [replay]
   );
 
+  const isTimeMode = replay?.mode === "time";
+  const timeLimitSec = useMemo(() => {
+    if (!isTimeMode || !replay) return null;
+    const parsedSub = Number(replay.subMode);
+    if (Number.isFinite(parsedSub) && parsedSub > 0) return Math.max(1, parsedSub);
+    if (Number.isFinite(replay.durationSec) && replay.durationSec > 0) {
+      return Math.max(1, Math.round(replay.durationSec));
+    }
+    return Math.max(1, Math.round((compiled?.totalDurationMs ?? 30000) / 1000));
+  }, [isTimeMode, replay, compiled]);
+
   const startRematch = useCallback(() => {
     setTyped("");
     typedRef.current = "";
     keystrokesRef.current = 0;
     errorsRef.current = 0;
+    autoInsertedIndicesRef.current = new Set();
+    finishedRef.current = false;
     setFinalStats(null);
     setElapsedMs(0);
     raceStartPerfRef.current = null;
@@ -146,36 +161,19 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
     return () => setTypingActive(false);
   }, [phase, setTypingActive]);
 
-  // 60fps ghost timeline loop
-  useEffect(() => {
-    if (phase !== "racing" && phase !== "finished") return;
-    if (phase === "finished" && compiled && elapsedMs >= compiled.totalDurationMs) return;
-    let raf = 0;
-    const tick = () => {
-      if (raceStartPerfRef.current !== null) {
-        setElapsedMs(performance.now() - raceStartPerfRef.current);
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [phase, compiled, elapsedMs]);
-
   const finishGhostRace = useCallback(
-    (finalTyped: string) => {
-      if (!replay) return;
+    (finalTyped: string, explicitDurationSec?: number) => {
+      if (!replay || finishedRef.current) return;
+      finishedRef.current = true;
       const elapsedSec = Math.max(
         0.5,
-        (raceStartPerfRef.current !== null ? performance.now() - raceStartPerfRef.current : 500) /
-          1000
+        explicitDurationSec ??
+          (raceStartPerfRef.current !== null ? performance.now() - raceStartPerfRef.current : 500) /
+            1000
       );
-      let correct = 0;
-      const len = Math.min(finalTyped.length, replay.targetCode.length);
-      for (let i = 0; i < len; i++) {
-        if (finalTyped[i] === replay.targetCode[i]) correct++;
-      }
+      const stats = computeCharStats(finalTyped, replay.targetCode, autoInsertedIndicesRef.current);
       setFinalStats({
-        wpm: Math.round(calcWpm(correct, elapsedSec)),
+        wpm: Math.round(calcWpm(stats.correct, elapsedSec)),
         accuracy: Math.round(
           calcAccuracy(
             Math.max(0, keystrokesRef.current - errorsRef.current),
@@ -189,6 +187,27 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
     [replay]
   );
 
+  // 60fps ghost timeline loop
+  useEffect(() => {
+    if (phase !== "racing" && phase !== "finished") return;
+    if (phase === "finished" && compiled && elapsedMs >= compiled.totalDurationMs) return;
+    let raf = 0;
+    const tick = () => {
+      if (raceStartPerfRef.current !== null) {
+        const nowElapsedMs = performance.now() - raceStartPerfRef.current;
+        if (phase === "racing" && isTimeMode && timeLimitSec !== null && nowElapsedMs >= timeLimitSec * 1000) {
+          setElapsedMs(timeLimitSec * 1000);
+          finishGhostRace(typedRef.current, timeLimitSec);
+          return;
+        }
+        setElapsedMs(nowElapsedMs);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, compiled, elapsedMs, isTimeMode, timeLimitSec, finishGhostRace]);
+
   const processBackspace = useCallback(() => {
     if (!replay || phase !== "racing") return;
     const cur = typedRef.current;
@@ -201,6 +220,9 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
       cur.length > lastNewline + 1
         ? cur.slice(0, lastNewline)
         : cur.slice(0, -1);
+    for (const idx of autoInsertedIndicesRef.current) {
+      if (idx >= next.length) autoInsertedIndicesRef.current.delete(idx);
+    }
     typedRef.current = next;
     setTyped(next);
   }, [phase, prefs.autoIndent, replay]);
@@ -208,16 +230,28 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
   const processEnter = useCallback(() => {
     if (!replay || phase !== "racing") return;
     const target = replay.targetCode;
-    const cur = typedRef.current;
-    if (cur.length >= target.length) return;
-    const isOk = target[cur.length] === "\n";
+    let workingTyped = typedRef.current;
+    if (workingTyped.length >= target.length) return;
+    if (target[workingTyped.length] === " ") {
+      let scan = workingTyped.length;
+      while (scan < target.length && target[scan] === " ") scan++;
+      if (scan < target.length && target[scan] === "\n") {
+        const startIdx = workingTyped.length;
+        workingTyped += target.slice(startIdx, scan);
+        for (let i = startIdx; i < scan; i++) {
+          autoInsertedIndicesRef.current.add(i);
+        }
+      }
+    }
+    const isOk = target[workingTyped.length] === "\n";
     keystrokesRef.current += 1;
     if (!isOk) errorsRef.current += 1;
     playKeySound(prefs.soundPack, isOk ? "enter" : "err", prefs.soundVolume, prefs.soundOnError);
-    let next = cur + "\n";
+    let next = workingTyped + "\n";
     if (isOk && prefs.autoIndent) {
       let i = next.length;
       while (i < target.length && target[i] === " ") {
+        autoInsertedIndicesRef.current.add(i);
         next += " ";
         i++;
       }
@@ -282,11 +316,19 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
   }
 
   const targetLen = Math.max(1, replay.targetCode.length);
+  const ghostFinalIdx = Math.max(
+    1,
+    compiled.steps[compiled.steps.length - 1]?.charIndex ?? targetLen
+  );
+  const progressDenom = isTimeMode && timeLimitSec !== null ? ghostFinalIdx : targetLen;
   const ghostStep = getReplayStepAt(compiled.steps, elapsedMs);
-  const ghostFinished = elapsedMs >= compiled.totalDurationMs;
+  const ghostFinished =
+    isTimeMode && timeLimitSec !== null
+      ? elapsedMs >= timeLimitSec * 1000 || elapsedMs >= compiled.totalDurationMs
+      : elapsedMs >= compiled.totalDurationMs;
   const ghostProgressPct = ghostFinished
     ? 100
-    : Math.min(100, (ghostStep.charIndex / targetLen) * 100);
+    : Math.min(100, (ghostStep.charIndex / progressDenom) * 100);
   const ghostSec = Math.max(0.5, Math.min(elapsedMs, compiled.totalDurationMs) / 1000);
   const ghostWpm = ghostFinished
     ? Math.round(replay.wpm)
@@ -301,13 +343,13 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
       )
     : 100;
 
-  let localCorrect = 0;
-  for (let i = 0; i < Math.min(typed.length, replay.targetCode.length); i++) {
-    if (typed[i] === replay.targetCode[i]) localCorrect++;
-  }
+  const localCharStats = computeCharStats(typed, replay.targetCode, autoInsertedIndicesRef.current);
+  const localCorrect = localCharStats.correct;
   const localElapsedSec = Math.max(0.5, elapsedMs / 1000);
   const myProgressPct =
-    phase === "finished" ? 100 : Math.min(100, (typed.length / targetLen) * 100);
+    phase === "finished" && !(isTimeMode && timeLimitSec !== null)
+      ? 100
+      : Math.min(100, (typed.length / progressDenom) * 100);
   const myWpm = finalStats
     ? finalStats.wpm
     : phase === "racing" && localCorrect > 0
@@ -324,8 +366,15 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
       )
     : 100;
 
-  const ghostDurationSec = compiled.totalDurationMs / 1000;
-  const youWon = finalStats ? finalStats.durationSec <= ghostDurationSec : false;
+  const ghostDurationSec =
+    isTimeMode && timeLimitSec !== null ? timeLimitSec : compiled.totalDurationMs / 1000;
+  const youWon = finalStats
+    ? isTimeMode && timeLimitSec !== null
+      ? finalStats.wpm > Math.round(replay.wpm) ||
+        (finalStats.wpm === Math.round(replay.wpm) &&
+          finalStats.accuracy >= Math.round(replay.accuracy))
+      : finalStats.durationSec <= ghostDurationSec
+    : false;
   const wpmDelta = finalStats ? finalStats.wpm - Math.round(replay.wpm) : 0;
   const timeDelta = finalStats ? finalStats.durationSec - ghostDurationSec : 0;
 
@@ -379,6 +428,11 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
           <span>
             {langName} ({replay.mode} {replay.subMode})
           </span>
+          {isTimeMode && timeLimitSec !== null && phase === "racing" && (
+            <span className="ml-1 px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--main)] font-medium tabular-nums">
+              {Math.max(0, Math.ceil(timeLimitSec - elapsedMs / 1000))}s
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -461,9 +515,11 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
                 <span className={wpmDelta >= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
                   {wpmDelta >= 0 ? `+${wpmDelta}` : wpmDelta} wpm
                 </span>
-                <span className={timeDelta <= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
-                  {timeDelta <= 0 ? `${timeDelta.toFixed(1)}s` : `+${timeDelta.toFixed(1)}s`}
-                </span>
+                {!(isTimeMode && timeLimitSec !== null) && (
+                  <span className={timeDelta <= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
+                    {timeDelta <= 0 ? `${timeDelta.toFixed(1)}s` : `+${timeDelta.toFixed(1)}s`}
+                  </span>
+                )}
               </div>
             </div>
 
