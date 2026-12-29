@@ -6,6 +6,7 @@ const CHANGELOG_PATH = path.resolve("src/lib/changelog.ts");
 const SITE_URL = "https://typer.codes";
 const ICON_URL = `${SITE_URL}/icon-512.png`;
 const CHANGELOG_URL = `${SITE_URL}/changelog`;
+const CHANGELOG_PING_ROLE_ID = (process.env.DISCORD_CHANGELOG_PING_ROLE_ID ?? "1586547587798802513").trim();
 
 function parseChangelogSource(source) {
   const marker = "export const CHANGELOG_ENTRIES";
@@ -114,13 +115,17 @@ function buildEmbed(entry) {
   };
 }
 
-async function postWebhook(webhookUrl, entry, includeButtons = false) {
+async function postWebhook(webhookUrl, entry, isLast = false) {
   const payload = {
     username: "typer.codes changelog",
     avatar_url: ICON_URL,
     embeds: [buildEmbed(entry)],
   };
-  if (includeButtons) {
+  if (isLast && CHANGELOG_PING_ROLE_ID && CHANGELOG_PING_ROLE_ID !== "off") {
+    payload.content = `<@&${CHANGELOG_PING_ROLE_ID}> · **${entry.version}** is now live on typer.codes`;
+    payload.allowed_mentions = { roles: [CHANGELOG_PING_ROLE_ID] };
+  }
+  if (isLast) {
     payload.components = [
       {
         type: 1,
