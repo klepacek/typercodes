@@ -17,6 +17,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.30.0",
+    date: "Dec 29, 2026",
+    title: "Admin Power Update: profile controls, message manager & score editor",
+    changes: [
+      { kind: "feat", prefix: "feat(profile)", text: "added an inline admin action bar on every user profile (including private and banned accounts) with direct Message & Inbox manager, Quick Manage modal, + Score button, and Admin panel deep-link, plus per-row edit/flag/approve/delete controls on Recent runs", commit: "71deecc" },
+      { kind: "feat", prefix: "feat(admin)", text: "added full message lifecycle controls: view sent messages across all users, filter and search, broadcast to all active users / admins / Discord-linked users, choose inbox or notification category, delete individual or bulk messages, and clear a user's inbox; users also get a 'clear read' button in their updates drawer", commit: "75259c5" },
+      { kind: "feat", prefix: "feat(admin)", text: "expanded the Manage User modal to 6 tabs (profile, appearance, badges, scores, messages, mod) with email editing, streak editor/reset, privacy toggles/reset, full appearance controls (banner preset, ring, accent, keyboard, links, quote, clear banner), Discord sync/unlink, grant all / clear achievement overrides, per-language/flagged/all score wipes, reset preferences, and disable 2FA", commit: "2cc1f5f" },
+      { kind: "feat", prefix: "feat(admin)", text: "added a reusable Score Editor modal allowing admins to create, edit, reassign, flag/approve, or delete test scores from profiles, Manage User, Results Explorer, and the Review Result modal", commit: "2cc1f5f" },
+      { kind: "impr", prefix: "impr(system)", text: "added user_notifications and result_replays row counts plus confirmed 'purge read notifications' and 'purge orphan replays' maintenance actions in the System tab", commit: "2cc1f5f" },
+      { kind: "nerd", prefix: "nerd(api)", text: "expanded GET/POST/DELETE /api/admin/messages, GET/PATCH /api/admin/users, GET/POST /api/admin/results, PATCH/DELETE /api/admin/results/[id], GET /api/profile/[username] adminMeta, and POST /api/admin/system with full audit logging and replay cleanup", commit: "327c1c5" },
+      { kind: "nerd", prefix: "nerd(ui)", text: "extracted reusable portaled AdminScoreModal (z-[65]) and ProfileAdminBar (z-[60]) with capture-phase Escape handling, ConfirmDialog gating on destructive actions, and deep-link ?tab=...&user=... routing into AdminDashboard", commit: "71deecc" },
+    ],
+  },
+  {
     version: "v2.29.0",
     date: "Dec 29, 2026",
     title: "Esc pause fix, anti-cheat tuning, seasonal confetti, admin DMs, confirm dialogs, GitHub & mobile fixes",

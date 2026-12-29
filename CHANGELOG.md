@@ -7,6 +7,24 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.30.0] — Dec 29, 2026
+*Admin Power Update: profile controls, message manager & score editor*
+
+### Features
+- feat(profile): added an inline admin action bar on every user profile (including private and banned accounts) with direct Message & Inbox manager, Quick Manage modal, + Score button, and Admin panel deep-link, plus per-row edit/flag/approve/delete controls on Recent runs ([@klepacek](https://github.com/klepacek)) ([`71deecc`](https://github.com/klepacek/typercodes/commit/71deecc))
+- feat(admin): added full message lifecycle controls: view sent messages across all users, filter and search, broadcast to all active users / admins / Discord-linked users, choose inbox or notification category, delete individual or bulk messages, and clear a user's inbox; users also get a 'clear read' button in their updates drawer ([@klepacek](https://github.com/klepacek)) ([`75259c5`](https://github.com/klepacek/typercodes/commit/75259c5))
+- feat(admin): expanded the Manage User modal to 6 tabs (profile, appearance, badges, scores, messages, mod) with email editing, streak editor/reset, privacy toggles/reset, full appearance controls (banner preset, ring, accent, keyboard, links, quote, clear banner), Discord sync/unlink, grant all / clear achievement overrides, per-language/flagged/all score wipes, reset preferences, and disable 2FA ([@klepacek](https://github.com/klepacek)) ([`2cc1f5f`](https://github.com/klepacek/typercodes/commit/2cc1f5f))
+- feat(admin): added a reusable Score Editor modal allowing admins to create, edit, reassign, flag/approve, or delete test scores from profiles, Manage User, Results Explorer, and the Review Result modal ([@klepacek](https://github.com/klepacek)) ([`2cc1f5f`](https://github.com/klepacek/typercodes/commit/2cc1f5f))
+
+### Improvements
+- impr(system): added user_notifications and result_replays row counts plus confirmed 'purge read notifications' and 'purge orphan replays' maintenance actions in the System tab ([@klepacek](https://github.com/klepacek)) ([`2cc1f5f`](https://github.com/klepacek/typercodes/commit/2cc1f5f))
+
+### Nerd stuff
+These changes will not be visible to users, but are included for completeness and to credit contributors.
+
+- nerd(api): expanded GET/POST/DELETE /api/admin/messages, GET/PATCH /api/admin/users, GET/POST /api/admin/results, PATCH/DELETE /api/admin/results/[id], GET /api/profile/[username] adminMeta, and POST /api/admin/system with full audit logging and replay cleanup ([@klepacek](https://github.com/klepacek)) ([`327c1c5`](https://github.com/klepacek/typercodes/commit/327c1c5))
+- nerd(ui): extracted reusable portaled AdminScoreModal (z-[65]) and ProfileAdminBar (z-[60]) with capture-phase Escape handling, ConfirmDialog gating on destructive actions, and deep-link ?tab=...&user=... routing into AdminDashboard ([@klepacek](https://github.com/klepacek)) ([`71deecc`](https://github.com/klepacek/typercodes/commit/71deecc))
+
 ## [v2.29.0] — Dec 29, 2026
 *Esc pause fix, anti-cheat tuning, seasonal confetti, admin DMs, confirm dialogs, GitHub & mobile fixes*
 
