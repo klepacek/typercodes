@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.32.3",
+    date: "Dec 29, 2026",
+    title: "Cleaner Results share menu with clear descriptions",
+    changes: [
+      { kind: "impr", prefix: "impr(results)", text: "simplified the Results share menu to 4 distinct actions with short subtitles (copy link, copy daily card/copy text, challenge a friend, save image), removed the duplicate copy daily button from the action strip, unified the copy shortcut (c), and removed race your ghost since it lives inside the replay modal", commit: "601a5b3" },
+    ],
+  },
+  {
     version: "v2.32.2",
     date: "Dec 29, 2026",
     title: "Remove featured badge and add OG tag visibility toggle",

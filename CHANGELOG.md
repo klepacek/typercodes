@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.32.3] — Dec 29, 2026
+*Cleaner Results share menu with clear descriptions*
+
+### Improvements
+- impr(results): simplified the Results share menu to 4 distinct actions with short subtitles (copy link, copy daily card/copy text, challenge a friend, save image), removed the duplicate copy daily button from the action strip, unified the copy shortcut (c), and removed race your ghost since it lives inside the replay modal ([@klepacek](https://github.com/klepacek)) ([`601a5b3`](https://github.com/klepacek/typercodes/commit/601a5b3))
+
 ## [v2.32.2] — Dec 29, 2026
 *Remove featured badge and add OG tag visibility toggle*
 
