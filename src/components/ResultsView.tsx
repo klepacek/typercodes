@@ -47,6 +47,7 @@ import { THEME_MAP } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { ReplayModal } from "./ReplayModal";
+import { getDailyNumber } from "./typing/DailyStatusBar";
 
 export interface UnlockedAchievementItem {
   id: string;
@@ -149,6 +150,7 @@ export function ResultsView({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [dailyCopied, setDailyCopied] = useState(false);
   const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
@@ -482,6 +484,40 @@ export function ResultsView({
       // ignore
     }
   }, [langLabel, stats.accuracy, stats.consistency, stats.mode, stats.subMode, stats.wpm]);
+
+  const handleCopyDaily = useCallback(async () => {
+    const dailyNum = getDailyNumber();
+    const tl = stats.timeline;
+    const blocks: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      if (tl.length >= 2) {
+        const start = Math.floor((i * tl.length) / 5);
+        const end = Math.max(start + 1, Math.floor(((i + 1) * tl.length) / 5));
+        const errs = tl.slice(start, end).reduce((sum, pt) => sum + (pt.errors || 0), 0);
+        blocks.push(errs === 0 ? "🟩" : errs === 1 ? "🟨" : "🟥");
+      } else {
+        const threshold = 98 - i * 4;
+        blocks.push(stats.accuracy >= threshold ? "🟩" : stats.accuracy >= threshold - 8 ? "🟨" : "🟥");
+      }
+    }
+    const shareUrl =
+      stats.resultId && !stats.isFlagged
+        ? `https://typer.codes/r/${stats.resultId}`
+        : "https://typer.codes";
+    const text = [
+      `typer.codes daily #${dailyNum} (${langLabel.toLowerCase()})`,
+      `${Math.round(stats.wpm)} wpm | ${Math.round(stats.accuracy)}% acc | ${Math.round(stats.consistency)}% cons`,
+      blocks.join(""),
+      shareUrl,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setDailyCopied(true);
+      setTimeout(() => setDailyCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  }, [langLabel, stats.accuracy, stats.consistency, stats.isFlagged, stats.resultId, stats.timeline, stats.wpm]);
 
   // Quick keyboard shortcuts on results screen (ignore held repeat & finish keystroke)
   useEffect(() => {
@@ -1369,6 +1405,27 @@ export function ResultsView({
             <span>replay</span>
           </button>
         )}
+        {stats.mode === "daily" && (
+          <button
+            type="button"
+            onClick={() => void handleCopyDaily()}
+            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
+              dailyCopied ? "text-[var(--main)] border-[var(--main)]/45" : ""
+            }`}
+          >
+            {dailyCopied ? (
+              <>
+                <Check size={13} className="text-[var(--main)]" />
+                <span className="text-[var(--main)]">daily copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={13} />
+                <span>copy daily</span>
+              </>
+            )}
+          </button>
+        )}
         <button
           ref={shareBtnRef}
           type="button"
@@ -1421,6 +1478,26 @@ export function ResultsView({
               </span>
               <span className="text-[0.68rem] text-[var(--sub)]">c</span>
             </button>
+
+            {stats.mode === "daily" && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleCopyDaily()}
+                className="w-full rounded-lg px-3 py-2 text-xs text-left flex items-center justify-between gap-3 text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  {dailyCopied ? (
+                    <Check size={13} className="text-[var(--main)]" />
+                  ) : (
+                    <Copy size={13} className="text-[var(--sub)]" />
+                  )}
+                  <span className={dailyCopied ? "text-[var(--main)]" : ""}>
+                    {dailyCopied ? "daily card copied" : "copy daily card"}
+                  </span>
+                </span>
+              </button>
+            )}
 
             {stats.resultId && !stats.isFlagged && (
               <button
