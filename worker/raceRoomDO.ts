@@ -37,6 +37,7 @@ interface WsAttachment {
 }
 
 export interface RaceWorkerEnv {
+  ASSETS?: Fetcher;
   RACE_ROOMS?: DurableObjectNamespace<RaceRoomDO>;
   DB?: D1Database;
   SESSION_SECRET?: string;

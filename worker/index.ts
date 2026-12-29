@@ -110,8 +110,21 @@ const worker = {
   ): Promise<Response> {
     const url = new URL(request.url);
 
-    // Prevent missing content-hashed static assets from being cached immutably as 404s.
+    // Serve content-hashed static assets via ASSETS fast-path so valid chunks keep
+    // immutable caching while missing chunks return 404 no-store (never cached 1y).
     if (url.pathname.startsWith("/_next/static/")) {
+      if (env.ASSETS) {
+        const assetRes = await env.ASSETS.fetch(request);
+        if (assetRes.ok || assetRes.status === 304) {
+          const headers = new Headers(assetRes.headers);
+          headers.set("Cache-Control", "public, max-age=31536000, immutable");
+          return new Response(assetRes.body, {
+            status: assetRes.status,
+            statusText: assetRes.statusText,
+            headers,
+          });
+        }
+      }
       return new Response("Not Found", {
         status: 404,
         headers: {
