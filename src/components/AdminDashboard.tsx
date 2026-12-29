@@ -3610,7 +3610,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 className="tc-modal-panel w-full max-w-xl rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-5 max-h-[90dvh] overflow-y-auto"
                 onMouseDown={(e) => e.stopPropagation()}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="shrink-0 flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-full bg-[var(--bg-alt)] border border-[var(--sub-alt)] overflow-hidden flex items-center justify-center shrink-0 text-[var(--sub)]">
                       {managedUser.avatarUrl ? (
@@ -3644,7 +3644,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 </div>
 
                 {/* Modal section tabs */}
-                <div className="flex items-center gap-1 overflow-x-auto tc-no-scrollbar bg-[var(--bg-alt)] p-1 rounded-lg text-xs">
+                <div className="shrink-0 flex items-center gap-1 overflow-x-auto tc-no-scrollbar bg-[var(--bg-alt)] p-1 rounded-lg text-xs">
                   {(
                     [
                       { id: "profile", label: "profile" },
@@ -3659,7 +3659,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       key={mt.id}
                       type="button"
                       onClick={() => setManageTab(mt.id)}
-                      className={`flex-1 shrink-0 whitespace-nowrap py-1.5 px-2.5 rounded-md cursor-pointer transition-colors ${
+                      className={`flex-1 shrink-0 whitespace-nowrap py-1.5 px-2.5 leading-normal rounded-md cursor-pointer transition-colors ${
                         manageTab === mt.id
                           ? "bg-[var(--bg)] text-[var(--main)] font-medium"
                           : "text-[var(--sub)] hover:text-[var(--text)]"
@@ -3672,7 +3672,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: PROFILE */}
                 {manageTab === "profile" && (
-                  <div className="flex flex-col gap-4">
+                  <div className="shrink-0 flex flex-col gap-4">
                     <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--bg-alt)]">
                       <div className="text-xs text-[var(--sub)]">
                         Profile picture (upload, crop, zoom, or remove)
@@ -4029,7 +4029,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: APPEARANCE */}
                 {manageTab === "appearance" && (
-                  <div className="flex flex-col gap-3.5 text-xs">
+                  <div className="shrink-0 flex flex-col gap-3.5 text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="flex flex-col gap-1">
                         <label className="text-[var(--sub)]">banner preset</label>
@@ -4215,7 +4215,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: RANK & BADGES */}
                 {manageTab === "badges" && (
-                  <div className="flex flex-col gap-5">
+                  <div className="shrink-0 flex flex-col gap-5">
                     {(() => {
                       const effectiveTier = resolveTypingTier(managedUser.bestWpm, managedUser.levelOverride);
                       return (
@@ -4414,7 +4414,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: SCORES */}
                 {manageTab === "scores" && (
-                  <div className="flex flex-col gap-3 text-xs">
+                  <div className="shrink-0 flex flex-col gap-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
@@ -4606,7 +4606,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: MODERATION */}
                 {manageTab === "moderation" && (
-                  <div className="flex flex-col gap-4">
+                  <div className="shrink-0 flex flex-col gap-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       <button
                         type="button"
@@ -4855,7 +4855,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                 {/* MODAL TAB: DIRECT MESSAGE & USER MESSAGES */}
                 {manageTab === "messages" && (
-                  <div className="flex flex-col gap-4">
+                  <div className="shrink-0 flex flex-col gap-4">
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
