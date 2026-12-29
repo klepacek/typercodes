@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.38.3",
+    date: "Dec 29, 2026",
+    title: "Fix vertical clipping on Manage User modal tab bar",
+    changes: [
+      { kind: "fix", prefix: "fix(admin)", text: "added shrink-0 and leading-normal to the Manage User modal header, tab bar, and section wrappers in AdminDashboard so the tab strip and descenders never clip vertically inside tall modals", commit: "c7fe742" },
+    ],
+  },
+  {
     version: "v2.38.2",
     date: "Dec 29, 2026",
     title: "Instant joinable 1v1 race links from Discord /race",

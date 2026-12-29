@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.38.3] — Dec 29, 2026
+*Fix vertical clipping on Manage User modal tab bar*
+
+### Fixes
+- fix(admin): added shrink-0 and leading-normal to the Manage User modal header, tab bar, and section wrappers in AdminDashboard so the tab strip and descenders never clip vertically inside tall modals ([@klepacek](https://github.com/klepacek)) ([`c7fe742`](https://github.com/klepacek/typercodes/commit/c7fe742))
+
 ## [v2.38.2] — Dec 29, 2026
 *Instant joinable 1v1 race links from Discord /race*
 
