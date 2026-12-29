@@ -39,6 +39,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomColorPicker } from "@/components/ui/CustomColorPicker";
 import { CustomNumberInput } from "@/components/ui/CustomNumberInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -383,6 +384,14 @@ function SettingsContent() {
 
   // Data state
   const [confirmClearStep, setConfirmClearStep] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [dataStatus, setDataStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [configStatus, setConfigStatus] = useState<string | null>(null);
 
@@ -1954,7 +1963,16 @@ function SettingsContent() {
                 </div>
                 <button
                   type="button"
-                  onClick={handleRevokeOtherSessions}
+                  onClick={() =>
+                    setConfirmState({
+                      title: "sign out other devices?",
+                      description:
+                        "Every other active session on your account will be revoked immediately. This device will stay signed in.",
+                      confirmLabel: "sign out others",
+                      danger: true,
+                      onConfirm: handleRevokeOtherSessions,
+                    })
+                  }
                   className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2 w-fit"
                 >
                   sign out other devices
@@ -1997,7 +2015,22 @@ function SettingsContent() {
           description="Restore all typing, caret, sound, and theme preferences to their defaults."
           visible={match("reset", "settings", "danger")}
         >
-          <button type="button" onClick={resetPrefs} className="tc-mt-btn w-full py-2 text-xs">
+          <button
+            type="button"
+            onClick={() =>
+              setConfirmState({
+                title: "reset all settings?",
+                description:
+                  "This restores every typing, caret, sound, and theme preference back to default values.",
+                confirmLabel: "reset settings",
+                danger: true,
+                onConfirm: () => {
+                  resetPrefs();
+                },
+              })
+            }
+            className="tc-mt-btn w-full py-2 text-xs"
+          >
             <RotateCcw size={13} />
             <span>reset settings</span>
           </button>
@@ -2011,36 +2044,24 @@ function SettingsContent() {
             visible={match("clear", "delete", "history", "danger")}
           >
             <div className="flex flex-col gap-2">
-              {!confirmClearStep ? (
                 <button
                   type="button"
                   onClick={() => {
-                    setConfirmClearStep(true);
                     setDataStatus(null);
+                    setConfirmState({
+                      title: "clear test history?",
+                      description:
+                        "Permanently delete all saved typing results, personal bests, streaks, and Syntax DNA history for your account.",
+                      confirmLabel: "clear history",
+                      danger: true,
+                      onConfirm: handleClearHistory,
+                    });
                   }}
                   className="tc-mt-btn w-full py-2 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
                 >
                   <Trash2 size={13} />
                   <span>clear test history</span>
                 </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearStep(false)}
-                    className="tc-mt-btn flex-1 py-2 text-xs"
-                  >
-                    cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClearHistory}
-                    className="flex-1 py-2 rounded-lg text-xs font-semibold bg-[var(--error)] text-white cursor-pointer hover:opacity-90 transition-opacity"
-                  >
-                    confirm delete
-                  </button>
-                </div>
-              )}
               {dataStatus && (
                 <span
                   className={`text-xs ${
@@ -2097,6 +2118,25 @@ function SettingsContent() {
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ""}
+        description={confirmState?.description || ""}
+        confirmLabel={confirmState?.confirmLabel || "confirm"}
+        danger={confirmState?.danger}
+        loading={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try {
+            await confirmState.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmState(null);
+          }
+        }}
+      />
     </div>
   );
 }

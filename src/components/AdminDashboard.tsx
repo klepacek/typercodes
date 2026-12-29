@@ -46,6 +46,7 @@ import {
 import { useApp } from "./AppContext";
 import { AdminMfaCard } from "./AdminMfaCard";
 import { AvatarCropperModal } from "./AvatarCropperModal";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ReplayPlayer } from "./ReplayPlayer";
 import type { ReplayFrame } from "@/lib/replay";
 import { safeJson } from "@/lib/http";
@@ -520,6 +521,21 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [dmLinkText, setDmLinkText] = useState("");
   const [dmLinkUrl, setDmLinkUrl] = useState("");
   const [dmSending, setDmSending] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const askConfirm = (spec: {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  }) => setConfirmState(spec);
   const [banReasonDraft, setBanReasonDraft] = useState("");
   const [tagDraft, setTagDraft] = useState("");
   const [renameDraft, setRenameDraft] = useState("");
@@ -2696,7 +2712,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void runSystemAction("prune_analytics")}
+                    onClick={() =>
+                      askConfirm({
+                        title: `prune analytics older than ${pruneDays} days?`,
+                        description:
+                          "This permanently deletes older analytics event rows from D1.",
+                        confirmLabel: "prune analytics",
+                        danger: true,
+                        onConfirm: () => runSystemAction("prune_analytics"),
+                      })
+                    }
                     className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
                   >
                     <span>prune analytics (&gt;{pruneDays}d)</span>
@@ -2704,7 +2729,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void runSystemAction("prune_guest_runs")}
+                    onClick={() =>
+                      askConfirm({
+                        title: `prune guest runs older than ${pruneDays} days?`,
+                        description:
+                          "This permanently deletes anonymous guest test results older than the selected window.",
+                        confirmLabel: "prune guest runs",
+                        danger: true,
+                        onConfirm: () => runSystemAction("prune_guest_runs"),
+                      })
+                    }
                     className="tc-btn-subtle bg-[var(--bg)] justify-between py-2.5 px-3.5"
                   >
                     <span>prune guest runs (&gt;{pruneDays}d)</span>
@@ -3114,7 +3148,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                   <button
                     type="button"
-                    onClick={() => void handleRevokeNonAdminSessions()}
+                    onClick={() =>
+                      askConfirm({
+                        title: "revoke all non-admin sessions?",
+                        description:
+                          "Every signed-in non-admin user will be logged out immediately.",
+                        confirmLabel: "revoke all",
+                        danger: true,
+                        onConfirm: handleRevokeNonAdminSessions,
+                      })
+                    }
                     className="px-2.5 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] text-[0.7rem] cursor-pointer hover:opacity-85"
                   >
                     revoke non-admin
@@ -3202,11 +3245,22 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    void handleRevokeUserSessions(
-                                      group.userId,
-                                      group.username,
-                                      group.hasCurrent
-                                    )
+                                    askConfirm({
+                                      title: group.hasCurrent
+                                        ? `revoke other devices for ${group.username}?`
+                                        : `revoke all sessions for ${group.username}?`,
+                                      description: group.hasCurrent
+                                        ? "All other active sessions on this account will be signed out."
+                                        : "This user will be signed out on every device immediately.",
+                                      confirmLabel: group.hasCurrent ? "revoke others" : "revoke all",
+                                      danger: true,
+                                      onConfirm: () =>
+                                        handleRevokeUserSessions(
+                                          group.userId,
+                                          group.username,
+                                          group.hasCurrent
+                                        ),
+                                    })
                                   }
                                   className="px-2.5 py-1 rounded-lg bg-[var(--error)]/12 text-[var(--error)] text-[0.68rem] cursor-pointer hover:bg-[var(--error)]/20 transition-colors"
                                 >
@@ -3671,7 +3725,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteAnnouncement(a.id)}
+                    onClick={() =>
+                      askConfirm({
+                        title: `delete announcement "${a.title}"?`,
+                        description:
+                          "This permanently removes the announcement for all users.",
+                        confirmLabel: "delete",
+                        danger: true,
+                        onConfirm: () => handleDeleteAnnouncement(a.id),
+                      })
+                    }
                     className="px-2.5 py-1.5 rounded-lg text-xs text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer transition-colors"
                   >
                     delete
@@ -3772,7 +3835,19 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-medium text-[var(--text)]">add open-source repo</h2>
-              <button type="button" onClick={handleClearCache} className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3">
+              <button
+                type="button"
+                onClick={() =>
+                  askConfirm({
+                    title: "clear snippet cache?",
+                    description: `Remove all ${cacheCount} cached GitHub snippets from D1. Fresh snippets will be fetched as needed.`,
+                    confirmLabel: "clear cache",
+                    danger: true,
+                    onConfirm: handleClearCache,
+                  })
+                }
+                className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
+              >
                 <RefreshCw size={13} />
                 clear snippet cache ({cacheCount})
               </button>
@@ -3885,15 +3960,24 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            const res = await fetch(`/api/admin/sources?id=${encodeURIComponent(s.id)}`, {
-                              method: "DELETE",
-                            });
-                            if (res.ok) {
-                              notify("ok", "Source removed.");
-                              await loadSources();
-                            }
-                          }}
+                          onClick={() =>
+                            askConfirm({
+                              title: `delete source ${s.repo}?`,
+                              description: `Remove ${s.repo} (${s.language}) from the GitHub snippet pool.`,
+                              confirmLabel: "delete source",
+                              danger: true,
+                              onConfirm: async () => {
+                                const res = await fetch(
+                                  `/api/admin/sources?id=${encodeURIComponent(s.id)}`,
+                                  { method: "DELETE" }
+                                );
+                                if (res.ok) {
+                                  notify("ok", "Source removed.");
+                                  await loadSources();
+                                }
+                              },
+                            })
+                          }
                           className="text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
                         >
                           delete
@@ -4202,7 +4286,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </div>
                       <button
                         type="button"
-                        onClick={handleResetSchedule}
+                        onClick={() =>
+                          askConfirm({
+                            title: "reset seasonal schedule?",
+                            description:
+                              "Replace all custom MM-DD seasonal windows with the recommended calendar.",
+                            confirmLabel: "reset schedule",
+                            danger: false,
+                            onConfirm: handleResetSchedule,
+                          })
+                        }
                         className="tc-btn-subtle text-[0.7rem] px-2.5 py-1"
                       >
                         reset to recommended
@@ -4709,7 +4802,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleBulkUserAction("ban")}
+                  onClick={() =>
+                    askConfirm({
+                      title: `ban ${selectedUserIds.length} selected user(s)?`,
+                      description:
+                        "Selected non-admin users will be suspended and signed out immediately.",
+                      confirmLabel: "ban selected",
+                      danger: true,
+                      onConfirm: () => handleBulkUserAction("ban"),
+                    })
+                  }
                   className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--error)] cursor-pointer hover:opacity-85"
                 >
                   ban
@@ -4723,7 +4825,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleBulkUserAction("kick_sessions")}
+                  onClick={() =>
+                    askConfirm({
+                      title: `kick sessions for ${selectedUserIds.length} user(s)?`,
+                      description:
+                        "All active sessions for the selected users will be revoked immediately.",
+                      confirmLabel: "kick sessions",
+                      danger: true,
+                      onConfirm: () => handleBulkUserAction("kick_sessions"),
+                    })
+                  }
                   className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--text)] cursor-pointer hover:opacity-85"
                 >
                   kick sessions
@@ -5218,7 +5329,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <button
                         type="button"
-                        onClick={() => handleUpdateUser(managedUser.id, { action: "kick_sessions" })}
+                        onClick={() =>
+                          askConfirm({
+                            title: `kick all sessions for ${managedUser.username}?`,
+                            description:
+                              "This user will be logged out on every device immediately.",
+                            confirmLabel: "kick sessions",
+                            danger: true,
+                            onConfirm: async () => {
+                              await handleUpdateUser(managedUser.id, { action: "kick_sessions" });
+                            },
+                          })
+                        }
                         className="tc-mt-btn py-2 text-xs"
                       >
                         <LogOut size={13} strokeWidth={1.75} />
@@ -5226,13 +5348,24 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          const r = await handleUpdateUser(managedUser.id, { action: "clear_profile" });
-                          if (r.ok) {
-                            setManagedUser({ ...managedUser, bio: "", avatarUrl: "" });
-                            setBioDraft("");
-                          }
-                        }}
+                        onClick={() =>
+                          askConfirm({
+                            title: `clear bio & avatar for ${managedUser.username}?`,
+                            description:
+                              "This removes the user's bio text and profile avatar immediately.",
+                            confirmLabel: "clear profile",
+                            danger: true,
+                            onConfirm: async () => {
+                              const r = await handleUpdateUser(managedUser.id, {
+                                action: "clear_profile",
+                              });
+                              if (r.ok) {
+                                setManagedUser({ ...managedUser, bio: "", avatarUrl: "" });
+                                setBioDraft("");
+                              }
+                            },
+                          })
+                        }
                         className="tc-mt-btn py-2 text-xs"
                       >
                         <Eraser size={13} strokeWidth={1.75} />
@@ -5240,7 +5373,18 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleUpdateUser(managedUser.id, { action: "wipe_scores" })}
+                        onClick={() =>
+                          askConfirm({
+                            title: `wipe all scores for ${managedUser.username}?`,
+                            description:
+                              "Permanently delete every saved typing result, leaderboard rank, and replay belonging to this user. This cannot be undone.",
+                            confirmLabel: "wipe scores",
+                            danger: true,
+                            onConfirm: async () => {
+                              await handleUpdateUser(managedUser.id, { action: "wipe_scores" });
+                            },
+                          })
+                        }
                         className="tc-mt-btn py-2 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
                       >
                         <Trash2 size={13} strokeWidth={1.75} />
@@ -5267,19 +5411,31 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={async () => {
+                            onClick={() => {
                               const nextBan = !managedUser.isBanned;
-                              const r = await handleUpdateUser(managedUser.id, {
-                                isBanned: nextBan,
-                                banReason: nextBan ? banReasonDraft : "",
+                              askConfirm({
+                                title: nextBan
+                                  ? `ban ${managedUser.username}?`
+                                  : `unban ${managedUser.username}?`,
+                                description: nextBan
+                                  ? "The user will be signed out immediately and blocked from logging in."
+                                  : "The user will be allowed to sign in again.",
+                                confirmLabel: nextBan ? "ban user" : "unban user",
+                                danger: nextBan,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    isBanned: nextBan,
+                                    banReason: nextBan ? banReasonDraft : "",
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({
+                                      ...managedUser,
+                                      isBanned: nextBan,
+                                      banReason: nextBan ? banReasonDraft : "",
+                                    });
+                                  }
+                                },
                               });
-                              if (r.ok) {
-                                setManagedUser({
-                                  ...managedUser,
-                                  isBanned: nextBan,
-                                  banReason: nextBan ? banReasonDraft : "",
-                                });
-                              }
                             }}
                             className={`flex-1 py-2 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90 ${
                               managedUser.isBanned
@@ -5293,10 +5449,24 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
                           <button
                             type="button"
-                            onClick={async () => {
+                            onClick={() => {
                               const nextRole = managedUser.role === "admin" ? "user" : "admin";
-                              const r = await handleUpdateUser(managedUser.id, { role: nextRole });
-                              if (r.ok) setManagedUser({ ...managedUser, role: nextRole });
+                              askConfirm({
+                                title:
+                                  nextRole === "admin"
+                                    ? `promote ${managedUser.username} to admin?`
+                                    : `demote ${managedUser.username} to user?`,
+                                description:
+                                  nextRole === "admin"
+                                    ? "Admins have full access to moderation, settings, users, and D1 maintenance tools."
+                                    : "This removes admin dashboard access for this user.",
+                                confirmLabel: nextRole === "admin" ? "make admin" : "demote",
+                                danger: nextRole !== "admin",
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, { role: nextRole });
+                                  if (r.ok) setManagedUser({ ...managedUser, role: nextRole });
+                                },
+                              });
                             }}
                             className="tc-mt-btn py-2 px-3 text-xs"
                           >
@@ -5304,25 +5474,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             <span>{managedUser.role === "admin" ? "demote" : "make admin"}</span>
                           </button>
 
-                          {managedUser.role !== "admin" &&
-                            (!confirmDeleteUser ? (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteUser(true)}
-                                className="tc-mt-btn py-2 px-3 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
-                              >
-                                <Trash2 size={13} strokeWidth={1.75} />
-                                <span>delete</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteUser(managedUser.id)}
-                                className="py-2 px-3 rounded-lg text-xs font-medium bg-[var(--error)] text-white cursor-pointer"
-                              >
-                                confirm delete
-                              </button>
-                            ))}
+                          {managedUser.role !== "admin" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                askConfirm({
+                                  title: `delete ${managedUser.username} permanently?`,
+                                  description:
+                                    "This permanently deletes the account, all saved results, replays, and sessions. This cannot be undone.",
+                                  confirmLabel: "delete user",
+                                  danger: true,
+                                  onConfirm: () => handleDeleteUser(managedUser.id),
+                                })
+                              }
+                              className="tc-mt-btn py-2 px-3 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
+                            >
+                              <Trash2 size={13} strokeWidth={1.75} />
+                              <span>delete</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -5551,7 +5721,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               {guestFlaggedIds.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => void handleBulkModerate("delete", guestFlaggedIds)}
+                  onClick={() =>
+                    askConfirm({
+                      title: `delete ${guestFlaggedIds.length} guest flagged result(s)?`,
+                      description:
+                        "All anonymous flagged runs in the queue will be permanently deleted.",
+                      confirmLabel: "delete guest flagged",
+                      danger: true,
+                      onConfirm: () => handleBulkModerate("delete", guestFlaggedIds),
+                    })
+                  }
                   className="px-2.5 py-1.5 rounded-md bg-[var(--bg)] text-[var(--error)] hover:bg-[var(--error)]/15 transition-colors cursor-pointer text-[0.7rem]"
                 >
                   delete guest flagged ({guestFlaggedIds.length})
@@ -5575,7 +5754,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleBulkModerate("delete")}
+                      onClick={() =>
+                        askConfirm({
+                          title: `delete ${selectedFlagged.length} flagged result(s)?`,
+                          description:
+                            "Selected flagged runs and their replay blobs will be deleted permanently.",
+                          confirmLabel: "delete selected",
+                          danger: true,
+                          onConfirm: () => handleBulkModerate("delete"),
+                        })
+                      }
                       className="tc-btn-subtle bg-[var(--bg)] text-xs py-1 px-2.5 text-[var(--error)]"
                     >
                       delete ({selectedFlagged.length})
@@ -5716,7 +5904,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleModerateResult(r.id, "delete")}
+                              onClick={() =>
+                                askConfirm({
+                                  title: `delete flagged result by ${r.username}?`,
+                                  description:
+                                    "This run and its replay data will be permanently deleted.",
+                                  confirmLabel: "delete result",
+                                  danger: true,
+                                  onConfirm: () => handleModerateResult(r.id, "delete"),
+                                })
+                              }
                               className="text-[var(--error)] hover:underline cursor-pointer"
                             >
                               delete
@@ -6035,7 +6232,16 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleReviewAction("delete")}
+                        onClick={() =>
+                          askConfirm({
+                            title: `delete result by ${res.username}?`,
+                            description:
+                              "This test result and any stored replay blob will be permanently deleted.",
+                            confirmLabel: "delete result",
+                            danger: true,
+                            onConfirm: () => handleReviewAction("delete"),
+                          })
+                        }
                         className="tc-btn-subtle text-xs py-2 px-3.5 text-[var(--error)]"
                       >
                         delete result
@@ -6160,6 +6366,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ""}
+        description={confirmState?.description || ""}
+        confirmLabel={confirmState?.confirmLabel || "confirm"}
+        danger={confirmState?.danger}
+        loading={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try {
+            await confirmState.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmState(null);
+          }
+        }}
+      />
         </div>
       </div>
     </div>

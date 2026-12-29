@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import {
   computeAchievements,
   isCreatorUsername,
@@ -246,6 +247,14 @@ export function ProfileView({ username }: { username: string }) {
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [delPw, setDelPw] = useState("");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [privacyDraft, setPrivacyDraft] = useState<ProfilePrivacy>(DEFAULT_PROFILE_PRIVACY);
   const [privacySaving, setPrivacySaving] = useState(false);
   const [styleSaving, setStyleSaving] = useState(false);
@@ -589,8 +598,7 @@ export function ProfileView({ username }: { username: string }) {
     setMsg({ kind: "ok", text: "Password updated" });
   };
 
-  const handleDeleteAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeDeleteAccount = async () => {
     setMsg(null);
     const res = await fetch("/api/profile/me", {
       method: "DELETE",
@@ -605,6 +613,19 @@ export function ProfileView({ username }: { username: string }) {
     setUser(null);
     router.push("/");
     router.refresh();
+  };
+
+  const handleDeleteAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!delPw) return;
+    setConfirmState({
+      title: "delete account permanently?",
+      description:
+        "This permanently deletes your account, results, streaks, personal bests, and active sessions. This cannot be undone.",
+      confirmLabel: "delete account",
+      danger: true,
+      onConfirm: executeDeleteAccount,
+    });
   };
 
   const handleTogglePrivacy = async (key: keyof ProfilePrivacy) => {
@@ -1263,7 +1284,16 @@ export function ProfileView({ username }: { username: string }) {
                           <button
                             type="button"
                             disabled={discordBusy}
-                            onClick={handleDiscordDisconnect}
+                            onClick={() =>
+                              setConfirmState({
+                                title: "disconnect discord?",
+                                description:
+                                  "Your Discord account will be unlinked and automatic role syncing will stop until you reconnect.",
+                                confirmLabel: "disconnect",
+                                danger: true,
+                                onConfirm: handleDiscordDisconnect,
+                              })
+                            }
                             className="px-3 py-1.5 rounded-md border border-[var(--error)]/40 text-[var(--error)] hover:bg-[var(--error)]/10 text-xs transition-colors duration-150 cursor-pointer"
                           >
                             Disconnect
@@ -1889,6 +1919,26 @@ export function ProfileView({ username }: { username: string }) {
           />
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ""}
+        description={confirmState?.description || ""}
+        confirmLabel={confirmState?.confirmLabel || "confirm"}
+        danger={confirmState?.danger}
+        loading={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          try {
+            await confirmState.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmState(null);
+          }
+        }}
+      />
     </div>
   );
 }
