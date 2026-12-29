@@ -266,6 +266,7 @@ export function TypingTest() {
   const [focused, setFocused] = useState(false);
   const [pageActive, setPageActive] = useState(true);
   const [finished, setFinished] = useState(false);
+  const [exitingToResults, setExitingToResults] = useState(false);
   const [completedStats, setCompletedStats] = useState<CompletedTestStats | null>(null);
   const [activeWeakDrill, setActiveWeakDrill] = useState<string[]>([]);
 
@@ -285,7 +286,17 @@ export function TypingTest() {
   const pausedByEscRef = useRef<boolean>(false);
   const pageActiveRef = useRef(true);
   const autoInsertedCharsRef = useRef<number>(0);
+  const resultsExitTimerRef = useRef<number | null>(null);
   const restartBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resultsExitTimerRef.current !== null) {
+        window.clearTimeout(resultsExitTimerRef.current);
+        resultsExitTimerRef.current = null;
+      }
+    };
+  }, []);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const charRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
@@ -511,6 +522,11 @@ export function TypingTest() {
 
   const resetSessionState = useCallback(() => {
     runSeqRef.current += 1;
+    if (resultsExitTimerRef.current !== null) {
+      window.clearTimeout(resultsExitTimerRef.current);
+      resultsExitTimerRef.current = null;
+    }
+    setExitingToResults(false);
     if (typeof window !== "undefined" && window.location.pathname.startsWith("/r/")) {
       window.history.replaceState(null, "", "/");
     }
@@ -994,10 +1010,25 @@ export function TypingTest() {
 
   const finishTest = useCallback(
     async (finalTyped: string, explicitDurationSec?: number) => {
-      if (finished) return;
+      if (finished || resultsExitTimerRef.current !== null) return;
       const thisRunSeq = runSeqRef.current;
-      setFinished(true);
       setTypingActive(false);
+
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        setFinished(true);
+      } else {
+        setExitingToResults(true);
+        resultsExitTimerRef.current = window.setTimeout(() => {
+          resultsExitTimerRef.current = null;
+          if (runSeqRef.current === thisRunSeq) {
+            setFinished(true);
+            setExitingToResults(false);
+          }
+        }, 135);
+      }
 
       const endMs = Date.now();
       const activePauseMs =
@@ -2174,7 +2205,11 @@ export function TypingTest() {
   const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning;
 
   return (
-    <div className="w-full flex-1 flex flex-col items-center justify-between py-2">
+    <div
+      className={`w-full flex-1 flex flex-col items-center justify-between py-2 ${
+        exitingToResults ? "tc-stage-out" : ""
+      }`}
+    >
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
         className={`mt-1 sm:mt-3 w-full max-w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${

@@ -154,9 +154,67 @@ export function ResultsView({
   const [dnaExpanded, setDnaExpanded] = useState(false);
   const [showOwnReplay, setShowOwnReplay] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [displayWpm, setDisplayWpm] = useState(stats.wpm);
+  const [displayAcc, setDisplayAcc] = useState(stats.accuracy);
   const shareBtnRef = useRef<HTMLButtonElement | null>(null);
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
   const [sharePos, setSharePos] = useState<{ left: number; bottom: number; width: number } | null>(null);
+  const milestoneBurstFiredRef = useRef(false);
+  const leaveTimerRef = useRef<number | null>(null);
+
+  const triggerTransition = useCallback((fn: () => void) => {
+    if (leaveTimerRef.current !== null) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      fn();
+      return;
+    }
+    setLeaving(true);
+    leaveTimerRef.current = window.setTimeout(() => {
+      leaveTimerRef.current = null;
+      fn();
+    }, 110);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+    };
+  }, []);
+
+  // Smooth ease-out count-up for hero WPM & Accuracy
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setDisplayWpm(stats.wpm);
+      setDisplayAcc(stats.accuracy);
+      return;
+    }
+    const start = performance.now();
+    const duration = 320;
+    const fromWpm = 0;
+    const fromAcc = Math.max(0, stats.accuracy - 18);
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplayWpm(fromWpm + (stats.wpm - fromWpm) * eased);
+      setDisplayAcc(fromAcc + (stats.accuracy - fromAcc) * eased);
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        setDisplayWpm(stats.wpm);
+        setDisplayAcc(stats.accuracy);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stats.wpm, stats.accuracy]);
 
   useEffect(() => {
     if (!shareOpen) {
@@ -435,12 +493,12 @@ export function ResultsView({
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       if (e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
-        onRepeat();
+        triggerTransition(onRepeat);
         return;
       }
       if (e.key === "Enter" && tag !== "button" && tag !== "a") {
         e.preventDefault();
-        onNext();
+        triggerTransition(onNext);
         return;
       }
       if (e.key.toLowerCase() === "c" && tag !== "button" && tag !== "a") {
@@ -450,7 +508,7 @@ export function ResultsView({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleCopy, onNext, onRepeat]);
+  }, [handleCopy, onNext, onRepeat, triggerTransition]);
 
   const handleDownloadPng = () => {
     const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
@@ -583,6 +641,75 @@ export function ResultsView({
   const streakMilestone = !stats.isFlagged ? (stats.streakMilestone ?? null) : null;
   const totalUnlocks =
     unlockedAchievements.length + (rankUp ? 1 : 0) + (streakMilestone ? 1 : 0);
+
+  // Focused celebratory burst when unlocking an achievement / rank-up without a new PB burst
+  useEffect(() => {
+    if (milestoneBurstFiredRef.current) return;
+    if (totalUnlocks <= 0 || stats.isNewPb || stats.isFlagged || stats.discardReason) return;
+    if (prefs.pbConfetti === false) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    milestoneBurstFiredRef.current = true;
+
+    const theme = THEME_MAP[prefs.theme] ?? THEME_MAP["serika-dark"]!;
+    const canvas = document.createElement("canvas");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.cssText =
+      "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80;";
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      canvas.remove();
+      return;
+    }
+    const palette = [theme.main, theme.text, theme.synFn];
+    const originX = canvas.width * 0.5;
+    const originY = Math.min(180, canvas.height * 0.24);
+    const pieces = Array.from({ length: 28 }, () => {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.65;
+      const speed = 4 + Math.random() * 6.5;
+      return {
+        x: originX,
+        y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.5,
+        w: 4 + Math.random() * 4,
+        h: 3 + Math.random() * 2.5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.26,
+        color: palette[Math.floor(Math.random() * palette.length)]!,
+      };
+    });
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fade = Math.max(0, 1 - elapsed / 1350);
+      for (const p of pieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (elapsed < 1350) raf = requestAnimationFrame(tick);
+      else canvas.remove();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      canvas.remove();
+    };
+  }, [totalUnlocks, stats.isNewPb, stats.isFlagged, stats.discardReason, prefs.pbConfetti, prefs.theme]);
+
   const unlockEyebrow =
     totalUnlocks > 1
       ? `${totalUnlocks} unlocked`
@@ -592,85 +719,121 @@ export function ResultsView({
       ? "streak milestone"
       : "achievement unlocked";
 
+  const milestoneCards: Array<{
+    key: string;
+    icon: AchievementIconKind | TypingTierIconKind;
+    title: string;
+    subtitle: string;
+    rarity?: AchievementRarity;
+  }> = [
+    ...(rankUp
+      ? [
+          {
+            key: `rank-${rankUp.to}`,
+            icon: rankUp.icon,
+            title: `rank up: ${rankUp.to.toLowerCase()}`,
+            subtitle: `promoted from ${rankUp.from.toLowerCase()}`,
+          },
+        ]
+      : []),
+    ...unlockedAchievements.map((ach) => ({
+      key: `ach-${ach.id}`,
+      icon: ach.icon,
+      title: ach.title.toLowerCase(),
+      subtitle: ach.description.toLowerCase(),
+      rarity: ach.rarity,
+    })),
+    ...(streakMilestone
+      ? [
+          {
+            key: `streak-${streakMilestone}`,
+            icon: "flame" as const,
+            title: `${streakMilestone}-day streak`,
+            subtitle: "daily coding milestone reached",
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8">
-      {totalUnlocks > 0 && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="tc-stagger-1 rounded-xl bg-[var(--bg-alt)] px-4 py-3 flex flex-col gap-2.5"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[0.68rem] tracking-[0.04em] text-[var(--main)] font-medium">
-              {unlockEyebrow}
-            </span>
-            <Link
-              href="/profile"
-              className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+    <div
+      className={`w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8 tc-results-enter ${
+        leaving ? "tc-stage-out" : ""
+      }`}
+    >
+      {/* Smooth expanding unlock panel (expands with zero jump when /api/results resolves) */}
+      <div
+        className="tc-accordion-content"
+        data-open={totalUnlocks > 0 ? "true" : "false"}
+        aria-hidden={totalUnlocks === 0}
+      >
+        <div className="tc-accordion-inner">
+          {totalUnlocks > 0 && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="relative overflow-hidden rounded-xl bg-[var(--bg-alt)] border-l-2 border-[var(--main)] px-4 py-3.5 flex flex-col gap-3"
             >
-              <span>view profile</span>
-              <ArrowRight size={12} />
-            </Link>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {rankUp && (
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial">
-                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
-                  {renderMilestoneIcon(rankUp.icon)}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-[var(--text)] leading-tight">
-                    rank up: {rankUp.to.toLowerCase()}
-                  </div>
-                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                    promoted from {rankUp.from.toLowerCase()}
-                  </div>
-                </div>
-              </div>
-            )}
-            {unlockedAchievements.map((ach) => (
               <div
-                key={ach.id}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial"
-              >
-                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
-                  {renderMilestoneIcon(ach.icon)}
+                aria-hidden="true"
+                className="tc-unlock-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, color-mix(in srgb, var(--main) 14%, transparent), transparent)",
+                }}
+              />
+              <div className="relative flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="tc-unlock-icon inline-flex items-center justify-center text-[var(--main)]">
+                    {renderMilestoneIcon(rankUp?.icon ?? unlockedAchievements[0]?.icon ?? "flame")}
+                  </span>
+                  <span className="text-[0.72rem] tracking-[0.04em] text-[var(--main)] font-medium">
+                    {unlockEyebrow}
+                  </span>
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 leading-tight">
-                    <span className="text-xs font-medium text-[var(--text)]">
-                      {ach.title.toLowerCase()}
-                    </span>
-                    {ach.rarity !== "common" && (
-                      <span className="text-[0.62rem] tracking-[0.04em] text-[var(--main)]/90">
-                        {ach.rarity}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                    {ach.description.toLowerCase()}
-                  </div>
-                </div>
+                <Link
+                  href="/profile"
+                  className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
+                >
+                  <span>view profile</span>
+                  <ArrowRight size={12} />
+                </Link>
               </div>
-            ))}
-            {streakMilestone && (
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/60 min-w-[200px] flex-1 sm:flex-initial">
-                <div className="w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0">
-                  <Flame size={15} strokeWidth={2} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-[var(--text)] leading-tight">
-                    {streakMilestone}-day streak
+              <div className="relative flex flex-wrap gap-2">
+                {milestoneCards.map((card, idx) => (
+                  <div
+                    key={card.key}
+                    style={{ animationDelay: `${idx * 75}ms` }}
+                    className="tc-unlock-card flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/65 min-w-[200px] flex-1 sm:flex-initial"
+                  >
+                    <div
+                      style={{ animationDelay: `${idx * 75 + 90}ms` }}
+                      className="tc-unlock-icon w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0"
+                    >
+                      {renderMilestoneIcon(card.icon)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 leading-tight">
+                        <span className="text-xs font-medium text-[var(--text)]">
+                          {card.title}
+                        </span>
+                        {card.rarity && card.rarity !== "common" && (
+                          <span className="text-[0.62rem] tracking-[0.04em] text-[var(--main)]/90">
+                            {card.rarity}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
+                        {card.subtitle}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                    daily coding milestone reached
-                  </div>
-                </div>
+                ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Top row: Hero WPM/ACC + Chart */}
       <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
@@ -687,13 +850,13 @@ export function ResultsView({
               )}
             </div>
             <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {formatSpeed(stats.wpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
+              {formatSpeed(displayWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
             </div>
           </div>
           <div>
             <div className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none mb-1">acc</div>
             <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {formatMetric(stats.accuracy, prefs.alwaysShowDecimal)}%
+              {formatMetric(displayAcc, prefs.alwaysShowDecimal)}%
             </div>
           </div>
         </div>
@@ -1178,10 +1341,10 @@ export function ResultsView({
 
       {/* Action strip */}
       <div className="tc-stagger-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
-        <button type="button" onClick={onNext} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
+        <button type="button" onClick={() => triggerTransition(onNext)} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
           next test
         </button>
-        <button type="button" onClick={onRepeat} className="tc-btn-subtle text-xs px-3.5 py-2.5">
+        <button type="button" onClick={() => triggerTransition(onRepeat)} className="tc-btn-subtle text-xs px-3.5 py-2.5">
           repeat
         </button>
         {canReview && (
