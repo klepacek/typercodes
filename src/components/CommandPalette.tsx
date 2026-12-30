@@ -751,7 +751,7 @@ export function CommandPalette() {
         keywords: ["keymap", "keyboard", "visual", "keys", "toggle"],
         active: prefs.keymapMode !== "off",
         action: () => {
-          const order = ["off", "next", "react", "static"] as const;
+          const order = ["off", "static", "react", "live", "next"] as const;
           const next = order[(order.indexOf(prefs.keymapMode) + 1) % order.length]!;
           updatePrefs({ keymapMode: next });
           closePalette();

@@ -70,7 +70,10 @@ import {
   type FunboxMode,
   type HighlightMode,
   type IndicateTyposMode,
+  type KeymapKeys,
+  type KeymapLegendStyle,
   type KeymapMode,
+  type KeymapStyle,
   type LiveMetricStyle,
   type LiveProgressColor,
   type LiveProgressStyle,
@@ -1276,8 +1279,8 @@ function SettingsContent() {
         <SettingRow
           icon={<Keyboard size={13} />}
           title="keymap mode"
-          description="Display a compact live keyboard below the typing area. React flashes keys you press and next highlights the upcoming key."
-          visible={match("keymap mode", "keyboard", "layout", "next", "react", "static", "appearance")}
+          description="Displays your layout while taking a test. React flashes what you pressed, live highlights keys while held, and next shows what to press next."
+          visible={match("keymap mode", "keyboard", "layout", "next", "react", "live", "static", "appearance")}
         >
           <SegmentedButtons<KeymapMode>
             value={prefs.keymapMode}
@@ -1286,9 +1289,84 @@ function SettingsContent() {
               { id: "off", label: "off" },
               { id: "static", label: "static" },
               { id: "react", label: "react" },
+              { id: "live", label: "live" },
               { id: "next", label: "next" },
             ]}
           />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="keymap style"
+          description="Choose staggered, uniform matrix, or split ergonomic row alignment."
+          visible={match("keymap style", "staggered", "matrix", "split", "keyboard", "appearance")}
+        >
+          <SegmentedButtons<KeymapStyle>
+            value={prefs.keymapStyle}
+            onChange={(keymapStyle) => updatePrefs({ keymapStyle })}
+            options={[
+              { id: "staggered", label: "staggered" },
+              { id: "matrix", label: "matrix" },
+              { id: "split", label: "split" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="keymap legend style"
+          description="Choose lowercase, uppercase, blank keycaps, or dynamic legends that follow Shift."
+          visible={match("keymap legend style", "lowercase", "uppercase", "blank", "dynamic", "keyboard", "appearance")}
+        >
+          <SegmentedButtons<KeymapLegendStyle>
+            value={prefs.keymapLegendStyle}
+            onChange={(keymapLegendStyle) => updatePrefs({ keymapLegendStyle })}
+            options={[
+              { id: "lowercase", label: "lowercase" },
+              { id: "uppercase", label: "uppercase" },
+              { id: "blank", label: "blank" },
+              { id: "dynamic", label: "dynamic" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="keymap keys"
+          description="Choose a minimal alpha layout, include the number row, or show full modifier keys."
+          visible={match("keymap keys", "minimal", "numrow", "full", "keyboard", "appearance")}
+        >
+          <SegmentedButtons<KeymapKeys>
+            value={prefs.keymapKeys}
+            onChange={(keymapKeys) => updatePrefs({ keymapKeys })}
+            options={[
+              { id: "minimal", label: "minimal" },
+              { id: "minimal_numrow", label: "minimal numrow" },
+              { id: "full", label: "full" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="keymap size"
+          description="Change the scale of the keymap."
+          visible={match("keymap size", "scale", "small", "big", "keyboard", "appearance")}
+        >
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-[var(--sub)] tabular-nums w-8">
+              {(prefs.keymapSize ?? 1).toFixed(1)}
+            </span>
+            <CustomSlider
+              min={0.5}
+              max={1.5}
+              step={0.1}
+              value={prefs.keymapSize ?? 1}
+              ariaLabel="Keymap size"
+              onChange={(keymapSize) => updatePrefs({ keymapSize })}
+              className="flex-1"
+            />
+          </div>
         </SettingRow>
 
         <SettingRow

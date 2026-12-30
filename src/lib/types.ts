@@ -89,7 +89,10 @@ export type QuickRestartMode = "off" | "tab" | "esc";
 export type StopOnErrorMode = "off" | "letter" | "word";
 export type DeleteOnErrorMode = "off" | "letter" | "word";
 export type RepeatQuotesMode = "off" | "typing";
-export type KeymapMode = "off" | "static" | "react" | "next";
+export type KeymapMode = "off" | "static" | "react" | "live" | "next";
+export type KeymapKeys = "minimal" | "minimal_numrow" | "full";
+export type KeymapStyle = "staggered" | "matrix" | "split";
+export type KeymapLegendStyle = "lowercase" | "uppercase" | "blank" | "dynamic";
 export type ShowAverageMode = "off" | "speed" | "acc" | "both";
 export type ConfidenceMode = "off" | "on" | "max";
 export type IndicateTyposMode = "off" | "replace";
@@ -337,6 +340,10 @@ export interface UserPreferences {
   repeatedPace: boolean;
   liveBurstStyle: LiveMetricStyle;
   keymapMode: KeymapMode;
+  keymapKeys: KeymapKeys;
+  keymapStyle: KeymapStyle;
+  keymapLegendStyle: KeymapLegendStyle;
+  keymapSize: number;
   showAverage: ShowAverageMode;
   autoSwitchTheme: boolean;
   autoSwitchDarkTheme: string;
@@ -422,6 +429,10 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   repeatedPace: false,
   liveBurstStyle: "off",
   keymapMode: "off",
+  keymapKeys: "minimal",
+  keymapStyle: "staggered",
+  keymapLegendStyle: "lowercase",
+  keymapSize: 1.0,
   showAverage: "off",
   autoSwitchTheme: false,
   autoSwitchDarkTheme: "typer-dark",
