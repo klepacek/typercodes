@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.5] — Dec 30, 2026
+*Clearer comment highlight contrast across themes*
+
+### Fixes
+- fix(themes): widened contrast between untyped muted text and typed comments/operators in typer dark, kanagawa, everforest, stealth, nord light, citrus light, matcha blossom, and custom themes so typed comments stand out clearly ([@klepacek](https://github.com/klepacek)) ([`ee91f7a`](https://github.com/klepacek/typercodes/commit/ee91f7a))
+
 ## [v2.44.4] — Dec 30, 2026
 *Live font previews in command palette*
 

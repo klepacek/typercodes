@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.44.5",
+    date: "Dec 30, 2026",
+    title: "Clearer comment highlight contrast across themes",
+    ping: false,
+    changes: [
+      { kind: "fix", prefix: "fix(themes)", text: "widened contrast between untyped muted text and typed comments/operators in typer dark, kanagawa, everforest, stealth, nord light, citrus light, matcha blossom, and custom themes so typed comments stand out clearly", commit: "ee91f7a" },
+    ],
+  },
+  {
     version: "v2.44.4",
     date: "Dec 30, 2026",
     title: "Live font previews in command palette",
