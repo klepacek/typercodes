@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useApp } from "./AppContext";
-import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
-import { isFirstVisitSession } from "@/lib/firstVisit";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 import {
   drawBat,
   drawFlower,
@@ -196,42 +194,13 @@ function spawnRocket(w: number, h: number): FireworkRocket {
 }
 
 export function SeasonalOverlay() {
-  const { siteSettings, prefs, isTypingActive, openPalette } = useApp();
+  const { siteSettings, prefs, isTypingActive } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const season = resolveEffectiveSeason(siteSettings.seasonal);
   const enabled =
     season !== "none" &&
     Boolean(siteSettings.seasonal?.ambientEffects) &&
     prefs.seasonalEffects !== false;
-  const [noticeDismissed, setNoticeDismissed] = useState(true);
-
-  useEffect(() => {
-    if (season === "none" || typeof window === "undefined") {
-      setNoticeDismissed(true);
-      return;
-    }
-    if (isFirstVisitSession()) {
-      setNoticeDismissed(true);
-      return;
-    }
-    try {
-      const seen = window.localStorage.getItem(`typercodes:season_seen:${season}`);
-      setNoticeDismissed(seen === "1");
-    } catch {
-      setNoticeDismissed(true);
-    }
-  }, [season]);
-
-  const dismissSeasonNotice = () => {
-    setNoticeDismissed(true);
-    if (season !== "none" && typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(`typercodes:season_seen:${season}`, "1");
-      } catch {
-        // ignore storage errors
-      }
-    }
-  };
 
   useEffect(() => {
     if (!enabled || isTypingActive) return;
@@ -418,74 +387,22 @@ export function SeasonalOverlay() {
     };
   }, [enabled, season, isTypingActive]);
 
-  if (season === "none") return null;
-  const seasonDef = SEASON_MAP[season];
-  const showNotice = !noticeDismissed && !isTypingActive;
+  if (!enabled) return null;
 
   return (
-    <>
-      {enabled && (
-        <>
-          <div
-            aria-hidden="true"
-            data-focus-hidden={isTypingActive ? "true" : "false"}
-            style={{ backgroundColor: seasonDef.accent }}
-            className={`fixed inset-x-0 top-0 h-[2px] pointer-events-none z-40 tc-chrome-fade ${
-              isTypingActive ? "opacity-0 -translate-y-1" : "opacity-100 translate-y-0"
-            }`}
-          />
-          <canvas
-            ref={canvasRef}
-            aria-hidden="true"
-            data-focus-hidden={isTypingActive ? "true" : "false"}
-            style={{
-              maskImage:
-                "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
-              WebkitMaskImage:
-                "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
-            }}
-            className={`fixed inset-0 w-screen h-screen pointer-events-none z-0 tc-chrome-fade ${
-              isTypingActive ? "opacity-0" : "opacity-100"
-            }`}
-          />
-        </>
-      )}
-
-      {showNotice && (
-        <aside
-          role="status"
-          style={{ borderLeftColor: seasonDef.accent }}
-          className="fixed bottom-5 right-5 z-30 max-w-xs w-[calc(100vw-2.5rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 border-l-[3px] p-3.5 flex items-start justify-between gap-3 tc-page-enter"
-        >
-          <div className="flex flex-col gap-1 min-w-0">
-            <div className="text-xs font-medium text-[var(--text)]">
-              {seasonDef.name} event active
-            </div>
-            <p className="text-[0.72rem] text-[var(--sub)] leading-relaxed">
-              {seasonDef.description}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                dismissSeasonNotice();
-                openPalette("theme");
-              }}
-              style={{ color: seasonDef.accent }}
-              className="mt-1 w-fit text-[0.72rem] font-medium hover:underline cursor-pointer"
-            >
-              try seasonal theme
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={dismissSeasonNotice}
-            aria-label="Dismiss season notice"
-            className="p-0.5 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer transition-colors shrink-0"
-          >
-            <X size={14} />
-          </button>
-        </aside>
-      )}
-    </>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      data-focus-hidden={isTypingActive ? "true" : "false"}
+      style={{
+        maskImage:
+          "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
+        WebkitMaskImage:
+          "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
+      }}
+      className={`fixed inset-0 w-screen h-screen pointer-events-none z-0 tc-chrome-fade ${
+        isTypingActive ? "opacity-0" : "opacity-100"
+      }`}
+    />
   );
 }

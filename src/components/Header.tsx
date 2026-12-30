@@ -7,9 +7,6 @@ import {
   Bell,
   Crown,
   Flame,
-  Flower2,
-  Ghost,
-  Heart,
   Info,
   Keyboard,
   LogOut,
@@ -17,9 +14,6 @@ import {
   Search,
   Settings,
   Shield,
-  Snowflake,
-  Sparkles,
-  Sun,
   Swords,
   User,
 } from "lucide-react";
@@ -28,7 +22,7 @@ import { BrandLogo } from "./BrandLogo";
 import { SeasonalBurst, type SeasonalBurstState } from "./SeasonalBurst";
 import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
 import { CustomTooltip } from "./ui/CustomTooltip";
-import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
+import { resolveEffectiveSeason } from "@/lib/seasons";
 import { isFirstVisitSession } from "@/lib/firstVisit";
 import {
   getNextStreakMilestone,
@@ -287,36 +281,6 @@ export function Header() {
         >
           {siteSettings.siteName || "typer.codes"}
         </Link>
-        {logoSeason !== "none" && (() => {
-          const seasonDef = SEASON_MAP[logoSeason];
-          const Icon =
-            logoSeason === "christmas"
-              ? Snowflake
-              : logoSeason === "halloween"
-              ? Ghost
-              : logoSeason === "new-year"
-              ? Sparkles
-              : logoSeason === "summer"
-              ? Sun
-              : logoSeason === "spring"
-              ? Flower2
-              : Heart;
-          return (
-            <CustomTooltip
-              heading={`${seasonDef.name} event active`}
-              detail={`${seasonDef.description}. Click to browse limited seasonal themes.`}
-            >
-              <button
-                type="button"
-                onClick={() => openPalette("theme")}
-                className="hidden sm:inline-flex items-center gap-1.5 ml-1 px-2 py-1 rounded-md bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-[0.7rem] text-[var(--text)] hover:border-[var(--sub)] transition-colors cursor-pointer leading-none"
-              >
-                <Icon size={12} strokeWidth={2} style={{ color: seasonDef.accent }} />
-                <span>{seasonDef.badgeLabel}</span>
-              </button>
-            </CustomTooltip>
-          );
-        })()}
         <SeasonalBurst burst={seasonalBurst} />
       </div>
 
