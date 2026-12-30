@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { DISCORD_API } from "@/lib/discord";
 import { previousUtcDay, utcDayString } from "@/lib/streaks";
 
-const GOLD = 0xe2b714;
+const GOLD = 0x34d399;
 const DAILY_PINGS_ROLE_ID = "1587529813407563868";
 
 async function hasValidCronBearer(req: Request): Promise<boolean> {
@@ -208,11 +208,27 @@ export async function POST(req: Request) {
     }
   }
 
+  // Lightweight daily DB housekeeping to prevent unbounded table growth
+  let pruned = false;
+  try {
+    const nowIso = now.toISOString();
+    const ninetyDaysAgoIso = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+    await Promise.all([
+      db.run("DELETE FROM sessions WHERE expires_at < ?", [nowIso]),
+      db.run("DELETE FROM rate_limits WHERE reset_at < ?", [now.getTime()]),
+      db.run("DELETE FROM analytics_events WHERE created_at < ?", [ninetyDaysAgoIso]),
+    ]);
+    pruned = true;
+  } catch (err) {
+    console.warn("[cron/discord-digest] housekeeping skipped:", err);
+  }
+
   return NextResponse.json({
     ok: true,
     day: today,
     week: weekKey,
     dailyPosted,
     weeklyPosted,
+    pruned,
   });
 }

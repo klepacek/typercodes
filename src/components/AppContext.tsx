@@ -313,7 +313,7 @@ export function AppProvider({
         void refreshNotifications();
       }
     };
-    const intervalId = window.setInterval(ping, 120_000);
+    const intervalId = window.setInterval(ping, 300_000);
     document.addEventListener("visibilitychange", ping);
     return () => {
       window.clearInterval(intervalId);
