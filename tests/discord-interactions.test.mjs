@@ -70,10 +70,22 @@ test("verifyDiscordSignature validates genuine Ed25519 signatures and rejects ta
   );
 });
 
-test("DISCORD_SLASH_COMMANDS defines the 7 expected unique commands", () => {
+test("DISCORD_SLASH_COMMANDS defines the 11 expected unique commands", () => {
   const names = di.DISCORD_SLASH_COMMANDS.map((c) => c.name);
-  assert.deepEqual(names, ["profile", "leaderboard", "daily", "race", "stats", "link", "giveaway"]);
-  assert.equal(new Set(names).size, 7);
+  assert.deepEqual(names, [
+    "profile",
+    "leaderboard",
+    "daily",
+    "race",
+    "stats",
+    "link",
+    "giveaway",
+    "compare",
+    "ranks",
+    "recent",
+    "challenge",
+  ]);
+  assert.equal(new Set(names).size, 11);
   for (const cmd of di.DISCORD_SLASH_COMMANDS) {
     assert.ok(cmd.description.length > 5 && cmd.description.length <= 100);
   }

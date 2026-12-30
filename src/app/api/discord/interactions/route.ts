@@ -4,7 +4,7 @@ import { newId } from "@/lib/auth/crypto";
 import { checkPersistentRateLimit } from "@/lib/auth/rateLimit";
 import { getEnvVar } from "@/lib/env";
 import { verifyDiscordSignature } from "@/lib/discordInteractions";
-import { resolveTypingTier } from "@/lib/gamification";
+import { TYPING_TIERS, resolveTypingTier } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
 import { createRaceRoom } from "@/lib/race";
 import { utcDayString } from "@/lib/streaks";
@@ -14,6 +14,10 @@ const SLATE = 0x252a35;
 const EPHEMERAL_FLAG = 64;
 const RACE_PINGS_ROLE_ID = "1586547590462177464";
 const EVENT_PINGS_ROLE_ID = "1587529815370633237";
+const EMOJI_LOGO = "<:typercodes:1587529947973423165>";
+const EMOJI_CROWN = "<:tc_crown:1587529954554552441>";
+const EMOJI_FIRE = "<:tc_fire:1587529962297098403>";
+const EMOJI_BOLT = "<:tc_bolt:1587529968995532902>";
 
 interface DiscordOption {
   name: string;
@@ -378,7 +382,7 @@ export async function POST(req: Request) {
         embeds: [
           {
             color: GOLD,
-            title: `${username}`,
+            title: `${EMOJI_LOGO} ${username}`,
             url: `${siteUrl}/u/${encodeURIComponent(username)}`,
             description: [
               tags.join("  •  "),
@@ -434,7 +438,7 @@ export async function POST(req: Request) {
           embeds: [
             {
               color: GOLD,
-              title: "Weekly XP Leaderboard",
+              title: `${EMOJI_BOLT} Weekly XP Leaderboard`,
               description: lines.length ? lines.join("\n") : "No ranked runs recorded in the last 7 days yet.",
               footer: { text: "typer.codes • last 7 days" },
             },
@@ -451,15 +455,15 @@ export async function POST(req: Request) {
         `u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'`,
       ];
       const params: unknown[] = [];
-      let title = "All-time Code Leaderboard";
+      let title = `${EMOJI_CROWN} All-time Code Leaderboard`;
 
       if (board === "time-30") {
         where.push("r.mode = 'time' AND r.sub_mode = '30'");
-        title = "All-time Time 30 Leaderboard";
+        title = `${EMOJI_CROWN} All-time Time 30 Leaderboard`;
       } else if (board === "daily") {
         where.push("r.daily_date = ?");
         params.push(today);
-        title = `Daily Leaderboard (${today})`;
+        title = `${EMOJI_FIRE} Daily Leaderboard (${today})`;
       }
       if (lang) {
         where.push("r.language = ?");
@@ -514,7 +518,7 @@ export async function POST(req: Request) {
         embeds: [
           {
             color: GOLD,
-            title: `Daily Coding Challenge (${today})`,
+            title: `${EMOJI_FIRE} Daily Coding Challenge (${today})`,
             description: lines.length
               ? lines.join("\n")
               : "No submissions yet today — take the first spot on the board!",
@@ -580,7 +584,7 @@ export async function POST(req: Request) {
         embeds: [
           {
             color: GOLD,
-            title: `Live 1v1 Code Race • ${room.code}`,
+            title: `${EMOJI_BOLT} Live 1v1 Code Race • ${room.code}`,
             url: roomUrl,
             description: [
               `${callerLabel} opened a live race room. Click the button below to jump in!`,
@@ -832,6 +836,267 @@ export async function POST(req: Request) {
           ],
         });
       }
+    }
+
+    if (command === "compare") {
+      const u1Name = getOptString(options, "user1");
+      const u2Name = getOptString(options, "user2");
+      if (!u1Name || !u2Name) {
+        return reply({ content: "Provide two usernames to compare.", ephemeral: true });
+      }
+      const [row1, row2] = await Promise.all([
+        db.first<Record<string, unknown>>(
+          `SELECT id, username, is_banned, privacy_json, level_override, streak_current
+           FROM users WHERE lower(username) = lower(?) LIMIT 1`,
+          [u1Name]
+        ),
+        db.first<Record<string, unknown>>(
+          `SELECT id, username, is_banned, privacy_json, level_override, streak_current
+           FROM users WHERE lower(username) = lower(?) LIMIT 1`,
+          [u2Name]
+        ),
+      ]);
+      if (!row1 || Boolean(row1.is_banned) || !row2 || Boolean(row2.is_banned)) {
+        return reply({
+          content: `Could not find both players (\`${u1Name}\` and \`${u2Name}\`).`,
+          ephemeral: true,
+        });
+      }
+      const p1 = parsePrivacy(typeof row1.privacy_json === "string" ? row1.privacy_json : null);
+      const p2 = parsePrivacy(typeof row2.privacy_json === "string" ? row2.privacy_json : null);
+      if (p1.isPrivate || !p1.showStats || p2.isPrivate || !p2.showStats) {
+        return reply({
+          content: "One of those players has private stats enabled.",
+          ephemeral: true,
+        });
+      }
+
+      const [agg1, agg2] = await Promise.all([
+        db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
+          `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
+           FROM test_results
+           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+          [String(row1.id)]
+        ),
+        db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
+          `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
+           FROM test_results
+           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+          [String(row2.id)]
+        ),
+      ]);
+
+      const name1 = String(row1.username);
+      const name2 = String(row2.username);
+      const wpm1 = Number(agg1?.best_wpm ?? 0);
+      const wpm2 = Number(agg2?.best_wpm ?? 0);
+      const acc1 = Number(agg1?.avg_acc ?? 0);
+      const acc2 = Number(agg2?.avg_acc ?? 0);
+      const tests1 = Number(agg1?.total ?? 0);
+      const tests2 = Number(agg2?.total ?? 0);
+      const streak1 = Number(row1.streak_current ?? 0);
+      const streak2 = Number(row2.streak_current ?? 0);
+      const tier1 = resolveTypingTier(wpm1, String(row1.level_override ?? ""));
+      const tier2 = resolveTypingTier(wpm2, String(row2.level_override ?? ""));
+
+      let score1 = 0;
+      let score2 = 0;
+      if (wpm1 > wpm2) score1++; else if (wpm2 > wpm1) score2++;
+      if (acc1 > acc2) score1++; else if (acc2 > acc1) score2++;
+      if (tests1 > tests2) score1++; else if (tests2 > tests1) score2++;
+      if (streak1 > streak2) score1++; else if (streak2 > streak1) score2++;
+      const verdict =
+        score1 > score2
+          ? `${name1} leads (${score1} vs ${score2})`
+          : score2 > score1
+          ? `${name2} leads (${score2} vs ${score1})`
+          : "Dead even!";
+
+      return reply({
+        embeds: [
+          {
+            color: GOLD,
+            title: `${EMOJI_BOLT} ${name1} vs ${name2}`,
+            description: `**${verdict}**`,
+            fields: [
+              {
+                name: name1,
+                value: [
+                  `Rank: **${tier1.label}**`,
+                  `Best WPM: **${wpm1 > 0 ? wpm1.toFixed(1) : "0"}**`,
+                  `Avg Acc: **${tests1 > 0 ? `${acc1.toFixed(1)}%` : "0%"}**`,
+                  `Tests: **${tests1}**`,
+                  `Streak: **${streak1}d**`,
+                ].join("\n"),
+                inline: true,
+              },
+              {
+                name: name2,
+                value: [
+                  `Rank: **${tier2.label}**`,
+                  `Best WPM: **${wpm2 > 0 ? wpm2.toFixed(1) : "0"}**`,
+                  `Avg Acc: **${tests2 > 0 ? `${acc2.toFixed(1)}%` : "0%"}**`,
+                  `Tests: **${tests2}**`,
+                  `Streak: **${streak2}d**`,
+                ].join("\n"),
+                inline: true,
+              },
+            ],
+            footer: { text: "typer.codes head-to-head comparison" },
+          },
+        ],
+        components: linkButtonRow([
+          { label: `${name1}'s Profile`, url: `${siteUrl}/u/${encodeURIComponent(name1)}` },
+          { label: `${name2}'s Profile`, url: `${siteUrl}/u/${encodeURIComponent(name2)}` },
+        ]),
+      });
+    }
+
+    if (command === "ranks") {
+      const splitIdx = Math.ceil(TYPING_TIERS.length / 2);
+      const formatTier = (t: (typeof TYPING_TIERS)[number]) =>
+        t.nextWpm !== null
+          ? `**${t.label}** · \`${t.minWpm}..${t.nextWpm - 1} WPM\``
+          : `**${t.label}** · \`${t.minWpm}+ WPM\``;
+      const col1 = TYPING_TIERS.slice(0, splitIdx).map(formatTier).join("\n");
+      const col2 = TYPING_TIERS.slice(splitIdx).map(formatTier).join("\n");
+
+      let personalLine = "";
+      if (callerDiscordId) {
+        const linked = await db.first<{ id: string; username: string; level_override: string }>(
+          "SELECT id, username, level_override FROM users WHERE discord_id = ? AND is_banned = 0 LIMIT 1",
+          [callerDiscordId]
+        );
+        if (linked) {
+          const agg = await db.first<{ best_wpm: number | null }>(
+            `SELECT MAX(wpm) AS best_wpm FROM test_results
+             WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+               AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+            [String(linked.id)]
+          );
+          const best = Number(agg?.best_wpm ?? 0);
+          const tier = resolveTypingTier(best, String(linked.level_override ?? ""));
+          personalLine =
+            tier.nextWpm !== null
+              ? `Your rank (**${linked.username}**): **${tier.label}** (${best.toFixed(1)} WPM, **${Math.max(0, tier.nextWpm - best).toFixed(1)} WPM** to next rank)`
+              : `Your rank (**${linked.username}**): **${tier.label}** (${best.toFixed(1)} WPM, max rank reached!)`;
+        }
+      }
+
+      return reply({
+        embeds: [
+          {
+            color: GOLD,
+            title: `${EMOJI_CROWN} typer.codes Typing Ranks`,
+            description: personalLine || "Hit higher speeds on ranked runs to unlock higher ranks and Discord roles.",
+            fields: [
+              { name: "Foundations & Mid", value: col1, inline: true },
+              { name: "High Speed & Elite", value: col2, inline: true },
+            ],
+            footer: { text: "17 ranks from Novice to Omniscient (400+ WPM)" },
+          },
+        ],
+        components: linkButtonRow([
+          { label: "Climb the Ranks", url: siteUrl },
+          { label: "Leaderboard", url: `${siteUrl}/leaderboard` },
+        ]),
+      });
+    }
+
+    if (command === "recent") {
+      const requested = getOptString(options, "username");
+      const userRow = requested
+        ? await db.first<{ id: string; username: string; is_banned: number; privacy_json: string }>(
+            "SELECT id, username, is_banned, privacy_json FROM users WHERE lower(username) = lower(?) LIMIT 1",
+            [requested]
+          )
+        : callerDiscordId
+        ? await db.first<{ id: string; username: string; is_banned: number; privacy_json: string }>(
+            "SELECT id, username, is_banned, privacy_json FROM users WHERE discord_id = ? LIMIT 1",
+            [callerDiscordId]
+          )
+        : null;
+
+      if (!userRow || Boolean(userRow.is_banned)) {
+        return reply({
+          content: requested
+            ? `Player \`${requested}\` was not found.`
+            : "Link your Discord account on your profile page or pass a `username`.",
+          ephemeral: true,
+        });
+      }
+      const privacy = parsePrivacy(typeof userRow.privacy_json === "string" ? userRow.privacy_json : null);
+      if (privacy.isPrivate || !privacy.showActivity) {
+        return reply({
+          content: `**${userRow.username}** keeps their recent runs private.`,
+          ephemeral: true,
+        });
+      }
+
+      const rows = await db.all<Record<string, unknown>>(
+        `SELECT id, language, mode, sub_mode, wpm, accuracy, created_at
+         FROM test_results
+         WHERE user_id = ? AND is_flagged = 0
+         ORDER BY created_at DESC
+         LIMIT 5`,
+        [String(userRow.id)]
+      );
+      const runs = plainAll<Record<string, unknown>>(rows);
+      const lines = runs.map((r) => {
+        const unix = Math.floor(Date.parse(String(r.created_at)) / 1000);
+        const id = encodeURIComponent(String(r.id));
+        return `**${Math.round(Number(r.wpm))} WPM** · ${Number(r.accuracy).toFixed(1)}% · ${String(r.language)} (${String(r.mode)} ${String(r.sub_mode)}) · <t:${unix}:R> · [view](${siteUrl}/r/${id})`;
+      });
+
+      return reply({
+        embeds: [
+          {
+            color: GOLD,
+            title: `${EMOJI_LOGO} Recent runs by ${String(userRow.username)}`,
+            description: lines.length ? lines.join("\n") : "No verified runs saved yet.",
+            footer: { text: `typer.codes/u/${String(userRow.username)}` },
+          },
+        ],
+        components: linkButtonRow([
+          { label: "Full Profile", url: `${siteUrl}/u/${encodeURIComponent(String(userRow.username))}` },
+        ]),
+      });
+    }
+
+    if (command === "challenge") {
+      const rawLang = getOptString(options, "language").toLowerCase();
+      const lang = rawLang && isValidLanguage(rawLang) ? rawLang : "typescript";
+      const rawMode = getOptString(options, "mode") || "time-30";
+      let challengeUrl = `${siteUrl}/?lang=${encodeURIComponent(lang)}&mode=time&time=30`;
+      let modeLabel = "Time 30s";
+      if (rawMode === "time-60") {
+        challengeUrl = `${siteUrl}/?lang=${encodeURIComponent(lang)}&mode=time&time=60`;
+        modeLabel = "Time 60s";
+      } else if (rawMode === "lines-10") {
+        challengeUrl = `${siteUrl}/?lang=${encodeURIComponent(lang)}&mode=lines&lines=10`;
+        modeLabel = "Lines 10";
+      } else if (rawMode === "daily") {
+        challengeUrl = `${siteUrl}/?mode=daily`;
+        modeLabel = "Daily Challenge";
+      }
+      const callerLabel = callerDiscordId ? `<@${callerDiscordId}>` : "Someone";
+
+      return reply({
+        embeds: [
+          {
+            color: GOLD,
+            title: `${EMOJI_FIRE} Typing Challenge Dropped`,
+            description: `${callerLabel} threw down a **${modeLabel}** challenge${rawMode === "daily" ? "" : ` in **${lang}**`}. Beat their score and post your link!`,
+            footer: { text: "typer.codes • click below to start immediately" },
+          },
+        ],
+        components: linkButtonRow([
+          { label: "Start Challenge", url: challengeUrl },
+          { label: "Leaderboard", url: `${siteUrl}/leaderboard` },
+        ]),
+      });
     }
 
     return reply({ content: "Unknown command.", ephemeral: true });

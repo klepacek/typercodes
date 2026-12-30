@@ -217,4 +217,62 @@ export const DISCORD_SLASH_COMMANDS: DiscordSlashCommandDef[] = [
       },
     ],
   },
+  {
+    name: "compare",
+    description: "Compare two typer.codes players head-to-head",
+    options: [
+      {
+        name: "user1",
+        description: "First typer.codes username",
+        type: 3,
+        required: true,
+      },
+      {
+        name: "user2",
+        description: "Second typer.codes username",
+        type: 3,
+        required: true,
+      },
+    ],
+  },
+  {
+    name: "ranks",
+    description: "View all typer.codes typing ranks from Novice to Omniscient",
+  },
+  {
+    name: "recent",
+    description: "Show a player's 5 most recent verified runs",
+    options: [
+      {
+        name: "username",
+        description: "typer.codes username (defaults to your linked account)",
+        type: 3,
+        required: false,
+      },
+    ],
+  },
+  {
+    name: "challenge",
+    description: "Generate a quick typing challenge link to play or share",
+    options: [
+      {
+        name: "language",
+        description: "Language ID (default: typescript)",
+        type: 3,
+        required: false,
+      },
+      {
+        name: "mode",
+        description: "Challenge mode (default: Time 30)",
+        type: 3,
+        required: false,
+        choices: [
+          { name: "Time 30", value: "time-30" },
+          { name: "Time 60", value: "time-60" },
+          { name: "Lines 10", value: "lines-10" },
+          { name: "Daily", value: "daily" },
+        ],
+      },
+    ],
+  },
 ];
