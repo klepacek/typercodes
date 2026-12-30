@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.46.4",
+    date: "Dec 30, 2026",
+    title: "Sorted dark and light themes and fixed clipped active ring",
+    ping: false,
+    changes: [
+      { kind: "fix", prefix: "fix(themes)", text: "grouped all dark themes before light themes across CORE_THEMES, seasonal/partner lists, Settings favorites, and the command palette, split the Settings theme grid into dark and light subsections under all, and added 6px horizontal/top inset padding inside AccordionGroup so the 2px active ring no longer clips on the left edge", commit: "b95bcae" },
+    ],
+  },
+  {
     version: "v2.46.3",
     date: "Dec 30, 2026",
     title: "Restore full height typing viewport while keeping compact keymap",

@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.46.4] — Dec 30, 2026
+*Sorted dark and light themes and fixed clipped active ring*
+
+### Fixes
+- fix(themes): grouped all dark themes before light themes across CORE_THEMES, seasonal/partner lists, Settings favorites, and the command palette, split the Settings theme grid into dark and light subsections under all, and added 6px horizontal/top inset padding inside AccordionGroup so the 2px active ring no longer clips on the left edge ([@klepacek](https://github.com/klepacek)) ([`b95bcae`](https://github.com/typercodes/typercodes/commit/b95bcae))
+
 ## [v2.46.3] — Dec 30, 2026
 *Restore full height typing viewport while keeping compact keymap*
 
