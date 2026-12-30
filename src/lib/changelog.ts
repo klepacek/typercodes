@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.44.2",
+    date: "Dec 30, 2026",
+    title: "Crisp seasonal cues & smoother focus animations",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "ui(seasonal)", text: "removed the top seasonal gradient wash and replaced it with a solid 2px top edge bar plus a quiet clickable season tag beside the wordmark that opens the limited seasonal themes", commit: "4124253" },
+      { kind: "impr", prefix: "ui(focus)", text: "upgraded focus in and focus out transitions across the typing canvas, prompt overlay, header, mode bar, restart button, and footer with asymmetric GPU curves and smooth exit dissolves" },
+    ],
+  },
+  {
     version: "v2.44.1",
     date: "Dec 30, 2026",
     title: "Accept Space at line breaks & warm matte charcoal default theme",

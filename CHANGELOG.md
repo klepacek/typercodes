@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.2] — Dec 30, 2026
+*Crisp seasonal cues & smoother focus animations*
+
+### Improvements
+- ui(seasonal): removed the top seasonal gradient wash and replaced it with a solid 2px top edge bar plus a quiet clickable season tag beside the wordmark that opens the limited seasonal themes ([@klepacek](https://github.com/klepacek)) ([`4124253`](https://github.com/klepacek/typercodes/commit/4124253))
+- ui(focus): upgraded focus in and focus out transitions across the typing canvas, prompt overlay, header, mode bar, restart button, and footer with asymmetric GPU curves and smooth exit dissolves ([@klepacek](https://github.com/klepacek))
+
 ## [v2.44.1] — Dec 30, 2026
 *Accept Space at line breaks & warm matte charcoal default theme*
 
