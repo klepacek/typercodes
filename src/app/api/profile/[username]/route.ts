@@ -26,7 +26,7 @@ export async function GET(
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
               u.streak_last_day, u.streak_reminders, u.discord_id, u.discord_username,
-              u.discord_roles_synced_at, u.created_at, u.last_active_at,
+              u.discord_roles_synced_at, u.created_at, u.last_active_at, COALESCE(u.xp, 0) AS xp,
               COALESCE(b.data_url, '') AS banner_url
        FROM users u
        LEFT JOIN user_banners b ON b.user_id = u.id
@@ -71,6 +71,7 @@ export async function GET(
           levelOverride: "",
           grantedAchievements: [],
           revokedAchievements: [],
+          xp: 0,
           createdAt: String(userRow.created_at),
         },
         stats: {
@@ -282,6 +283,7 @@ export async function GET(
         revokedAchievements: visibility.showAchievements
           ? parseIdList(userRow.revoked_achievements_json)
           : [],
+        xp: visibility.showStats ? Math.max(0, Number(userRow.xp ?? 0)) : 0,
         createdAt: String(userRow.created_at),
       },
       stats: visibility.showStats

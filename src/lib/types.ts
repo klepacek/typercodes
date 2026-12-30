@@ -255,7 +255,17 @@ export interface PublicUser {
   discordLinkedAt?: string;
   discordRolesSyncedAt?: string;
   totpEnabled?: boolean;
+  xp?: number;
   createdAt: string;
+}
+
+export interface XpGainPayload {
+  total: number;
+  breakdown: Array<{ label: string; amount: number }>;
+  prevXp: number;
+  nextXp: number;
+  prevLevel: number;
+  nextLevel: number;
 }
 
 export interface UserPreferences {

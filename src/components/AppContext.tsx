@@ -10,6 +10,7 @@ import type {
   TrollConfig,
   UserNotificationDTO,
   UserPreferences,
+  XpGainPayload,
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
@@ -63,6 +64,8 @@ interface AppContextValue {
   changelogOpen: boolean;
   setChangelogOpen: (v: boolean) => void;
   activeTroll: TrollConfig | null;
+  xpGainToast: (XpGainPayload & { seq: number }) | null;
+  notifyXpGain: (gain: XpGainPayload) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -115,6 +118,24 @@ export function AppProvider({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [xpGainToast, setXpGainToast] = useState<(XpGainPayload & { seq: number }) | null>(null);
+  const xpToastSeqRef = React.useRef(0);
+  const xpToastTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (xpToastTimerRef.current !== null) window.clearTimeout(xpToastTimerRef.current);
+  }, []);
+
+  const notifyXpGain = useCallback((gain: XpGainPayload) => {
+    const seq = ++xpToastSeqRef.current;
+    setXpGainToast({ ...gain, seq });
+    setUserState((prev) => (prev ? { ...prev, xp: gain.nextXp } : prev));
+    if (xpToastTimerRef.current !== null) window.clearTimeout(xpToastTimerRef.current);
+    xpToastTimerRef.current = window.setTimeout(() => {
+      setXpGainToast(null);
+      xpToastTimerRef.current = null;
+    }, 5200);
+  }, []);
 
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
@@ -616,6 +637,8 @@ export function AppProvider({
         changelogOpen,
         setChangelogOpen,
         activeTroll,
+        xpGainToast,
+        notifyXpGain,
       }}
     >
       {children}

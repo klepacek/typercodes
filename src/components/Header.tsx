@@ -30,6 +30,7 @@ import {
   isStreakUrgent,
   resolveEffectiveStreak,
 } from "@/lib/streaks";
+import { getLevelProgress } from "@/lib/xp";
 import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
 
 const BELL_PEEK_DISMISSED_KEY = "typercodes:bell_peek_dismissed_id";
@@ -54,7 +55,21 @@ export function Header() {
     openPalette,
     isTypingActive,
     siteSettings,
+    xpGainToast,
   } = useApp();
+
+  const [xpBarReady, setXpBarReady] = useState(false);
+  useEffect(() => {
+    if (!xpGainToast) {
+      setXpBarReady(false);
+      return;
+    }
+    setXpBarReady(false);
+    const id = window.requestAnimationFrame(() => {
+      setXpBarReady(true);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [xpGainToast?.seq]);
 
   const [hydrated, setHydrated] = useState(false);
   const [isFirstVisit, setIsFirstVisit] = useState(true);
@@ -385,7 +400,7 @@ export function Header() {
         )}
 
         {user ? (
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative flex items-center gap-2 sm:gap-3">
             {userStreak && userStreak.current >= 1 && (() => {
               const nextMilestone = getNextStreakMilestone(userStreak.current);
               const streakUrgent = isStreakUrgent(Boolean(userStreak.atRisk), new Date(), tzOffset);
@@ -433,6 +448,9 @@ export function Header() {
                 <User size={18} strokeWidth={2.1} />
               )}
               <span className="hidden sm:inline">{user.username}</span>
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.7rem] font-medium leading-none tabular-nums">
+                {getLevelProgress(user.xp ?? 0).level}
+              </span>
             </Link>
             <button
               type="button"
@@ -443,6 +461,50 @@ export function Header() {
             >
               <LogOut size={16} strokeWidth={2.1} />
             </button>
+
+            {xpGainToast && (() => {
+              const prevProg = getLevelProgress(xpGainToast.prevXp);
+              const nextProg = getLevelProgress(xpGainToast.nextXp);
+              const leveledUp = nextProg.level > prevProg.level;
+              const startRatio = leveledUp ? 0 : prevProg.progressRatio;
+              const targetRatio = nextProg.progressRatio;
+              return (
+                <div
+                  key={xpGainToast.seq}
+                  aria-live="polite"
+                  className="hidden sm:flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-40 tc-popover-in"
+                >
+                  <div className="h-[3px] w-full rounded-full bg-[var(--sub-alt)] overflow-hidden">
+                    <div
+                      className="h-full w-full origin-left bg-[var(--main)] transition-transform duration-700 ease-[var(--ease-out-expo)]"
+                      style={{
+                        transform: `scaleX(${xpBarReady ? targetRatio : startRatio})`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-baseline justify-end gap-2 leading-none tabular-nums">
+                    {leveledUp && (
+                      <span className="text-[0.72rem] font-medium text-[var(--main)]">
+                        level {nextProg.level}
+                      </span>
+                    )}
+                    <span className="text-[1.05rem] font-medium text-[var(--text)]">
+                      +{xpGainToast.total}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1 text-[0.72rem] leading-tight tabular-nums">
+                    {xpGainToast.breakdown.map((item) => (
+                      <div key={item.label} className="flex items-center justify-between gap-3">
+                        <span className="text-[var(--sub)]">{item.label}</span>
+                        <span className={item.amount >= 0 ? "text-[var(--text)]" : "text-[var(--error)]"}>
+                          {item.amount >= 0 ? `+${item.amount}` : item.amount}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         ) : (
           <Link

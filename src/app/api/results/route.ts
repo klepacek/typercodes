@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getSiteSettings, invalidateChampionCache, touchUserActivity } from "@/lib/db";
 import { newId } from "@/lib/auth/crypto";
-import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
+import { getCurrentUser, invalidateSessionCache, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
 import {
@@ -23,8 +23,9 @@ import {
   round1,
 } from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
-import { parseTzOffsetMinutes, resolveValidatedLocalDate } from "@/lib/timezone";
-import type { CodeSource, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import { dayStringForOffset, parseTzOffsetMinutes, resolveValidatedLocalDate, toSqliteOffsetModifier } from "@/lib/timezone";
+import { calculateTestXp, getLevelProgress } from "@/lib/xp";
+import type { CodeSource, SyntaxDnaEntry, TestMode, XpGainPayload } from "@/lib/types";
 
 const VALID_MODES = new Set<TestMode>(["time", "lines", "snippet", "github", "daily", "zen", "custom"]);
 const VALID_SOURCES = new Set<CodeSource>(["procedural", "github", "custom"]);
@@ -259,6 +260,7 @@ export async function POST(req: Request) {
     streak_current: number;
     streak_longest: number;
     streak_last_day: string;
+    xp: number;
   } | null = null;
 
   if (!user) {
@@ -340,9 +342,10 @@ export async function POST(req: Request) {
         streak_current: number;
         streak_longest: number;
         streak_last_day: string;
+        xp: number;
       }>(
         `SELECT level_override, granted_achievements_json, revoked_achievements_json,
-                streak_current, streak_longest, streak_last_day
+                streak_current, streak_longest, streak_last_day, COALESCE(xp, 0) AS xp
          FROM users
          WHERE id = ?`,
         [user.id]
@@ -421,10 +424,17 @@ export async function POST(req: Request) {
   }> = [];
   let rankUp: { from: string; to: string; icon: TypingTierIconKind } | null = null;
   let streakMilestone: number | null = null;
+  let xpGain: XpGainPayload | null = null;
+  let todayTimeSec: number | undefined;
+  let dailyRank: number | null = null;
   if (user && isRankedMode && !check.isFlagged) {
     if (isNewPb) {
       invalidateChampionCache();
     }
+    const prevLastDay = String(userMeta?.streak_last_day ?? "");
+    const localToday = dayStringForOffset(new Date(), tzOffset);
+    const isFirstToday = prevLastDay !== localToday;
+
     let nextStreak: { current: number; longest: number; lastDay: string };
     if (userMeta?.streak_last_day) {
       nextStreak = nextStreakState(
@@ -450,11 +460,60 @@ export async function POST(req: Request) {
         lastDay: backfilled.lastDay,
       };
     }
+
+    const prevXp = Math.max(0, Number(userMeta?.xp ?? 0));
+    const computedXp = calculateTestXp({
+      durationSec,
+      accuracy,
+      isDaily: mode === "daily",
+      isNewPb,
+      streakCurrent: nextStreak.current,
+      isFirstToday,
+    });
+    const nextXp = prevXp + computedXp.total;
+    xpGain = {
+      total: computedXp.total,
+      breakdown: computedXp.breakdown,
+      prevXp,
+      nextXp,
+      prevLevel: getLevelProgress(prevXp).level,
+      nextLevel: getLevelProgress(nextXp).level,
+    };
+
     await db.run(
-      "UPDATE users SET streak_current = ?, streak_longest = ?, streak_last_day = ? WHERE id = ?",
-      [nextStreak.current, nextStreak.longest, nextStreak.lastDay, user.id]
+      "UPDATE users SET streak_current = ?, streak_longest = ?, streak_last_day = ?, xp = COALESCE(xp, 0) + ? WHERE id = ?",
+      [nextStreak.current, nextStreak.longest, nextStreak.lastDay, computedXp.total, user.id]
     );
+    invalidateSessionCache(user.id);
     streakInfo = { current: nextStreak.current, longest: nextStreak.longest };
+
+    try {
+      const sqlMod = toSqliteOffsetModifier(tzOffset);
+      const todayRow = await db.first<{ total_sec: number }>(
+        `SELECT COALESCE(SUM(duration_sec), 0) AS total_sec
+         FROM test_results
+         WHERE user_id = ? AND is_flagged = 0
+           AND date(created_at, ?) = ?`,
+        [user.id, sqlMod, localToday]
+      );
+      todayTimeSec = Math.round(Number(todayRow?.total_sec ?? durationSec));
+      if (mode === "daily" && dailyDate) {
+        const rankRow = await db.first<{ ahead: number }>(
+          `SELECT COUNT(*) AS ahead
+           FROM (
+             SELECT user_id, MAX(wpm) AS best_wpm
+             FROM test_results
+             WHERE is_flagged = 0 AND daily_date = ? AND user_id IS NOT NULL
+             GROUP BY user_id
+           )
+           WHERE best_wpm > ?`,
+          [dailyDate, wpm]
+        );
+        dailyRank = Number(rankRow?.ahead ?? 0) + 1;
+      }
+    } catch {
+      // non-fatal display metadata
+    }
 
     // Fire automatic personal Inbox & Notification events without blocking/failing result saves
     try {
@@ -660,6 +719,9 @@ export async function POST(req: Request) {
       ...(rankUp ? { rankUp } : {}),
       ...(streakMilestone ? { streakMilestone } : {}),
       ...(streakInfo ? { streak: streakInfo } : {}),
+      ...(xpGain ? { xpGain } : {}),
+      ...(typeof todayTimeSec === "number" ? { todayTimeSec } : {}),
+      ...(dailyRank ? { dailyRank } : {}),
     },
     { status: 201 }
   );

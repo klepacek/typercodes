@@ -166,7 +166,7 @@ interface NodeSqliteDb {
   };
 }
 
-const SCHEMA_MIGRATION_VERSION = 18;
+const SCHEMA_MIGRATION_VERSION = 19;
 
 const CACHE_TTL_MS = 300_000;
 const TROLL_CACHE_TTL_MS = 180_000;
@@ -256,6 +256,7 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN last_active_at TEXT",
     "CREATE INDEX IF NOT EXISTS idx_users_last_active_at ON users(last_active_at)",
     "ALTER TABLE users ADD COLUMN is_partner INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0",
   ];
   for (const sql of statements) {
     try {
@@ -810,6 +811,7 @@ export function rowToPublicUser(row: Record<string, unknown>): PublicUser {
     discordLinkedAt: String(row.discord_linked_at ?? ""),
     discordRolesSyncedAt: String(row.discord_roles_synced_at ?? ""),
     totpEnabled: Boolean(row.totp_enabled),
+    xp: Math.max(0, Number(row.xp ?? 0)),
     createdAt: String(row.created_at),
   };
 }

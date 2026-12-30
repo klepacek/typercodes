@@ -49,6 +49,7 @@ import {
   isStreakUrgent,
 } from "@/lib/streaks";
 import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
+import { getLevelProgress } from "@/lib/xp";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -112,6 +113,7 @@ interface ProfilePayload {
     levelOverride?: string;
     grantedAchievements?: string[];
     revokedAchievements?: string[];
+    xp?: number;
     createdAt: string;
   };
   stats: {
@@ -942,6 +944,32 @@ export function ProfileView({ username }: { username: string }) {
                     </a>
                   )}
                 </div>
+
+                {vis.showStats && (() => {
+                  const xpProg = getLevelProgress(data.profile.xp ?? 0);
+                  return (
+                    <CustomTooltip
+                      className="block w-full max-w-[340px]"
+                      heading={`Level ${xpProg.level}`}
+                      detail={`${xpProg.totalXp.toLocaleString()} total XP · ${xpProg.xpForNext - xpProg.xpIntoLevel} XP to level ${xpProg.level + 1}`}
+                    >
+                      <div className="flex items-center gap-3 pt-0.5 tabular-nums">
+                        <span className="text-sm font-medium text-[var(--text)] leading-none shrink-0">
+                          {xpProg.level}
+                        </span>
+                        <div className="h-2 flex-1 rounded-full bg-[var(--bg)] overflow-hidden">
+                          <div
+                            className="h-full w-full origin-left bg-[var(--main)] transition-transform duration-500 ease-[var(--ease-out-expo)]"
+                            style={{ transform: `scaleX(${Math.max(0.015, xpProg.progressRatio)})` }}
+                          />
+                        </div>
+                        <span className="text-xs text-[var(--sub)] leading-none shrink-0">
+                          {xpProg.xpIntoLevel}/{xpProg.xpForNext}
+                        </span>
+                      </div>
+                    </CustomTooltip>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
                   <button
