@@ -12,6 +12,8 @@ import { utcDayString } from "@/lib/streaks";
 const GOLD = 0x34d399;
 const SLATE = 0x252a35;
 const EPHEMERAL_FLAG = 64;
+const RACE_PINGS_ROLE_ID = "1586547590462177464";
+const EVENT_PINGS_ROLE_ID = "1587529815370633237";
 
 interface DiscordOption {
   name: string;
@@ -163,6 +165,7 @@ function reply(payload: {
   components?: unknown[];
   content?: string;
   ephemeral?: boolean;
+  allowed_mentions?: unknown;
 }) {
   return NextResponse.json({
     type: 4,
@@ -170,6 +173,7 @@ function reply(payload: {
       ...(payload.content ? { content: payload.content } : {}),
       ...(payload.embeds ? { embeds: payload.embeds } : {}),
       ...(payload.components ? { components: payload.components } : {}),
+      ...(payload.allowed_mentions ? { allowed_mentions: payload.allowed_mentions } : {}),
       ...(payload.ephemeral ? { flags: EPHEMERAL_FLAG } : {}),
     },
   });
@@ -571,13 +575,15 @@ export async function POST(req: Request) {
       const callerLabel = callerDiscordId ? `<@${callerDiscordId}>` : "A challenger";
 
       return reply({
+        content: `<@&${RACE_PINGS_ROLE_ID}>`,
+        allowed_mentions: { roles: [RACE_PINGS_ROLE_ID] },
         embeds: [
           {
             color: GOLD,
             title: `Live 1v1 Code Race • ${room.code}`,
             url: roomUrl,
             description: [
-              `${callerLabel} opened a live race room — click the button below to jump in!`,
+              `${callerLabel} opened a live race room. Click the button below to jump in!`,
               `**Direct link:** ${roomUrl}`,
               linkedHost
                 ? ""
@@ -590,7 +596,7 @@ export async function POST(req: Request) {
               { name: "Language", value: room.language, inline: true },
               { name: "Length", value: `${room.lines} lines`, inline: true },
             ],
-            footer: { text: "Expires in 2 hours • Mention @Race Pings to summon opponents" },
+            footer: { text: "Expires in 2 hours • Auto-pinged @Race Pings" },
           },
         ],
         components: linkButtonRow([
@@ -753,6 +759,8 @@ export async function POST(req: Request) {
         );
 
         return reply({
+          content: `<@&${EVENT_PINGS_ROLE_ID}>`,
+          allowed_mentions: { roles: [EVENT_PINGS_ROLE_ID] },
           embeds: [
             buildGiveawayEmbed({
               id,

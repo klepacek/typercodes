@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
-import { getDb, plainAll } from "@/lib/db";
+import { getDb, getSiteSettings, plainAll } from "@/lib/db";
 import { getEnvVar } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth/session";
 import { DISCORD_API } from "@/lib/discord";
+import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
 import { previousUtcDay, utcDayString } from "@/lib/streaks";
 
 const GOLD = 0x34d399;
 const DAILY_PINGS_ROLE_ID = "1587529813407563868";
+const ANNOUNCEMENT_PINGS_ROLE_ID = "1587444151140749428";
+const EVENT_PINGS_ROLE_ID = "1587529815370633237";
 
 async function hasValidCronBearer(req: Request): Promise<boolean> {
   const authHeader = req.headers.get("authorization") || "";
@@ -208,6 +211,58 @@ export async function POST(req: Request) {
     }
   }
 
+  // 3. Announce active/new seasonal event to Discord once per season change
+  let seasonAnnounced: string | null = null;
+  try {
+    const settings = await getSiteSettings();
+    const activeSeason = resolveEffectiveSeason(settings.seasonal);
+    const seasonState = await db.first<{ value_json: string }>(
+      "SELECT value_json FROM site_settings WHERE key = 'discord_last_announced_season' LIMIT 1"
+    );
+    const lastSeason = seasonState ? JSON.parse(seasonState.value_json || '""') : "";
+    if (activeSeason !== "none" && activeSeason !== lastSeason) {
+      const def = SEASON_MAP[activeSeason];
+      const ok = await postDiscordChannelMessage(dailyChannelId, botToken, {
+        content: `<@&${ANNOUNCEMENT_PINGS_ROLE_ID}> <@&${EVENT_PINGS_ROLE_ID}>`,
+        allowed_mentions: { roles: [ANNOUNCEMENT_PINGS_ROLE_ID, EVENT_PINGS_ROLE_ID] },
+        embeds: [
+          {
+            color: parseInt(def.accent.replace("#", ""), 16) || GOLD,
+            title: `${def.name} season is now live on typer.codes`,
+            description: `${def.description}\n\nLimited seasonal themes and ambient effects are now active across the site.`,
+            footer: { text: "typer.codes seasonal event • Open Themes in Command Palette" },
+          },
+        ],
+        components: [
+          {
+            type: 1,
+            components: [
+              { type: 2, style: 5, label: "Explore Seasonal Event", url: siteUrl },
+            ],
+          },
+        ],
+      });
+      if (ok) {
+        seasonAnnounced = activeSeason;
+        await db.run(
+          `INSERT INTO site_settings (key, value_json, updated_at, updated_by)
+           VALUES ('discord_last_announced_season', ?, ?, 'cron')
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+          [JSON.stringify(activeSeason), now.toISOString()]
+        );
+      }
+    } else if (activeSeason === "none" && lastSeason !== "none") {
+      await db.run(
+        `INSERT INTO site_settings (key, value_json, updated_at, updated_by)
+         VALUES ('discord_last_announced_season', '"none"', ?, 'cron')
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+        [now.toISOString()]
+      );
+    }
+  } catch (err) {
+    console.warn("[cron/discord-digest] season announcement skipped:", err);
+  }
+
   // Lightweight daily DB housekeeping to prevent unbounded table growth
   let pruned = false;
   try {
@@ -229,6 +284,7 @@ export async function POST(req: Request) {
     week: weekKey,
     dailyPosted,
     weeklyPosted,
+    seasonAnnounced,
     pruned,
   });
 }

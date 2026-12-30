@@ -122,7 +122,7 @@ function buildEmbed(entry) {
     },
     title: `${entry.version} · ${capitalize(entry.title)}`,
     url: CHANGELOG_URL,
-    color: 0xe2b714,
+    color: 0x34d399,
     fields,
     footer: {
       text: `Released ${entry.date} · typer.codes/changelog`,
