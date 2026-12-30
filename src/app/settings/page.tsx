@@ -51,6 +51,7 @@ import {
   findThemeById,
   getVisibleThemes,
   sanitizeHexColor,
+  sortThemesDarkThenLight,
 } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
@@ -313,9 +314,9 @@ function AccordionGroup({
         <h2 className="text-[1.5rem] font-normal tracking-tight">{label}</h2>
       </button>
 
-      <div className="tc-accordion-content" data-open={open ? "true" : "false"}>
+      <div className="tc-accordion-content -mx-1.5" data-open={open ? "true" : "false"}>
         <div className="tc-accordion-inner">
-          <div className="flex flex-col gap-5 pt-1 pb-4">{children}</div>
+          <div className="flex flex-col gap-5 px-1.5 pt-1.5 pb-4">{children}</div>
         </div>
       </div>
     </section>
@@ -338,8 +339,15 @@ function SettingsContent() {
     [visibleThemes]
   );
   const coreThemes = useMemo(
-    () => visibleThemes.filter((t) => !t.season && !t.partner),
+    () => sortThemesDarkThenLight(visibleThemes.filter((t) => !t.season && !t.partner)),
     [visibleThemes]
+  );
+  const favoriteThemeList = useMemo(
+    () =>
+      sortThemesDarkThenLight(
+        visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id))
+      ),
+    [visibleThemes, prefs.favoriteThemes]
   );
 
   const [search, setSearch] = useState("");
@@ -1764,7 +1772,7 @@ function SettingsContent() {
                     applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
                   }
                 >
-                  {visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id)).map((theme) => {
+                  {favoriteThemeList.map((theme) => {
                     const active = prefs.theme === theme.id;
                     return (
                       <div
@@ -1984,67 +1992,101 @@ function SettingsContent() {
               />
             </div>
 
-            <div
-              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
-              onMouseLeave={() =>
-                applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
-              }
-            >
-              {coreThemes
-                .filter((t) => {
-                  if (themeFilter === "dark" && t.isLight) return false;
-                  if (themeFilter === "light" && !t.isLight) return false;
-                  if (themeFilter === "favorite" && !prefs.favoriteThemes.includes(t.id)) return false;
-                  return !q || t.name.toLowerCase().includes(q) || "theme".includes(q);
-                })
-                .map(
-                (theme) => {
-                  const active = prefs.theme === theme.id;
-                  const isFav = prefs.favoriteThemes.includes(theme.id);
-                  return (
-                    <div
-                      key={theme.id}
-                      onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
-                      className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
-                        active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
-                      }`}
-                      style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+            {(() => {
+              const filteredCore = coreThemes.filter((t) => {
+                if (themeFilter === "dark" && t.isLight) return false;
+                if (themeFilter === "light" && !t.isLight) return false;
+                if (themeFilter === "favorite" && !prefs.favoriteThemes.includes(t.id)) return false;
+                return !q || t.name.toLowerCase().includes(q) || "theme".includes(q);
+              });
+
+              const renderThemeCard = (theme: (typeof coreThemes)[number]) => {
+                const active = prefs.theme === theme.id;
+                const isFav = prefs.favoriteThemes.includes(theme.id);
+                return (
+                  <div
+                    key={theme.id}
+                    onMouseEnter={() => applyThemeToDom(theme.id, partnerThemeDefs)}
+                    className={`flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-xs transition-colors duration-125 ${
+                      active ? "ring-2 ring-[var(--main)]" : "hover:ring-1 hover:ring-[var(--sub)]"
+                    }`}
+                    style={{ backgroundColor: theme.bgAlt, color: theme.text }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
+                      className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
                     >
-                      <button
-                        type="button"
-                        onClick={() => updatePrefs({ theme: theme.id, themeMode: "preset" })}
-                        className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
-                      >
-                        <span className="truncate">{theme.name}</span>
-                        <span className="flex items-center gap-1 shrink-0">
-                          <span
-                            style={{ backgroundColor: theme.main }}
-                            className="w-2.5 h-2.5 rounded-full"
-                          />
-                          <span
-                            style={{ backgroundColor: theme.sub }}
-                            className="w-2.5 h-2.5 rounded-full"
-                          />
-                          <span
-                            style={{ backgroundColor: theme.text }}
-                            className="w-2.5 h-2.5 rounded-full"
-                          />
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleFavoriteTheme(theme.id)}
-                        aria-label={isFav ? `Unfavorite ${theme.name}` : `Favorite ${theme.name}`}
-                        className="shrink-0 cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
-                        style={{ color: isFav ? theme.main : theme.sub }}
-                      >
-                        <Star size={13} className={isFav ? "fill-current" : ""} />
-                      </button>
-                    </div>
-                  );
-                }
-              )}
-            </div>
+                      <span className="truncate">{theme.name}</span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <span
+                          style={{ backgroundColor: theme.main }}
+                          className="w-2.5 h-2.5 rounded-full"
+                        />
+                        <span
+                          style={{ backgroundColor: theme.sub }}
+                          className="w-2.5 h-2.5 rounded-full"
+                        />
+                        <span
+                          style={{ backgroundColor: theme.text }}
+                          className="w-2.5 h-2.5 rounded-full"
+                        />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteTheme(theme.id)}
+                      aria-label={isFav ? `Unfavorite ${theme.name}` : `Favorite ${theme.name}`}
+                      className="shrink-0 cursor-pointer opacity-60 hover:opacity-100 transition-opacity"
+                      style={{ color: isFav ? theme.main : theme.sub }}
+                    >
+                      <Star size={13} className={isFav ? "fill-current" : ""} />
+                    </button>
+                  </div>
+                );
+              };
+
+              if (themeFilter === "all") {
+                const darkThemes = filteredCore.filter((t) => !t.isLight);
+                const lightThemes = filteredCore.filter((t) => Boolean(t.isLight));
+                return (
+                  <div
+                    className="flex flex-col gap-5"
+                    onMouseLeave={() =>
+                      applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
+                    }
+                  >
+                    {darkThemes.length > 0 && (
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-[var(--sub)]">dark ({darkThemes.length})</div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                          {darkThemes.map(renderThemeCard)}
+                        </div>
+                      </div>
+                    )}
+                    {lightThemes.length > 0 && (
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs text-[var(--sub)]">light ({lightThemes.length})</div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                          {lightThemes.map(renderThemeCard)}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+                  onMouseLeave={() =>
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
+                  }
+                >
+                  {filteredCore.map(renderThemeCard)}
+                </div>
+              );
+            })()}
           </>
         )}
       </AccordionGroup>

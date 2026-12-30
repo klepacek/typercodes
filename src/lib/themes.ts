@@ -51,7 +51,17 @@ export interface ThemeDefinition {
   synOp: string;
 }
 
-export const CORE_THEMES: ThemeDefinition[] = [
+export function sortThemesDarkThenLight(list: ThemeDefinition[]): ThemeDefinition[] {
+  return [...list].sort((a, b) => {
+    if (a.id === "typer-dark" && b.id !== "typer-dark") return -1;
+    if (b.id === "typer-dark" && a.id !== "typer-dark") return 1;
+    const toneDiff = Number(Boolean(a.isLight)) - Number(Boolean(b.isLight));
+    if (toneDiff !== 0) return toneDiff;
+    return 0;
+  });
+}
+
+export const CORE_THEMES: ThemeDefinition[] = sortThemesDarkThenLight([
   {
     id: "typer-dark",
     name: "typer dark",
@@ -1069,7 +1079,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synCmt: "#4e4361",
     synOp: "#352b47",
   },
-];
+]);
 
 export const SEASONAL_THEMES: ThemeDefinition[] = [
   // Christmas (3)
@@ -1454,9 +1464,9 @@ export function getVisibleThemes(
   const activeSeason = resolveEffectiveSeason(seasonal);
   const seasonalList =
     seasonal && activeSeason !== "none" && seasonal.limitedThemes
-      ? getSeasonalThemesFor(activeSeason)
+      ? sortThemesDarkThenLight(getSeasonalThemesFor(activeSeason))
       : [];
-  const partners = partnerThemes && partnerThemes.length > 0 ? partnerThemes : [];
+  const partners = partnerThemes && partnerThemes.length > 0 ? sortThemesDarkThenLight(partnerThemes) : [];
   return [...CORE_THEMES, ...seasonalList, ...partners];
 }
 

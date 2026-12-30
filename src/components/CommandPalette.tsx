@@ -569,7 +569,8 @@ export function CommandPalette() {
     const orderedThemes = [...getVisibleThemes(siteSettings.seasonal, partnerThemeDefs)].sort(
       (a, b) =>
         Number(Boolean(b.season)) - Number(Boolean(a.season)) ||
-        Number(Boolean(b.partner)) - Number(Boolean(a.partner))
+        Number(Boolean(b.partner)) - Number(Boolean(a.partner)) ||
+        Number(Boolean(a.isLight)) - Number(Boolean(b.isLight))
     );
     return orderedThemes.map((theme) => ({
       id: `theme-${theme.id}`,
