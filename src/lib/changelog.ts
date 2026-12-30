@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.44.0",
+    date: "Dec 30, 2026",
+    title: "New Flexoki inspired Ink & Vermilion default palette",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(theme)", text: "replaced the old cold slate and emerald palette with a warm Flexoki inspired Ink & Vermilion default theme (#100f0f canvas, #1c1b1a surfaces, #282726 hairlines, #cecdc3 ink text, #da702c vermilion accent) across the site, CSS variables, error screen, manifest, emails, OG cards, partner starter palette, web snippet pack, and Discord embed color constants", commit: "cfc3e22" },
+      { kind: "impr", prefix: "ui(brand)", text: "regenerated OG preview card, GitHub banner, social preview, logo, multi size favicons, and full brand pack with flat Ink & Vermilion surfaces and zero glows or gradients, and bumped OG image URLs to ?v=6" },
+    ],
+  },
+  {
     version: "v2.43.3",
     date: "Dec 30, 2026",
     title: "Bottom right floating toast notifications",

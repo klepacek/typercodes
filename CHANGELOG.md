@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.0] — Dec 30, 2026
+*New Flexoki inspired Ink & Vermilion default palette*
+
+### Features
+- feat(theme): replaced the old cold slate and emerald palette with a warm Flexoki inspired Ink & Vermilion default theme (#100f0f canvas, #1c1b1a surfaces, #282726 hairlines, #cecdc3 ink text, #da702c vermilion accent) across the site, CSS variables, error screen, manifest, emails, OG cards, partner starter palette, web snippet pack, and Discord embed color constants ([@klepacek](https://github.com/klepacek)) ([`cfc3e22`](https://github.com/klepacek/typercodes/commit/cfc3e22))
+
+### Improvements
+- ui(brand): regenerated OG preview card, GitHub banner, social preview, logo, multi size favicons, and full brand pack with flat Ink & Vermilion surfaces and zero glows or gradients, and bumped OG image URLs to ?v=6 ([@klepacek](https://github.com/klepacek))
+
 ## [v2.43.3] — Dec 30, 2026
 *Bottom right floating toast notifications*
 
