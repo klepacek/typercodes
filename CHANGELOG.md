@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.47.0] — Dec 30, 2026
+*XP levels, Monkeytype result screen & Google + GitHub login*
+
+### Features
+- feat(xp): added Monkeytype style XP level curve (100 XP for level 1, +49 per level), D1 xp column with backfill from past runs, breakdown calculation (time typing, accuracy penalty, perfect accuracy, daily bonus, new pb, streak bonus), compact level badge beside the header profile button, animated post test XP gain bar and breakdown under the header profile, and profile card level progress bar ([@klepacek](https://github.com/klepacek)) ([`9172616`](https://github.com/typercodes/typercodes/commit/9172616))
+- feat(results): redesigned ResultsView to match Monkeytype's clean layout with larger WPM/ACC hero numbers, PB crown icon, 220px borderless chart with axis labels and dashed PB line, spacious 6 column stat strip with today time typed clock and daily leaderboard rank, and bare icon action bar ([@klepacek](https://github.com/klepacek)) ([`ef032ba`](https://github.com/typercodes/typercodes/commit/ef032ba))
+- feat(auth): added Google OAuth routes (/api/auth/google and callback) with matching security controls and rendered side by side GitHub and Google login buttons on both Sign In and Create Account ([@klepacek](https://github.com/klepacek)) ([`0f47fa0`](https://github.com/typercodes/typercodes/commit/0f47fa0))
+
 ## [v2.46.4] — Dec 30, 2026
 *Sorted dark and light themes and fixed clipped active ring*
 

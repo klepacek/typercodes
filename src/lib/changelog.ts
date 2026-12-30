@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.47.0",
+    date: "Dec 30, 2026",
+    title: "XP levels, Monkeytype result screen & Google + GitHub login",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(xp)", text: "added Monkeytype style XP level curve (100 XP for level 1, +49 per level), D1 xp column with backfill from past runs, breakdown calculation (time typing, accuracy penalty, perfect accuracy, daily bonus, new pb, streak bonus), compact level badge beside the header profile button, animated post test XP gain bar and breakdown under the header profile, and profile card level progress bar", commit: "9172616" },
+      { kind: "feat", prefix: "feat(results)", text: "redesigned ResultsView to match Monkeytype's clean layout with larger WPM/ACC hero numbers, PB crown icon, 220px borderless chart with axis labels and dashed PB line, spacious 6 column stat strip with today time typed clock and daily leaderboard rank, and bare icon action bar", commit: "ef032ba" },
+      { kind: "feat", prefix: "feat(auth)", text: "added Google OAuth routes (/api/auth/google and callback) with matching security controls and rendered side by side GitHub and Google login buttons on both Sign In and Create Account", commit: "0f47fa0" },
+    ],
+  },
+  {
     version: "v2.46.4",
     date: "Dec 30, 2026",
     title: "Sorted dark and light themes and fixed clipped active ring",
