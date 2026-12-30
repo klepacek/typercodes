@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.43.3] — Dec 30, 2026
+*Bottom right floating toast notifications*
+
+### Improvements
+- ui(toast): replaced inline top of page status banners in Profile, Admin, and Theme Studio with a shared auto dismissing bottom right FloatingToast so actions never shift layout at the top of the screen ([@klepacek](https://github.com/klepacek)) ([`9842c2d`](https://github.com/klepacek/typercodes/commit/9842c2d))
+
 ## [v2.43.2] — Dec 30, 2026
 *Fixed profile streak tiles & site wide unslop polish*
 

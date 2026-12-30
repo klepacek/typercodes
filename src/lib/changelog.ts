@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.43.3",
+    date: "Dec 30, 2026",
+    title: "Bottom right floating toast notifications",
+    changes: [
+      { kind: "impr", prefix: "ui(toast)", text: "replaced inline top of page status banners in Profile, Admin, and Theme Studio with a shared auto dismissing bottom right FloatingToast so actions never shift layout at the top of the screen", commit: "9842c2d" },
+    ],
+  },
+  {
     version: "v2.43.2",
     date: "Dec 30, 2026",
     title: "Fixed profile streak tiles & site wide unslop polish",
