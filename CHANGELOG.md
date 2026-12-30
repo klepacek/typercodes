@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.4] — Dec 30, 2026
+*Live font previews in command palette*
+
+### Improvements
+- ui(palette): rendered every font row inside the command palette fonts tab in its actual typeface with an inline code sample preview and lazy Google Font loading ([@klepacek](https://github.com/klepacek)) ([`ca2e2cb`](https://github.com/klepacek/typercodes/commit/ca2e2cb))
+
 ## [v2.44.3] — Dec 30, 2026
 *Cleaner header and seasonal overlay*
 

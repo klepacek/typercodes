@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.44.4",
+    date: "Dec 30, 2026",
+    title: "Live font previews in command palette",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "ui(palette)", text: "rendered every font row inside the command palette fonts tab in its actual typeface with an inline code sample preview and lazy Google Font loading", commit: "ca2e2cb" },
+    ],
+  },
+  {
     version: "v2.44.3",
     date: "Dec 30, 2026",
     title: "Cleaner header and seasonal overlay",
