@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.46.2] — Dec 30, 2026
+*3 line typing viewport and compact Monkeytype keymap*
+
+### Improvements
+- feat(typing): locked the typing viewport to 3 crisp visible lines by default with line 2 scroll anchoring and no bottom fade clip, and rebuilt the keymap into a compact borderless Monkeytype style layout with minimal/numrow/full key sets, staggered/matrix/split styles, lowercase/uppercase/blank/dynamic legends, live held key mode, and a size slider (0.5x to 1.5x) ([@klepacek](https://github.com/klepacek)) ([`7bc8d5f`](https://github.com/typercodes/typercodes/commit/7bc8d5f))
+
 ## [v2.46.1] — Dec 30, 2026
 *Updated contact email, kecap creator credit & typercodes org links*
 

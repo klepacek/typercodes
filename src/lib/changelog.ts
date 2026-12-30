@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.46.2",
+    date: "Dec 30, 2026",
+    title: "3 line typing viewport and compact Monkeytype keymap",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "feat(typing)", text: "locked the typing viewport to 3 crisp visible lines by default with line 2 scroll anchoring and no bottom fade clip, and rebuilt the keymap into a compact borderless Monkeytype style layout with minimal/numrow/full key sets, staggered/matrix/split styles, lowercase/uppercase/blank/dynamic legends, live held key mode, and a size slider (0.5x to 1.5x)", commit: "7bc8d5f" },
+    ],
+  },
+  {
     version: "v2.46.1",
     date: "Dec 30, 2026",
     title: "Updated contact email, kecap creator credit & typercodes org links",
