@@ -104,6 +104,7 @@ interface PaletteItem {
   active?: boolean;
   recordRecent?: boolean;
   swatch?: [string, string, string];
+  fontPreview?: string;
   icon?: React.ReactNode;
   player?: PlayerSearchHit;
   labelIndices?: number[];
@@ -589,6 +590,7 @@ export function CommandPalette() {
         label: f.label.toLowerCase(),
         group: "fonts",
         keywords: [f.id, f.label, "font", "typeface", "mono"],
+        fontPreview: f.cssStack,
         icon: <Type {...ICON_PROPS} />,
         active: prefs.fontFamily === f.id,
         action: () => {
@@ -1275,6 +1277,16 @@ export function CommandPalette() {
     rowRefs.current[selectedIndex]?.scrollIntoView({ block: "nearest" });
   }, [closing, rendered, selectedIndex]);
 
+  // Load font stylesheets lazily when viewing or searching fonts so every row renders its real typeface
+  useEffect(() => {
+    if (!rendered || closing) return;
+    if (effectiveView === "font" || filtered.some((item) => Boolean(item.fontPreview))) {
+      for (const f of CODE_FONTS) {
+        ensureFontLoaded(f.id);
+      }
+    }
+  }, [closing, effectiveView, filtered, rendered]);
+
   // Live theme and font preview on selection
   useEffect(() => {
     if (!rendered || closing) return;
@@ -1513,7 +1525,12 @@ export function CommandPalette() {
                           {item.icon}
                         </span>
                       )}
-                      <HighlightedLabel text={item.label} indices={item.labelIndices} />
+                      <span
+                        className="truncate"
+                        style={item.fontPreview ? { fontFamily: item.fontPreview } : undefined}
+                      >
+                        <HighlightedLabel text={item.label} indices={item.labelIndices} />
+                      </span>
                       {item.player && <PalettePlayerBadges player={item.player} />}
                       {item.active && (
                         <Check
@@ -1525,6 +1542,19 @@ export function CommandPalette() {
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-3">
+                      {item.fontPreview && (
+                        <span
+                          style={{
+                            fontFamily: item.fontPreview,
+                            fontVariantLigatures: prefs.codeLigatures ? "contextual" : "none",
+                          }}
+                          className={`hidden sm:inline-block text-[0.75rem] tabular-nums transition-colors ${
+                            selected ? "text-[var(--text)]/80" : "text-[var(--sub)]"
+                          }`}
+                        >
+                          {"const fn = () => 0 != 1"}
+                        </span>
+                      )}
                       {item.swatch && (
                         <span className="flex items-center gap-1 px-1.5 py-1 rounded bg-black/20">
                           {item.swatch.map((hex, sIdx) => (
