@@ -54,17 +54,25 @@ export type SoundPack =
   | "beep"
   | "pop"
   | "nk_creams"
+  | "boba_u4t"
+  | "holy_panda"
+  | "tealios"
+  | "akko_lavender"
+  | "topre"
+  | "cherry_black"
+  | "cherry_brown"
+  | "cherry_blue"
+  | "box_white"
   | "typewriter"
   | "osu"
   | "hitmarker"
+  | "pentatonic"
   | "sine"
   | "sawtooth"
   | "square"
   | "triangle"
   | "mechanical"
   | "soft"
-  | "cherry_brown"
-  | "cherry_blue"
   | "thock"
   | "creamy"
   | "tactile";
@@ -72,13 +80,17 @@ export type SoundPack =
 export type DifficultyMode = "normal" | "expert" | "master";
 export type QuickRestartMode = "off" | "tab" | "esc";
 export type StopOnErrorMode = "off" | "letter" | "word";
+export type DeleteOnErrorMode = "off" | "letter" | "word";
+export type RepeatQuotesMode = "off" | "typing";
+export type KeymapMode = "off" | "static" | "react" | "next";
+export type ShowAverageMode = "off" | "speed" | "acc" | "both";
 export type ConfidenceMode = "off" | "on" | "max";
 export type IndicateTyposMode = "off" | "replace";
 export type SmoothCaretSpeed = "off" | "slow" | "medium" | "fast";
 export type LiveMetricStyle = "off" | "mini" | "text";
 export type LiveProgressStyle = "off" | "bar" | "text" | "mini";
 export type LiveProgressColor = "main" | "sub" | "text" | "black";
-export type SoundOnErrorMode = "off" | "damage" | "beep" | "square";
+export type SoundOnErrorMode = "off" | "damage" | "beep" | "triangle" | "square" | "missed_punch";
 export type FontFamilyId =
   | "jetbrains-mono"
   | "fira-code"
@@ -88,6 +100,14 @@ export type FontFamilyId =
   | "inconsolata"
   | "space-mono"
   | "ubuntu-mono"
+  | "geist-mono"
+  | "fira-mono"
+  | "dm-mono"
+  | "red-hat-mono"
+  | "martian-mono"
+  | "overpass-mono"
+  | "chivo-mono"
+  | "anonymous-pro"
   | "system-mono";
 export type TypedEffectMode = "keep" | "fade" | "hide" | "dots";
 export type TypingSpeedUnit = "wpm" | "cpm" | "wps" | "cps";
@@ -124,7 +144,11 @@ export type FunboxMode =
   | "crt"
   | "earthquake"
   | "nausea"
-  | "mirror";
+  | "mirror"
+  | "read_ahead"
+  | "backwards"
+  | "upside_down"
+  | "doubled";
 
 export type AnnouncementPlacement = "banner" | "inbox" | "both";
 export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
@@ -300,6 +324,16 @@ export interface UserPreferences {
   pbConfetti: boolean;
   showSyntaxDna: boolean;
   seasonalEffects: boolean;
+  // v2.45 Monkeytype-inspired settings expansion
+  deleteOnError: DeleteOnErrorMode;
+  repeatQuotes: RepeatQuotesMode;
+  repeatedPace: boolean;
+  liveBurstStyle: LiveMetricStyle;
+  keymapMode: KeymapMode;
+  showAverage: ShowAverageMode;
+  autoSwitchTheme: boolean;
+  autoSwitchDarkTheme: string;
+  autoSwitchLightTheme: string;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -376,6 +410,15 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   pbConfetti: true,
   showSyntaxDna: true,
   seasonalEffects: true,
+  deleteOnError: "off",
+  repeatQuotes: "off",
+  repeatedPace: false,
+  liveBurstStyle: "off",
+  keymapMode: "off",
+  showAverage: "off",
+  autoSwitchTheme: false,
+  autoSwitchDarkTheme: "typer-dark",
+  autoSwitchLightTheme: "paper-light",
 };
 
 export interface AnnouncementDTO {
