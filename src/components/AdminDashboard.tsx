@@ -4061,7 +4061,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           maxLength={7}
                           value={styleDraft.accentColor}
                           onChange={(e) => setStyleDraft((s) => ({ ...s, accentColor: e.target.value }))}
-                          placeholder="#da702c"
+                          placeholder="#e87a48"
                           className="tc-input text-xs py-2 font-mono-code"
                         />
                       </div>

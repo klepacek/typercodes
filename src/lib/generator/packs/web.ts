@@ -323,9 +323,9 @@ const CSS_ARCHETYPES: Archetype[] = [
     emit() {
       const lines: string[] = [];
       lines.push(`:root {`);
-      lines.push(`  --surface: #1c1b1a;`);
-      lines.push(`  --ink: #cecdc3;`);
-      lines.push(`  --accent: #da702c;`);
+      lines.push(`  --surface: #232427;`);
+      lines.push(`  --ink: #e2dfd7;`);
+      lines.push(`  --accent: #e87a48;`);
       lines.push(`  --radius: 0.625rem;`);
       lines.push(`}`);
       lines.push("");

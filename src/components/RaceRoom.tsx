@@ -441,6 +441,10 @@ export function RaceRoom({ code }: { code: string }) {
       const target = room.snippet;
       const cur = typedRef.current;
       if (cur.length >= target.length) return;
+      if (target[cur.length] === "\n" && ch === " ") {
+        processRaceEnter();
+        return;
+      }
       const isOk = ch === target[cur.length];
       keystrokesRef.current += 1;
       if (!isOk) errorsRef.current += 1;
@@ -455,7 +459,7 @@ export function RaceRoom({ code }: { code: string }) {
       setTyped(next);
       sendProgress(next, next.length >= target.length);
     },
-    [myFinished, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, room, sendProgress]
+    [myFinished, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, processRaceEnter, room, sendProgress]
   );
 
   // Compute live racers & ghost cursors

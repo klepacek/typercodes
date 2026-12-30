@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     siteName: "typer.codes",
     images: [
       {
-        url: "/og-image.png?v=6",
+        url: "/og-image.png?v=7",
         width: 1200,
         height: 630,
         alt: "typer.codes | minimalist typing test for developers",
@@ -82,7 +82,7 @@ export const metadata: Metadata = {
     title: "typer.codes | minimalist typing test for developers",
     description:
       "Free typing test across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, 22 themes, and live 1v1 races.",
-    images: ["/og-image.png?v=6"],
+    images: ["/og-image.png?v=7"],
   },
 };
 
@@ -90,7 +90,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#100f0f",
+  themeColor: "#2b2c2f",
 };
 
 export const dynamic = "force-dynamic";

@@ -218,21 +218,26 @@ const CodeLine = React.memo(function CodeLine({
             </span>
           );
         })}
-        {/* Invisible zero-width caret anchor at line end (shows dot/glyph only in whitespace mode) */}
-        <span
-          ref={(el) => registerCharRef(line.newlineIdx, el)}
-          className="inline-block select-none"
-          style={{
-            width: showWhitespaces ? "0.65em" : "2px",
-            color:
-              newlineTyped !== undefined && !isZen && !blindMode && newlineTyped !== "\n"
-                ? "var(--error)"
-                : "var(--sub)",
-            opacity: showWhitespaces && !isLastLine ? 0.45 : 0,
-          }}
-        >
-          {showWhitespaces && !isLastLine ? "↵" : "\u200b"}
-        </span>
+        {/* Caret anchor at line end (shows red ↵ on genuine missed newline, muted dot/glyph in whitespace mode) */}
+        {(() => {
+          const missedNewline =
+            newlineTyped !== undefined && !isZen && !blindMode && newlineTyped !== "\n";
+          return (
+            <span
+              ref={(el) => registerCharRef(line.newlineIdx, el)}
+              className="inline-block select-none"
+              style={{
+                width: missedNewline || showWhitespaces ? "0.65em" : "2px",
+                color: missedNewline ? "var(--error)" : "var(--sub)",
+                backgroundColor: missedNewline ? "var(--error-extra)" : undefined,
+                borderRadius: missedNewline ? "2px" : undefined,
+                opacity: missedNewline ? 0.9 : showWhitespaces && !isLastLine ? 0.45 : 0,
+              }}
+            >
+              {missedNewline || (showWhitespaces && !isLastLine) ? "↵" : "\u200b"}
+            </span>
+          );
+        })()}
       </div>
     </div>
   );
@@ -1838,6 +1843,10 @@ export function TypingTest() {
         }
         expected = code[workingTyped.length]!;
       }
+    }
+    if (expected === "\n" && ch === " " && !prefs.strictSpace) {
+      processEnter(false);
+      return;
     }
     const prevExpected = workingTyped.length > 0 ? code[workingTyped.length - 1] : undefined;
     const isOk = ch === expected;

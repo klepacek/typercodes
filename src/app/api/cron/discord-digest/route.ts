@@ -6,7 +6,7 @@ import { DISCORD_API } from "@/lib/discord";
 import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
 import { previousUtcDay, utcDayString } from "@/lib/streaks";
 
-const GOLD = 0xda702c;
+const GOLD = 0xe87a48;
 const DAILY_PINGS_ROLE_ID = "1587529813407563868";
 const ANNOUNCEMENT_PINGS_ROLE_ID = "1587444151140749428";
 const EVENT_PINGS_ROLE_ID = "1587529815370633237";

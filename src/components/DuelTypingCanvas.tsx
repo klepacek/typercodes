@@ -178,20 +178,25 @@ const DuelCodeLine = React.memo(function DuelCodeLine({
             </span>
           );
         })}
-        <span
-          ref={(el) => registerCharRef(line.newlineIdx, el)}
-          className="inline-block select-none"
-          style={{
-            width: showWhitespaces ? "0.65em" : "2px",
-            color:
-              newlineTyped !== undefined && !blindMode && newlineTyped !== "\n"
-                ? "var(--error)"
-                : "var(--sub)",
-            opacity: showWhitespaces && !isLastLine ? 0.45 : 0,
-          }}
-        >
-          {showWhitespaces && !isLastLine ? "↵" : "\u200b"}
-        </span>
+        {(() => {
+          const missedNewline =
+            newlineTyped !== undefined && !blindMode && newlineTyped !== "\n";
+          return (
+            <span
+              ref={(el) => registerCharRef(line.newlineIdx, el)}
+              className="inline-block select-none"
+              style={{
+                width: missedNewline || showWhitespaces ? "0.65em" : "2px",
+                color: missedNewline ? "var(--error)" : "var(--sub)",
+                backgroundColor: missedNewline ? "var(--error-extra)" : undefined,
+                borderRadius: missedNewline ? "2px" : undefined,
+                opacity: missedNewline ? 0.9 : showWhitespaces && !isLastLine ? 0.45 : 0,
+              }}
+            >
+              {missedNewline || (showWhitespaces && !isLastLine) ? "↵" : "\u200b"}
+            </span>
+          );
+        })()}
       </div>
     </div>
   );
