@@ -294,7 +294,7 @@ export function AdminSettingsTab({
           <div className="pt-4 border-t border-[var(--bg)] flex flex-col gap-2.5">
             <div className="text-sm text-[var(--text)]">Support / donation URL</div>
             <p className="text-xs text-[var(--sub)]">
-              Used by the donate button in the support modal. Leave blank to fall back to email (vojtechklep@gmail.com).
+              Used by the donate button in the support modal. Leave blank to fall back to email (contact@typer.codes).
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <input

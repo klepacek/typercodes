@@ -1,6 +1,6 @@
 import type { ChangelogChange, ChangelogEntry, ChangelogKind } from "@/lib/changelog";
 
-const REPO_URL = "https://github.com/klepacek/typercodes";
+const REPO_URL = "https://github.com/typercodes/typercodes";
 const DEFAULT_AUTHOR = "klepacek";
 
 const SECTIONS: Array<{

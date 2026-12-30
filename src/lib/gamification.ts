@@ -201,7 +201,7 @@ export function isValidTierId(val: string): val is TypingTierId {
   return TYPING_TIERS.some((t) => t.id === val);
 }
 
-const CREATOR_USERNAMES = new Set(["klepacek", "vojtikk"]);
+const CREATOR_USERNAMES = new Set(["klepacek", "vojtikk", "kecap"]);
 
 export function isCreatorUsername(username: string): boolean {
   return CREATOR_USERNAMES.has(username.trim().toLowerCase());

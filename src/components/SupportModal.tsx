@@ -26,7 +26,7 @@ export function SupportModal() {
 
   const rawDonateUrl = siteSettings.donationUrl?.trim() || "";
   const isExternalDonate = /^https?:\/\//i.test(rawDonateUrl);
-  const donateHref = rawDonateUrl || "mailto:vojtechklep@gmail.com?subject=Donating%20to%20typer.codes";
+  const donateHref = rawDonateUrl || "mailto:contact@typer.codes?subject=Donating%20to%20typer.codes";
 
   return (
     <div
@@ -55,7 +55,7 @@ export function SupportModal() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <a
-            href="https://github.com/klepacek/typercodes"
+            href="https://github.com/typercodes/typercodes"
             target="_blank"
             rel="noreferrer"
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
@@ -88,7 +88,7 @@ export function SupportModal() {
           </button>
 
           <a
-            href="mailto:vojtechklep@gmail.com"
+            href="mailto:contact@typer.codes"
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
             <Mail size={24} strokeWidth={1.75} />

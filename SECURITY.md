@@ -21,7 +21,7 @@ Only the latest deployed release on the `main` branch (`typer.codes`) receives s
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
 Instead, report issues privately via either:
-- [GitHub Security Advisories](https://github.com/klepacek/typercodes/security/advisories/new)
-- Email: `vojtechklep@gmail.com`
+- [GitHub Security Advisories](https://github.com/typercodes/typercodes/security/advisories/new)
+- Email: `contact@typer.codes`
 
 Include reproduction steps, affected route/endpoint, and impact if known. We will acknowledge reports as quickly as possible and coordinate a fix before public disclosure.

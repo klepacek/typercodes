@@ -8,7 +8,7 @@
     <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v2.38.2-d1d0c5?style=flat-square&labelColor=232528" alt="Version v2.38.2" /></a>
     <img src="https://img.shields.io/badge/languages-40-d1d0c5?style=flat-square&labelColor=232528" alt="40 languages" />
     <a href="https://discord.gg/tvscv9AXXz"><img src="https://img.shields.io/badge/discord-join%20server-5865f2?style=flat-square&labelColor=232528" alt="Discord Community" /></a>
-    <a href="https://github.com/klepacek/typercodes/actions/workflows/ci.yml"><img src="https://github.com/klepacek/typercodes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/typercodes/typercodes/actions/workflows/ci.yml"><img src="https://github.com/typercodes/typercodes/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d1d0c5?style=flat-square&labelColor=232528" alt="MIT License" /></a>
   </p>
   <p>
@@ -99,7 +99,7 @@ typercodes/
 ### Option A — Next.js + local SQLite (fastest to start)
 
 ```bash
-git clone https://github.com/klepacek/typercodes.git
+git clone https://github.com/typercodes/typercodes.git
 cd typercodes
 npm install
 cp .env.example .env.local
@@ -186,7 +186,7 @@ Join the [typer.codes Discord](https://discord.gg/tvscv9AXXz) for daily challeng
 
 ## Credits
 
-Inspired by [Monkeytype](https://monkeytype.com) by Jack (Miodec) and the open-source typing community. Mechanical switch, error, and countdown audio packs under `public/sounds/` are sourced from [monkeytypegame/monkeytype](https://github.com/monkeytypegame/monkeytype/tree/master/frontend/static/sounds) (GPL-3.0). Built and maintained by [Vojtěch Klepáček](https://github.com/klepacek).
+Inspired by [Monkeytype](https://monkeytype.com) by Jack (Miodec) and the open-source typing community. Mechanical switch, error, and countdown audio packs under `public/sounds/` are sourced from [monkeytypegame/monkeytype](https://github.com/monkeytypegame/monkeytype/tree/master/frontend/static/sounds) (GPL-3.0). Built and maintained by [kecap](https://github.com/klepacek).
 
 ## License
 

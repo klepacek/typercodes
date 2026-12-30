@@ -52,10 +52,10 @@ export default function SecurityPage() {
           If you discover a security vulnerability, please report it responsibly via the
           repository&apos;s security advisory page on GitHub or email{" "}
           <a
-            href="mailto:vojtechklep@gmail.com"
+            href="mailto:contact@typer.codes"
             className="text-[var(--main)] hover:underline"
           >
-            vojtechklep@gmail.com
+            contact@typer.codes
           </a>
           .
         </p>

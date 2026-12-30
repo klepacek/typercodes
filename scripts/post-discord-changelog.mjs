@@ -50,7 +50,7 @@ function parseChangelogSource(source) {
   return entries;
 }
 
-const REPO_URL = "https://github.com/klepacek/typercodes";
+const REPO_URL = "https://github.com/typercodes/typercodes";
 
 function formatBullet(ch) {
   const prefix = ch.prefix || ch.kind;

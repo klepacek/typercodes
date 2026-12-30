@@ -133,7 +133,7 @@ export default async function AboutPage() {
     <div className="w-full max-w-[1360px] mx-auto py-8 pb-16 flex flex-col gap-12 text-sm leading-relaxed">
       {/* Top centered attribution */}
       <header className="text-center text-[0.82rem] text-[var(--sub)] leading-relaxed flex flex-col gap-1">
-        <p>Created by Vojtech Klepacek</p>
+        <p>Created by kecap</p>
         <p>
           Inspired by{" "}
           <a
@@ -307,14 +307,14 @@ export default async function AboutPage() {
         <p className="text-[var(--text)]/90">
           If you encounter a bug or have a feature idea — send an email to{" "}
           <a
-            href="mailto:vojtechklep@gmail.com"
+            href="mailto:contact@typer.codes"
             className="text-[var(--main)] hover:underline"
           >
-            vojtechklep@gmail.com
+            contact@typer.codes
           </a>{" "}
           or open an issue on{" "}
           <a
-            href="https://github.com/klepacek/typercodes/issues"
+            href="https://github.com/typercodes/typercodes/issues"
             target="_blank"
             rel="noreferrer"
             className="text-[var(--main)] hover:underline"
@@ -340,17 +340,17 @@ export default async function AboutPage() {
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           <a
-            href="mailto:vojtechklep@gmail.com"
+            href="mailto:contact@typer.codes"
             className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
           >
             <span className="flex items-center gap-2 text-sm">
               <Mail size={16} strokeWidth={2.2} />
               <span>mail</span>
             </span>
-            <span className="text-[0.68rem] opacity-70">vojtechklep@gmail.com</span>
+            <span className="text-[0.68rem] opacity-70">contact@typer.codes</span>
           </a>
           <a
-            href="https://github.com/klepacek/typercodes"
+            href="https://github.com/typercodes/typercodes"
             target="_blank"
             rel="noreferrer"
             className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
@@ -359,7 +359,7 @@ export default async function AboutPage() {
               <GithubIcon size={16} />
               <span>github</span>
             </span>
-            <span className="text-[0.68rem] opacity-70">klepacek/typercodes</span>
+            <span className="text-[0.68rem] opacity-70">typercodes/typercodes</span>
           </a>
           <a
             href="https://discord.gg/tvscv9AXXz"
@@ -410,7 +410,7 @@ export default async function AboutPage() {
             <span className="text-[0.68rem] opacity-70">@typercodes</span>
           </a>
           <a
-            href="https://github.com/klepacek/typercodes/issues"
+            href="https://github.com/typercodes/typercodes/issues"
             target="_blank"
             rel="noreferrer"
             className="tc-mt-btn py-6 px-4 rounded-xl flex flex-col gap-1"
@@ -432,7 +432,7 @@ export default async function AboutPage() {
         </div>
         <ul className="flex flex-col gap-2 text-[0.86rem]">
           <li>
-            <span className="text-[var(--sub)]">Vojtech Klepacek</span>{" "}
+            <span className="text-[var(--sub)]">kecap</span>{" "}
             <span className="text-[var(--text)]/90">
               creator &amp; maintainer of typer.codes
             </span>

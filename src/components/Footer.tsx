@@ -47,7 +47,7 @@ export function Footer() {
       <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-2 sm:gap-4 text-[0.72rem] sm:text-[0.8rem] text-[var(--sub)]">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
           <a
-            href="mailto:vojtechklep@gmail.com"
+            href="mailto:contact@typer.codes"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
             <Mail size={14} />
@@ -62,7 +62,7 @@ export function Footer() {
             <span>support</span>
           </button>
           <a
-            href="https://github.com/klepacek/typercodes"
+            href="https://github.com/typercodes/typercodes"
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
