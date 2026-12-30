@@ -62,6 +62,54 @@ export const CODE_FONTS: FontOption[] = [
     googleUrl: "https://fonts.googleapis.com/css2?family=Ubuntu+Mono:wght@400;700&display=swap",
   },
   {
+    id: "geist-mono",
+    label: "Geist Mono",
+    cssStack: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&display=swap",
+  },
+  {
+    id: "fira-mono",
+    label: "Fira Mono",
+    cssStack: '"Fira Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500;700&display=swap",
+  },
+  {
+    id: "dm-mono",
+    label: "DM Mono",
+    cssStack: '"DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap",
+  },
+  {
+    id: "red-hat-mono",
+    label: "Red Hat Mono",
+    cssStack: '"Red Hat Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@400;500;600;700&display=swap",
+  },
+  {
+    id: "martian-mono",
+    label: "Martian Mono",
+    cssStack: '"Martian Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500;600;700&display=swap",
+  },
+  {
+    id: "overpass-mono",
+    label: "Overpass Mono",
+    cssStack: '"Overpass Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400;500;600;700&display=swap",
+  },
+  {
+    id: "chivo-mono",
+    label: "Chivo Mono",
+    cssStack: '"Chivo Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;600;700&display=swap",
+  },
+  {
+    id: "anonymous-pro",
+    label: "Anonymous Pro",
+    cssStack: '"Anonymous Pro", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: "https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@400;700&display=swap",
+  },
+  {
     id: "system-mono",
     label: "System Mono",
     cssStack:
