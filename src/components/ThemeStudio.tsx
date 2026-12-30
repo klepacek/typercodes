@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { FloatingToast } from "./ui/FloatingToast";
 import { CustomColorPicker } from "./ui/CustomColorPicker";
 import { CustomSelect } from "./ui/CustomSelect";
 import { safeJson } from "@/lib/http";
@@ -317,6 +318,13 @@ export function ThemeStudio() {
   const [commentText, setCommentText] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const ms = notice.kind === "ok" ? 3000 : 4500;
+    const t = window.setTimeout(() => setNotice(null), ms);
+    return () => window.clearTimeout(t);
+  }, [notice]);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importDraft, setImportDraft] = useState("");
@@ -826,18 +834,6 @@ export function ThemeStudio() {
         )}
       </div>
 
-      {notice && (
-        <div
-          className={`px-3.5 py-2.5 rounded-lg text-xs ${
-            notice.kind === "ok"
-              ? "bg-[var(--bg-alt)] text-[var(--main)] border border-[var(--main)]/35"
-              : "bg-[var(--error)]/12 text-[var(--error)] border border-[var(--error)]/30"
-          }`}
-        >
-          {notice.text}
-        </div>
-      )}
-
       {importOpen && (
         <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 flex flex-col gap-3">
           <div className="text-xs font-medium text-[var(--text)]">Import theme JSON</div>
@@ -1237,6 +1233,7 @@ export function ThemeStudio() {
         onConfirm={() => void handleDelete()}
         onCancel={() => setConfirmDeleteOpen(false)}
       />
+      <FloatingToast toast={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 }

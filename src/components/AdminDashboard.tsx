@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -40,6 +40,7 @@ import {
 import { useApp } from "./AppContext";
 import { AvatarCropperModal } from "./AvatarCropperModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { FloatingToast } from "./ui/FloatingToast";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { AdminSystemTab, type SystemInfoData } from "./admin/AdminSystemTab";
 import { AdminSessionsTab, type AdminSessionRow } from "./admin/AdminSessionsTab";
@@ -532,9 +533,25 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [srcPrefix, setSrcPrefix] = useState("");
   const [testPreview, setTestPreview] = useState<{ repo: string; filePath: string; code: string } | null>(null);
 
+  const toastTimerRef = useRef<number | null>(null);
+
   const notify = useCallback((kind: "ok" | "err", msg: string) => {
     setToast({ kind, msg });
-    setTimeout(() => setToast(null), 3200);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, kind === "ok" ? 3000 : 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const loadOverview = useCallback(async (fresh = false) => {
@@ -1672,17 +1689,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             </span>
           )}
         </div>
-        {toast && (
-          <div
-            className={`px-3 py-1.5 rounded-lg text-xs ${
-              toast.kind === "ok"
-                ? "bg-[var(--main)]/15 text-[var(--main)]"
-                : "bg-[var(--error)]/15 text-[var(--error)]"
-            }`}
-          >
-            {toast.msg}
-          </div>
-        )}
       </div>
 
       {/* 2-column organized admin workspace */}
@@ -3204,7 +3210,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       {/* PARTNER THEMES TAB */}
       {tab === "partner-themes" && (
         <AdminPartnerThemesTab
-          onToast={(kind, msg) => setToast({ kind, msg })}
+          onToast={(kind, msg) => notify(kind, msg)}
           onCountChange={setPartnerPendingCount}
         />
       )}
@@ -5490,6 +5496,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             setConfirmState(null);
           }
         }}
+      />
+      <FloatingToast
+        toast={toast ? { kind: toast.kind, text: toast.msg } : null}
+        onDismiss={() => setToast(null)}
       />
         </div>
       </div>

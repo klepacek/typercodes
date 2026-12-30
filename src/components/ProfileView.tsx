@@ -40,6 +40,7 @@ import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CustomTooltip } from "./ui/CustomTooltip";
+import { FloatingToast } from "./ui/FloatingToast";
 import { formatLastActive, isUserRecentlyActive } from "@/lib/activity";
 import {
   getNextStreakMilestone,
@@ -244,6 +245,13 @@ export function ProfileView({ username }: { username: string }) {
   const [showAllBests, setShowAllBests] = useState(false);
   const [achFilter, setAchFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!msg) return;
+    const ms = msg.kind === "ok" ? 3000 : 4500;
+    const t = window.setTimeout(() => setMsg(null), ms);
+    return () => window.clearTimeout(t);
+  }, [msg]);
   const [shared, setShared] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
   const [discordBusy, setDiscordBusy] = useState(false);
@@ -1032,15 +1040,6 @@ export function ProfileView({ username }: { username: string }) {
                     </div>
                   );
                 })()}
-                {msg && !manageOpen && (
-                  <div
-                    className={`text-xs pt-1 ${
-                      msg.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
-                    }`}
-                  >
-                    {msg.text}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -1651,16 +1650,6 @@ export function ProfileView({ username }: { username: string }) {
                       Delete my account
                     </button>
                   </form>
-                </div>
-              )}
-
-              {msg && (
-                <div
-                  className={`text-xs ${
-                    msg.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
-                  }`}
-                >
-                  {msg.text}
                 </div>
               )}
                 </div>
@@ -2378,6 +2367,7 @@ export function ProfileView({ username }: { username: string }) {
           }
         }}
       />
+      <FloatingToast toast={msg} onDismiss={() => setMsg(null)} />
     </div>
   );
 }
