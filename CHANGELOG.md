@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.1] — Dec 30, 2026
+*Accept Space at line breaks & warm matte charcoal default theme*
+
+### Fixes
+- fix(typing): pressing Space at the end of a line now advances cleanly to the next line with auto indent instead of registering a false error (unless Strict Space is enabled), and genuine missed newlines now show visibly in red while typing across solo and race modes ([@klepacek](https://github.com/klepacek)) ([`6c0ecd6`](https://github.com/klepacek/typercodes/commit/6c0ecd6))
+
+### Improvements
+- ui(theme): lifted the default typer dark palette to a warmer Monkeytype inspired matte charcoal (#2b2c2f canvas, #232427 recessed surfaces, #383a3f hairlines, #e2dfd7 text, #e87a48 terracotta accent), refreshed all brand assets and favicons, and bumped OG image URLs to ?v=7 ([@klepacek](https://github.com/klepacek))
+
 ## [v2.44.0] — Dec 30, 2026
 *New Flexoki inspired Ink & Vermilion default palette*
 
