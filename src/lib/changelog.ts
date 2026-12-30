@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.46.3",
+    date: "Dec 30, 2026",
+    title: "Restore full height typing viewport while keeping compact keymap",
+    ping: false,
+    changes: [
+      { kind: "fix", prefix: "revert(typing)", text: "restored the full height 260px/380px code typing canvas with the soft bottom fade and previous scroll offset math while keeping the compact borderless keymap and all new keymap options", commit: "8071d70" },
+    ],
+  },
+  {
     version: "v2.46.2",
     date: "Dec 30, 2026",
     title: "3 line typing viewport and compact Monkeytype keymap",

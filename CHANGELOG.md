@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.46.3] — Dec 30, 2026
+*Restore full height typing viewport while keeping compact keymap*
+
+### Fixes
+- revert(typing): restored the full height 260px/380px code typing canvas with the soft bottom fade and previous scroll offset math while keeping the compact borderless keymap and all new keymap options ([@klepacek](https://github.com/klepacek)) ([`8071d70`](https://github.com/typercodes/typercodes/commit/8071d70))
+
 ## [v2.46.2] — Dec 30, 2026
 *3 line typing viewport and compact Monkeytype keymap*
 
