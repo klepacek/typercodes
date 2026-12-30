@@ -54,6 +54,7 @@ export function Header() {
     setDrawerOpen,
     openPalette,
     isTypingActive,
+    isResultScreenOpen,
     siteSettings,
     xpGainToast,
   } = useApp();
@@ -167,11 +168,21 @@ export function Header() {
     return items[0] ?? null;
   }, [unreadAnnouncements, unreadPersonal]);
 
+  const isRunUnlockNotif =
+    latestUnread?.source === "personal" &&
+    ["rank up", "achievement", "streak", "rank #1"].includes(
+      (latestUnread.tag || "").toLowerCase()
+    );
+
   const showUnreadPeek =
     hydrated &&
     !isFirstVisit &&
     !isTypingActive &&
+    !isResultScreenOpen &&
+    !xpGainToast &&
+    !pathname.startsWith("/r/") &&
     !drawerOpen &&
+    !isRunUnlockNotif &&
     unreadCount > 0 &&
     Boolean(latestUnread) &&
     dismissedPeekKey !== latestUnread?.key;

@@ -53,6 +53,8 @@ interface AppContextValue {
   clientHydrated: boolean;
   isTypingActive: boolean;
   setTypingActive: (v: boolean) => void;
+  isResultScreenOpen: boolean;
+  setResultScreenOpen: (v: boolean) => void;
   paletteOpen: boolean;
   setPaletteOpen: (v: boolean) => void;
   paletteInitialView: "root" | "language" | "theme" | "players";
@@ -113,6 +115,7 @@ export function AppProvider({
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [isTypingActive, setTypingActive] = useState(false);
+  const [isResultScreenOpen, setResultScreenOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme" | "players">("root");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -293,6 +296,7 @@ export function AppProvider({
   // Always restore chrome (header, navbar, footer) when navigating to another route
   useEffect(() => {
     setTypingActive(false);
+    setResultScreenOpen(false);
   }, [pathname]);
 
   // Lightweight privacy-friendly page view beacon (hashed visitor + ephemeral tab session, no cookies/PII)
@@ -626,6 +630,8 @@ export function AppProvider({
         clientHydrated,
         isTypingActive,
         setTypingActive,
+        isResultScreenOpen,
+        setResultScreenOpen,
         paletteOpen,
         setPaletteOpen,
         paletteInitialView,

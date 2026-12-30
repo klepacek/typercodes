@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   AlignJustify,
-  ArrowRight,
   Atom,
   Award,
   Check,
@@ -180,7 +179,12 @@ export function ResultsView({
   onDrillWeak: (symbols: string[]) => void;
   isGuest: boolean;
 }) {
-  const { prefs, siteSettings, partnerThemeDefs } = useApp();
+  const { prefs, siteSettings, partnerThemeDefs, setResultScreenOpen } = useApp();
+
+  useEffect(() => {
+    setResultScreenOpen(true);
+    return () => setResultScreenOpen(false);
+  }, [setResultScreenOpen]);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -392,7 +396,7 @@ export function ResultsView({
   const chart = useMemo(() => {
     const W = 780;
     const H = 210;
-    const padL = 48;
+    const padL = 54;
     const padR = 26;
     const padT = 16;
     const padB = 28;
@@ -1040,15 +1044,6 @@ export function ResultsView({
     };
   }, [totalUnlocks, stats.isNewPb, stats.isFlagged, stats.discardReason, prefs.pbConfetti, prefs.theme]);
 
-  const unlockEyebrow =
-    totalUnlocks > 1
-      ? `${totalUnlocks} unlocked`
-      : rankUp
-      ? "rank up"
-      : streakMilestone
-      ? "streak milestone"
-      : "achievement unlocked";
-
   const milestoneCards: Array<{
     key: string;
     icon: AchievementIconKind | TypingTierIconKind;
@@ -1091,80 +1086,6 @@ export function ResultsView({
         leaving ? "tc-stage-out" : ""
       }`}
     >
-      {/* Smooth expanding unlock panel (expands with zero jump when /api/results resolves) */}
-      <div
-        className="tc-accordion-content"
-        data-open={totalUnlocks > 0 ? "true" : "false"}
-        aria-hidden={totalUnlocks === 0}
-      >
-        <div className="tc-accordion-inner">
-          {totalUnlocks > 0 && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="relative overflow-hidden rounded-xl bg-[var(--bg-alt)] border-l-2 border-[var(--main)] px-4 py-3.5 flex flex-col gap-3"
-            >
-              <div
-                aria-hidden="true"
-                className="tc-unlock-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, color-mix(in srgb, var(--main) 14%, transparent), transparent)",
-                }}
-              />
-              <div className="relative flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="tc-unlock-icon inline-flex items-center justify-center text-[var(--main)]">
-                    {renderMilestoneIcon(rankUp?.icon ?? unlockedAchievements[0]?.icon ?? "flame")}
-                  </span>
-                  <span className="text-[0.72rem] tracking-[0.04em] text-[var(--main)] font-medium">
-                    {unlockEyebrow}
-                  </span>
-                </div>
-                <Link
-                  href="/profile"
-                  className="inline-flex items-center gap-1 text-[0.72rem] text-[var(--sub)] hover:text-[var(--main)] transition-colors"
-                >
-                  <span>view profile</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-              <div className="relative flex flex-wrap gap-2">
-                {milestoneCards.map((card, idx) => (
-                  <div
-                    key={card.key}
-                    style={{ animationDelay: `${idx * 75}ms` }}
-                    className="tc-unlock-card flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[var(--bg)]/65 min-w-[200px] flex-1 sm:flex-initial"
-                  >
-                    <div
-                      style={{ animationDelay: `${idx * 75 + 90}ms` }}
-                      className="tc-unlock-icon w-7 h-7 rounded-md bg-[var(--main)]/14 text-[var(--main)] flex items-center justify-center shrink-0"
-                    >
-                      {renderMilestoneIcon(card.icon)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 leading-tight">
-                        <span className="text-xs font-medium text-[var(--text)]">
-                          {card.title}
-                        </span>
-                        {card.rarity && card.rarity !== "common" && (
-                          <span className="text-[0.62rem] tracking-[0.04em] text-[var(--main)]/90">
-                            {card.rarity}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[0.7rem] text-[var(--sub)] leading-snug">
-                        {card.subtitle}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Top row: Hero WPM/ACC + Chart */}
       <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[175px_1fr] gap-6 md:gap-10 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
@@ -1538,6 +1459,29 @@ export function ResultsView({
           </button>
         </CustomTooltip>
       </div>
+
+      {/* Compact single-line unlock strip tucked below actions */}
+      {milestoneCards.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-center gap-2"
+        >
+          {milestoneCards.map((card) => (
+            <CustomTooltip key={card.key} heading={card.title} detail={card.subtitle}>
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] text-xs text-[var(--text)] hover:text-[var(--main)] transition-colors"
+              >
+                <span className="text-[var(--main)] inline-flex items-center">
+                  {renderMilestoneIcon(card.icon)}
+                </span>
+                <span>{card.title}</span>
+              </Link>
+            </CustomTooltip>
+          ))}
+        </div>
+      )}
 
       {/* Syntax DNA: Minimalist expandable breakdown with smooth animation */}
       {prefs.showSyntaxDna !== false &&
@@ -1958,24 +1902,6 @@ export function ResultsView({
           </div>,
           document.body
         )}
-
-      <div className="hidden sm:flex flex-wrap items-center justify-center gap-3 text-[0.7rem] text-[var(--sub)] select-none">
-        <span>
-          <span className="tc-kbd">enter</span> next
-        </span>
-        <span>
-          <span className="tc-kbd">shift + enter</span> repeat
-        </span>
-        {stats.mode === "daily" ? (
-          <span>
-            <span className="tc-kbd">c</span> copy daily
-          </span>
-        ) : stats.resultId && !stats.isFlagged ? (
-          <span>
-            <span className="tc-kbd">c</span> copy link
-          </span>
-        ) : null}
-      </div>
 
       <ReplayModal
         resultId={showOwnReplay && stats.resultId ? stats.resultId : null}
