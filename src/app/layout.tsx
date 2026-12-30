@@ -53,14 +53,14 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/favicon-48x48.png?v=6", sizes: "48x48", type: "image/png" },
-      { url: "/favicon-96x96.png?v=6", sizes: "96x96", type: "image/png" },
-      { url: "/favicon-192x192.png?v=6", sizes: "192x192", type: "image/png" },
-      { url: "/favicon-32x32.png?v=6", sizes: "32x32", type: "image/png" },
-      { url: "/icon.svg?v=6", type: "image/svg+xml" },
+      { url: "/favicon-48x48.png?v=7", sizes: "48x48", type: "image/png" },
+      { url: "/favicon-96x96.png?v=7", sizes: "96x96", type: "image/png" },
+      { url: "/favicon-192x192.png?v=7", sizes: "192x192", type: "image/png" },
+      { url: "/favicon-32x32.png?v=7", sizes: "32x32", type: "image/png" },
+      { url: "/icon.svg?v=7", type: "image/svg+xml" },
     ],
-    apple: "/apple-touch-icon.png?v=6",
-    shortcut: "/favicon.ico?v=6",
+    apple: "/apple-touch-icon.png?v=7",
+    shortcut: "/favicon.ico?v=7",
   },
   openGraph: {
     title: "typer.codes | minimalist typing test for developers",
@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     siteName: "typer.codes",
     images: [
       {
-        url: "/og-image.png?v=4",
+        url: "/og-image.png?v=5",
         width: 1200,
         height: 630,
         alt: "typer.codes | minimalist typing test for developers",
@@ -82,7 +82,7 @@ export const metadata: Metadata = {
     title: "typer.codes | minimalist typing test for developers",
     description:
       "Free typing test across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, 22 themes, and live 1v1 races.",
-    images: ["/og-image.png?v=4"],
+    images: ["/og-image.png?v=5"],
   },
 };
 
