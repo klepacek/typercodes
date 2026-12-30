@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb, rowToPublicUser } from "../db";
@@ -153,11 +154,13 @@ export async function getUserBySessionToken(token: string | undefined): Promise<
   return auth?.user ?? null;
 }
 
-export async function getCurrentSessionAuth(): Promise<{ user: PublicUser; mfaVerified: boolean } | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return getSessionAuthByToken(token);
-}
+export const getCurrentSessionAuth = cache(
+  async (): Promise<{ user: PublicUser; mfaVerified: boolean } | null> => {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    return getSessionAuthByToken(token);
+  }
+);
 
 export async function getCurrentUser(): Promise<PublicUser | null> {
   const auth = await getCurrentSessionAuth();

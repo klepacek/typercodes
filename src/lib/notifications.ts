@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { newId } from "./auth/crypto";
 import type { UserNotificationDTO } from "./types";
 
-const NOTIF_CACHE_TTL_MS = 15_000;
+const NOTIF_CACHE_TTL_MS = 60_000;
 const NOTIF_CACHE_MAX = 200;
 
 const globalForNotifs = globalThis as typeof globalThis & {

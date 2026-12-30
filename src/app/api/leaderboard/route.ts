@@ -5,7 +5,7 @@ import { isValidLanguage } from "@/lib/languages";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const PAGE_SIZE = 20;
-const LB_CACHE_TTL_MS = 20_000;
+const LB_CACHE_TTL_MS = 60_000;
 const LB_CACHE_MAX = 40;
 
 const globalForLb = globalThis as typeof globalThis & {
@@ -104,7 +104,7 @@ export async function GET(req: Request) {
         headers: {
           "Cache-Control": currentUser
             ? "private, max-age=10"
-            : "public, s-maxage=30, stale-while-revalidate=60",
+            : "public, s-maxage=60, stale-while-revalidate=120",
         },
       }
     );
@@ -224,7 +224,7 @@ export async function GET(req: Request) {
         headers: {
           "Cache-Control": currentUser
             ? "private, max-age=10"
-            : "public, s-maxage=30, stale-while-revalidate=60",
+            : "public, s-maxage=60, stale-while-revalidate=120",
         },
       }
     );

@@ -67,7 +67,14 @@ export async function GET(req: Request) {
   }
   const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 30)));
   const rows = await db.all<Record<string, unknown>>(
-    "SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+    `SELECT id, user_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm,
+            accuracy, consistency, chars_correct, chars_incorrect, chars_extra,
+            chars_missed, duration_sec, syntax_dna_json, is_flagged, flag_reason,
+            daily_date, created_at
+     FROM test_results
+     WHERE user_id = ?
+     ORDER BY created_at DESC
+     LIMIT ?`,
     [user.id, limit]
   );
   return NextResponse.json({

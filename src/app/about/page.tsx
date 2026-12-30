@@ -59,7 +59,7 @@ function formatBigCount(n: number): { value: string; unit: string } {
   return { value: n.toLocaleString(), unit: n === 1 ? "test" : "tests" };
 }
 
-const ABOUT_STATS_TTL_MS = 30_000;
+const ABOUT_STATS_TTL_MS = 300_000;
 const globalForAbout = globalThis as typeof globalThis & {
   __typercodesAboutStatsCache?: {
     totalTests: number;

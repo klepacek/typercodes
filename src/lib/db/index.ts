@@ -169,9 +169,9 @@ interface NodeSqliteDb {
 const SCHEMA_MIGRATION_VERSION = 18;
 
 const CACHE_TTL_MS = 300_000;
-const TROLL_CACHE_TTL_MS = 60_000;
-const CHAMPION_CACHE_TTL_MS = 30_000;
-const PARTNER_THEME_CACHE_TTL_MS = 60_000;
+const TROLL_CACHE_TTL_MS = 180_000;
+const CHAMPION_CACHE_TTL_MS = 120_000;
+const PARTNER_THEME_CACHE_TTL_MS = 300_000;
 
 const globalForDb = globalThis as typeof globalThis & {
   __typercodesSqlite?: NodeSqliteDb;

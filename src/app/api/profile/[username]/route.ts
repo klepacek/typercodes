@@ -102,7 +102,12 @@ export async function GET(
       visibility.showStats && Boolean(championUserId && championUserId === userId);
 
     const results = await db.all<Record<string, unknown>>(
-      "SELECT * FROM test_results WHERE user_id = ? ORDER BY created_at DESC LIMIT 300",
+      `SELECT id, language, mode, sub_mode, source, wpm, raw_wpm, accuracy,
+              consistency, duration_sec, is_flagged, flag_reason, created_at
+       FROM test_results
+       WHERE user_id = ?
+       ORDER BY created_at DESC
+       LIMIT 300`,
       [userId]
     );
 
@@ -331,6 +336,13 @@ export async function GET(
             createdAt: String(r.created_at),
           }))
         : [],
+    },
+    {
+      headers: {
+        "Cache-Control": viewer
+          ? "private, max-age=10"
+          : "public, s-maxage=30, stale-while-revalidate=60",
+      },
     });
   } catch (err) {
     console.error("[api/profile/[username]] GET failed:", err);
