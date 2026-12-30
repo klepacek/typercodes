@@ -97,7 +97,7 @@ export default function GlobalError({
             <a
               href="/"
               style={{
-                backgroundColor: "#2c2e31",
+                backgroundColor: "#181b22",
                 color: "#d1d0c5",
                 textDecoration: "none",
                 borderRadius: "8px",

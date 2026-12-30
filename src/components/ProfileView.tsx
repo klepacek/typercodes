@@ -942,7 +942,7 @@ export function ProfileView({ username }: { username: string }) {
                     <span>{shared ? "Copied" : "Share"}</span>
                   </button>
                   <a
-                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}`}
+                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=5`}
                     download={`typercodes-${data.profile.username}.png`}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
                   >

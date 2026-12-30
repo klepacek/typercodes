@@ -393,7 +393,7 @@ export async function POST(req: Request) {
               { name: "Streak", value: `${Number(userRow.streak_current ?? 0)}d`, inline: true },
               { name: "Best Streak", value: `${Number(userRow.streak_longest ?? 0)}d`, inline: true },
             ],
-            image: { url: `${siteUrl}/api/og/profile/${encodeURIComponent(username)}?v=4` },
+            image: { url: `${siteUrl}/api/og/profile/${encodeURIComponent(username)}?v=5` },
             footer: { text: `typer.codes/u/${username}` },
           },
         ],
