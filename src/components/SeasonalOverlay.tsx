@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "./AppContext";
 import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
+import { isFirstVisitSession } from "@/lib/firstVisit";
 import {
   drawBat,
   drawFlower,
@@ -206,6 +207,10 @@ export function SeasonalOverlay() {
 
   useEffect(() => {
     if (season === "none" || typeof window === "undefined") {
+      setNoticeDismissed(true);
+      return;
+    }
+    if (isFirstVisitSession()) {
       setNoticeDismissed(true);
       return;
     }

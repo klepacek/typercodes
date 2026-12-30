@@ -23,6 +23,7 @@ import { SeasonalBurst, type SeasonalBurstState } from "./SeasonalBurst";
 import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { resolveEffectiveSeason } from "@/lib/seasons";
+import { isFirstVisitSession } from "@/lib/firstVisit";
 import {
   getNextStreakMilestone,
   getStreakResetCountdown,
@@ -55,6 +56,7 @@ export function Header() {
   } = useApp();
 
   const [hydrated, setHydrated] = useState(false);
+  const [isFirstVisit, setIsFirstVisit] = useState(true);
   const [dismissedPeekKey, setDismissedPeekKey] = useState<string | null>(null);
   const [seasonalBurst, setSeasonalBurst] = useState<SeasonalBurstState | null>(null);
   const logoSeason = siteSettings.seasonal?.headerBadge
@@ -68,6 +70,7 @@ export function Header() {
     } catch {
       // ignore storage errors
     }
+    setIsFirstVisit(isFirstVisitSession());
     setHydrated(true);
   }, []);
 
@@ -150,6 +153,7 @@ export function Header() {
 
   const showUnreadPeek =
     hydrated &&
+    !isFirstVisit &&
     !isTypingActive &&
     !drawerOpen &&
     unreadCount > 0 &&
