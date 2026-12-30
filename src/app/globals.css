@@ -19,7 +19,7 @@
   --syn-cmt: #b5b2a8;
   --syn-op: #c4c1b8;
 
-  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-roboto-mono), "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -368,59 +368,54 @@ html.tc-troll-rainbow body {
 
 .tc-chrome-fade {
   transition:
-    opacity 220ms var(--ease-out-expo),
-    transform 220ms var(--ease-out-expo);
+    opacity 250ms ease,
+    transform 250ms var(--ease-out-expo);
   will-change: opacity, transform;
 }
 
 .tc-chrome-fade[data-focus-hidden="true"] {
   transition:
-    opacity 380ms var(--ease-out-smooth),
-    transform 380ms var(--ease-out-smooth);
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
 
 .tc-focus-canvas {
   opacity: 1;
   filter: blur(0px);
-  transform: scale(1);
   transition:
-    opacity 180ms var(--ease-out-expo),
-    filter 180ms var(--ease-out-expo),
-    transform 180ms var(--ease-out-expo);
-  will-change: opacity, filter, transform;
+    opacity 125ms ease-out,
+    filter 125ms ease-out;
+  will-change: opacity, filter;
 }
 
 .tc-focus-canvas[data-blurred="true"] {
-  opacity: 0.32;
-  filter: blur(3px);
-  transform: scale(0.992);
+  opacity: 0.25;
+  filter: blur(4px);
   transition:
-    opacity 320ms var(--ease-out-smooth),
-    filter 320ms var(--ease-out-smooth),
-    transform 320ms var(--ease-out-smooth);
+    opacity 240ms ease,
+    filter 240ms ease;
 }
 
 .tc-focus-canvas[data-loading="true"] {
   opacity: 0;
   filter: blur(0px);
-  transform: scale(1);
 }
 
 .tc-focus-prompt {
   opacity: 0;
-  transform: translate3d(0, -4px, 0) scale(0.975);
+  transform: translate3d(0, -3px, 0);
   transition:
-    opacity 130ms ease-out,
-    transform 130ms ease-out;
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
   will-change: opacity, transform;
 }
 
 .tc-focus-prompt[data-visible="true"] {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
   transition:
-    opacity 240ms var(--ease-out-expo) 60ms,
-    transform 240ms var(--ease-out-expo) 60ms;
+    opacity 200ms ease 40ms,
+    transform 200ms ease 40ms;
 }
 
 @keyframes tc-words-enter {
@@ -433,7 +428,7 @@ html.tc-troll-rainbow body {
 }
 
 .tc-words-enter {
-  animation: tc-words-enter 160ms var(--ease-out-smooth) both;
+  animation: tc-words-enter 140ms ease-out both;
 }
 
 @keyframes tc-backdrop-in {

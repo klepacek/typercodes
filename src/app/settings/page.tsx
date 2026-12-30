@@ -194,11 +194,11 @@ function SettingRow({
     return (
       <div className="flex flex-col gap-3 py-2">
         <div>
-          <div className="flex items-center gap-2 text-[0.82rem] text-[var(--sub)]">
+          <div className="flex items-center gap-2 text-[0.88rem] text-[var(--sub)]">
             <span className="shrink-0">{icon}</span>
             <span>{title}</span>
           </div>
-          <p className="text-[0.82rem] text-[var(--text)]/90 mt-1 leading-snug">{description}</p>
+          <p className="text-[0.88rem] text-[var(--text)]/90 mt-1 leading-snug">{description}</p>
         </div>
         <div>{children}</div>
       </div>
@@ -207,11 +207,11 @@ function SettingRow({
   return (
     <div className="grid grid-cols-1 md:grid-cols-[1.35fr_1fr] gap-4 md:gap-8 items-center py-2">
       <div>
-        <div className="flex items-center gap-2 text-[0.82rem] text-[var(--sub)]">
+        <div className="flex items-center gap-2 text-[0.88rem] text-[var(--sub)]">
           <span className="shrink-0">{icon}</span>
           <span>{title}</span>
         </div>
-        <p className="text-[0.82rem] text-[var(--text)]/90 mt-1 leading-snug">{description}</p>
+        <p className="text-[0.88rem] text-[var(--text)]/90 mt-1 leading-snug">{description}</p>
       </div>
       <div className="w-full">{children}</div>
     </div>
@@ -253,7 +253,7 @@ function SegmentedButtons<T extends string | number>({
             onClick={() => onChange(opt.id)}
             className={`${active ? "tc-mt-btn-active" : "tc-mt-btn"} ${
               columns ? "w-full" : "flex-1"
-            } text-[0.78rem] py-2 px-3 whitespace-nowrap`}
+            } text-[0.82rem] py-2.5 px-3.5 whitespace-nowrap`}
           >
             <span style={opt.style}>{opt.label}</span>
           </button>

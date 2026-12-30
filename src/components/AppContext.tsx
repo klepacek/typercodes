@@ -22,6 +22,7 @@ import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 const PREFS_STORAGE_KEY = "typercodes:prefs";
 const SERIKA_MIGRATION_KEY = "typercodes:typer_dark_v7";
 const SIZE_MIGRATION_KEY = "typercodes:size_v5";
+const SCALE_MIGRATION_KEY = "typercodes:scale_v6";
 const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
@@ -120,6 +121,7 @@ export function AppProvider({
     try {
       const serikaMigrated = localStorage.getItem(SERIKA_MIGRATION_KEY);
       const sizeMigrated = localStorage.getItem(SIZE_MIGRATION_KEY);
+      const scaleMigrated = localStorage.getItem(SCALE_MIGRATION_KEY);
       const errSoundMigrated = localStorage.getItem(ERR_SOUND_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
@@ -141,6 +143,16 @@ export function AppProvider({
           localStorage.setItem(SIZE_MIGRATION_KEY, "1");
           changed = true;
         }
+        if (!scaleMigrated) {
+          if (!parsed.fontFamily || parsed.fontFamily === "jetbrains-mono") {
+            parsed.fontFamily = "roboto-mono";
+          }
+          if (!parsed.fontSize || parsed.fontSize === 30) {
+            parsed.fontSize = 32;
+          }
+          localStorage.setItem(SCALE_MIGRATION_KEY, "1");
+          changed = true;
+        }
         if (!errSoundMigrated) {
           parsed.soundOnError = "off";
           localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
@@ -159,7 +171,14 @@ export function AppProvider({
           ...parsed,
           ...(initialUser?.preferences ?? {}),
           theme: resolvedTheme,
-          fontSize: !sizeMigrated ? 30 : (parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 30),
+          fontSize: !sizeMigrated
+            ? 32
+            : (parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 32),
+          fontFamily: !scaleMigrated
+            ? (parsed.fontFamily === "jetbrains-mono" || !parsed.fontFamily
+                ? "roboto-mono"
+                : parsed.fontFamily)
+            : (parsed.fontFamily ?? initialUser?.preferences?.fontFamily ?? "roboto-mono"),
           soundOnError: !errSoundMigrated
             ? "off"
             : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
@@ -175,6 +194,7 @@ export function AppProvider({
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
         if (!sizeMigrated) localStorage.setItem(SIZE_MIGRATION_KEY, "1");
+        if (!scaleMigrated) localStorage.setItem(SCALE_MIGRATION_KEY, "1");
         if (!errSoundMigrated) localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
         const fallbackTheme =
           !serikaMigrated

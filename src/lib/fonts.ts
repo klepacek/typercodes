@@ -9,6 +9,13 @@ export interface FontOption {
 
 export const CODE_FONTS: FontOption[] = [
   {
+    id: "roboto-mono",
+    label: "Roboto Mono",
+    cssStack:
+      'var(--font-roboto-mono), "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleUrl: null,
+  },
+  {
     id: "jetbrains-mono",
     label: "JetBrains Mono",
     cssStack:
@@ -27,13 +34,6 @@ export const CODE_FONTS: FontOption[] = [
     cssStack: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
     googleUrl:
       "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap",
-  },
-  {
-    id: "roboto-mono",
-    label: "Roboto Mono",
-    cssStack: '"Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-    googleUrl:
-      "https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap",
   },
   {
     id: "source-code-pro",

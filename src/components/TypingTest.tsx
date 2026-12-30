@@ -2209,8 +2209,8 @@ export function TypingTest() {
       return;
     }
     const lineHeight = height * 1.45;
-    const wrapHeight = scrollWrapRef.current?.clientHeight || 250;
-    const desiredTop = Math.max(0, top - lineHeight * 1.6);
+    const wrapHeight = scrollWrapRef.current?.clientHeight || 260;
+    const desiredTop = Math.max(0, top - lineHeight * 1.25);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
   }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines]);
@@ -2365,10 +2365,10 @@ export function TypingTest() {
     !prefs.smoothCaret || prefs.smoothCaretSpeed === "off"
       ? 0
       : prefs.smoothCaretSpeed === "fast"
-      ? 55
+      ? 85
       : prefs.smoothCaretSpeed === "slow"
       ? 150
-      : 95;
+      : 100;
 
   const effectiveFunbox = activeTroll?.forceFunbox || prefs.funbox;
   const isTrollFunbox = Boolean(activeTroll?.forceFunbox);
@@ -2395,12 +2395,10 @@ export function TypingTest() {
 
   const canvasMaxWidthClass =
     prefs.maxLineWidth === "compact"
-      ? "max-w-[920px]"
+      ? "max-w-[960px]"
       : prefs.maxLineWidth === "default"
-      ? "max-w-[1200px]"
-      : prefs.maxLineWidth === "full"
-      ? "max-w-full"
-      : "max-w-[1440px]";
+      ? "max-w-[1260px]"
+      : "max-w-full";
 
   const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning;
 
@@ -2413,12 +2411,12 @@ export function TypingTest() {
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
         data-focus-hidden={startedAt ? "true" : "false"}
-        className={`mt-1 sm:mt-3 w-full max-w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${
+        className={`mt-2 sm:mt-4 w-full max-w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-[0.76rem] sm:text-[0.82rem] select-none tc-chrome-fade ${
           startedAt ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
         }`}
       >
         {/* Pill 1: Code modifiers */}
-        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
+        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
           <CustomTooltip
             heading="Comments"
             detail="Include or hide code comments in generated and GitHub snippets."
@@ -2482,41 +2480,41 @@ export function TypingTest() {
         </div>
 
         {/* Pill 2: Modes (5 core inline + compact more menu for zen & custom) */}
-        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
+        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
           {(
             [
               {
                 id: "time",
                 label: "time",
-                icon: <Clock size={13} strokeWidth={2.2} />,
+                icon: <Clock size={14} strokeWidth={2.2} />,
                 heading: "time mode",
                 detail: "Type continuously until the countdown timer reaches zero.",
               },
               {
                 id: "lines",
                 label: "lines",
-                icon: <AlignLeft size={13} strokeWidth={2.2} />,
+                icon: <AlignLeft size={14} strokeWidth={2.2} />,
                 heading: "lines mode",
                 detail: "Complete a fixed number of code lines as fast and cleanly as you can.",
               },
               {
                 id: "snippet",
                 label: "snippet",
-                icon: <Quote size={13} strokeWidth={2.2} />,
+                icon: <Quote size={14} strokeWidth={2.2} />,
                 heading: "snippet mode",
                 detail: "Type a complete short, medium, or long code snippet end to end.",
               },
               {
                 id: "github",
                 label: "github",
-                icon: <GitBranch size={13} strokeWidth={2.2} />,
+                icon: <GitBranch size={14} strokeWidth={2.2} />,
                 heading: "github mode",
                 detail: "Practice real source code sampled from open-source GitHub repositories.",
               },
               {
                 id: "daily",
                 label: "daily",
-                icon: <Flame size={13} strokeWidth={2.2} />,
+                icon: <Flame size={14} strokeWidth={2.2} />,
                 heading: "daily challenge",
                 detail: "Everyone gets the same code snippet today. Resets at midnight in your local time.",
               },
@@ -2639,7 +2637,7 @@ export function TypingTest() {
         {/* Pill 3: Sub-mode options + Daily local countdown */}
         {prefs.mode === "daily" && <DailyStatusBar />}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3 sm:gap-4 rounded-lg bg-[var(--bg-alt)] px-3 py-2 sm:px-4 sm:py-2.5 whitespace-nowrap [&>*]:shrink-0">
+          <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
             {prefs.mode === "time" &&
               ([15, 30, 60, 120] as const).map((sec) => (
                 <button
@@ -2742,7 +2740,7 @@ export function TypingTest() {
           </div>
         )}
 
-        <div className="relative h-[34px] flex items-end justify-between">
+        <div className="relative h-[38px] flex items-end justify-between">
           {/* Bare timer (and optional live metrics only if user enabled them in Settings) */}
           <div
             style={{
@@ -2754,7 +2752,7 @@ export function TypingTest() {
             {(prefs.liveProgressStyle === "mini" || prefs.liveProgressStyle === "text") && (
               <span
                 className={
-                  prefs.liveProgressStyle === "text" ? "text-[1.75rem]" : "text-[1.5rem]"
+                  prefs.liveProgressStyle === "text" ? "text-[1.85rem]" : "text-[1.6rem]"
                 }
               >
                 {primaryTimerText}
@@ -2797,7 +2795,7 @@ export function TypingTest() {
 
           {/* Centered globe + language selector when idle */}
           <div
-            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.9rem] transition-opacity duration-250 ease-out ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-0.5 flex items-center gap-3 text-[0.95rem] transition-opacity duration-250 ease-out ${
               startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
             }`}
           >
@@ -2895,7 +2893,7 @@ export function TypingTest() {
             setFocused(true);
           }}
           className={`relative w-full ${
-            prefs.showAllLines ? "min-h-[250px] sm:min-h-[360px]" : "h-[250px] sm:h-[360px]"
+            prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
           } cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
@@ -2942,11 +2940,11 @@ export function TypingTest() {
                   }
             }
             className={`relative overflow-hidden tc-focus-canvas ${
-              prefs.showAllLines ? "min-h-[250px] sm:min-h-[360px]" : "h-[250px] sm:h-[360px]"
+              prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
             } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
-              <div className="h-[250px] sm:h-[360px] flex items-center justify-center text-sm text-[var(--sub)]">
+              <div className="h-[260px] sm:h-[380px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
@@ -2954,10 +2952,11 @@ export function TypingTest() {
                 ref={codeContainerRef}
                 style={{
                   fontSize: `${effectiveFontSize}px`,
-                  lineHeight: 1.6,
+                  lineHeight: 1.56,
+                  letterSpacing: "0.01em",
                   transform: `translate3d(0, -${scrollOffset}px, 0)`,
                   transition: prefs.smoothLineScroll
-                    ? "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
                     : "none",
                 }}
                 className="relative will-change-transform font-mono-code whitespace-pre pb-16"
@@ -3005,10 +3004,10 @@ export function TypingTest() {
                       }px, 0)`,
                       transition:
                         caretTransitionMs > 0
-                          ? `transform ${caretTransitionMs}ms cubic-bezier(0.22, 0.9, 0.32, 1), opacity 140ms ease`
-                          : "opacity 140ms ease",
+                          ? `transform ${caretTransitionMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
+                          : "opacity 125ms ease",
                       width:
-                        prefs.caretStyle === "line" ? "2.5px" : `${caretPos.width}px`,
+                        prefs.caretStyle === "line" ? "0.1em" : `${caretPos.width}px`,
                       height:
                         prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 4}px`,
                       backgroundColor:

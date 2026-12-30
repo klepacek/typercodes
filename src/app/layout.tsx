@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { JetBrains_Mono, Lexend_Deca } from "next/font/google";
+import { JetBrains_Mono, Lexend_Deca, Roboto_Mono } from "next/font/google";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getActiveAnnouncements, getGlobalTroll, getPublishedPartnerThemes, getSiteSettings } from "@/lib/db";
@@ -17,6 +17,13 @@ import { DeferredModals } from "@/components/DeferredModals";
 import { CookieNotice } from "@/components/CookieNotice";
 import { MaintenanceGate } from "@/components/MaintenanceGate";
 import { PageTransition } from "@/components/PageTransition";
+
+const robotoMono = Roboto_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-roboto-mono",
+  display: "swap",
+});
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -132,7 +139,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${jetbrainsMono.variable} ${lexendDeca.variable}`}
+      className={`${robotoMono.variable} ${jetbrainsMono.variable} ${lexendDeca.variable}`}
       style={cssVars as React.CSSProperties}
       suppressHydrationWarning
     >
@@ -203,7 +210,7 @@ export default async function RootLayout({
                 <SeasonalOverlay />
                 <TrollOverlay />
                 <AnnouncementBanner />
-                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-10 lg:px-14">
+                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-8">
                   <Header />
                   <main className="flex-1 flex flex-col justify-center">
                     <PageTransition>{children}</PageTransition>

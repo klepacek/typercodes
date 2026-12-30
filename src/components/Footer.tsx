@@ -31,7 +31,7 @@ export function Footer() {
     >
       {/* Centered shortcut legend (desktop only) */}
       {prefs.showKeyTips !== false && (
-        <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.72rem] text-[var(--sub)] select-none">
+        <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.76rem] text-[var(--sub)] select-none">
           <div className="flex items-center gap-2">
             <span className="tc-kbd">tab + enter</span>
             <span>- restart test</span>
@@ -44,13 +44,13 @@ export function Footer() {
       )}
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-2 sm:gap-4 text-[0.7rem] sm:text-[0.74rem] text-[var(--sub)]">
+      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-2 sm:gap-4 text-[0.72rem] sm:text-[0.8rem] text-[var(--sub)]">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
           <a
             href="mailto:vojtechklep@gmail.com"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <Mail size={13} />
+            <Mail size={14} />
             <span>contact</span>
           </a>
           <button
@@ -58,7 +58,7 @@ export function Footer() {
             onClick={() => setSupportOpen(true)}
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
-            <LifeBuoy size={13} />
+            <LifeBuoy size={14} />
             <span>support</span>
           </button>
           <a
@@ -67,7 +67,7 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <GithubIcon size={13} />
+            <GithubIcon size={14} />
             <span>github</span>
           </a>
           <a
@@ -76,7 +76,7 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <DiscordIcon size={13} />
+            <DiscordIcon size={14} />
             <span>discord</span>
           </a>
           <a
@@ -85,7 +85,7 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <TikTokIcon size={13} />
+            <TikTokIcon size={14} />
             <span>tiktok</span>
           </a>
           <a
@@ -94,7 +94,7 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <InstagramIcon size={13} />
+            <InstagramIcon size={14} />
             <span>instagram</span>
           </a>
           <a
@@ -103,28 +103,28 @@ export function Footer() {
             rel="noreferrer"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <XIcon size={12} />
+            <XIcon size={13} />
             <span>x</span>
           </a>
           <Link
             href="/terms"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <FileText size={13} />
+            <FileText size={14} />
             <span>terms</span>
           </Link>
           <Link
             href="/security"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <ShieldCheck size={13} />
+            <ShieldCheck size={14} />
             <span>security</span>
           </Link>
           <Link
             href="/privacy"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
           >
-            <Lock size={13} />
+            <Lock size={14} />
             <span>privacy</span>
           </Link>
           {user?.role === "admin" && (
@@ -132,7 +132,7 @@ export function Footer() {
               href="/admin"
               className="flex items-center gap-1.5 hover:text-[var(--main)] transition-colors duration-150"
             >
-              <Shield size={13} />
+              <Shield size={14} />
               <span>admin</span>
             </Link>
           )}
@@ -144,7 +144,7 @@ export function Footer() {
             onClick={() => openPalette("theme")}
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
-            <Palette size={13} />
+            <Palette size={14} />
             <span>{prefs.themeMode === "custom" ? "custom" : (activeTheme?.name || "typer dark")}</span>
           </button>
           <button
@@ -153,7 +153,7 @@ export function Footer() {
             title="changelog"
             className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
           >
-            <GitBranch size={12} />
+            <GitBranch size={13} />
             <span>{APP_VERSION}</span>
           </button>
         </div>

@@ -238,7 +238,7 @@ export function Header() {
     <header
       aria-hidden={isTypingActive}
       data-focus-hidden={isTypingActive ? "true" : "false"}
-      className={`relative z-30 pt-4 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
+      className={`relative z-30 pt-5 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
         isTypingActive ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
@@ -252,10 +252,10 @@ export function Header() {
             className="flex items-center no-focus-ring shrink-0"
           >
             <BrandLogo
-              width={40}
-              height={26}
+              width={44}
+              height={28}
               season={logoSeason}
-              className="shrink-0 w-[32px] h-[21px] sm:w-[40px] sm:h-[26px]"
+              className="shrink-0 w-[34px] h-[22px] sm:w-[44px] sm:h-[28px]"
             />
           </Link>
           {canCelebrate && (
@@ -277,7 +277,7 @@ export function Header() {
         <Link
           href="/"
           onClick={handleGoHome}
-          className="font-brand text-[1.2rem] sm:text-[1.85rem] font-medium tracking-[-0.03em] leading-none text-[var(--text)] no-focus-ring shrink-0"
+          className="font-brand text-[1.35rem] sm:text-[2rem] font-medium tracking-[-0.025em] leading-none text-[var(--text)] no-focus-ring shrink-0"
         >
           {siteSettings.siteName || "typer.codes"}
         </Link>
@@ -287,7 +287,7 @@ export function Header() {
       {/* Main nav: full-width compact pill bar on mobile, inline beside brand on desktop */}
       <nav
         aria-label="Main navigation"
-        className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-2 sm:gap-5 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6"
+        className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-3 sm:gap-6 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6"
       >
         <Link
           href="/"
@@ -297,7 +297,7 @@ export function Header() {
           title="test"
           aria-label="test"
         >
-          <Keyboard size={18} strokeWidth={2.1} />
+          <Keyboard size={20} strokeWidth={2.1} />
         </Link>
         <Link
           href="/leaderboard"
@@ -306,7 +306,7 @@ export function Header() {
           title="leaderboard"
           aria-label="leaderboard"
         >
-          <Crown size={18} strokeWidth={2.1} />
+          <Crown size={20} strokeWidth={2.1} />
         </Link>
         <Link
           href="/race"
@@ -315,7 +315,7 @@ export function Header() {
           title="live race"
           aria-label="live race"
         >
-          <Swords size={17} strokeWidth={2.1} />
+          <Swords size={19} strokeWidth={2.1} />
         </Link>
         <Link
           href="/about"
@@ -324,7 +324,7 @@ export function Header() {
           title="about"
           aria-label="about"
         >
-          <Info size={18} strokeWidth={2.1} />
+          <Info size={20} strokeWidth={2.1} />
         </Link>
         <Link
           href="/settings"
@@ -333,12 +333,12 @@ export function Header() {
           title="settings"
           aria-label="settings"
         >
-          <Settings size={18} strokeWidth={2.1} />
+          <Settings size={20} strokeWidth={2.1} />
         </Link>
       </nav>
 
       {/* Right: Search + Bell + optional Admin + User */}
-      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-1.5 sm:gap-5 shrink-0">
+      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-2 sm:gap-5 shrink-0">
         <button
           type="button"
           onClick={() => openPalette("players")}
@@ -346,7 +346,7 @@ export function Header() {
           aria-label="find player"
           className="p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
         >
-          <Search size={17} strokeWidth={2.1} />
+          <Search size={19} strokeWidth={2.1} />
         </button>
         <button
           ref={bellButtonRef}
@@ -356,7 +356,7 @@ export function Header() {
           aria-label="updates"
           className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
         >
-          <Bell size={18} strokeWidth={2.1} />
+          <Bell size={19} strokeWidth={2.1} />
           {unreadCount > 0 && (
             <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
           )}
