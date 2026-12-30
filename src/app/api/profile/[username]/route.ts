@@ -131,23 +131,16 @@ export async function GET(
       totalTests > 0 ? Math.max(...validResults.map((r) => Number(r.accuracy))) : 0;
     const githubTests = validResults.filter((r) => String(r.source) === "github").length;
 
-    const pbResultByKey = new Map<string, { id: string; wpm: number }>();
     let overallBestId = "";
     let overallBestWpm = -1;
     for (const r of validResults) {
       const id = String(r.id);
       const wpm = Number(r.wpm);
-      const key = `${String(r.language)}:${String(r.mode)}:${String(r.sub_mode)}`;
-      const cur = pbResultByKey.get(key);
-      if (!cur || wpm > cur.wpm) {
-        pbResultByKey.set(key, { id, wpm });
-      }
       if (wpm > overallBestWpm) {
         overallBestWpm = wpm;
         overallBestId = id;
       }
     }
-    const pbResultIds = new Set(Array.from(pbResultByKey.values()).map((v) => v.id));
 
     const pbMap = new Map<
       string,
@@ -330,8 +323,8 @@ export async function GET(
             consistency: Number(r.consistency),
             durationSec: Number(r.duration_sec),
             isFlagged: Boolean(r.is_flagged),
-            isPb: !Boolean(r.is_flagged) && pbResultIds.has(String(r.id)),
-            isOverallPb: !Boolean(r.is_flagged) && String(r.id) === overallBestId,
+            isPb: !Boolean(r.is_flagged) && Boolean(overallBestId) && String(r.id) === overallBestId,
+            isOverallPb: !Boolean(r.is_flagged) && Boolean(overallBestId) && String(r.id) === overallBestId,
             ...(isAdminViewer ? { flagReason: r.flag_reason ? String(r.flag_reason) : null } : {}),
             createdAt: String(r.created_at),
           }))

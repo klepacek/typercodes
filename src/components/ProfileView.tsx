@@ -2024,7 +2024,7 @@ export function ProfileView({ username }: { username: string }) {
                         <span>{Math.round(t.wpm)}</span>
                         {t.isPb && (
                           <span className="text-[0.65rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--main)] text-[var(--bg)] leading-none">
-                            {t.isOverallPb ? "Top PB" : "PB"}
+                            PB
                           </span>
                         )}
                         <ExternalLink size={11} className="opacity-55" />
