@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.43.1",
+    date: "Dec 30, 2026",
+    title: "New split profile streak card & smarter at risk warnings",
+    changes: [
+      { kind: "impr", prefix: "ui(profile)", text: "replaced the stretched 3 column streak card with a balanced 2 panel split layout featuring a subtle icon only reminders toggle, bold streak stat, inline milestone bar, and full width 7 day activity tiles", commit: "abce805" },
+      { kind: "fix", prefix: "fix(streaks)", text: "only show red at risk warnings in the profile card and header during the final 6 hours before local midnight, showing calm reminders earlier in the day" },
+    ],
+  },
+  {
     version: "v2.43.0",
     date: "Dec 30, 2026",
     title: "Redesigned streak card, 4 new Discord bot commands & daily drop fix",

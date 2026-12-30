@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.43.1] — Dec 30, 2026
+*New split profile streak card & smarter at risk warnings*
+
+### Improvements
+- ui(profile): replaced the stretched 3 column streak card with a balanced 2 panel split layout featuring a subtle icon only reminders toggle, bold streak stat, inline milestone bar, and full width 7 day activity tiles ([@klepacek](https://github.com/klepacek)) ([`abce805`](https://github.com/klepacek/typercodes/commit/abce805))
+
+### Fixes
+- fix(streaks): only show red at risk warnings in the profile card and header during the final 6 hours before local midnight, showing calm reminders earlier in the day ([@klepacek](https://github.com/klepacek))
+
 ## [v2.43.0] — Dec 30, 2026
 *Redesigned streak card, 4 new Discord bot commands & daily drop fix*
 
