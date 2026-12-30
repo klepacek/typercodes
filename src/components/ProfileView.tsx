@@ -163,7 +163,7 @@ const RING_OPTIONS: Array<{ id: ProfileAvatarRing; label: string }> = [
 
 const ACCENT_SWATCHES = [
   { hex: "", label: "Theme" },
-  { hex: "#34d399", label: "Emerald" },
+  { hex: "#da702c", label: "Vermilion" },
   { hex: "#56f09f", label: "Mint" },
   { hex: "#4facfe", label: "Sky" },
   { hex: "#c471ed", label: "Lavender" },
@@ -953,7 +953,7 @@ export function ProfileView({ username }: { username: string }) {
                     <span>{shared ? "Copied" : "Share"}</span>
                   </button>
                   <a
-                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=5`}
+                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=6`}
                     download={`typercodes-${data.profile.username}.png`}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
                   >

@@ -667,14 +667,14 @@ async function encodePng(canvas: Canvas): Promise<Uint8Array> {
   return out;
 }
 
-const OUTER_BG = rgbColor("#0c0e12");
-const CARD_BG = rgbColor("#111318");
-const TILE_BG = rgbColor("#181b22");
-const TEXT = rgbColor("#e6edf3");
-const SUB = rgbColor("#8b949e");
-const MUTED = rgbColor("#6e7681");
-const BORDER = rgbColor("#252a35");
-const DARK_TEXT = rgbColor("#0b1210");
+const OUTER_BG = rgbColor("#0a0909");
+const CARD_BG = rgbColor("#100f0f");
+const TILE_BG = rgbColor("#1c1b1a");
+const TEXT = rgbColor("#cecdc3");
+const SUB = rgbColor("#878580");
+const MUTED = rgbColor("#6f6e69");
+const BORDER = rgbColor("#282726");
+const DARK_TEXT = rgbColor("#100f0f");
 
 const RGB_STOPS = [
   rgbColor("#ff5f6d"),
@@ -746,7 +746,7 @@ export async function renderProfileOgPng(opts: {
   subtitle?: string;
 }): Promise<Uint8Array> {
   const atlases = await getOgFontAtlases();
-  const accent = parseHex(opts.accentHex || "", rgbColor("#34d399"));
+  const accent = parseHex(opts.accentHex || "", rgbColor("#da702c"));
   const c = new Canvas(atlases);
 
   c.fill(OUTER_BG);
@@ -847,7 +847,7 @@ export async function renderResultOgPng(opts: {
   accentHex?: string;
 }): Promise<Uint8Array> {
   const atlases = await getOgFontAtlases();
-  const accent = parseHex(opts.accentHex || "", rgbColor("#34d399"));
+  const accent = parseHex(opts.accentHex || "", rgbColor("#da702c"));
   const c = new Canvas(atlases);
 
   c.fill(OUTER_BG);
@@ -962,7 +962,7 @@ export async function renderChallengeOgPng(opts: {
   modeLabel: string;
 }): Promise<Uint8Array> {
   const atlases = await getOgFontAtlases();
-  const accent = rgbColor("#34d399");
+  const accent = rgbColor("#da702c");
   const c = new Canvas(atlases);
 
   c.fill(OUTER_BG);

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Free minimalist typing test for developers across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, and live 1v1 races.",
     start_url: "/",
     display: "standalone",
-    background_color: "#111318",
-    theme_color: "#34d399",
+    background_color: "#100f0f",
+    theme_color: "#da702c",
     icons: [
       {
         src: "/favicon-48x48.png",

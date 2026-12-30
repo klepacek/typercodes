@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 const QUICK_SWATCHES = [
-  "#34d399",
-  "#38bdf8",
-  "#cba6f7",
-  "#88c0d0",
-  "#fbbf24",
-  "#e6edf3",
-  "#f87171",
-  "#111318",
+  "#da702c",
+  "#4385be",
+  "#879a39",
+  "#d0a215",
+  "#d14d41",
+  "#cecdc3",
+  "#878580",
+  "#100f0f",
 ];
 
 function hexToHsv(hex: string): { h: number; s: number; v: number } {

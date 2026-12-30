@@ -107,14 +107,14 @@ export interface CustomThemeColors {
 }
 
 export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
-  bg: "#111318",
-  bgAlt: "#181b22",
-  main: "#34d399",
-  caret: "#34d399",
-  sub: "#6e7681",
-  subAlt: "#252a35",
-  text: "#e6edf3",
-  error: "#f87171",
+  bg: "#100f0f",
+  bgAlt: "#1c1b1a",
+  main: "#da702c",
+  caret: "#da702c",
+  sub: "#878580",
+  subAlt: "#282726",
+  text: "#cecdc3",
+  error: "#d14d41",
 };
 export type FunboxMode =
   | "none"

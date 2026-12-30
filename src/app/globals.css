@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #111318;
-  --bg-alt: #181b22;
-  --main: #34d399;
-  --caret: #34d399;
-  --sub: #6e7681;
-  --sub-alt: #252a35;
-  --text: #e6edf3;
-  --error: #f87171;
-  --error-extra: #6e2228;
+  --bg: #100f0f;
+  --bg-alt: #1c1b1a;
+  --main: #da702c;
+  --caret: #da702c;
+  --sub: #878580;
+  --sub-alt: #282726;
+  --text: #cecdc3;
+  --error: #d14d41;
+  --error-extra: #6c231e;
 
-  --syn-kw: #34d399;
-  --syn-type: #38bdf8;
-  --syn-fn: #e6edf3;
-  --syn-str: #fbbf24;
-  --syn-num: #fb923c;
-  --syn-cmt: #8b949e;
-  --syn-op: #94a3b8;
+  --syn-kw: #da702c;
+  --syn-type: #4385be;
+  --syn-fn: #cecdc3;
+  --syn-str: #879a39;
+  --syn-num: #d0a215;
+  --syn-cmt: #6f6e69;
+  --syn-op: #9f9d96;
 
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;

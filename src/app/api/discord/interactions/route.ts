@@ -9,8 +9,8 @@ import { isValidLanguage } from "@/lib/languages";
 import { createRaceRoom } from "@/lib/race";
 import { utcDayString } from "@/lib/streaks";
 
-const GOLD = 0x34d399;
-const SLATE = 0x252a35;
+const GOLD = 0xda702c;
+const SLATE = 0x282726;
 const EPHEMERAL_FLAG = 64;
 const RACE_PINGS_ROLE_ID = "1586547590462177464";
 const EVENT_PINGS_ROLE_ID = "1587529815370633237";
@@ -397,7 +397,7 @@ export async function POST(req: Request) {
               { name: "Streak", value: `${Number(userRow.streak_current ?? 0)}d`, inline: true },
               { name: "Best Streak", value: `${Number(userRow.streak_longest ?? 0)}d`, inline: true },
             ],
-            image: { url: `${siteUrl}/api/og/profile/${encodeURIComponent(username)}?v=5` },
+            image: { url: `${siteUrl}/api/og/profile/${encodeURIComponent(username)}?v=6` },
             footer: { text: `typer.codes/u/${username}` },
           },
         ],
