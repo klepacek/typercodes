@@ -24,8 +24,9 @@ export function Footer() {
   return (
     <footer
       aria-hidden={isTypingActive}
+      data-focus-hidden={isTypingActive ? "true" : "false"}
       className={`mt-auto shrink-0 pt-4 pb-5 sm:pt-6 sm:pb-6 flex flex-col gap-4 sm:gap-5 tc-chrome-fade ${
-        isTypingActive ? "opacity-0 translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
+        isTypingActive ? "opacity-0 translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
       {/* Centered shortcut legend (desktop only) */}

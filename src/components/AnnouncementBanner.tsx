@@ -108,9 +108,10 @@ export function AnnouncementBanner() {
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
+          data-focus-hidden={isTypingActive ? "true" : "false"}
           style={{ backgroundColor: style.bg, color: style.fg }}
           className={`w-full py-2 px-4 text-center text-[0.82rem] font-medium relative tc-chrome-fade ${
-            isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
+            isTypingActive ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
           }`}
         >
           <div className="max-w-[1536px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">

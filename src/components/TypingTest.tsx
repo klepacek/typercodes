@@ -2290,8 +2290,9 @@ export function TypingTest() {
     >
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
+        data-focus-hidden={startedAt ? "true" : "false"}
         className={`mt-1 sm:mt-3 w-full max-w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[0.72rem] sm:text-[0.76rem] select-none tc-chrome-fade ${
-          startedAt ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
+          startedAt ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
         }`}
       >
         {/* Pill 1: Code modifiers */}
@@ -2785,6 +2786,8 @@ export function TypingTest() {
 
           <div
             ref={scrollWrapRef}
+            data-loading={loading ? "true" : "false"}
+            data-blurred={showFocusOverlay && !loading ? "true" : "false"}
             style={
               prefs.showAllLines
                 ? undefined
@@ -2794,14 +2797,8 @@ export function TypingTest() {
                       "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
                   }
             }
-            className={`relative overflow-hidden transition-[filter,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative overflow-hidden tc-focus-canvas ${
               prefs.showAllLines ? "min-h-[250px] sm:min-h-[360px]" : "h-[250px] sm:h-[360px]"
-            } ${
-              loading
-                ? "opacity-0 blur-0"
-                : showFocusOverlay
-                ? "blur-[4px] opacity-35"
-                : "blur-0 opacity-100"
             } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
@@ -2921,22 +2918,24 @@ export function TypingTest() {
             )}
           </div>
 
-          {showFocusOverlay && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center tc-modal-backdrop">
-              <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight px-4 text-center">
-                <MousePointer2 size={18} className="fill-current opacity-85 shrink-0" />
-                <span>
-                  {startedAt && !finished && !pageActive
-                    ? isCompactViewport
-                      ? "paused — tap to resume"
-                      : "paused — click or type to resume"
-                    : isCompactViewport
-                    ? "Tap here to start typing"
-                    : "Click here or press any key to focus"}
-                </span>
-              </div>
+          <div
+            aria-hidden={!showFocusOverlay || loading}
+            data-visible={showFocusOverlay && !loading ? "true" : "false"}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center tc-focus-prompt"
+          >
+            <div className="flex items-center gap-2.5 text-sm sm:text-base text-[var(--text)] tracking-tight px-4 text-center">
+              <MousePointer2 size={18} className="fill-current opacity-85 shrink-0" />
+              <span>
+                {startedAt && !finished && !pageActive
+                  ? isCompactViewport
+                    ? "paused, tap to resume"
+                    : "paused, click or type to resume"
+                  : isCompactViewport
+                  ? "Tap here to start typing"
+                  : "Click here or press any key to focus"}
+              </span>
             </div>
-          )}
+          </div>
         </div>
 
         {/* Mobile-only language-aware code symbol helper bar — keeps phone keyboard open */}
@@ -2966,10 +2965,11 @@ export function TypingTest() {
 
         {/* Restart icon below canvas — Tab highlights it with outline box + tooltip (fixed size, no bounce) */}
         <div
-          className={`flex items-center justify-center pt-2 sm:pt-3 min-h-[56px] sm:min-h-[68px] transition-opacity duration-200 ${
+          data-focus-hidden={startedAt && !restartFocused && !isCompactViewport ? "true" : "false"}
+          className={`flex items-center justify-center pt-2 sm:pt-3 min-h-[56px] sm:min-h-[68px] tc-chrome-fade ${
             !startedAt || restartFocused || isCompactViewport
-              ? "opacity-100 pointer-events-auto"
-              : "opacity-0 pointer-events-none"
+              ? "opacity-100 translate-y-0 pointer-events-auto"
+              : "opacity-0 translate-y-1.5 pointer-events-none"
           }`}
         >
           <div className="relative inline-flex flex-col items-center">

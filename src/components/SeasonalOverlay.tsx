@@ -428,23 +428,23 @@ export function SeasonalOverlay() {
         <>
           <div
             aria-hidden="true"
-            style={{
-              background: `linear-gradient(180deg, color-mix(in srgb, ${seasonDef.accent} 10%, transparent) 0%, transparent 100%)`,
-            }}
-            className={`fixed inset-x-0 top-0 h-44 pointer-events-none z-0 transition-opacity duration-300 ${
-              isTypingActive ? "opacity-0" : "opacity-100"
+            data-focus-hidden={isTypingActive ? "true" : "false"}
+            style={{ backgroundColor: seasonDef.accent }}
+            className={`fixed inset-x-0 top-0 h-[2px] pointer-events-none z-40 tc-chrome-fade ${
+              isTypingActive ? "opacity-0 -translate-y-1" : "opacity-100 translate-y-0"
             }`}
           />
           <canvas
             ref={canvasRef}
             aria-hidden="true"
+            data-focus-hidden={isTypingActive ? "true" : "false"}
             style={{
               maskImage:
                 "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
               WebkitMaskImage:
                 "radial-gradient(ellipse 46% 38% at 50% 46%, transparent 0%, transparent 55%, rgba(0, 0, 0, 0.45) 82%, black 100%)",
             }}
-            className={`fixed inset-0 w-screen h-screen pointer-events-none z-0 transition-opacity duration-300 ${
+            className={`fixed inset-0 w-screen h-screen pointer-events-none z-0 tc-chrome-fade ${
               isTypingActive ? "opacity-0" : "opacity-100"
             }`}
           />
@@ -455,7 +455,7 @@ export function SeasonalOverlay() {
         <aside
           role="status"
           style={{ borderLeftColor: seasonDef.accent }}
-          className="fixed bottom-5 right-5 z-30 max-w-xs w-[calc(100vw-2.5rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 border-l-[3px] p-3.5 flex items-start justify-between gap-3 tc-banner-in"
+          className="fixed bottom-5 right-5 z-30 max-w-xs w-[calc(100vw-2.5rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 border-l-[3px] p-3.5 flex items-start justify-between gap-3 tc-page-enter"
         >
           <div className="flex flex-col gap-1 min-w-0">
             <div className="text-xs font-medium text-[var(--text)]">

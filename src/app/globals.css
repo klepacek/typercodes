@@ -368,9 +368,59 @@ html.tc-troll-rainbow body {
 
 .tc-chrome-fade {
   transition:
-    opacity 220ms var(--ease-out-smooth),
-    transform 220ms var(--ease-out-smooth);
+    opacity 220ms var(--ease-out-expo),
+    transform 220ms var(--ease-out-expo);
   will-change: opacity, transform;
+}
+
+.tc-chrome-fade[data-focus-hidden="true"] {
+  transition:
+    opacity 380ms var(--ease-out-smooth),
+    transform 380ms var(--ease-out-smooth);
+}
+
+.tc-focus-canvas {
+  opacity: 1;
+  filter: blur(0px);
+  transform: scale(1);
+  transition:
+    opacity 180ms var(--ease-out-expo),
+    filter 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
+  will-change: opacity, filter, transform;
+}
+
+.tc-focus-canvas[data-blurred="true"] {
+  opacity: 0.32;
+  filter: blur(3px);
+  transform: scale(0.992);
+  transition:
+    opacity 320ms var(--ease-out-smooth),
+    filter 320ms var(--ease-out-smooth),
+    transform 320ms var(--ease-out-smooth);
+}
+
+.tc-focus-canvas[data-loading="true"] {
+  opacity: 0;
+  filter: blur(0px);
+  transform: scale(1);
+}
+
+.tc-focus-prompt {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0) scale(0.975);
+  transition:
+    opacity 130ms ease-out,
+    transform 130ms ease-out;
+  will-change: opacity, transform;
+}
+
+.tc-focus-prompt[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 240ms var(--ease-out-expo) 60ms,
+    transform 240ms var(--ease-out-expo) 60ms;
 }
 
 @keyframes tc-words-enter {
@@ -712,6 +762,9 @@ html.tc-troll-rainbow body {
   .tc-dna-body,
   .tc-dna-bar-fill,
   .tc-notif-collapse,
+  .tc-chrome-fade,
+  .tc-focus-canvas,
+  .tc-focus-prompt,
   .tc-stage-out {
     transition: none !important;
   }
