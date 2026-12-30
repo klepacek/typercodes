@@ -32,6 +32,8 @@ export interface RuntimeEnv {
   GITHUB_TOKEN?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
@@ -77,6 +79,8 @@ export async function getRuntimeEnv(): Promise<RuntimeEnv> {
     GITHUB_TOKEN: process.env.GITHUB_TOKEN,
     GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID,
     DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET,
     DISCORD_BOT_TOKEN: process.env.DISCORD_BOT_TOKEN,
@@ -103,6 +107,14 @@ export async function isGithubOAuthConfigured(): Promise<boolean> {
   const [clientId, clientSecret] = await Promise.all([
     getEnvVar("GITHUB_CLIENT_ID"),
     getEnvVar("GITHUB_CLIENT_SECRET"),
+  ]);
+  return Boolean(clientId && clientSecret);
+}
+
+export async function isGoogleOAuthConfigured(): Promise<boolean> {
+  const [clientId, clientSecret] = await Promise.all([
+    getEnvVar("GOOGLE_CLIENT_ID"),
+    getEnvVar("GOOGLE_CLIENT_SECRET"),
   ]);
   return Boolean(clientId && clientSecret);
 }

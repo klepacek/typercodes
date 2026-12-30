@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/LoginForm";
 import { getCurrentUser } from "@/lib/auth/session";
-import { isGithubOAuthConfigured } from "@/lib/env";
+import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +17,10 @@ export default async function LoginPage({
 }: {
   searchParams?: Promise<{ next?: string | string[] }>;
 }) {
-  const [user, githubOAuthEnabled, params] = await Promise.all([
+  const [user, githubOAuthEnabled, googleOAuthEnabled, params] = await Promise.all([
     getCurrentUser().catch(() => null),
     isGithubOAuthConfigured(),
+    isGoogleOAuthConfigured(),
     searchParams ? searchParams : Promise.resolve({} as { next?: string | string[] }),
   ]);
 
@@ -29,7 +30,10 @@ export default async function LoginPage({
 
   return (
     <Suspense fallback={<div className="py-16 text-center text-sm text-[var(--sub)]">loading...</div>}>
-      <LoginForm githubOAuthEnabled={githubOAuthEnabled} />
+      <LoginForm
+        githubOAuthEnabled={githubOAuthEnabled}
+        googleOAuthEnabled={googleOAuthEnabled}
+      />
     </Suspense>
   );
 }

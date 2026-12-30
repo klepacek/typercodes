@@ -71,12 +71,30 @@ function getPasswordStrength(pw: string): { score: number; label: string; color:
   return { score: 4, label: "strong", color: "#56f09f" };
 }
 
-export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean }) {
+function GoogleIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M21.35 11.1h-9.18v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+      />
+    </svg>
+  );
+}
+
+export function LoginForm({
+  githubOAuthEnabled,
+  googleOAuthEnabled,
+}: {
+  githubOAuthEnabled: boolean;
+  googleOAuthEnabled: boolean;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser, siteSettings } = useApp();
   const nextUrl = safeNextPath(searchParams.get("next"));
   const oauthError = searchParams.get("error");
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
 
   const initialTab = searchParams.get("tab") === "register" ? "register" : "login";
   const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
@@ -552,6 +570,57 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
 
           {regStep === "details" ? (
             <div key="reg-details" className="flex flex-col gap-2.5 tc-auth-step flex-1">
+              <div className="grid grid-cols-2 gap-2.5">
+                {githubOAuthEnabled ? (
+                  <a
+                    href="/api/auth/github"
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5"
+                  >
+                    <GithubIcon size={15} />
+                    <span>github</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOauthNotice("GitHub sign in is not configured yet on the server.")}
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5 opacity-75 cursor-pointer"
+                  >
+                    <GithubIcon size={15} />
+                    <span>github</span>
+                  </button>
+                )}
+                {googleOAuthEnabled ? (
+                  <a
+                    href="/api/auth/google"
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5"
+                  >
+                    <GoogleIcon size={14} />
+                    <span>google</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOauthNotice("Google sign in is not configured yet on the server.")}
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5 opacity-75 cursor-pointer"
+                  >
+                    <GoogleIcon size={14} />
+                    <span>google</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3 text-[0.68rem] text-[var(--sub)] my-0.5">
+                <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                <span>or</span>
+                <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+              </div>
+
+              {oauthNotice && (
+                <p className="text-xs text-[var(--main)] bg-[var(--bg)] rounded-lg px-3 py-2">
+                  {oauthNotice}
+                </p>
+              )}
+
               <div className="flex flex-col gap-1">
                 <input
                   type="text"
@@ -842,35 +911,72 @@ export function LoginForm({ githubOAuthEnabled }: { githubOAuthEnabled: boolean 
             </div>
           ) : (
             <div key="login-creds" className="flex flex-col gap-3 tc-auth-step flex-1">
-              {githubOAuthEnabled && (
-                <>
+              <div className="grid grid-cols-2 gap-2.5">
+                {githubOAuthEnabled ? (
                   <a
                     href="/api/auth/github"
-                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2"
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5"
                   >
                     <GithubIcon size={15} />
-                    <span>continue with github</span>
+                    <span>github</span>
                   </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOauthNotice("GitHub sign in is not configured yet on the server.")}
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5 opacity-75 cursor-pointer"
+                  >
+                    <GithubIcon size={15} />
+                    <span>github</span>
+                  </button>
+                )}
+                {googleOAuthEnabled ? (
+                  <a
+                    href="/api/auth/google"
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5"
+                  >
+                    <GoogleIcon size={14} />
+                    <span>google</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setOauthNotice("Google sign in is not configured yet on the server.")}
+                    className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)] w-full text-xs flex items-center justify-center gap-2 py-2.5 opacity-75 cursor-pointer"
+                  >
+                    <GoogleIcon size={14} />
+                    <span>google</span>
+                  </button>
+                )}
+              </div>
 
-                  <div className="flex items-center gap-3 text-[0.68rem] text-[var(--sub)] my-0.5">
-                    <span className="flex-1 h-px bg-[var(--sub-alt)]" />
-                    <span>or</span>
-                    <span className="flex-1 h-px bg-[var(--sub-alt)]" />
-                  </div>
-                </>
+              <div className="flex items-center gap-3 text-[0.68rem] text-[var(--sub)] my-0.5">
+                <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+                <span>or</span>
+                <span className="flex-1 h-px bg-[var(--sub-alt)]" />
+              </div>
+
+              {oauthNotice && (
+                <p className="text-xs text-[var(--main)] bg-[var(--bg)] rounded-lg px-3 py-2">
+                  {oauthNotice}
+                </p>
               )}
 
               {oauthError && (
                 <p className="text-xs text-[var(--main)] bg-[var(--bg)] rounded-lg px-3 py-2 tc-error-shake">
                   {oauthError === "github_unconfigured"
-                    ? "GitHub sign-in is currently unavailable. Please sign in with email and password."
+                    ? "GitHub sign in is currently unavailable. Please sign in with email and password."
+                    : oauthError === "google_unconfigured"
+                    ? "Google sign in is currently unavailable. Please sign in with email and password."
+                    : oauthError === "google_failed"
+                    ? "Google sign in could not be completed. Try again."
                     : oauthError === "account_banned"
                     ? "This account has been suspended."
                     : oauthError === "admin_oauth_disabled"
                     ? "Admin accounts must sign in with email and password."
                     : oauthError === "registration_closed"
                     ? "New registrations are currently closed by admin."
-                    : "GitHub sign-in could not be completed. Try again."}
+                    : "Sign in could not be completed. Try again."}
                 </p>
               )}
 
