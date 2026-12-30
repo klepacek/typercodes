@@ -55,6 +55,7 @@ import type {
   SyntaxDnaEntry,
   TestMode,
   TypedEffectMode,
+  XpGainPayload,
 } from "@/lib/types";
 import type { CompletedTestStats } from "./ResultsView";
 import type { ReplayFrame } from "@/lib/replay";
@@ -257,6 +258,7 @@ export function TypingTest() {
     user,
     refreshAuth,
     refreshNotifications,
+    notifyXpGain,
     setTypingActive,
     openPalette,
     paletteOpen,
@@ -1205,6 +1207,8 @@ export function TypingTest() {
         }
       }
 
+      const prevPbWpm = user ? (userPbsRef.current[pbKey] ?? null) : null;
+
       const payload: CompletedTestStats = {
         language: prefs.language,
         mode: prefs.mode,
@@ -1227,6 +1231,7 @@ export function TypingTest() {
         targetCode: code,
         typedCode: finalTyped,
         isNewPb: !discardReason ? (user ? optimisticUserPb : localNewPb) : false,
+        prevPbWpm,
         discardReason,
         snippetSeed: meta.seed,
         targetLines: targetLinesForMode,
@@ -1287,6 +1292,9 @@ export function TypingTest() {
               rankUp?: CompletedTestStats["rankUp"];
               streakMilestone?: number | null;
               streak?: { current: number; longest: number };
+              xpGain?: XpGainPayload;
+              todayTimeSec?: number;
+              dailyRank?: number | null;
             } | null>(res, null);
             if (savedData) {
               if (
@@ -1331,10 +1339,16 @@ export function TypingTest() {
                       unlockedAchievements: savedData.unlockedAchievements,
                       rankUp: savedData.rankUp ?? null,
                       streakMilestone: savedData.streakMilestone ?? null,
+                      xpGain: savedData.xpGain ?? null,
+                      todayTimeSec: savedData.todayTimeSec,
+                      dailyRank: savedData.dailyRank ?? null,
                     }
                   : prev
               );
               if (user) {
+                if (savedData.xpGain) {
+                  notifyXpGain(savedData.xpGain);
+                }
                 if (savedData.streak) {
                   void refreshAuth();
                 }
@@ -1349,7 +1363,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
+    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)

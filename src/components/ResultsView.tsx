@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  AlignJustify,
   ArrowRight,
   Atom,
   Award,
@@ -18,12 +20,13 @@ import {
   Flame,
   Gem,
   GitBranch,
+  Image as ImageIcon,
   Infinity as InfinityIcon,
   Link2,
   Orbit,
   Play,
   Rocket,
-  Share2,
+  RotateCw,
   Sparkles,
   Sprout,
   Star,
@@ -34,7 +37,8 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode } from "@/lib/types";
+import type { CodeSource, LanguageId, SyntaxDnaEntry, TestMode, XpGainPayload } from "@/lib/types";
+import { formatClockDuration, formatOrdinalRank } from "@/lib/xp";
 import type {
   AchievementIconKind,
   AchievementRarity,
@@ -100,6 +104,7 @@ export interface CompletedTestStats {
   symbolBoost?: boolean;
   saved?: boolean;
   isNewPb?: boolean;
+  prevPbWpm?: number | null;
   hasReplay?: boolean;
   discardReason?: string | null;
   isFlagged?: boolean;
@@ -107,6 +112,9 @@ export interface CompletedTestStats {
   unlockedAchievements?: UnlockedAchievementItem[];
   rankUp?: RankUpAnnouncement | null;
   streakMilestone?: number | null;
+  todayTimeSec?: number;
+  dailyRank?: number | null;
+  xpGain?: XpGainPayload | null;
 }
 
 function renderMilestoneIcon(icon: AchievementIconKind | TypingTierIconKind) {
@@ -382,12 +390,12 @@ export function ResultsView({
   );
 
   const chart = useMemo(() => {
-    const W = 720;
-    const H = 190;
-    const padL = 38;
-    const padR = 14;
-    const padT = 14;
-    const padB = 26;
+    const W = 780;
+    const H = 210;
+    const padL = 48;
+    const padR = 26;
+    const padT = 16;
+    const padB = 28;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
 
@@ -399,12 +407,19 @@ export function ResultsView({
             { sec: Math.max(2, Math.round(stats.durationSec)), wpm: stats.wpm, raw: stats.rawWpm, errors: 0 },
           ];
 
+    const prevPb =
+      typeof stats.prevPbWpm === "number" && stats.prevPbWpm > 0 ? stats.prevPbWpm : null;
     const minVal = prefs.startGraphsAtZero
       ? 0
       : Math.max(0, Math.floor(Math.min(...pts.map((p) => Math.min(p.wpm, p.raw))) / 10) * 10 - 10);
     const rawMax = Math.max(
       minVal + 20,
-      Math.ceil(Math.max(...pts.map((p) => Math.max(p.wpm, p.raw))) / 20) * 20
+      Math.ceil(
+        Math.max(
+          ...pts.map((p) => Math.max(p.wpm, p.raw)),
+          prevPb ?? 0
+        ) / 20
+      ) * 20
     );
     const maxVal = Math.max(minVal + 20, rawMax);
     const span = Math.max(1, maxVal - minVal);
@@ -417,7 +432,8 @@ export function ResultsView({
     const areaPath = `${wpmLine} L${x(pts.length - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${padL},${(padT + innerH).toFixed(1)} Z`;
 
     const yTicks = [minVal, Math.round(minVal + span / 2), maxVal];
-    return { W, H, padL, padR, padT, padB, innerW, innerH, pts, maxVal, x, y, wpmLine, rawLine, areaPath, yTicks };
+    const pbY = prevPb !== null && prevPb >= minVal && prevPb <= maxVal ? y(prevPb) : null;
+    return { W, H, padL, padR, padT, padB, innerW, innerH, pts, maxVal, x, y, wpmLine, rawLine, areaPath, yTicks, prevPb, pbY };
   }, [stats, prefs.startGraphsAtZero]);
 
   // Subtle palette-matched PB confetti burst
@@ -1150,37 +1166,64 @@ export function ResultsView({
       </div>
 
       {/* Top row: Hero WPM/ACC + Chart */}
-      <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[150px_1fr] gap-6 md:gap-8 items-center">
+      <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[175px_1fr] gap-6 md:gap-10 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none">
+              <span className="text-[1.15rem] sm:text-[1.3rem] text-[var(--sub)] leading-none">
                 {prefs.typingSpeedUnit}
               </span>
               {stats.isNewPb && !stats.discardReason && stats.mode !== "custom" && stats.mode !== "zen" && (
-                <span className="px-2 py-0.5 rounded bg-[var(--main)] text-[var(--bg-alt)] text-[0.65rem] font-semibold tc-tooltip-in">
-                  new pb
-                </span>
+                <CustomTooltip heading="New personal best" detail="Fastest verified run in this mode and language.">
+                  <span className="w-6 h-6 rounded-md bg-[var(--main)] text-[var(--bg-alt)] inline-flex items-center justify-center tc-tooltip-in">
+                    <Crown size={14} strokeWidth={2.2} />
+                  </span>
+                </CustomTooltip>
               )}
             </div>
-            <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
+            <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
               {formatSpeed(displayWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
             </div>
           </div>
           <div>
-            <div className="text-[1.05rem] sm:text-[1.15rem] text-[var(--sub)] leading-none mb-1">acc</div>
-            <div className="text-[2.8rem] sm:text-[4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
+            <div className="text-[1.15rem] sm:text-[1.3rem] text-[var(--sub)] leading-none mb-1">acc</div>
+            <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
               {formatMetric(displayAcc, prefs.alwaysShowDecimal)}%
             </div>
           </div>
         </div>
 
-        <div className="relative w-full h-[200px]">
+        <div className="relative w-full h-[220px]">
           <svg
             viewBox={`0 0 ${chart.W} ${chart.H}`}
             className="w-full h-full overflow-visible"
             onMouseLeave={() => setHoverIdx(null)}
           >
+            <text
+              x={10}
+              y={chart.padT + chart.innerH / 2}
+              transform={`rotate(-90, 10, ${chart.padT + chart.innerH / 2})`}
+              textAnchor="middle"
+              fill="var(--sub)"
+              fontSize="9"
+              opacity="0.7"
+              fontFamily="var(--font-mono)"
+            >
+              Words per Minute
+            </text>
+            <text
+              x={chart.W - 6}
+              y={chart.padT + chart.innerH / 2}
+              transform={`rotate(90, ${chart.W - 6}, ${chart.padT + chart.innerH / 2})`}
+              textAnchor="middle"
+              fill="var(--sub)"
+              fontSize="9"
+              opacity="0.7"
+              fontFamily="var(--font-mono)"
+            >
+              Errors
+            </text>
+
             {chart.yTicks.map((tick) => (
               <g key={tick}>
                 <line
@@ -1204,6 +1247,41 @@ export function ResultsView({
                 </text>
               </g>
             ))}
+
+            {chart.pbY !== null && chart.prevPb !== null && (
+              <g>
+                <line
+                  x1={chart.padL}
+                  y1={chart.pbY}
+                  x2={chart.W - chart.padR}
+                  y2={chart.pbY}
+                  stroke="var(--sub)"
+                  strokeWidth="1.2"
+                  strokeDasharray="5 5"
+                  opacity="0.6"
+                />
+                <rect
+                  x={chart.padL + chart.innerW / 2 - 44}
+                  y={Math.max(chart.padT, chart.pbY - 9)}
+                  width={88}
+                  height={18}
+                  rx={4}
+                  fill="var(--bg-alt)"
+                  stroke="var(--sub-alt)"
+                  strokeWidth="1"
+                />
+                <text
+                  x={chart.padL + chart.innerW / 2}
+                  y={Math.max(chart.padT, chart.pbY - 9) + 12}
+                  textAnchor="middle"
+                  fill="var(--text)"
+                  fontSize="10"
+                  fontFamily="var(--font-mono)"
+                >
+                  {`PB: ${chart.prevPb.toFixed(1)}`}
+                </text>
+              </g>
+            )}
 
             <path d={chart.areaPath} fill="var(--main)" opacity="0.08" />
 
@@ -1305,52 +1383,160 @@ export function ResultsView({
       </div>
 
       {/* Bottom stats strip */}
-      <div className="tc-stagger-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-sm">
+      <div className="tc-stagger-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-6 pt-1 text-sm">
         <div>
-          <div className="text-xs text-[var(--sub)] mb-1">test type</div>
-          <div className="text-[var(--main)] text-xs leading-snug">
+          <div className="text-xs text-[var(--sub)] mb-1.5">test type</div>
+          <div className="text-[var(--main)] text-[0.82rem] leading-snug">
             <div>
               {stats.mode} {stats.subMode}
             </div>
             <div>{langLabel}</div>
-            <div className="text-[var(--sub)]">
-              {stats.sourceRepo ? stats.sourceRepo : stats.source}
-            </div>
+            {stats.sourceRepo && (
+              <div className="text-[var(--sub)] truncate">{stats.sourceRepo}</div>
+            )}
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-[var(--sub)] mb-1">raw</div>
-          <div className="text-[1.65rem] text-[var(--main)] leading-none">
+          <div className="text-xs text-[var(--sub)] mb-1.5">raw</div>
+          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
             {formatSpeed(stats.rawWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-[var(--sub)] mb-1">cpm</div>
-          <div className="text-[1.65rem] text-[var(--main)] leading-none">{stats.cpm}</div>
-        </div>
-
-        <div>
-          <div className="text-xs text-[var(--sub)] mb-1">characters</div>
-          <div className="text-[1.45rem] text-[var(--main)] leading-none" title="correct / incorrect / extra / missed">
+          <div className="text-xs text-[var(--sub)] mb-1.5">characters</div>
+          <div className="text-[1.7rem] sm:text-[1.95rem] text-[var(--main)] leading-none tabular-nums" title="correct / incorrect / extra / missed">
             {stats.charsCorrect}/{stats.charsIncorrect}/{stats.charsExtra}/{stats.charsMissed}
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-[var(--sub)] mb-1">consistency</div>
-          <div className="text-[1.65rem] text-[var(--main)] leading-none">
+          <div className="text-xs text-[var(--sub)] mb-1.5">consistency</div>
+          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
             {formatMetric(stats.consistency, prefs.alwaysShowDecimal)}%
           </div>
         </div>
 
         <div>
-          <div className="text-xs text-[var(--sub)] mb-1">time</div>
-          <div className="text-[1.65rem] text-[var(--main)] leading-none">
-            {stats.durationSec.toFixed(1)}s
+          <div className="text-xs text-[var(--sub)] mb-1.5">time</div>
+          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
+            {Math.round(stats.durationSec)}s
           </div>
+          {typeof stats.todayTimeSec === "number" && (
+            <div className="text-[0.68rem] text-[var(--sub)] mt-1 tabular-nums">
+              {formatClockDuration(stats.todayTimeSec)} today
+            </div>
+          )}
         </div>
+
+        <div>
+          {stats.dailyRank ? (
+            <>
+              <div className="text-xs text-[var(--sub)] mb-1.5">daily leaderboard</div>
+              <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
+                {formatOrdinalRank(stats.dailyRank)}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-xs text-[var(--sub)] mb-1.5">cpm</div>
+              <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
+                {stats.cpm}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Clean Monkeytype-style bare-icon action row */}
+      <div className="tc-stagger-3 flex flex-wrap items-center justify-center gap-3 sm:gap-8 pt-1">
+        <CustomTooltip heading="next test" detail="Loads a fresh snippet (enter).">
+          <button
+            type="button"
+            aria-label="Next test"
+            onClick={() => triggerTransition(onNext)}
+            className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer"
+          >
+            <ChevronRight size={20} strokeWidth={2.2} />
+          </button>
+        </CustomTooltip>
+        <CustomTooltip heading="repeat test" detail="Restarts this exact snippet (shift + enter).">
+          <button
+            type="button"
+            aria-label="Repeat test"
+            onClick={() => triggerTransition(onRepeat)}
+            className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer"
+          >
+            <RotateCw size={18} strokeWidth={2} />
+          </button>
+        </CustomTooltip>
+        {(slowestSequences.length > 0 || weakKeysWithErrors.length > 0) && (
+          <CustomTooltip heading="practice weak keys" detail="Drill your slowest transitions and missed symbols.">
+            <button
+              type="button"
+              aria-label="Practice weak keys"
+              onClick={() =>
+                onDrillWeak(
+                  slowestSequences.length > 0
+                    ? slowestSequences.map((s) => s.sequence)
+                    : weakKeysWithErrors.map((w) => w.symbol)
+                )
+              }
+              className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--main)] hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer"
+            >
+              <AlertTriangle size={18} strokeWidth={2} />
+            </button>
+          </CustomTooltip>
+        )}
+        {canReview && (
+          <CustomTooltip heading="toggle mistake review" detail="Show every mistyped character inline.">
+            <button
+              type="button"
+              aria-label="Toggle mistake review"
+              aria-pressed={showReview}
+              onClick={() => setShowReview((v) => !v)}
+              className={`p-3 rounded-lg hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer ${
+                showReview ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              <AlignJustify size={18} strokeWidth={2} />
+            </button>
+          </CustomTooltip>
+        )}
+        {stats.hasReplay && stats.resultId && !stats.isFlagged && (
+          <CustomTooltip heading="watch replay" detail="Play back your keystrokes and race your ghost solo.">
+            <button
+              type="button"
+              aria-label="Watch replay"
+              onClick={() => setShowOwnReplay(true)}
+              className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer"
+            >
+              <Play size={18} strokeWidth={2} />
+            </button>
+          </CustomTooltip>
+        )}
+        <CustomTooltip disabled={shareOpen} heading="share & export" detail="Copy link, challenge a friend, or save a PNG card.">
+          <button
+            ref={shareBtnRef}
+            type="button"
+            aria-label="Share result"
+            aria-expanded={shareOpen}
+            aria-haspopup="menu"
+            onClick={() => setShareOpen((v) => !v)}
+            className={`p-3 rounded-lg hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer ${
+              shareOpen || copied || shareCopied
+                ? "text-[var(--main)]"
+                : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            {(copied || shareCopied) && !shareOpen ? (
+              <Check size={18} strokeWidth={2.2} />
+            ) : (
+              <ImageIcon size={18} strokeWidth={2} />
+            )}
+          </button>
+        </CustomTooltip>
       </div>
 
       {/* Syntax DNA: Minimalist expandable breakdown with smooth animation */}
@@ -1649,73 +1835,9 @@ export function ResultsView({
       )}
       {isGuest && (
         <div className="text-xs text-[var(--sub)] text-center">
-          sign in to save your results, syntax dna history, and leaderboard rankings.
+          sign in to save your results, syntax dna history, xp levels, and leaderboard rankings.
         </div>
       )}
-
-      {/* Action strip */}
-      <div className="tc-stagger-3 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2">
-        <CustomTooltip heading="next test" detail="Loads a fresh snippet with your current mode and language.">
-          <button type="button" onClick={() => triggerTransition(onNext)} className="tc-btn-primary text-xs px-4 sm:px-5 py-2.5">
-            next test
-          </button>
-        </CustomTooltip>
-        <CustomTooltip heading="repeat test" detail="Restarts this exact same snippet from the beginning.">
-          <button type="button" onClick={() => triggerTransition(onRepeat)} className="tc-btn-subtle text-xs px-3.5 py-2.5">
-            repeat
-          </button>
-        </CustomTooltip>
-        {canReview && (
-          <CustomTooltip heading="review mistakes" detail="Highlights every character you mistyped in this run.">
-            <button
-              type="button"
-              aria-pressed={showReview}
-              onClick={() => setShowReview((v) => !v)}
-              className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
-                showReview ? "text-[var(--main)] border-[var(--main)]/45" : ""
-              }`}
-            >
-              mistakes
-            </button>
-          </CustomTooltip>
-        )}
-        {stats.hasReplay && stats.resultId && !stats.isFlagged && (
-          <CustomTooltip heading="watch replay" detail="Play back your keystrokes and race your ghost solo.">
-            <button
-              type="button"
-              onClick={() => setShowOwnReplay(true)}
-              className="tc-btn-subtle text-xs px-3.5 py-2.5"
-            >
-              <Play size={12} />
-              <span>replay</span>
-            </button>
-          </CustomTooltip>
-        )}
-        <CustomTooltip disabled={shareOpen} heading="share result" detail="Copy link, challenge a friend, or save a PNG card.">
-          <button
-            ref={shareBtnRef}
-            type="button"
-            aria-expanded={shareOpen}
-            aria-haspopup="menu"
-            onClick={() => setShareOpen((v) => !v)}
-            className={`tc-btn-subtle text-xs px-3.5 py-2.5 ${
-              shareOpen ? "text-[var(--main)] border-[var(--main)]/45" : ""
-            }`}
-          >
-            {(copied || shareCopied) && !shareOpen ? (
-              <>
-                <Check size={13} className="text-[var(--main)]" />
-                <span className="text-[var(--main)]">copied</span>
-              </>
-            ) : (
-              <>
-                <Share2 size={13} />
-                <span>share</span>
-              </>
-            )}
-          </button>
-        </CustomTooltip>
-      </div>
 
       {shareOpen &&
         sharePos &&
