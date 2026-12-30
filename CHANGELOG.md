@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.41.0] — Dec 30, 2026
+*Site-wide database, caching & runtime performance overhaul*
+
+### Improvements
+- perf(db): added composite D1 indexes for global leaderboards, per-user ranked lookups, and Discord ID resolution (migration 0024_global_perf_indexes.sql) ([@klepacek](https://github.com/klepacek)) ([`92cc7f6`](https://github.com/klepacek/typercodes/commit/92cc7f6))
+- perf(api): deduplicated SSR session checks per request with React cache(), replaced SELECT * on profile and result history routes with explicit slim columns, added edge Cache-Control headers on public profiles and leaderboards, and tuned isolate cache TTLs across settings, champion, themes, stats, and notifications ([@klepacek](https://github.com/klepacek)) ([`1c11e32`](https://github.com/klepacek/typercodes/commit/1c11e32))
+- perf(runtime): slowed background notification polling from 2m to 5m (visible tabs only), added immutable 1-year Cache-Control headers for static icons and chunk-load recovery, updated Discord digest embeds to Typer Dark emerald, and added daily D1 pruning for expired sessions, rate limits, and 90-day-old analytics rows ([@klepacek](https://github.com/klepacek)) ([`3da449c`](https://github.com/klepacek/typercodes/commit/3da449c))
+
 ## [v2.40.2] — Dec 29, 2026
 *Major D1 rows_read optimization for Admin Overview*
 

@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.41.0",
+    date: "Dec 30, 2026",
+    title: "Site-wide database, caching & runtime performance overhaul",
+    ping: true,
+    changes: [
+      { kind: "impr", prefix: "perf(db)", text: "added composite D1 indexes for global leaderboards, per-user ranked lookups, and Discord ID resolution (migration 0024_global_perf_indexes.sql)", commit: "92cc7f6" },
+      { kind: "impr", prefix: "perf(api)", text: "deduplicated SSR session checks per request with React cache(), replaced SELECT * on profile and result history routes with explicit slim columns, added edge Cache-Control headers on public profiles and leaderboards, and tuned isolate cache TTLs across settings, champion, themes, stats, and notifications", commit: "1c11e32" },
+      { kind: "impr", prefix: "perf(runtime)", text: "slowed background notification polling from 2m to 5m (visible tabs only), added immutable 1-year Cache-Control headers for static icons and chunk-load recovery, updated Discord digest embeds to Typer Dark emerald, and added daily D1 pruning for expired sessions, rate limits, and 90-day-old analytics rows", commit: "3da449c" },
+    ],
+  },
+  {
     version: "v2.40.2",
     date: "Dec 29, 2026",
     title: "Major D1 rows_read optimization for Admin Overview",
