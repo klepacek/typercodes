@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.45.0",
+    date: "Dec 30, 2026",
+    title: "ASMR switch audio engine, 28 new themes, 8 new fonts & live keymap",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(audio)", text: "rebuilt the Web Audio synthesizer with physical modal modeling: pre cached pink noise, housing and keycap cavity resonators, desk mat lowpass, subtle stereo spread, soft master limiter, upstroke echoes, stabilizer ticks on Space and Enter, carriage return bell on Typewriter, plus 8 new ASMR packs (Boba U4T, Holy Panda, Tealios V2, Akko Lavenders, Topre 45g, Cherry MX Black, Kailh Box White, Felt Pentatonic) and 2 new error cues", commit: "dbe507b" },
+      { kind: "feat", prefix: "feat(themes)", text: "added 28 curated dark and light themes (51 core themes total) including 8008, Botanical, Olivia, Laser, Nautilus, Modern Dolch, Hammerhead, Red Samurai, Metropolis, Bushido, Palenight, Ayu Mirage, Rose Pine Moon/Dawn, Gruvbox Light, Solarized Light, Milkshake, Modern Ink, 9009, Terrazzo, Matcha Latte, Lilac Mist, Iceberg Light, Tangerine, and Taro, plus 8 new monospace Google Fonts (17 total)", commit: "e5d5013" },
+      { kind: "feat", prefix: "feat(settings)", text: "added live KeyboardKeymap (static, react, next), delete on error (letter/word), repeat snippet on restart, repeated pace ghost caret, live 2.5s burst WPM, rolling 10 test average display, auto switch dark/light system theme with pair selectors, theme grid filters, and 4 new funboxes (read ahead, backwards, doubled, upside down)", commit: "5d1054b" },
+    ],
+  },
+  {
     version: "v2.44.5",
     date: "Dec 30, 2026",
     title: "Clearer comment highlight contrast across themes",

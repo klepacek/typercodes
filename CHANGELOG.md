@@ -7,6 +7,14 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.45.0] — Dec 30, 2026
+*ASMR switch audio engine, 28 new themes, 8 new fonts & live keymap*
+
+### Features
+- feat(audio): rebuilt the Web Audio synthesizer with physical modal modeling: pre cached pink noise, housing and keycap cavity resonators, desk mat lowpass, subtle stereo spread, soft master limiter, upstroke echoes, stabilizer ticks on Space and Enter, carriage return bell on Typewriter, plus 8 new ASMR packs (Boba U4T, Holy Panda, Tealios V2, Akko Lavenders, Topre 45g, Cherry MX Black, Kailh Box White, Felt Pentatonic) and 2 new error cues ([@klepacek](https://github.com/klepacek)) ([`dbe507b`](https://github.com/klepacek/typercodes/commit/dbe507b))
+- feat(themes): added 28 curated dark and light themes (51 core themes total) including 8008, Botanical, Olivia, Laser, Nautilus, Modern Dolch, Hammerhead, Red Samurai, Metropolis, Bushido, Palenight, Ayu Mirage, Rose Pine Moon/Dawn, Gruvbox Light, Solarized Light, Milkshake, Modern Ink, 9009, Terrazzo, Matcha Latte, Lilac Mist, Iceberg Light, Tangerine, and Taro, plus 8 new monospace Google Fonts (17 total) ([@klepacek](https://github.com/klepacek)) ([`e5d5013`](https://github.com/klepacek/typercodes/commit/e5d5013))
+- feat(settings): added live KeyboardKeymap (static, react, next), delete on error (letter/word), repeat snippet on restart, repeated pace ghost caret, live 2.5s burst WPM, rolling 10 test average display, auto switch dark/light system theme with pair selectors, theme grid filters, and 4 new funboxes (read ahead, backwards, doubled, upside down) ([@klepacek](https://github.com/klepacek)) ([`5d1054b`](https://github.com/klepacek/typercodes/commit/5d1054b))
+
 ## [v2.44.5] — Dec 30, 2026
 *Clearer comment highlight contrast across themes*
 
