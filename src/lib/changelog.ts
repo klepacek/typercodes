@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.42.0",
+    date: "Dec 30, 2026",
+    title: "Blue favicons, full Discord role pings, overall PB highlight & seasonal upgrade",
+    ping: true,
+    changes: [
+      { kind: "impr", prefix: "feat(brand)", text: "switched all site favicons (SVG, PNG 32/48/96/192/512, apple-touch-icon, and multi-size favicon.ico) to sky blue #38bdf8, updated public/og-image.png to the Typer Dark card, and bumped icon cache query params", commit: "af0e54e" },
+      { kind: "feat", prefix: "feat(discord)", text: "matched changelog embeds and live Discord roles (Creator, Supporter, 150+ WPM, Changelog Pings) to Typer Dark emerald #34d399, auto-pinged @Race Pings on /race, @Event Pings on /giveaway create, and @Announcement Pings + @Event Pings when a new seasonal event begins", commit: "8d2d4a7" },
+      { kind: "fix", prefix: "fix(profile)", text: "updated Recent runs to highlight only the user's single biggest overall personal best with a PB badge instead of per-category PBs", commit: "33482a8" },
+      { kind: "impr", prefix: "feat(seasons)", text: "added a subtle seasonal top-edge atmosphere glow, crisp canvas sprite glow on dark themes, and a dismissible per-season notice card linking straight to seasonal themes whenever a new season activates", commit: "5fab816" },
+    ],
+  },
+  {
     version: "v2.41.0",
     date: "Dec 30, 2026",
     title: "Site-wide database, caching & runtime performance overhaul",

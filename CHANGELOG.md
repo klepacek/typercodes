@@ -7,6 +7,19 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.42.0] — Dec 30, 2026
+*Blue favicons, full Discord role pings, overall PB highlight & seasonal upgrade*
+
+### Features
+- feat(discord): matched changelog embeds and live Discord roles (Creator, Supporter, 150+ WPM, Changelog Pings) to Typer Dark emerald #34d399, auto-pinged @Race Pings on /race, @Event Pings on /giveaway create, and @Announcement Pings + @Event Pings when a new seasonal event begins ([@klepacek](https://github.com/klepacek)) ([`8d2d4a7`](https://github.com/klepacek/typercodes/commit/8d2d4a7))
+
+### Improvements
+- feat(brand): switched all site favicons (SVG, PNG 32/48/96/192/512, apple-touch-icon, and multi-size favicon.ico) to sky blue #38bdf8, updated public/og-image.png to the Typer Dark card, and bumped icon cache query params ([@klepacek](https://github.com/klepacek)) ([`af0e54e`](https://github.com/klepacek/typercodes/commit/af0e54e))
+- feat(seasons): added a subtle seasonal top-edge atmosphere glow, crisp canvas sprite glow on dark themes, and a dismissible per-season notice card linking straight to seasonal themes whenever a new season activates ([@klepacek](https://github.com/klepacek)) ([`5fab816`](https://github.com/klepacek/typercodes/commit/5fab816))
+
+### Fixes
+- fix(profile): updated Recent runs to highlight only the user's single biggest overall personal best with a PB badge instead of per-category PBs ([@klepacek](https://github.com/klepacek)) ([`33482a8`](https://github.com/klepacek/typercodes/commit/33482a8))
+
 ## [v2.41.0] — Dec 30, 2026
 *Site-wide database, caching & runtime performance overhaul*
 
