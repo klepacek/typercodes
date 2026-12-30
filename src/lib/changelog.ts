@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.44.3",
+    date: "Dec 30, 2026",
+    title: "Cleaner header and seasonal overlay",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "ui(seasonal)", text: "removed the header seasonal tag, top edge bar, and bottom right event notice card so active seasons only show through the logo topper and optional ambient particles", commit: "6624e28" },
+    ],
+  },
+  {
     version: "v2.44.2",
     date: "Dec 30, 2026",
     title: "Crisp seasonal cues & smoother focus animations",

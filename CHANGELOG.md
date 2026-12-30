@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.44.3] — Dec 30, 2026
+*Cleaner header and seasonal overlay*
+
+### Improvements
+- ui(seasonal): removed the header seasonal tag, top edge bar, and bottom right event notice card so active seasons only show through the logo topper and optional ambient particles ([@klepacek](https://github.com/klepacek)) ([`6624e28`](https://github.com/klepacek/typercodes/commit/6624e28))
+
 ## [v2.44.2] — Dec 30, 2026
 *Crisp seasonal cues & smoother focus animations*
 
