@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
+  Bell,
+  BellOff,
   Camera,
   Check,
   Clock,
@@ -43,6 +45,7 @@ import {
   getNextStreakMilestone,
   getRecentStreakDays,
   getStreakResetCountdown,
+  isStreakUrgent,
 } from "@/lib/streaks";
 import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
@@ -1668,127 +1671,171 @@ export function ProfileView({ username }: { username: string }) {
       </section>
 
       {/* Dedicated Streak Card */}
-      {vis.showStats && data.streak && (
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:p-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr_250px] gap-6 items-center">
-            {/* Left: streak numbers + status */}
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-5">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[0.68rem] uppercase tracking-wider text-[var(--sub)]">
-                    Current
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1.5 text-3xl font-medium tabular-nums leading-none"
-                    style={{
-                      color: data.streak.atRisk
-                        ? "var(--error)"
-                        : data.streak.current > 0
-                        ? accent
-                        : "var(--text)",
-                    }}
-                  >
-                    <Flame size={20} strokeWidth={2.1} />
-                    <span>{data.streak.current}d</span>
-                  </span>
-                </div>
-                <div className="h-10 w-px bg-[var(--sub-alt)]/60" />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[0.68rem] uppercase tracking-wider text-[var(--sub)]">
-                    Best
-                  </span>
-                  <span className="text-3xl font-medium text-[var(--text)] tabular-nums leading-none">
-                    {data.streak.longest}d
-                  </span>
-                </div>
-              </div>
-              <span
-                className={`text-xs ${
-                  data.streak.atRisk
-                    ? "text-[var(--error)]"
-                    : data.streak.activeToday
-                    ? "text-[var(--main)]"
-                    : "text-[var(--sub)]"
-                }`}
-              >
-                {data.streak.atRisk
-                  ? `at risk, ${getStreakResetCountdown(new Date(), tzOffset)} left today`
-                  : data.streak.activeToday
-                  ? "secured today"
-                  : "complete a ranked test today"}
-              </span>
-            </div>
+      {vis.showStats && data.streak && (() => {
+        const streakUrgent = isStreakUrgent(Boolean(data.streak.atRisk), new Date(), tzOffset);
+        const activeDaysCount = recentStreakDays.filter((day) => day.active).length;
+        const resetCountdown = getStreakResetCountdown(new Date(), tzOffset);
+        const currentStreak = data.streak.current;
+        const progressPct = Math.round((nextMilestone ? nextMilestone.progress : 1) * 100);
 
-            {/* Center: balanced 7-day strip */}
-            <div className="flex flex-col lg:items-center gap-2">
-              <span className="text-[0.68rem] uppercase tracking-wider text-[var(--sub)]">
-                Last 7 days
-              </span>
-              <div className="flex items-center justify-start lg:justify-center gap-2">
-                {recentStreakDays.map((day) => (
+        return (
+          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--bg)]">
+            {/* Left panel: stats, reminder toggle, status, and milestone */}
+            <div className="md:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs uppercase tracking-wider text-[var(--sub)]">
+                  Streak
+                </span>
+                {isOwner && (
                   <CustomTooltip
-                    key={day.date}
-                    heading={day.date}
-                    detail={day.active ? "Active typing day" : day.isToday ? "No test yet today" : "No activity"}
+                    heading={data.streak.remindersEnabled ? "Streak reminders on" : "Streak reminders off"}
+                    detail={
+                      data.streak.remindersEnabled
+                        ? "Daily streak email reminders on (click to turn off)"
+                        : "Daily streak email reminders off (click to turn on)"
+                    }
                   >
-                    <span
-                      className={`w-9 h-9 rounded-lg border flex items-center justify-center text-xs font-medium transition-colors ${
-                        day.active
-                          ? "border-transparent text-[var(--bg)]"
-                          : day.isToday
-                          ? "bg-[var(--bg)] border-[var(--main)]/75 text-[var(--text)]"
-                          : "bg-[var(--bg)] border-[var(--sub-alt)]/50 text-[var(--sub)]"
+                    <button
+                      type="button"
+                      disabled={reminderSaving}
+                      onClick={() => void handleToggleStreakReminders()}
+                      aria-label={
+                        data.streak.remindersEnabled
+                          ? "Turn off daily streak email reminders"
+                          : "Turn on daily streak email reminders"
+                      }
+                      className={`p-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                        data.streak.remindersEnabled
+                          ? "text-[var(--main)] hover:bg-[var(--bg)]"
+                          : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
                       }`}
-                      style={day.active ? { backgroundColor: accent } : undefined}
                     >
-                      {day.label}
-                    </span>
+                      {data.streak.remindersEnabled ? (
+                        <Bell size={15} strokeWidth={2} />
+                      ) : (
+                        <BellOff size={15} strokeWidth={2} />
+                      )}
+                    </button>
                   </CustomTooltip>
-                ))}
+                )}
+              </div>
+
+              <div className="flex items-baseline gap-3">
+                <span
+                  className={`flex items-center gap-2 text-4xl font-bold tabular-nums leading-none ${
+                    streakUrgent
+                      ? "text-[var(--error)]"
+                      : currentStreak > 0
+                      ? "text-[var(--main)]"
+                      : "text-[var(--text)]"
+                  }`}
+                >
+                  <Flame className="w-7 h-7" strokeWidth={2} />
+                  <span>{currentStreak}d</span>
+                </span>
+                <span className="text-xs text-[var(--sub)] tabular-nums">
+                  best {data.streak.longest}d
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                <p
+                  className={`text-xs ${
+                    streakUrgent
+                      ? "text-[var(--error)]"
+                      : data.streak.atRisk && currentStreak > 0
+                      ? "text-[var(--sub)]"
+                      : data.streak.activeToday
+                      ? "text-[var(--main)]"
+                      : "text-[var(--sub)]"
+                  }`}
+                >
+                  {streakUrgent
+                    ? `at risk, ${resetCountdown} left today`
+                    : data.streak.atRisk && currentStreak > 0
+                    ? "type today to extend"
+                    : data.streak.activeToday
+                    ? "secured today"
+                    : "complete a ranked test today"}
+                </p>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--sub)] tabular-nums">
+                    <span>
+                      {nextMilestone
+                        ? `next milestone: ${nextMilestone.target}d`
+                        : "all milestones reached"}
+                    </span>
+                    <span>
+                      {nextMilestone
+                        ? `${currentStreak} / ${nextMilestone.target}d`
+                        : `${currentStreak}d`}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--bg)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-300 ${
+                        streakUrgent ? "bg-[var(--error)]" : "bg-[var(--main)]"
+                      }`}
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Right: milestone bar + reminders toggle */}
-            <div className="flex flex-col gap-2.5 min-w-0">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[var(--sub)]">
-                  {nextMilestone ? `Next milestone: ${nextMilestone.target}d` : "All milestones reached"}
+            {/* Right panel: full-width 7-day activity tiles */}
+            <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs uppercase tracking-wider text-[var(--sub)]">
+                  Last 7 days
                 </span>
-                <span className="text-[var(--text)] font-medium tabular-nums">
-                  {nextMilestone
-                    ? `${data.streak.current} / ${nextMilestone.target}d`
-                    : `${data.streak.current}d`}
+                <span className="text-xs text-[var(--sub)] tabular-nums">
+                  {activeDaysCount} / 7 active
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-[var(--bg)] overflow-hidden">
-                <div
-                  className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{
-                    backgroundColor: data.streak.atRisk ? "var(--error)" : accent,
-                    transform: `scaleX(${nextMilestone ? nextMilestone.progress : 1})`,
-                  }}
-                />
+
+              <div className="grid grid-cols-7 gap-2">
+                {recentStreakDays.map((day) => {
+                  const statusDetail = day.active
+                    ? "Active typing day"
+                    : day.isToday
+                    ? streakUrgent
+                      ? `Type within ${resetCountdown} to keep your streak`
+                      : "No test yet today"
+                    : "No activity";
+
+                  return (
+                    <CustomTooltip key={day.date} heading={day.date} detail={statusDetail}>
+                      <div
+                        className={`py-3 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition-colors ${
+                          day.active
+                            ? "bg-[var(--main)]/12 border-[var(--main)]/40 text-[var(--main)]"
+                            : day.isToday
+                            ? streakUrgent
+                              ? "bg-[var(--bg)] border-[var(--error)]/50 text-[var(--error)]"
+                              : "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
+                            : "bg-[var(--bg)] border-[var(--sub-alt)]/40 text-[var(--sub)]"
+                        }`}
+                      >
+                        <span className="text-[11px] font-medium uppercase leading-none">
+                          {day.label}
+                        </span>
+                        {day.active ? (
+                          <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
+                        ) : day.isToday ? (
+                          <Flame className="w-3.5 h-3.5 opacity-70" strokeWidth={2} />
+                        ) : (
+                          <span className="w-2.5 h-0.5 rounded-full bg-[var(--sub)]/30 my-[6px]" />
+                        )}
+                      </div>
+                    </CustomTooltip>
+                  );
+                })}
               </div>
-              {isOwner && (
-                <div className="flex justify-start lg:justify-end pt-0.5">
-                  <button
-                    type="button"
-                    disabled={reminderSaving}
-                    onClick={() => void handleToggleStreakReminders()}
-                    className={`rounded-md px-2.5 py-1 border text-[0.7rem] cursor-pointer transition-colors ${
-                      data.streak.remindersEnabled
-                        ? "bg-[var(--bg)] border-[var(--main)]/50 text-[var(--text)]"
-                        : "bg-[var(--bg)] border-[var(--sub-alt)]/55 text-[var(--sub)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    reminders: {data.streak.remindersEnabled ? "on" : "off"}
-                  </button>
-                </div>
-              )}
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       {/* Primary visual moment: Full-width 12-month local activity heatmap & Personal bests */}
       {vis.showActivity && (

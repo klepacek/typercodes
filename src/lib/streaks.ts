@@ -167,16 +167,32 @@ export function getNextStreakMilestone(
   return null;
 }
 
-export function getStreakResetCountdown(
+export function getMsUntilStreakReset(
   now: Date = new Date(),
   tzOffsetMinutes = 0
-): string {
+): number {
   const offsetMs = Math.max(-720, Math.min(840, Math.trunc(tzOffsetMinutes))) * 60_000;
   const shifted = new Date(now.getTime() + offsetMs);
   const nextMidnightMs =
     Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1) -
     offsetMs;
-  const remainingSec = Math.max(0, Math.floor((nextMidnightMs - now.getTime()) / 1000));
+  return Math.max(0, nextMidnightMs - now.getTime());
+}
+
+export function isStreakUrgent(
+  atRisk: boolean,
+  now: Date = new Date(),
+  tzOffsetMinutes = 0,
+  urgentHours = 6
+): boolean {
+  return Boolean(atRisk) && getMsUntilStreakReset(now, tzOffsetMinutes) <= urgentHours * 3600_000;
+}
+
+export function getStreakResetCountdown(
+  now: Date = new Date(),
+  tzOffsetMinutes = 0
+): string {
+  const remainingSec = Math.floor(getMsUntilStreakReset(now, tzOffsetMinutes) / 1000);
   const hrs = Math.floor(remainingSec / 3600);
   const mins = Math.floor((remainingSec % 3600) / 60);
   if (hrs > 0) return `${hrs}h ${mins}m`;

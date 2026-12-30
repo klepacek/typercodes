@@ -27,6 +27,7 @@ import { isFirstVisitSession } from "@/lib/firstVisit";
 import {
   getNextStreakMilestone,
   getStreakResetCountdown,
+  isStreakUrgent,
   resolveEffectiveStreak,
 } from "@/lib/streaks";
 import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
@@ -386,20 +387,23 @@ export function Header() {
           <div className="flex items-center gap-2 sm:gap-3">
             {userStreak && userStreak.current >= 1 && (() => {
               const nextMilestone = getNextStreakMilestone(userStreak.current);
-              const detail = userStreak.atRisk
-                ? `Best ${userStreak.longest}d. At risk — ${getStreakResetCountdown(new Date(), tzOffset)} left today to keep it alive.`
+              const streakUrgent = isStreakUrgent(Boolean(userStreak.atRisk), new Date(), tzOffset);
+              const detail = streakUrgent
+                ? `Best ${userStreak.longest}d. At risk, ${getStreakResetCountdown(new Date(), tzOffset)} left today to keep it alive.`
+                : userStreak.atRisk
+                ? `Best ${userStreak.longest}d. ${userStreak.current} day streak. Type today to extend.`
                 : `Best ${userStreak.longest}d. Secured today${
-                    nextMilestone ? ` — ${nextMilestone.remaining}d to ${nextMilestone.target}d` : ""
+                    nextMilestone ? `, ${nextMilestone.remaining}d to ${nextMilestone.target}d` : ""
                   }.`;
               return (
                 <CustomTooltip
-                  heading={`${userStreak.current}-day streak`}
+                  heading={`${userStreak.current} day streak`}
                   detail={detail}
                 >
                   <Link
                     href="/profile"
                     className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-alt)] text-[0.7rem] tabular-nums transition-colors ${
-                      userStreak.atRisk ? "text-[var(--error)]" : "text-[var(--main)]"
+                      streakUrgent ? "text-[var(--error)]" : "text-[var(--main)]"
                     }`}
                   >
                     <Flame size={12} strokeWidth={2.2} />

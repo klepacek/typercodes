@@ -95,6 +95,31 @@ test("getRecentStreakDays returns 7 UTC days ending today", () => {
   assert.equal(days[4].active, true);
 });
 
+test("getMsUntilStreakReset and isStreakUrgent only flag final 6 hours", () => {
+  // 01:30 UTC has 22.5h remaining -> not urgent even when atRisk
+  const earlyDay = new Date("2026-12-30T01:30:00.000Z");
+  assert.equal(streaks.getMsUntilStreakReset(earlyDay, 0), 22.5 * 3600_000);
+  assert.equal(streaks.isStreakUrgent(true, earlyDay, 0), false);
+
+  // 19:30 UTC has 4.5h remaining -> urgent when atRisk
+  const lateDay = new Date("2026-12-30T19:30:00.000Z");
+  assert.equal(streaks.getMsUntilStreakReset(lateDay, 0), 4.5 * 3600_000);
+  assert.equal(streaks.isStreakUrgent(true, lateDay, 0), true);
+
+  // Exact 6h boundary -> urgent when atRisk
+  const sixHoursLeft = new Date("2026-12-30T18:00:00.000Z");
+  assert.equal(streaks.isStreakUrgent(true, sixHoursLeft, 0), true);
+
+  // Not at risk -> never urgent even with 1h left
+  const oneHourLeft = new Date("2026-12-30T23:00:00.000Z");
+  assert.equal(streaks.isStreakUrgent(false, oneHourLeft, 0), false);
+
+  // Timezone offset check: 2026-12-30T17:30:00Z is 18:30 in CET (+60) -> 5.5h left
+  const cetLate = new Date("2026-12-30T17:30:00.000Z");
+  assert.equal(streaks.isStreakUrgent(true, cetLate, 0), false);
+  assert.equal(streaks.isStreakUrgent(true, cetLate, 60), true);
+});
+
 test("streak helpers honor positive and negative timezone offsets across midnight", () => {
   // 2026-12-29T23:30:00Z is already 2026-12-30 00:30 in CET (+60) and still 2026-12-29 18:30 in EST (-300)
   const lateUtc = new Date("2026-12-29T23:30:00.000Z");
