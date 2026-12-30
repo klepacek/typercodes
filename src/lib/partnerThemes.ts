@@ -45,7 +45,7 @@ export const PARTNER_THEME_DEFAULT_COLORS: PartnerThemeColors = {
   bgAlt: "#232427",
   main: "#e87a48",
   caret: "#e87a48",
-  sub: "#7e8086",
+  sub: "#676970",
   subAlt: "#383a3f",
   text: "#e2dfd7",
   error: "#e05a5a",
@@ -55,8 +55,8 @@ export const PARTNER_THEME_DEFAULT_COLORS: PartnerThemeColors = {
   synFn: "#e2dfd7",
   synStr: "#9ab87c",
   synNum: "#e0b060",
-  synCmt: "#8b8d94",
-  synOp: "#a8aab0",
+  synCmt: "#b5b2a8",
+  synOp: "#c4c1b8",
 };
 
 export function normalizePartnerSlug(raw: unknown): string {

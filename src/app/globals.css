@@ -5,7 +5,7 @@
   --bg-alt: #232427;
   --main: #e87a48;
   --caret: #e87a48;
-  --sub: #7e8086;
+  --sub: #676970;
   --sub-alt: #383a3f;
   --text: #e2dfd7;
   --error: #e05a5a;
@@ -16,8 +16,8 @@
   --syn-fn: #e2dfd7;
   --syn-str: #9ab87c;
   --syn-num: #e0b060;
-  --syn-cmt: #8b8d94;
-  --syn-op: #a8aab0;
+  --syn-cmt: #b5b2a8;
+  --syn-op: #c4c1b8;
 
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;

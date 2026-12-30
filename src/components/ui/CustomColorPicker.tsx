@@ -9,7 +9,7 @@ const QUICK_SWATCHES = [
   "#e0b060",
   "#e05a5a",
   "#e2dfd7",
-  "#7e8086",
+  "#676970",
   "#2b2c2f",
 ];
 

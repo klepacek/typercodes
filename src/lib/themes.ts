@@ -59,7 +59,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     bgAlt: "#232427",
     main: "#e87a48",
     caret: "#e87a48",
-    sub: "#7e8086",
+    sub: "#676970",
     subAlt: "#383a3f",
     text: "#e2dfd7",
     error: "#e05a5a",
@@ -69,8 +69,8 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synFn: "#e2dfd7",
     synStr: "#9ab87c",
     synNum: "#e0b060",
-    synCmt: "#8b8d94",
-    synOp: "#a8aab0",
+    synCmt: "#b5b2a8",
+    synOp: "#c4c1b8",
   },
   {
     id: "high-contrast-dark",
@@ -370,7 +370,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synFn: "#7e9cd8",
     synStr: "#98bb6c",
     synNum: "#d27e99",
-    synCmt: "#938aa9",
+    synCmt: "#ada5c2",
     synOp: "#c0a36e",
   },
   {
@@ -410,7 +410,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synFn: "#a7c080",
     synStr: "#83c092",
     synNum: "#d699b6",
-    synCmt: "#859289",
+    synCmt: "#a7b8a8",
     synOp: "#e69875",
   },
   {
@@ -450,7 +450,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synFn: "#9aa2ab",
     synStr: "#6c757d",
     synNum: "#7a8289",
-    synCmt: "#484f56",
+    synCmt: "#565f68",
     synOp: "#687078",
   },
   {
@@ -471,7 +471,7 @@ export const CORE_THEMES: ThemeDefinition[] = [
     synFn: "#4c6d94",
     synStr: "#6c8f5e",
     synNum: "#94618e",
-    synCmt: "#6d788c",
+    synCmt: "#525f75",
     synOp: "#4c566a",
   },
   {
@@ -755,7 +755,7 @@ export const SEASONAL_THEMES: ThemeDefinition[] = [
     synFn: "#2563eb",
     synStr: "#4d7c0f",
     synNum: "#c2410c",
-    synCmt: "#7d7158",
+    synCmt: "#635842",
     synOp: "#5c4d35",
   },
 
@@ -800,7 +800,7 @@ export const SEASONAL_THEMES: ThemeDefinition[] = [
     synFn: "#3d6b8e",
     synStr: "#5f7f38",
     synNum: "#b5693c",
-    synCmt: "#6d7d67",
+    synCmt: "#53634e",
     synOp: "#475743",
   },
 
@@ -965,8 +965,8 @@ export function applyCustomThemeToDom(colors: Partial<CustomThemeColors> | undef
   root.style.setProperty("--syn-fn", c.main);
   root.style.setProperty("--syn-str", c.text);
   root.style.setProperty("--syn-num", c.main);
-  root.style.setProperty("--syn-cmt", c.sub);
-  root.style.setProperty("--syn-op", c.sub);
+  root.style.setProperty("--syn-cmt", `color-mix(in srgb, ${c.text} 72%, ${c.sub})`);
+  root.style.setProperty("--syn-op", `color-mix(in srgb, ${c.text} 82%, ${c.sub})`);
   root.dataset.theme = "custom";
   root.dataset.scheme = isLightHex(c.bg) ? "light" : "dark";
 }

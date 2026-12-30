@@ -111,7 +111,7 @@ export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
   bgAlt: "#232427",
   main: "#e87a48",
   caret: "#e87a48",
-  sub: "#7e8086",
+  sub: "#676970",
   subAlt: "#383a3f",
   text: "#e2dfd7",
   error: "#e05a5a",
