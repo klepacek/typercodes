@@ -64,17 +64,21 @@ import {
   type CaretStyle,
   type ConfidenceMode,
   type CustomThemeColors,
+  type DeleteOnErrorMode,
   type DifficultyMode,
   type FontFamilyId,
   type FunboxMode,
   type HighlightMode,
   type IndicateTyposMode,
+  type KeymapMode,
   type LiveMetricStyle,
   type LiveProgressColor,
   type LiveProgressStyle,
   type PublicUser,
   type QuickRestartMode,
   type RandomThemeMode,
+  type RepeatQuotesMode,
+  type ShowAverageMode,
   type SmoothCaretSpeed,
   type SoundOnErrorMode,
   type SoundPack,
@@ -120,24 +124,32 @@ const CUSTOM_THEME_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }
 
 const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
   { id: "off", label: "off" },
-  { id: "click", label: "click" },
-  { id: "beep", label: "beep" },
-  { id: "pop", label: "pop" },
-  { id: "nk_creams", label: "nk creams" },
-  { id: "typewriter", label: "typewriter" },
-  { id: "osu", label: "osu" },
-  { id: "hitmarker", label: "hitmarker" },
-  { id: "sine", label: "sine" },
-  { id: "sawtooth", label: "sawtooth" },
-  { id: "square", label: "square" },
-  { id: "triangle", label: "triangle" },
-  { id: "mechanical", label: "mechanical" },
-  { id: "soft", label: "soft" },
-  { id: "cherry_brown", label: "cherry brown" },
-  { id: "cherry_blue", label: "cherry blue" },
   { id: "thock", label: "thock" },
   { id: "creamy", label: "creamy" },
+  { id: "nk_creams", label: "nk creams" },
+  { id: "boba_u4t", label: "boba u4t" },
+  { id: "holy_panda", label: "holy panda" },
+  { id: "tealios", label: "tealios v2" },
+  { id: "akko_lavender", label: "akko lavenders" },
+  { id: "topre", label: "topre 45g" },
+  { id: "cherry_black", label: "cherry mx black" },
+  { id: "cherry_brown", label: "cherry mx brown" },
+  { id: "cherry_blue", label: "cherry mx blue" },
+  { id: "box_white", label: "kailh box white" },
   { id: "tactile", label: "tactile" },
+  { id: "typewriter", label: "typewriter" },
+  { id: "soft", label: "silent alpaca" },
+  { id: "click", label: "click" },
+  { id: "pop", label: "wood pop" },
+  { id: "pentatonic", label: "felt pentatonic" },
+  { id: "osu", label: "osu" },
+  { id: "hitmarker", label: "hitmarker" },
+  { id: "beep", label: "beep" },
+  { id: "sine", label: "sine" },
+  { id: "triangle", label: "triangle" },
+  { id: "square", label: "square" },
+  { id: "sawtooth", label: "sawtooth" },
+  { id: "mechanical", label: "mechanical" },
 ];
 
 const FUNBOX_MODES: Array<{ id: FunboxMode; label: string; style?: React.CSSProperties }> = [
@@ -145,10 +157,14 @@ const FUNBOX_MODES: Array<{ id: FunboxMode; label: string; style?: React.CSSProp
   { id: "all_caps", label: "ALL CAPS" },
   { id: "nospace", label: "nospace" },
   { id: "weakspot", label: "weakspot" },
+  { id: "read_ahead", label: "read ahead" },
+  { id: "backwards", label: "backwards" },
+  { id: "doubled", label: "doubled" },
   { id: "crt", label: "crt" },
   { id: "earthquake", label: "earthquake" },
   { id: "nausea", label: "nausea" },
   { id: "mirror", label: "mirror", style: { transform: "scaleX(-1)", display: "inline-block" } },
+  { id: "upside_down", label: "upside down", style: { transform: "rotate(180deg)", display: "inline-block" } },
 ];
 
 function SettingRow({
@@ -317,6 +333,7 @@ function SettingsContent() {
   );
 
   const [search, setSearch] = useState("");
+  const [themeFilter, setThemeFilter] = useState<"all" | "dark" | "light" | "favorite">("all");
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importDraft, setImportDraft] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
@@ -640,6 +657,22 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<RotateCw size={13} />}
+          title="repeat snippet"
+          description="When restarting mid test, replay the exact same code snippet instead of generating a new one."
+          visible={match("repeat snippet", "repeat", "quotes", "same", "restart", "behavior")}
+        >
+          <SegmentedButtons<RepeatQuotesMode>
+            value={prefs.repeatQuotes}
+            onChange={(repeatQuotes) => updatePrefs({ repeatQuotes })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "typing", label: "typing" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<EyeOff size={13} />}
           title="blind mode"
           description="No errors or incorrect characters are highlighted while typing. Helps you focus on raw speed."
@@ -778,6 +811,23 @@ function SettingsContent() {
               { id: "off", label: "off" },
               { id: "word", label: "word" },
               { id: "letter", label: "letter" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Trash2 size={13} />}
+          title="delete on error"
+          description="Automatically delete mistakes so you build clean muscle memory. Letter removes the previous character, word clears the current token."
+          visible={match("delete on error", "backspace", "mistake", "letter", "word", "input")}
+        >
+          <SegmentedButtons<DeleteOnErrorMode>
+            value={prefs.deleteOnError}
+            onChange={(deleteOnError) => updatePrefs({ deleteOnError })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "letter", label: "letter" },
+              { id: "word", label: "word" },
             ]}
           />
         </SettingRow>
@@ -965,7 +1015,7 @@ function SettingsContent() {
           icon={<VolumeX size={13} />}
           title="play sound on error"
           description="Plays a short audio cue when you press an incorrect key."
-          visible={match("play sound on error", "damage", "beep", "square", "sound")}
+          visible={match("play sound on error", "damage", "beep", "triangle", "square", "missed punch", "sound")}
         >
           <SegmentedButtons<SoundOnErrorMode>
             value={prefs.soundOnError}
@@ -981,7 +1031,9 @@ function SettingsContent() {
               { id: "off", label: "off" },
               { id: "damage", label: "damage" },
               { id: "beep", label: "beep" },
+              { id: "triangle", label: "triangle" },
               { id: "square", label: "square" },
+              { id: "missed_punch", label: "missed punch" },
             ]}
           />
         </SettingRow>
@@ -1089,6 +1141,18 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<RotateCcw size={13} />}
+          title="repeated pace"
+          description="When repeating a snippet, automatically spawn a ghost pace caret at your previous run speed if pace caret is off."
+          visible={match("repeated pace", "ghost", "repeat", "caret")}
+        >
+          <ToggleButtons
+            value={prefs.repeatedPace}
+            onChange={(repeatedPace) => updatePrefs({ repeatedPace })}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<FastForward size={13} />}
           title="pace caret style"
           description="Change the shape of the ghost pace caret during the test."
@@ -1181,6 +1245,41 @@ function SettingsContent() {
               { id: "off", label: "off" },
               { id: "text", label: "text" },
               { id: "mini", label: "mini" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="live burst speed"
+          description="Show your rolling 2.5 second burst typing speed next to live metrics during a test."
+          visible={match("live burst speed", "burst", "speed", "wpm", "appearance")}
+        >
+          <SegmentedButtons<LiveMetricStyle>
+            value={prefs.liveBurstStyle}
+            onChange={(liveBurstStyle) => updatePrefs({ liveBurstStyle })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "text", label: "text" },
+              { id: "mini", label: "mini" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="keymap mode"
+          description="Display a compact live keyboard below the typing area. React flashes keys you press and next highlights the upcoming key."
+          visible={match("keymap mode", "keyboard", "layout", "next", "react", "static", "appearance")}
+        >
+          <SegmentedButtons<KeymapMode>
+            value={prefs.keymapMode}
+            onChange={(keymapMode) => updatePrefs({ keymapMode })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "static", label: "static" },
+              { id: "react", label: "react" },
+              { id: "next", label: "next" },
             ]}
           />
         </SettingRow>
@@ -1313,7 +1412,7 @@ function SettingsContent() {
                 >
                   <span className="text-[0.82rem] leading-tight">{font.label}</span>
                   <span className="text-[0.68rem] opacity-65 leading-tight">
-                    const fn = () =&gt; 42;
+                    const fn = () =&gt; 0 != 1
                   </span>
                 </button>
               );
@@ -1457,6 +1556,47 @@ function SettingsContent() {
               { id: "custom", label: "custom" },
             ]}
           />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Palette size={13} />}
+          title="auto switch theme"
+          description="Automatically switch between your chosen dark and light themes based on your system color scheme."
+          stack={prefs.autoSwitchTheme}
+          visible={match("auto switch theme", "system", "dark", "light", "theme")}
+        >
+          <div className="flex flex-col gap-3">
+            <ToggleButtons
+              value={prefs.autoSwitchTheme}
+              onChange={(autoSwitchTheme) => updatePrefs({ autoSwitchTheme })}
+            />
+            {prefs.autoSwitchTheme && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[0.7rem] text-[var(--sub)]">dark theme</span>
+                  <CustomSelect
+                    ariaLabel="Auto switch dark theme"
+                    value={prefs.autoSwitchDarkTheme}
+                    onChange={(autoSwitchDarkTheme) => updatePrefs({ autoSwitchDarkTheme })}
+                    options={coreThemes
+                      .filter((t) => !t.isLight)
+                      .map((t) => ({ value: t.id, label: t.name }))}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[0.7rem] text-[var(--sub)]">light theme</span>
+                  <CustomSelect
+                    ariaLabel="Auto switch light theme"
+                    value={prefs.autoSwitchLightTheme}
+                    onChange={(autoSwitchLightTheme) => updatePrefs({ autoSwitchLightTheme })}
+                    options={coreThemes
+                      .filter((t) => Boolean(t.isLight))
+                      .map((t) => ({ value: t.id, label: t.name }))}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </SettingRow>
 
         <SettingRow
@@ -1743,13 +1883,36 @@ function SettingsContent() {
               </div>
             )}
 
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-xs text-[var(--sub)]">
+                {coreThemes.length} core themes
+              </span>
+              <SegmentedButtons<"all" | "dark" | "light" | "favorite">
+                value={themeFilter}
+                onChange={setThemeFilter}
+                options={[
+                  { id: "all", label: "all" },
+                  { id: "dark", label: "dark" },
+                  { id: "light", label: "light" },
+                  { id: "favorite", label: "favorites" },
+                ]}
+              />
+            </div>
+
             <div
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
               onMouseLeave={() =>
                 applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
               }
             >
-              {coreThemes.filter((t) => !q || t.name.toLowerCase().includes(q) || "theme".includes(q)).map(
+              {coreThemes
+                .filter((t) => {
+                  if (themeFilter === "dark" && t.isLight) return false;
+                  if (themeFilter === "light" && !t.isLight) return false;
+                  if (themeFilter === "favorite" && !prefs.favoriteThemes.includes(t.id)) return false;
+                  return !q || t.name.toLowerCase().includes(q) || "theme".includes(q);
+                })
+                .map(
                 (theme) => {
                   const active = prefs.theme === theme.id;
                   const isFav = prefs.favoriteThemes.includes(theme.id);
@@ -1880,6 +2043,24 @@ function SettingsContent() {
             options={[
               { id: "hide", label: "hide" },
               { id: "show", label: "show" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="show average"
+          description="Show your rolling 10 test average speed and accuracy above the typing area when idle."
+          visible={match("show average", "avg", "last 10", "speed", "accuracy", "hide")}
+        >
+          <SegmentedButtons<ShowAverageMode>
+            value={prefs.showAverage}
+            onChange={(showAverage) => updatePrefs({ showAverage })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "speed", label: "speed" },
+              { id: "acc", label: "acc" },
+              { id: "both", label: "both" },
             ]}
           />
         </SettingRow>

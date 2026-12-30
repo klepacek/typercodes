@@ -204,16 +204,41 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep DOM theme variables & font family in sync whenever preferences or active season change
+  // Keep DOM theme variables & font family in sync whenever preferences, active season, or system scheme change
   useEffect(() => {
-    const resolvedTheme = resolveAccessibleThemeId(
-      prefs.theme,
-      siteSettings.seasonal,
-      siteSettings.defaultTheme,
-      partnerThemeDefs
-    );
-    applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
-  }, [prefs.theme, prefs.themeMode, prefs.customTheme, siteSettings.seasonal, siteSettings.defaultTheme, partnerThemeDefs]);
+    const applyResolved = () => {
+      let targetTheme = prefs.theme;
+      if (prefs.autoSwitchTheme && typeof window !== "undefined") {
+        const prefersLight = window.matchMedia?.("(prefers-color-scheme: light)").matches;
+        targetTheme = prefersLight
+          ? prefs.autoSwitchLightTheme || "paper-light"
+          : prefs.autoSwitchDarkTheme || "typer-dark";
+      }
+      const resolvedTheme = resolveAccessibleThemeId(
+        targetTheme,
+        siteSettings.seasonal,
+        siteSettings.defaultTheme,
+        partnerThemeDefs
+      );
+      applyUserThemeToDom(resolvedTheme, prefs.autoSwitchTheme ? "preset" : prefs.themeMode, prefs.customTheme, partnerThemeDefs);
+    };
+    applyResolved();
+    if (!prefs.autoSwitchTheme || typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyResolved();
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, [
+    prefs.autoSwitchDarkTheme,
+    prefs.autoSwitchLightTheme,
+    prefs.autoSwitchTheme,
+    prefs.theme,
+    prefs.themeMode,
+    prefs.customTheme,
+    siteSettings.seasonal,
+    siteSettings.defaultTheme,
+    partnerThemeDefs,
+  ]);
 
   useEffect(() => {
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);

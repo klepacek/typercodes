@@ -708,6 +708,10 @@ html.tc-troll-rainbow body {
   transform: scaleX(-1);
 }
 
+.tc-funbox-upside-down {
+  transform: rotate(180deg);
+}
+
 .tc-funbox-crt {
   text-shadow:
     0 0 1px color-mix(in srgb, var(--main) 35%, transparent),

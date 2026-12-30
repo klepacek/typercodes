@@ -36,6 +36,7 @@ import {
   isTrackedSequence,
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
+import { KeyboardKeymap, type LastPressedKey } from "./KeyboardKeymap";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { CustomCodeModal } from "./typing/CustomCodeModal";
 import { CustomAmountModal } from "./typing/CustomAmountModal";
@@ -93,6 +94,8 @@ interface ParsedLine {
 interface CodeLineProps {
   line: ParsedLine;
   typedSlice: string;
+  typedLen: number;
+  readAhead: boolean;
   newlineTyped: string | undefined;
   isZen: boolean;
   isLastLine: boolean;
@@ -111,6 +114,8 @@ interface CodeLineProps {
 const CodeLine = React.memo(function CodeLine({
   line,
   typedSlice,
+  typedLen,
+  readAhead,
   newlineTyped,
   isZen,
   isLastLine,
@@ -183,6 +188,8 @@ const CodeLine = React.memo(function CodeLine({
                 ? 0
                 : isTyped && !isError && typedEffect === "fade"
                 ? 0.35
+                : !isTyped && readAhead && absIdx >= typedLen && absIdx < typedLen + 7
+                ? 0.14
                 : !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
                 ? highContrast
                   ? 0.84
@@ -330,6 +337,28 @@ export function TypingTest() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [pacePos, setPacePos] = useState<{ left: number; top: number; height: number } | null>(null);
   const [pbWpm, setPbWpm] = useState<number>(75);
+  const [repeatPaceWpm, setRepeatPaceWpm] = useState<number | null>(null);
+  const [lastPressedKey, setLastPressedKey] = useState<LastPressedKey | null>(null);
+  const [recentAvg, setRecentAvg] = useState<{ wpm: number; acc: number; count: number } | null>(null);
+
+  const lastRunWpmRef = useRef<number | null>(null);
+  const burstTimesRef = useRef<number[]>([]);
+  const keySeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("typercodes:recent_avg_v1");
+      if (!raw) return;
+      const arr = JSON.parse(raw) as Array<{ wpm: number; acc: number }>;
+      if (Array.isArray(arr) && arr.length > 0) {
+        const w = arr.reduce((s, r) => s + (Number(r.wpm) || 0), 0) / arr.length;
+        const a = arr.reduce((s, r) => s + (Number(r.acc) || 0), 0) / arr.length;
+        setRecentAvg({ wpm: w, acc: a, count: arr.length });
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const tabArmedRef = useRef<number>(0);
   const lastWarnedSecRef = useRef<number | null>(null);
@@ -558,6 +587,7 @@ export function TypingTest() {
     setScrollOffset(0);
     setPacePos(null);
     setIsKeying(false);
+    burstTimesRef.current = [];
     if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
     setTypingActive(false);
     totalKeystrokesRef.current = 0;
@@ -641,7 +671,15 @@ export function TypingTest() {
           .replace(/ {2,}/g, " ")
           .replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "")
           .replace(/(?<=[=+\-*/:;,.()[\]{}]) /g, "");
+      } else if (activeFunbox === "backwards") {
+        nextCode = nextCode
+          .split("\n")
+          .map((line) => line.split("").reverse().join(""))
+          .join("\n");
+      } else if (activeFunbox === "doubled") {
+        nextCode = nextCode.replace(/[a-zA-Z]/g, (m) => m + m);
       }
+      setRepeatPaceWpm(null);
       resetSessionState();
       setCode(nextCode);
       setCodeLanguage(
@@ -909,7 +947,10 @@ export function TypingTest() {
         }
         e.preventDefault();
         if (prefs.quickRestart === "tab") {
-          if (prefs.mode === "custom") {
+          if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
+            if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+              setRepeatPaceWpm(lastRunWpmRef.current);
+            }
             resetSessionState();
             inputRef.current?.focus();
           } else {
@@ -926,7 +967,10 @@ export function TypingTest() {
       if (e.key === "Escape" && (!isFormField || isTypingInput)) {
         if (prefs.quickRestart === "esc") {
           e.preventDefault();
-          if (prefs.mode === "custom") {
+          if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
+            if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+              setRepeatPaceWpm(lastRunWpmRef.current);
+            }
             resetSessionState();
             inputRef.current?.focus();
           } else {
@@ -1192,6 +1236,20 @@ export function TypingTest() {
       };
 
       setCompletedStats(payload);
+      if (prefs.mode !== "zen" && !discardReason && wpm > 0) {
+        lastRunWpmRef.current = wpm;
+        try {
+          const raw = window.localStorage.getItem("typercodes:recent_avg_v1");
+          const prev = raw ? (JSON.parse(raw) as Array<{ wpm: number; acc: number }>) : [];
+          const next = [...(Array.isArray(prev) ? prev : []), { wpm, acc: accuracy }].slice(-10);
+          window.localStorage.setItem("typercodes:recent_avg_v1", JSON.stringify(next));
+          const avgW = next.reduce((s, r) => s + (Number(r.wpm) || 0), 0) / next.length;
+          const avgA = next.reduce((s, r) => s + (Number(r.acc) || 0), 0) / next.length;
+          setRecentAvg({ wpm: avgW, acc: avgA, count: next.length });
+        } catch {
+          // ignore storage errors
+        }
+      }
 
       // Fire privacy-friendly completion beacon (includes zen mode)
       trackAnalyticsEvent({
@@ -1490,11 +1548,17 @@ export function TypingTest() {
 
   // Pace caret (ghost cursor) gliding smoothly via requestAnimationFrame
   useEffect(() => {
-    if (prefs.paceCaret === "off" || !startedAt || finished || !code || prefs.mode === "zen") {
+    const activePaceWpm =
+      prefs.paceCaret !== "off"
+        ? prefs.paceCaret === "pb"
+          ? pbWpm
+          : Math.max(20, prefs.paceCaretWpm)
+        : repeatPaceWpm;
+    if (!activePaceWpm || !startedAt || finished || !code || prefs.mode === "zen") {
       setPacePos(null);
       return;
     }
-    const targetWpm = prefs.paceCaret === "pb" ? pbWpm : Math.max(20, prefs.paceCaretWpm);
+    const targetWpm = Math.max(20, activePaceWpm);
     const charsPerSec = (targetWpm * 5) / 60;
     let rafId = 0;
 
@@ -1518,7 +1582,7 @@ export function TypingTest() {
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [code, finished, pbWpm, prefs.mode, prefs.paceCaret, prefs.paceCaretWpm, startedAt]);
+  }, [code, finished, pbWpm, prefs.mode, prefs.paceCaret, prefs.paceCaretWpm, repeatPaceWpm, startedAt]);
 
   const recordSymbolEvent = useCallback((expectedChar: string, isError: boolean, prevExpectedChar?: string) => {
     const now = performance.now();
@@ -1664,6 +1728,10 @@ export function TypingTest() {
     typedRef.current = next;
     setTyped(next);
     lastKeyMsRef.current = performance.now();
+    playKeySound(prefs.soundPack, "backspace", prefs.soundVolume * 0.85, prefs.soundOnError);
+    if (prefs.keymapMode === "react") {
+      setLastPressedKey({ key: "Backspace", error: false, seq: ++keySeqRef.current });
+    }
   };
 
   const processEnter = (shiftKey = false) => {
@@ -1879,6 +1947,9 @@ export function TypingTest() {
       totalKeyErrorsRef.current += 1;
       errorsInCurrentSecRef.current += 1;
       playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+      if (prefs.keymapMode === "react") {
+        setLastPressedKey({ key: ch, error: true, seq: ++keySeqRef.current });
+      }
       if (prefs.strictMode || prefs.difficulty === "master") {
         setErrorPulse((n) => n + 1);
         setLoadNotice(
@@ -1889,12 +1960,44 @@ export function TypingTest() {
         resetSessionState();
         return;
       }
+      if (prefs.deleteOnError !== "off") {
+        let next = workingTyped;
+        if (prefs.deleteOnError === "letter" && next.length > 0) {
+          next = next.slice(0, -1);
+        } else if (prefs.deleteOnError === "word" && next.length > 0) {
+          const cutSpace = next.lastIndexOf(" ");
+          const cutNl = next.lastIndexOf("\n");
+          const cut = Math.max(cutSpace, cutNl);
+          next = cut >= 0 ? next.slice(0, cut + 1) : "";
+        }
+        for (const idx of autoInsertedIndicesRef.current) {
+          if (idx >= next.length) autoInsertedIndicesRef.current.delete(idx);
+        }
+        recordReplayTransition(currentTyped, next);
+        typedRef.current = next;
+        setTyped(next);
+        lastKeyMsRef.current = performance.now();
+        setErrorPulse((n) => n + 1);
+        return;
+      }
       if (effectiveStopOnError === "letter") {
         setErrorPulse((n) => n + 1);
         return;
       }
     } else {
-      playKeySound(prefs.soundPack, "ok", prefs.soundVolume, prefs.soundOnError);
+      playKeySound(
+        prefs.soundPack,
+        ch === " " ? "space" : "ok",
+        prefs.soundVolume,
+        prefs.soundOnError
+      );
+      burstTimesRef.current.push(nowTs);
+      while (burstTimesRef.current.length > 0 && nowTs - burstTimesRef.current[0]! > 2500) {
+        burstTimesRef.current.shift();
+      }
+      if (prefs.keymapMode === "react") {
+        setLastPressedKey({ key: ch, error: false, seq: ++keySeqRef.current });
+      }
     }
 
     let nextTyped = workingTyped + ch;
@@ -1938,7 +2041,10 @@ export function TypingTest() {
       e.preventDefault();
       e.stopPropagation();
       if (prefs.quickRestart === "tab") {
-        if (prefs.mode === "custom") {
+        if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
+          if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+            setRepeatPaceWpm(lastRunWpmRef.current);
+          }
           resetSessionState();
           inputRef.current?.focus();
         } else {
@@ -1955,7 +2061,10 @@ export function TypingTest() {
     if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
       e.preventDefault();
       tabArmedRef.current = 0;
-      if (prefs.mode === "custom") {
+      if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
+        if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+          setRepeatPaceWpm(lastRunWpmRef.current);
+        }
         resetSessionState();
         inputRef.current?.focus();
       } else {
@@ -2193,6 +2302,9 @@ export function TypingTest() {
           void fetchSnippet();
         }}
         onRepeat={() => {
+          if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+            setRepeatPaceWpm(lastRunWpmRef.current);
+          }
           resetSessionState();
           setTimeout(() => {
             inputRef.current?.focus();
@@ -2234,6 +2346,14 @@ export function TypingTest() {
 
   const liveElapsedSec = startedAt ? Math.max(0.5, (Date.now() - startedAt) / 1000) : 1;
   const liveWpmVal = startedAt ? calcWpm(liveCorrectChars, liveElapsedSec) : 0;
+  const liveBurstWpmVal = (() => {
+    if (!startedAt || prefs.liveBurstStyle === "off") return 0;
+    const now = performance.now();
+    const recent = burstTimesRef.current.filter((t) => now - t <= 2500);
+    if (recent.length < 2) return 0;
+    const windowSec = Math.max(0.4, (now - recent[0]!) / 1000);
+    return calcWpm(recent.length, windowSec);
+  })();
   const liveAccVal = startedAt
     ? calcAccuracy(
         Math.max(0, totalKeystrokesRef.current - totalKeyErrorsRef.current),
@@ -2265,6 +2385,8 @@ export function TypingTest() {
         : "tc-funbox-nausea"
       : effectiveFunbox === "mirror"
       ? "tc-funbox-mirror"
+      : effectiveFunbox === "upside_down"
+      ? "tc-funbox-upside-down"
       : "",
     activeTroll?.blurPulse ? "tc-troll-blur-pulse" : "",
   ]
@@ -2659,6 +2781,18 @@ export function TypingTest() {
                 {formatMetric(liveAccVal, prefs.alwaysShowDecimal)}%
               </span>
             )}
+            {prefs.liveBurstStyle !== "off" && (
+              <span
+                className={
+                  prefs.liveBurstStyle === "text" ? "text-[1.4rem]" : "text-[1.1rem] opacity-80"
+                }
+              >
+                {formatSpeed(liveBurstWpmVal, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
+                {prefs.liveBurstStyle === "text" && (
+                  <span className="text-[0.75rem] ml-1 opacity-70">burst</span>
+                )}
+              </span>
+            )}
           </div>
 
           {/* Centered globe + language selector when idle */}
@@ -2667,6 +2801,16 @@ export function TypingTest() {
               startedAt ? "opacity-0 pointer-events-none" : "opacity-100"
             }`}
           >
+            {prefs.showAverage !== "off" && recentAvg && (
+              <span className="hidden md:inline-block text-[0.75rem] text-[var(--sub)] tabular-nums pr-2 border-r border-[var(--sub-alt)]">
+                avg ({recentAvg.count}):{" "}
+                {(prefs.showAverage === "speed" || prefs.showAverage === "both") &&
+                  `${formatSpeed(recentAvg.wpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)} ${prefs.typingSpeedUnit}`}
+                {prefs.showAverage === "both" ? " · " : ""}
+                {(prefs.showAverage === "acc" || prefs.showAverage === "both") &&
+                  `${formatMetric(recentAvg.acc, prefs.alwaysShowDecimal)}%`}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => openPalette("language")}
@@ -2897,6 +3041,8 @@ export function TypingTest() {
                         key={line.lineIdx}
                         line={line}
                         typedSlice={typedSlice}
+                        typedLen={typed.length}
+                        readAhead={effectiveFunbox === "read_ahead"}
                         newlineTyped={newlineTyped}
                         isZen={prefs.mode === "zen"}
                         isLastLine={line.lineIdx === parsedLines.length - 1}
@@ -2989,7 +3135,10 @@ export function TypingTest() {
                 setRestartFocused(false);
                 inputRef.current?.focus();
                 setFocused(true);
-                if (prefs.mode === "custom") {
+                if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
+                  if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
+                    setRepeatPaceWpm(lastRunWpmRef.current);
+                  }
                   resetSessionState();
                 } else {
                   void fetchSnippet({ weak: activeWeakDrill });
@@ -3024,6 +3173,14 @@ export function TypingTest() {
             )}
           </div>
         </div>
+
+        {prefs.keymapMode !== "off" && !loading && (
+          <KeyboardKeymap
+            mode={prefs.keymapMode}
+            nextChar={code[typed.length] || ""}
+            lastPressed={lastPressedKey}
+          />
+        )}
       </div>
 
       {/* Balanced bottom spacer so the code block sits centered like the screenshot */}

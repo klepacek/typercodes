@@ -224,24 +224,32 @@ function PalettePlayerBadges({ player }: { player: PlayerSearchHit }) {
 
 const SOUND_LABELS: Record<SoundPack, string> = {
   off: "off",
-  click: "click",
-  beep: "beep",
-  pop: "pop",
+  thock: "thock",
+  creamy: "creamy",
   nk_creams: "nk creams",
+  boba_u4t: "boba u4t",
+  holy_panda: "holy panda",
+  tealios: "tealios v2",
+  akko_lavender: "akko lavenders",
+  topre: "topre 45g",
+  cherry_black: "cherry mx black",
+  cherry_brown: "cherry mx brown",
+  cherry_blue: "cherry mx blue",
+  box_white: "kailh box white",
+  tactile: "tactile",
   typewriter: "typewriter",
+  soft: "silent alpaca",
+  click: "click",
+  pop: "wood pop",
+  pentatonic: "felt pentatonic",
   osu: "osu",
   hitmarker: "hitmarker",
+  beep: "beep",
   sine: "sine",
   sawtooth: "sawtooth",
   square: "square",
   triangle: "triangle",
   mechanical: "mechanical",
-  soft: "soft",
-  cherry_brown: "cherry brown",
-  cherry_blue: "cherry blue",
-  thock: "thock",
-  creamy: "creamy",
-  tactile: "tactile",
 };
 
 const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [
@@ -249,10 +257,14 @@ const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [
   { id: "all_caps", label: "all caps", hint: "uppercase code" },
   { id: "nospace", label: "nospace", hint: "strip extra spaces" },
   { id: "weakspot", label: "weakspot", hint: "extra tricky symbols" },
+  { id: "read_ahead", label: "read ahead", hint: "fade upcoming chars" },
+  { id: "backwards", label: "backwards", hint: "reverse each line" },
+  { id: "doubled", label: "doubled", hint: "double every letter" },
   { id: "crt", label: "crt", hint: "retro scanlines" },
   { id: "earthquake", label: "earthquake", hint: "gentle screen shake" },
   { id: "nausea", label: "nausea", hint: "slow sway" },
   { id: "mirror", label: "mirror", hint: "horizontally flipped" },
+  { id: "upside_down", label: "upside down", hint: "rotated 180 degrees" },
 ];
 
 const ICON_PROPS = { size: 15, strokeWidth: 1.75 };
@@ -725,6 +737,32 @@ export function CommandPalette() {
       },
 
       // Toggles
+      {
+        id: "toggle-keymap",
+        label: `keymap mode: ${prefs.keymapMode}`,
+        group: "toggles",
+        keywords: ["keymap", "keyboard", "visual", "keys", "toggle"],
+        active: prefs.keymapMode !== "off",
+        action: () => {
+          const order = ["off", "next", "react", "static"] as const;
+          const next = order[(order.indexOf(prefs.keymapMode) + 1) % order.length]!;
+          updatePrefs({ keymapMode: next });
+          closePalette();
+        },
+      },
+      {
+        id: "toggle-delete-on-error",
+        label: `delete on error: ${prefs.deleteOnError}`,
+        group: "toggles",
+        keywords: ["delete", "error", "mistake", "backspace", "toggle"],
+        active: prefs.deleteOnError !== "off",
+        action: () => {
+          const order = ["off", "letter", "word"] as const;
+          const next = order[(order.indexOf(prefs.deleteOnError) + 1) % order.length]!;
+          updatePrefs({ deleteOnError: next });
+          closePalette();
+        },
+      },
       {
         id: "toggle-comments",
         label: `comments in code: ${prefs.includeComments ? "on" : "off"}`,
