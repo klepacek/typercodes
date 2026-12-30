@@ -18,6 +18,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.42.2",
+    date: "Dec 30, 2026",
+    title: "Fix announcement banner refresh flicker",
+    changes: [
+      { kind: "fix", prefix: "fix(announcements)", text: "added clientHydrated gating in AnnouncementBanner via AppContext so dismissed announcements never flash briefly during page refresh before localStorage loads", commit: "4c777a6" },
+    ],
+  },
+  {
     version: "v2.42.1",
     date: "Dec 30, 2026",
     title: "Cleaner first visit experience & refreshed OG cards",

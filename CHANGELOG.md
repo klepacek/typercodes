@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.42.2] — Dec 30, 2026
+*Fix announcement banner refresh flicker*
+
+### Fixes
+- fix(announcements): added clientHydrated gating in AnnouncementBanner via AppContext so dismissed announcements never flash briefly during page refresh before localStorage loads ([@klepacek](https://github.com/klepacek)) ([`4c777a6`](https://github.com/klepacek/typercodes/commit/4c777a6))
+
 ## [v2.42.1] — Dec 30, 2026
 *Cleaner first visit experience & refreshed OG cards*
 
