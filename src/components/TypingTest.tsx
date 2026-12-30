@@ -64,8 +64,6 @@ const ResultsView = dynamic(
   { ssr: false }
 );
 
-const CODE_LINE_HEIGHT_RATIO = 1.56;
-
 function tokenColorVar(kind: TokenKind): string {
   switch (kind) {
     case "kw": return "var(--syn-kw)";
@@ -133,7 +131,7 @@ const CodeLine = React.memo(function CodeLine({
   registerCharRef,
 }: CodeLineProps) {
   return (
-    <div className="flex items-start min-h-[1.56em]">
+    <div className="flex items-start min-h-[1.6em]">
       {lineNumbers && (
         <span
           className="inline-block w-8 pr-4 text-right text-[var(--sub)]/45 select-none shrink-0 text-[0.72em]"
@@ -2187,9 +2185,6 @@ export function TypingTest() {
     ? 64
     : baseFontSize;
 
-  const lineStepPx = effectiveFontSize * CODE_LINE_HEIGHT_RATIO;
-  const threeLineWindowPx = Math.ceil(lineStepPx * 3) + 4;
-
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
     if (scrollWrapRef.current && scrollWrapRef.current.scrollTop !== 0) {
@@ -2213,11 +2208,12 @@ export function TypingTest() {
       setScrollOffset(0);
       return;
     }
-    const visualLineIdx = Math.round(top / lineStepPx);
-    const desiredTop = Math.max(0, (visualLineIdx - 1) * lineStepPx);
-    const maxScroll = Math.max(0, container.scrollHeight - threeLineWindowPx);
+    const lineHeight = height * 1.45;
+    const wrapHeight = scrollWrapRef.current?.clientHeight || 260;
+    const desiredTop = Math.max(0, top - lineHeight * 1.25);
+    const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, effectiveFontSize, lineStepPx, threeLineWindowPx, prefs.lineNumbers, prefs.showAllLines]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -2896,12 +2892,9 @@ export function TypingTest() {
             inputRef.current?.focus();
             setFocused(true);
           }}
-          style={
-            prefs.showAllLines
-              ? { minHeight: `${threeLineWindowPx}px` }
-              : { height: `${threeLineWindowPx}px` }
-          }
-          className={`relative w-full cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
+          className={`relative w-full ${
+            prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
+          } cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
           <textarea
@@ -2939,16 +2932,19 @@ export function TypingTest() {
             data-blurred={showFocusOverlay && !loading ? "true" : "false"}
             style={
               prefs.showAllLines
-                ? { minHeight: `${threeLineWindowPx}px` }
-                : { height: `${threeLineWindowPx}px` }
+                ? undefined
+                : {
+                    maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
+                  }
             }
-            className={`relative overflow-hidden tc-focus-canvas ${funboxCanvasClass}`}
+            className={`relative overflow-hidden tc-focus-canvas ${
+              prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
+            } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
-              <div
-                style={{ height: `${threeLineWindowPx}px` }}
-                className="flex items-center justify-center text-sm text-[var(--sub)]"
-              >
+              <div className="h-[260px] sm:h-[380px] flex items-center justify-center text-sm text-[var(--sub)]">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
@@ -2956,14 +2952,14 @@ export function TypingTest() {
                 ref={codeContainerRef}
                 style={{
                   fontSize: `${effectiveFontSize}px`,
-                  lineHeight: CODE_LINE_HEIGHT_RATIO,
+                  lineHeight: 1.56,
                   letterSpacing: "0.01em",
                   transform: `translate3d(0, -${scrollOffset}px, 0)`,
                   transition: prefs.smoothLineScroll
                     ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
                     : "none",
                 }}
-                className="relative will-change-transform font-mono-code whitespace-pre pb-2"
+                className="relative will-change-transform font-mono-code whitespace-pre pb-16"
               >
                 {/* Pace caret (ghost cursor) */}
                 {pacePos && !loading && prefs.paceCaretStyle !== "off" && (
