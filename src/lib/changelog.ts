@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.42.1",
+    date: "Dec 30, 2026",
+    title: "Cleaner first visit experience & refreshed OG cards",
+    changes: [
+      { kind: "impr", prefix: "ux", text: "suppressed auto-popup notification peeks and seasonal event cards during a visitor's first session so new arrivals get a clean typing arena immediately (the bell icon remains clickable anytime)", commit: "c2368c6" },
+      { kind: "fix", prefix: "fix(theme)", text: "bumped OG card cache params to ?v=5 across profiles, results, challenges, and Discord embeds, refreshed docs/banner.png, docs/social-preview.png, and public/logo.png to Typer Dark, and replaced the last remaining old-theme hex values in global-error and the web snippet generator", commit: "133e20b" },
+    ],
+  },
+  {
     version: "v2.42.0",
     date: "Dec 30, 2026",
     title: "Blue favicons, full Discord role pings, overall PB highlight & seasonal upgrade",

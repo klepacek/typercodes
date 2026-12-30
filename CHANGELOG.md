@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.42.1] — Dec 30, 2026
+*Cleaner first visit experience & refreshed OG cards*
+
+### Improvements
+- ux: suppressed auto-popup notification peeks and seasonal event cards during a visitor's first session so new arrivals get a clean typing arena immediately (the bell icon remains clickable anytime) ([@klepacek](https://github.com/klepacek)) ([`c2368c6`](https://github.com/klepacek/typercodes/commit/c2368c6))
+
+### Fixes
+- fix(theme): bumped OG card cache params to ?v=5 across profiles, results, challenges, and Discord embeds, refreshed docs/banner.png, docs/social-preview.png, and public/logo.png to Typer Dark, and replaced the last remaining old-theme hex values in global-error and the web snippet generator ([@klepacek](https://github.com/klepacek)) ([`133e20b`](https://github.com/klepacek/typercodes/commit/133e20b))
+
 ## [v2.42.0] — Dec 30, 2026
 *Blue favicons, full Discord role pings, overall PB highlight & seasonal upgrade*
 
