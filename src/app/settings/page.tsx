@@ -132,18 +132,25 @@ const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
   { id: "tealios", label: "tealios v2" },
   { id: "akko_lavender", label: "akko lavenders" },
   { id: "topre", label: "topre 45g" },
-  { id: "cherry_black", label: "cherry mx black" },
-  { id: "cherry_brown", label: "cherry mx brown" },
-  { id: "cherry_blue", label: "cherry mx blue" },
+  { id: "rubber_keys", label: "rubber keys" },
+  { id: "cherry_black_abs", label: "cherry black abs" },
+  { id: "cherry_black", label: "cherry black pbt" },
+  { id: "cherry_blue_abs", label: "cherry blue abs" },
+  { id: "cherry_blue", label: "cherry blue pbt" },
+  { id: "cherry_brown", label: "cherry brown pbt" },
   { id: "box_white", label: "kailh box white" },
+  { id: "razer_green", label: "razer green" },
+  { id: "trust_gxt", label: "trust gxt" },
   { id: "tactile", label: "tactile" },
   { id: "typewriter", label: "typewriter" },
   { id: "soft", label: "silent alpaca" },
   { id: "click", label: "click" },
-  { id: "pop", label: "wood pop" },
-  { id: "pentatonic", label: "felt pentatonic" },
+  { id: "pop", label: "pop" },
   { id: "osu", label: "osu" },
   { id: "hitmarker", label: "hitmarker" },
+  { id: "fist_fight", label: "fist fight" },
+  { id: "pentatonic", label: "pentatonic" },
+  { id: "wholetone", label: "wholetone" },
   { id: "beep", label: "beep" },
   { id: "sine", label: "sine" },
   { id: "triangle", label: "triangle" },
@@ -974,7 +981,7 @@ function SettingsContent() {
         <SettingRow
           icon={<Volume2 size={13} />}
           title="sound volume"
-          description="Change the volume of the synthesized Web Audio keystroke effects."
+          description="Change the volume of the real recorded mechanical switch and synth sound effects."
           visible={match("sound volume", "volume", "sound")}
         >
           <div className="flex items-center gap-4">
@@ -996,9 +1003,9 @@ function SettingsContent() {
         <SettingRow
           icon={<Volume2 size={13} />}
           title="play sound on click"
-          description="Plays a short synthesized mechanical or synth sound when you press a key. Click any option to preview."
+          description="Plays a real recorded mechanical switch or synth sound when you press a key. Click any option to preview."
           stack
-          visible={match("play sound on click", "click", "sound", "mechanical", "typewriter", "cherry", "osu")}
+          visible={match("play sound on click", "click", "sound", "mechanical", "typewriter", "cherry", "osu", "razer", "trust", "wholetone", "fist")}
         >
           <SegmentedButtons<SoundPack>
             value={prefs.soundPack}

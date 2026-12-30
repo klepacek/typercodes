@@ -13,6 +13,7 @@ import type {
 } from "@/lib/types";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
+import { preloadSoundPack } from "@/lib/sound";
 import { partnerThemeToDefinition } from "@/lib/partnerThemes";
 import { applyUserThemeToDom, resolveAccessibleThemeId, type ThemeDefinition } from "@/lib/themes";
 import { safeJson } from "@/lib/http";
@@ -243,6 +244,10 @@ export function AppProvider({
   useEffect(() => {
     applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
   }, [prefs.fontFamily, prefs.codeLigatures]);
+
+  useEffect(() => {
+    preloadSoundPack(prefs.soundPack, prefs.soundOnError);
+  }, [prefs.soundPack, prefs.soundOnError]);
 
   // Always restore chrome (header, navbar, footer) when navigating to another route
   useEffect(() => {
