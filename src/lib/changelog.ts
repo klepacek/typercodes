@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.47.1",
+    date: "Dec 30, 2026",
+    title: "Cleaner result screen with no overlapping popups",
+    ping: false,
+    changes: [
+      { kind: "fix", prefix: "fix(results)", text: "suppressed the bell notification popover on result screens, /r/ pages, while the XP toast is visible, and for run unlock events, replaced the large top unlock banner with compact inline chips below the icon bar, removed the duplicate bottom keytip row, and widened chart left padding", commit: "e0c0490" },
+    ],
+  },
+  {
     version: "v2.47.0",
     date: "Dec 30, 2026",
     title: "XP levels, Monkeytype result screen & Google + GitHub login",

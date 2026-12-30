@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.47.1] — Dec 30, 2026
+*Cleaner result screen with no overlapping popups*
+
+### Fixes
+- fix(results): suppressed the bell notification popover on result screens, /r/ pages, while the XP toast is visible, and for run unlock events, replaced the large top unlock banner with compact inline chips below the icon bar, removed the duplicate bottom keytip row, and widened chart left padding ([@klepacek](https://github.com/klepacek)) ([`e0c0490`](https://github.com/typercodes/typercodes/commit/e0c0490))
+
 ## [v2.47.0] — Dec 30, 2026
 *XP levels, Monkeytype result screen & Google + GitHub login*
 
