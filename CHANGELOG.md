@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.43.2] — Dec 30, 2026
+*Fixed profile streak tiles & site wide unslop polish*
+
+### Fixes
+- fix(profile): fixed the collapsed narrow day tiles in the streak card by setting full block width on the tooltip wrapper and matching tile heights across active, today, and inactive states ([@klepacek](https://github.com/klepacek)) ([`8c93e59`](https://github.com/klepacek/typercodes/commit/8c93e59))
+
+### Improvements
+- ui(unslop): completed a full site wide craft pass removing heavy shadows, blur overlays, uppercase tracked labels, negative small text tracking, and width animations across typing, results, profile, leaderboard, race, settings, changelog, about, and admin views ([@klepacek](https://github.com/klepacek))
+
 ## [v2.43.1] — Dec 30, 2026
 *New split profile streak card & smarter at risk warnings*
 

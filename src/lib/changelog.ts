@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.43.2",
+    date: "Dec 30, 2026",
+    title: "Fixed profile streak tiles & site wide unslop polish",
+    changes: [
+      { kind: "fix", prefix: "fix(profile)", text: "fixed the collapsed narrow day tiles in the streak card by setting full block width on the tooltip wrapper and matching tile heights across active, today, and inactive states", commit: "8c93e59" },
+      { kind: "impr", prefix: "ui(unslop)", text: "completed a full site wide craft pass removing heavy shadows, blur overlays, uppercase tracked labels, negative small text tracking, and width animations across typing, results, profile, leaderboard, race, settings, changelog, about, and admin views" },
+    ],
+  },
+  {
     version: "v2.43.1",
     date: "Dec 30, 2026",
     title: "New split profile streak card & smarter at risk warnings",
