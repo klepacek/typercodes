@@ -2600,9 +2600,9 @@ export function TypingTest() {
         {prefs.liveProgressStyle === "bar" && startedAt && prefs.mode !== "zen" && (
           <div className="fixed top-0 left-0 right-0 h-[3px] z-40 pointer-events-none bg-transparent">
             <div
-              className="h-full transition-[width] duration-300 ease-out"
+              className="h-full w-full origin-left transition-transform duration-300 ease-out"
               style={{
-                width: `${progressPct}%`,
+                transform: `scaleX(${Math.max(0, Math.min(1, progressPct / 100))})`,
                 backgroundColor: progressColorVar,
                 opacity: prefs.liveProgressOpacity,
               }}
@@ -3007,9 +3007,9 @@ export function TypingTest() {
             {restartFocused && (
               <div
                 role="tooltip"
-                className="tc-tooltip-in pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded bg-[#151618] text-[var(--text)] text-[0.76rem] font-medium shadow-lg z-20"
+                className="tc-tooltip-in pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-[var(--text)] text-[0.76rem] font-medium z-20"
               >
-                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#151618]" />
+                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[var(--bg-alt)] border-l border-t border-[var(--sub-alt)]/70" />
                 Restart Test
               </div>
             )}

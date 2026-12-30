@@ -1676,14 +1676,14 @@ export function ProfileView({ username }: { username: string }) {
         const activeDaysCount = recentStreakDays.filter((day) => day.active).length;
         const resetCountdown = getStreakResetCountdown(new Date(), tzOffset);
         const currentStreak = data.streak.current;
-        const progressPct = Math.round((nextMilestone ? nextMilestone.progress : 1) * 100);
+        const progressScale = nextMilestone ? nextMilestone.progress : 1;
 
         return (
           <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--bg)]">
             {/* Left panel: stats, reminder toggle, status, and milestone */}
             <div className="md:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs uppercase tracking-wider text-[var(--sub)]">
+                <span className="text-xs text-[var(--sub)]">
                   Streak
                 </span>
                 {isOwner && (
@@ -1722,7 +1722,7 @@ export function ProfileView({ username }: { username: string }) {
 
               <div className="flex items-baseline gap-3">
                 <span
-                  className={`flex items-center gap-2 text-4xl font-bold tabular-nums leading-none ${
+                  className={`flex items-center gap-2 text-4xl font-medium tabular-nums leading-none ${
                     streakUrgent
                       ? "text-[var(--error)]"
                       : currentStreak > 0
@@ -1730,7 +1730,7 @@ export function ProfileView({ username }: { username: string }) {
                       : "text-[var(--text)]"
                   }`}
                 >
-                  <Flame className="w-7 h-7" strokeWidth={2} />
+                  <Flame className="w-7 h-7" strokeWidth={1.75} />
                   <span>{currentStreak}d</span>
                 </span>
                 <span className="text-xs text-[var(--sub)] tabular-nums">
@@ -1738,7 +1738,7 @@ export function ProfileView({ username }: { username: string }) {
                 </span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <p
                   className={`text-xs ${
                     streakUrgent
@@ -1773,10 +1773,10 @@ export function ProfileView({ username }: { username: string }) {
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-[var(--bg)] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-[width] duration-300 ${
+                      className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         streakUrgent ? "bg-[var(--error)]" : "bg-[var(--main)]"
                       }`}
-                      style={{ width: `${progressPct}%` }}
+                      style={{ transform: `scaleX(${progressScale})` }}
                     />
                   </div>
                 </div>
@@ -1784,9 +1784,9 @@ export function ProfileView({ username }: { username: string }) {
             </div>
 
             {/* Right panel: full-width 7-day activity tiles */}
-            <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-3">
+            <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-[var(--sub)]">
+                <span className="text-xs text-[var(--sub)]">
                   Last 7 days
                 </span>
                 <span className="text-xs text-[var(--sub)] tabular-nums">
@@ -1805,9 +1805,14 @@ export function ProfileView({ username }: { username: string }) {
                     : "No activity";
 
                   return (
-                    <CustomTooltip key={day.date} heading={day.date} detail={statusDetail}>
+                    <CustomTooltip
+                      key={day.date}
+                      className="block w-full"
+                      heading={day.date}
+                      detail={statusDetail}
+                    >
                       <div
-                        className={`py-3 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition-colors ${
+                        className={`w-full py-3.5 rounded-lg border flex flex-col items-center justify-center gap-2 transition-colors ${
                           day.active
                             ? "bg-[var(--main)]/12 border-[var(--main)]/40 text-[var(--main)]"
                             : day.isToday
@@ -1817,15 +1822,17 @@ export function ProfileView({ username }: { username: string }) {
                             : "bg-[var(--bg)] border-[var(--sub-alt)]/40 text-[var(--sub)]"
                         }`}
                       >
-                        <span className="text-[11px] font-medium uppercase leading-none">
+                        <span className="text-xs font-medium leading-none">
                           {day.label}
                         </span>
                         {day.active ? (
-                          <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
+                          <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
                         ) : day.isToday ? (
-                          <Flame className="w-3.5 h-3.5 opacity-70" strokeWidth={2} />
+                          <Flame className="w-3.5 h-3.5 opacity-75" strokeWidth={1.75} />
                         ) : (
-                          <span className="w-2.5 h-0.5 rounded-full bg-[var(--sub)]/30 my-[6px]" />
+                          <span className="h-3.5 flex items-center justify-center">
+                            <span className="w-2.5 h-0.5 rounded-full bg-[var(--sub)]/30" />
+                          </span>
                         )}
                       </div>
                     </CustomTooltip>
@@ -2077,7 +2084,7 @@ export function ProfileView({ username }: { username: string }) {
                       >
                         <span>{Math.round(t.wpm)}</span>
                         {t.isPb && (
-                          <span className="text-[0.65rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--main)] text-[var(--bg)] leading-none">
+                          <span className="text-[0.65rem] font-medium px-1.5 py-0.5 rounded bg-[var(--main)] text-[var(--bg)] leading-none">
                             PB
                           </span>
                         )}

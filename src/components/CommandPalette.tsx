@@ -1389,7 +1389,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command menu"
-        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 shadow-lg overflow-hidden ${
+        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 overflow-hidden ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}

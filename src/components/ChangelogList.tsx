@@ -97,7 +97,7 @@ export function ChangelogList({
               if (items.length === 0) return null;
               return (
                 <section key={sec.kind} className="flex flex-col gap-1.5">
-                  <h3 className={`text-xs font-medium tracking-wide ${sec.headingClass ?? "text-[var(--sub)]"}`}>
+                  <h3 className={`text-xs font-medium ${sec.headingClass ?? "text-[var(--sub)]"}`}>
                     {sec.heading}
                   </h3>
                   {sec.subtitle && (

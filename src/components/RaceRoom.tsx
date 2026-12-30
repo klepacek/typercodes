@@ -588,7 +588,7 @@ export function RaceRoom({ code }: { code: string }) {
         {countdownLeft > 0 ? countdownLeft : "go"}
       </div>
     ) : room.status === "waiting" ? (
-      <div className="text-center text-xs text-[var(--text)]/85 tracking-wide">
+      <div className="text-center text-xs text-[var(--text)]/85">
         {isHost ? "press start race when everyone has joined" : "waiting for host to start..."}
       </div>
     ) : null;

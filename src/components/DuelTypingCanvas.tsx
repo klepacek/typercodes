@@ -490,9 +490,9 @@ export function DuelTypingCanvas({
               </div>
               <div className="w-full h-[3px] rounded-full bg-[var(--sub-alt)]/55 overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-[width] duration-200 ease-out"
+                  className="h-full w-full origin-left rounded-full transition-transform duration-200 ease-out"
                   style={{
-                    width: `${pct}%`,
+                    transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})`,
                     backgroundColor: fillColor,
                   }}
                 />

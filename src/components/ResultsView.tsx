@@ -1288,7 +1288,7 @@ export function ResultsView({
 
           {activePoint && hoverIdx !== null && (
             <div
-              className="pointer-events-none absolute top-2 px-2.5 py-1.5 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)] text-[0.72rem] text-[var(--text)] shadow-lg"
+              className="pointer-events-none absolute top-2 px-2.5 py-1.5 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)] text-[0.72rem] text-[var(--text)]"
               style={{
                 left: `min(calc(100% - 130px), max(40px, ${(chart.x(hoverIdx) / chart.W) * 100}%))`,
               }}

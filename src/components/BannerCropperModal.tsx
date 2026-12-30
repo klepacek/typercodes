@@ -198,7 +198,7 @@ export function BannerCropperModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-[2px] tc-modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 tc-modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}

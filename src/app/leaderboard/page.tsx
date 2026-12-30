@@ -117,7 +117,7 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
           heading={`${entry.streakCurrent}-day streak`}
           detail={`Completed ranked typing tests ${entry.streakCurrent} days in a row`}
         >
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-[3px] rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0 cursor-default">
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0 cursor-default">
             <Flame size={10} strokeWidth={2.2} />
             <span>{entry.streakCurrent}d</span>
           </span>
