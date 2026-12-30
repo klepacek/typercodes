@@ -7,6 +7,12 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.46.1] — Dec 30, 2026
+*Updated contact email, kecap creator credit & typercodes org links*
+
+### Improvements
+- refactor(brand): switched all public contact and security emails to contact@typer.codes, updated creator credits to kecap with handle reservation, and moved repository links to github.com/typercodes/typercodes ([@klepacek](https://github.com/klepacek)) ([`d7027be`](https://github.com/typercodes/typercodes/commit/d7027be))
+
 ## [v2.46.0] — Dec 30, 2026
 *Real Monkeytype recorded audio packs, Roboto Mono scale & smoother caret*
 

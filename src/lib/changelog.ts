@@ -18,6 +18,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.46.1",
+    date: "Dec 30, 2026",
+    title: "Updated contact email, kecap creator credit & typercodes org links",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "refactor(brand)", text: "switched all public contact and security emails to contact@typer.codes, updated creator credits to kecap with handle reservation, and moved repository links to github.com/typercodes/typercodes", commit: "d7027be" },
+    ],
+  },
+  {
     version: "v2.46.0",
     date: "Dec 30, 2026",
     title: "Real Monkeytype recorded audio packs, Roboto Mono scale & smoother caret",
