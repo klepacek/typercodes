@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.43.0",
+    date: "Dec 30, 2026",
+    title: "Redesigned streak card, 4 new Discord bot commands & daily drop fix",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(discord)", text: "upgraded the Discord bot to 11 slash commands with /compare (head-to-head stats), /ranks (all 17 tiers plus linked progress), /recent (last 5 runs with clickable /r/[id] links), and /challenge (instant launchable challenge links), plus branded server emojis across embeds", commit: "90433de" },
+      { kind: "impr", prefix: "ui(profile)", text: "redesigned the profile streak card into a balanced 3-column layout with bold current and best numbers, a centered 7-day strip, and a clean milestone bar with reminders toggle", commit: "1d4cb29" },
+      { kind: "fix", prefix: "fix(discord)", text: "moved the Daily Challenge digest cron schedule from 12:00 UTC to 00:05 UTC so @Daily Pings drops right after the daily challenge resets, and recolored remaining bugs forum and changelog info embeds to Typer Dark emerald", commit: "7d97a66" },
+    ],
+  },
+  {
     version: "v2.42.2",
     date: "Dec 30, 2026",
     title: "Fix announcement banner refresh flicker",

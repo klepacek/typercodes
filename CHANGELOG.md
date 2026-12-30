@@ -7,6 +7,18 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.43.0] — Dec 30, 2026
+*Redesigned streak card, 4 new Discord bot commands & daily drop fix*
+
+### Features
+- feat(discord): upgraded the Discord bot to 11 slash commands with /compare (head-to-head stats), /ranks (all 17 tiers plus linked progress), /recent (last 5 runs with clickable /r/[id] links), and /challenge (instant launchable challenge links), plus branded server emojis across embeds ([@klepacek](https://github.com/klepacek)) ([`90433de`](https://github.com/klepacek/typercodes/commit/90433de))
+
+### Improvements
+- ui(profile): redesigned the profile streak card into a balanced 3-column layout with bold current and best numbers, a centered 7-day strip, and a clean milestone bar with reminders toggle ([@klepacek](https://github.com/klepacek)) ([`1d4cb29`](https://github.com/klepacek/typercodes/commit/1d4cb29))
+
+### Fixes
+- fix(discord): moved the Daily Challenge digest cron schedule from 12:00 UTC to 00:05 UTC so @Daily Pings drops right after the daily challenge resets, and recolored remaining bugs forum and changelog info embeds to Typer Dark emerald ([@klepacek](https://github.com/klepacek)) ([`7d97a66`](https://github.com/klepacek/typercodes/commit/7d97a66))
+
 ## [v2.42.2] — Dec 30, 2026
 *Fix announcement banner refresh flicker*
 
