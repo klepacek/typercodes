@@ -186,7 +186,7 @@ Join the [typer.codes Discord](https://discord.gg/tvscv9AXXz) for daily challeng
 
 ## Credits
 
-Inspired by [Monkeytype](https://monkeytype.com) by Jack (Miodec) and the open-source typing community. Built and maintained by [Vojtěch Klepáček](https://github.com/klepacek).
+Inspired by [Monkeytype](https://monkeytype.com) by Jack (Miodec) and the open-source typing community. Mechanical switch, error, and countdown audio packs under `public/sounds/` are sourced from [monkeytypegame/monkeytype](https://github.com/monkeytypegame/monkeytype/tree/master/frontend/static/sounds) (GPL-3.0). Built and maintained by [Vojtěch Klepáček](https://github.com/klepacek).
 
 ## License
 

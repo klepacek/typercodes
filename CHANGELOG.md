@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.46.0] — Dec 30, 2026
+*Real Monkeytype recorded audio packs, Roboto Mono scale & smoother caret*
+
+### Features
+- feat(audio): replaced synthetic switch modeling with 146 real recorded Monkeytype WAV samples (4.75 MB across click, beep, pop, nk creams, typewriter, osu, hitmarker, fist fight, rubber keys, akko lavenders, cherry black/blue/brown abs & pbt, kailh box white, razer green, tealios v2, trust gxt, error cues, and time warning) decoded lazily into cached Web Audio buffers with zero latency playback, anti repeat rotation, acoustic pitch/filter variants for thock, creamy, boba u4t, holy panda, topre, and silent alpaca, plus explicit GPL-3.0 credit in About and README ([@klepacek](https://github.com/klepacek)) ([`e855e35`](https://github.com/klepacek/typercodes/commit/e855e35))
+- feat(ui): loaded Roboto Mono natively via next/font/google as the new default wider monospace font with a 32px (2rem) canvas scale, matched Monkeytype 1536px shell padding, header/footer/mode bar sizing, 0.1em liquid caret glide timing (85/100/150ms), smooth 200ms line scroll anchored on line 2, and subpixel jump free focus blur (opacity 0.25, blur 4px) with one time local migration ([@klepacek](https://github.com/klepacek)) ([`64b6974`](https://github.com/klepacek/typercodes/commit/64b6974))
+
 ## [v2.45.0] — Dec 30, 2026
 *ASMR switch audio engine, 28 new themes, 8 new fonts & live keymap*
 

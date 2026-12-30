@@ -450,6 +450,21 @@ export default async function AboutPage() {
             </span>
           </li>
           <li>
+            <span className="text-[var(--sub)]">Monkeytype</span>{" "}
+            <span className="text-[var(--text)]/90">
+              inspiration by Jack (Miodec) and open source mechanical switch sound packs ({" "}
+              <a
+                href="https://github.com/monkeytypegame/monkeytype"
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-[var(--sub-alt)] underline-offset-2 hover:text-[var(--main)] transition-colors"
+              >
+                GPL-3.0
+              </a>
+              )
+            </span>
+          </li>
+          <li>
             <span className="text-[var(--sub)]">Contributors</span>{" "}
             <span className="text-[var(--text)]/90">
               and open-source maintainers whose work powers code practice
