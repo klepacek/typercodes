@@ -349,4 +349,7 @@ CREATE INDEX IF NOT EXISTS idx_partner_theme_reviews_theme ON partner_theme_revi
 CREATE INDEX IF NOT EXISTS idx_discord_giveaways_status ON discord_giveaways(status, ends_at);
 CREATE INDEX IF NOT EXISTS idx_analytics_country ON analytics_events(country);
 CREATE INDEX IF NOT EXISTS idx_results_flagged ON test_results(is_flagged, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_results_global_lb ON test_results(is_flagged, mode, sub_mode, wpm DESC, accuracy DESC, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_results_user_ranked ON test_results(user_id, is_flagged, mode, sub_mode, wpm DESC);
+CREATE INDEX IF NOT EXISTS idx_users_discord ON users(discord_id);
 `;
