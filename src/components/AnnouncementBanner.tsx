@@ -21,7 +21,7 @@ function variantStyle(variant: AnnouncementVariant): { bg: string; fg: string } 
 }
 
 export function AnnouncementBanner() {
-  const { announcements, bannerEnabled, dismissedIds, dismissAnnouncement, isTypingActive } = useApp();
+  const { announcements, bannerEnabled, dismissedIds, dismissAnnouncement, isTypingActive, clientHydrated } = useApp();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [collapsing, setCollapsing] = useState(false);
@@ -57,7 +57,7 @@ export function AnnouncementBanner() {
     };
   }, []);
 
-  if (!bannerEnabled || !active) return null;
+  if (!clientHydrated || !bannerEnabled || !active) return null;
 
   const style = variantStyle(active.variant);
   const isExternal = active.linkUrl?.startsWith("http");

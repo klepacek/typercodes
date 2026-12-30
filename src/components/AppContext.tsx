@@ -47,6 +47,7 @@ interface AppContextValue {
   dismissAnnouncement: (id: string) => void;
   readIds: string[];
   markAllRead: () => void;
+  clientHydrated: boolean;
   isTypingActive: boolean;
   setTypingActive: (v: boolean) => void;
   paletteOpen: boolean;
@@ -91,6 +92,7 @@ export function AppProvider({
   );
   const [globalTroll, setGlobalTroll] = useState<TrollConfig | null>(initialGlobalTroll);
   const [announcements, setAnnouncements] = useState<AnnouncementDTO[]>(initialAnnouncements);
+  const [clientHydrated, setClientHydrated] = useState(false);
   const [userNotifications, setUserNotifications] = useState<UserNotificationDTO[]>(
     initialUserNotifications
   );
@@ -196,6 +198,8 @@ export function AppProvider({
       if (savedRead) setReadIds(JSON.parse(savedRead));
     } catch {
       applyUserThemeToDom("typer-dark", "preset");
+    } finally {
+      setClientHydrated(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -548,6 +552,7 @@ export function AppProvider({
         dismissAnnouncement,
         readIds,
         markAllRead,
+        clientHydrated,
         isTypingActive,
         setTypingActive,
         paletteOpen,
