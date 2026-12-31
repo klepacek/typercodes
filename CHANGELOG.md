@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.49.0] — Dec 31, 2026
+*Balanced Core Code leaderboard & 27 new achievements*
+
+### Features
+- feat(leaderboard): categorized all 40 languages into core code (28), shell (3), and data/config (9); defaulted the global leaderboard and #1 Champion checks to core programming languages so less symbol-heavy languages like CLI, SQL, and YAML do not skew overall rankings while keeping dedicated per-language boards and an all languages toggle (also synced in typercodes-bot) ([@klepacek](https://github.com/klepacek)) ([`d196562`](https://github.com/typercodes/typercodes/commit/d196562))
+- feat(achievements): added 27 new achievements (42 total) across ranked tests (100/250/500/1000), speed (120/150/180/220 wpm), perfect runs (5/25), consistency (90%/95%), languages (10/20/40), GitHub runs (10/50), time typing (60m/5h/24h), streaks (3/7/30/100d), and daily challenges (1/7/30), with show all / show less pagination on profiles ([@klepacek](https://github.com/klepacek)) ([`b48228a`](https://github.com/typercodes/typercodes/commit/b48228a))
+
 ## [v2.48.3] — Dec 31, 2026
 *Cleaner profile hero layout & date-only leaderboard rows*
 
