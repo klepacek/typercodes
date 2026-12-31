@@ -58,19 +58,14 @@ interface LeaderboardEntry {
   createdAt: string;
 }
 
-function formatDateTwoLines(iso: string): { date: string; time: string } {
+function formatDateOnly(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { date: "—", time: "" };
-  const date = d.toLocaleDateString(undefined, {
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  const time = d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return { date, time };
 }
 
 function formatCountdown(nextUpdateAt: string | null): string {
@@ -344,7 +339,7 @@ export default function LeaderboardPage() {
   const renderRow = (entry: LeaderboardEntry, idx: number, forceHighlight = false) => {
     const isSelf = forceHighlight || user?.username === entry.username;
     const isZebra = idx % 2 === 0;
-    const dt = formatDateTwoLines(entry.createdAt);
+    const dateLabel = formatDateOnly(entry.createdAt);
     const langTag =
       entry.language && entry.language !== "all"
         ? LANGUAGE_MAP[entry.language as LanguageId]?.short || entry.language
@@ -479,10 +474,7 @@ export default function LeaderboardPage() {
                 </CustomTooltip>
               </span>
             )}
-            <div className="text-right leading-tight">
-              <div className="text-[0.76rem] text-[var(--text)]">{dt.date}</div>
-              <div className="text-[0.68rem] text-[var(--sub)]">{dt.time}</div>
-            </div>
+            <span className="text-[0.76rem] text-[var(--sub)] whitespace-nowrap">{dateLabel}</span>
           </div>
         </td>
       </tr>
