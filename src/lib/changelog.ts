@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.48.1",
+    date: "Dec 31, 2026",
+    title: "Live theme creator side panel, instant 60fps updates & sample code",
+    ping: false,
+    changes: [
+      { kind: "feat", prefix: "feat(studio)", text: "rebuilt the live Partner Theme Creator as a docked right-hand neutral dark studio side panel with collapse toggle, inline theme renaming, Save for both new and existing drafts, Pick vs Browse/Type toggle, 1-click page switcher, sample code toggle, inline color picker with drag undo snapshots, 1-click contrast Fix button, grouped 16-token color list, and Palettes tab with auto-balance syntax", commit: "186949b" },
+      { kind: "fix", prefix: "fix(themes)", text: "unified full-site preview on AppContext partnerLiveEditor so navigating from Theme Studio to the homepage never snaps back to the old theme, applied DOM CSS variables synchronously with body transition disabled during live editing for 60fps updates, disabled the typing canvas blur overlay while editing, switched mode pills to data-tc-token-self, and rendered an interactive syntax/caret/error sample code block on /", commit: "a29942c" },
+    ],
+  },
+  {
     version: "v2.48.0",
     date: "Dec 31, 2026",
     title: "Click-to-color Partner Theme Inspector & smart color suggestions",

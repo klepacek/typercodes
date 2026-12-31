@@ -7,6 +7,15 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.48.1] — Dec 31, 2026
+*Live theme creator side panel, instant 60fps updates & sample code*
+
+### Features
+- feat(studio): rebuilt the live Partner Theme Creator as a docked right-hand neutral dark studio side panel with collapse toggle, inline theme renaming, Save for both new and existing drafts, Pick vs Browse/Type toggle, 1-click page switcher, sample code toggle, inline color picker with drag undo snapshots, 1-click contrast Fix button, grouped 16-token color list, and Palettes tab with auto-balance syntax ([@klepacek](https://github.com/klepacek)) ([`186949b`](https://github.com/typercodes/typercodes/commit/186949b))
+
+### Fixes
+- fix(themes): unified full-site preview on AppContext partnerLiveEditor so navigating from Theme Studio to the homepage never snaps back to the old theme, applied DOM CSS variables synchronously with body transition disabled during live editing for 60fps updates, disabled the typing canvas blur overlay while editing, switched mode pills to data-tc-token-self, and rendered an interactive syntax/caret/error sample code block on / ([@klepacek](https://github.com/klepacek)) ([`a29942c`](https://github.com/typercodes/typercodes/commit/a29942c))
+
 ## [v2.48.0] — Dec 31, 2026
 *Click-to-color Partner Theme Inspector & smart color suggestions*
 
