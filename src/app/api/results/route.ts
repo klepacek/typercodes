@@ -256,6 +256,9 @@ export async function POST(req: Request) {
     distinct_languages: number;
     github_tests: number;
     has_lang: number;
+    perfect_runs: number;
+    max_consistency: number;
+    daily_tests: number;
   } | null = null;
   let userMeta: {
     level_override: string;
@@ -326,6 +329,9 @@ export async function POST(req: Request) {
         distinct_languages: number;
         github_tests: number;
         has_lang: number;
+        perfect_runs: number;
+        max_consistency: number;
+        daily_tests: number;
       }>(
         `SELECT COUNT(*) AS total_tests,
                 COALESCE(MAX(wpm), 0) AS best_wpm,
@@ -333,7 +339,10 @@ export async function POST(req: Request) {
                 COALESCE(SUM(duration_sec), 0) AS total_time_sec,
                 COUNT(DISTINCT language) AS distinct_languages,
                 SUM(CASE WHEN source = 'github' THEN 1 ELSE 0 END) AS github_tests,
-                SUM(CASE WHEN language = ? THEN 1 ELSE 0 END) AS has_lang
+                SUM(CASE WHEN language = ? THEN 1 ELSE 0 END) AS has_lang,
+                SUM(CASE WHEN accuracy >= 100 AND duration_sec >= 10 THEN 1 ELSE 0 END) AS perfect_runs,
+                COALESCE(MAX(CASE WHEN duration_sec >= 15 THEN consistency ELSE 0 END), 0) AS max_consistency,
+                SUM(CASE WHEN mode = 'daily' THEN 1 ELSE 0 END) AS daily_tests
          FROM test_results
          WHERE user_id = ? AND ${rankedResultsSql()}`,
         [language, user.id]
@@ -599,6 +608,10 @@ export async function POST(req: Request) {
       const prevDistinctLangs = Number(prevAgg?.distinct_languages ?? 0);
       const prevGithubTests = Number(prevAgg?.github_tests ?? 0);
       const hadLang = Number(prevAgg?.has_lang ?? 0) > 0;
+      const prevPerfectRuns = Number(prevAgg?.perfect_runs ?? 0);
+      const prevMaxConsistency = Number(prevAgg?.max_consistency ?? 0);
+      const prevDailyTests = Number(prevAgg?.daily_tests ?? 0);
+      const prevLongestStreak = Number(userMeta?.streak_longest ?? 0);
 
       const prevAch = computeAchievements({
         username: user.username,
@@ -608,6 +621,10 @@ export async function POST(req: Request) {
         totalTimeSec: prevTotalTimeSec,
         distinctLanguages: prevDistinctLangs,
         githubTests: prevGithubTests,
+        perfectRuns: prevPerfectRuns,
+        maxConsistency: prevMaxConsistency,
+        longestStreak: prevLongestStreak,
+        dailyTests: prevDailyTests,
         grantedIds,
         revokedIds,
       });
@@ -621,6 +638,10 @@ export async function POST(req: Request) {
         totalTimeSec: prevTotalTimeSec + durationSec,
         distinctLanguages: prevDistinctLangs + (hadLang ? 0 : 1),
         githubTests: prevGithubTests + (source === "github" ? 1 : 0),
+        perfectRuns: prevPerfectRuns + (accuracy >= 100 && durationSec >= 10 ? 1 : 0),
+        maxConsistency: durationSec >= 15 ? Math.max(prevMaxConsistency, consistency) : prevMaxConsistency,
+        longestStreak: nextStreak.longest,
+        dailyTests: prevDailyTests + (mode === "daily" ? 1 : 0),
         grantedIds,
         revokedIds,
       });

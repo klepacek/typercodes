@@ -83,6 +83,9 @@ export async function GET(
           maxAccuracy: 0,
           distinctLanguages: 0,
           githubTests: 0,
+          perfectRuns: 0,
+          maxConsistency: 0,
+          dailyTests: 0,
         },
         personalBests: [],
         heatmap: {},
@@ -129,6 +132,13 @@ export async function GET(
     const maxAccuracy =
       totalTests > 0 ? Math.max(...validResults.map((r) => Number(r.accuracy))) : 0;
     const githubTests = validResults.filter((r) => String(r.source) === "github").length;
+    const perfectRuns = validResults.filter(
+      (r) => Number(r.accuracy) >= 100 && Number(r.duration_sec) >= 10
+    ).length;
+    const maxConsistency = validResults
+      .filter((r) => Number(r.duration_sec) >= 15)
+      .reduce((mx, r) => Math.max(mx, Number(r.consistency || 0)), 0);
+    const dailyTests = validResults.filter((r) => String(r.mode) === "daily").length;
 
     let overallBestId = "";
     let overallBestWpm = -1;
@@ -294,6 +304,9 @@ export async function GET(
             maxAccuracy,
             distinctLanguages: pbMap.size,
             githubTests,
+            perfectRuns,
+            maxConsistency,
+            dailyTests,
           }
         : {
             totalTests: 0,
@@ -304,6 +317,9 @@ export async function GET(
             maxAccuracy: 0,
             distinctLanguages: 0,
             githubTests: 0,
+            perfectRuns: 0,
+            maxConsistency: 0,
+            dailyTests: 0,
           },
       personalBests: visibility.showStats
         ? Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm)

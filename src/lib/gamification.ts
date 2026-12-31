@@ -241,16 +241,43 @@ export const ALL_ACHIEVEMENT_DEFS: AchievementDef[] = [
   { id: "ten_runs", title: "Warming Up", description: "Complete 5 typing tests", icon: "flame", rarity: "common", target: 5 },
   { id: "fifty_runs", title: "Regular", description: "Complete 25 typing tests", icon: "award", rarity: "rare", target: 25 },
   { id: "hundred_runs", title: "Veteran", description: "Complete 50 typing tests", icon: "trophy", rarity: "epic", target: 50 },
+  { id: "runs_100", title: "Centurion", description: "Complete 100 ranked tests", icon: "trophy", rarity: "rare", target: 100 },
+  { id: "runs_250", title: "Compiler", description: "Complete 250 ranked tests", icon: "trophy", rarity: "epic", target: 250 },
+  { id: "runs_500", title: "Kernel Hacker", description: "Complete 500 ranked tests", icon: "terminal", rarity: "epic", target: 500 },
+  { id: "runs_1000", title: "10x Engineer", description: "Complete 1000 ranked tests", icon: "crown", rarity: "legendary", target: 1000 },
   { id: "speed_60", title: "Builder Speed", description: "Reach 40 wpm on a ranked run", icon: "zap", rarity: "common", target: 40 },
   { id: "speed_100", title: "Flow State", description: "Reach 60 wpm writing code", icon: "zap", rarity: "rare", target: 60 },
   { id: "speed_130", title: "Overclocked", description: "Reach 80 wpm on a ranked run", icon: "terminal", rarity: "epic", target: 80 },
   { id: "speed_160", title: "Triple Digits", description: "Break 100 wpm writing code", icon: "crown", rarity: "legendary", target: 100 },
+  { id: "speed_120", title: "Supersonic", description: "Reach 120 wpm on a ranked run", icon: "zap", rarity: "epic", target: 120 },
+  { id: "speed_150", title: "Godspeed", description: "Reach 150 wpm on a ranked run", icon: "flame", rarity: "epic", target: 150 },
+  { id: "speed_180", title: "Light Speed", description: "Reach 180 wpm on a ranked run", icon: "zap", rarity: "legendary", target: 180 },
+  { id: "speed_220", title: "Beyond Human", description: "Reach 220 wpm on a ranked run", icon: "crown", rarity: "legendary", target: 220 },
   { id: "acc_99", title: "Steady Hands", description: "Reach 97% accuracy on a test", icon: "target", rarity: "rare", target: 97 },
   { id: "acc_100", title: "Zero Bugs", description: "Finish a test at 100% accuracy", icon: "target", rarity: "epic", target: 100 },
+  { id: "perfect_5", title: "Perfectionist", description: "Complete 5 perfect runs (100% acc, 10s+)", icon: "target", rarity: "rare", target: 5 },
+  { id: "perfect_25", title: "Surgical Precision", description: "Complete 25 perfect runs (100% acc, 10s+)", icon: "target", rarity: "epic", target: 25 },
+  { id: "cons_90", title: "Metronome", description: "Reach 90% consistency on a 15s+ test", icon: "award", rarity: "rare", target: 90 },
+  { id: "cons_95", title: "Clockwork", description: "Reach 95% consistency on a 15s+ test", icon: "award", rarity: "epic", target: 95 },
   { id: "polyglot_3", title: "Polyglot", description: "Type in 3 different languages", icon: "code", rarity: "common", target: 3 },
   { id: "polyglot_8", title: "Full-Stack", description: "Type in 5 different languages", icon: "terminal", rarity: "epic", target: 5 },
+  { id: "polyglot_10", title: "Language Collector", description: "Type in 10 different languages", icon: "code", rarity: "rare", target: 10 },
+  { id: "polyglot_20", title: "Syntax Master", description: "Type in 20 different languages", icon: "terminal", rarity: "epic", target: 20 },
+  { id: "polyglot_40", title: "Polyglot God", description: "Type in all 40 languages", icon: "crown", rarity: "legendary", target: 40 },
   { id: "github_explorer", title: "Open Source", description: "Complete a live GitHub repo run", icon: "git", rarity: "rare", target: 1 },
+  { id: "github_10", title: "Repo Diver", description: "Complete 10 live GitHub repo runs", icon: "git", rarity: "rare", target: 10 },
+  { id: "github_50", title: "Maintainer", description: "Complete 50 live GitHub repo runs", icon: "git", rarity: "epic", target: 50 },
   { id: "marathon_30", title: "Deep Work", description: "Spend 15 minutes typing code", icon: "clock", rarity: "rare", target: 15 },
+  { id: "marathon_60", title: "Hour of Code", description: "Spend 60 minutes typing code", icon: "clock", rarity: "rare", target: 60 },
+  { id: "marathon_300", title: "Grindset", description: "Spend 5 hours typing code", icon: "clock", rarity: "epic", target: 300 },
+  { id: "marathon_1440", title: "No Sleep", description: "Spend 24 hours typing code", icon: "clock", rarity: "legendary", target: 1440 },
+  { id: "streak_3", title: "Three-Peat", description: "Reach a 3 day typing streak", icon: "flame", rarity: "common", target: 3 },
+  { id: "streak_7", title: "Week Warrior", description: "Reach a 7 day typing streak", icon: "flame", rarity: "rare", target: 7 },
+  { id: "streak_30", title: "Monthly Habit", description: "Reach a 30 day typing streak", icon: "flame", rarity: "epic", target: 30 },
+  { id: "streak_100", title: "Unbreakable", description: "Reach a 100 day typing streak", icon: "crown", rarity: "legendary", target: 100 },
+  { id: "daily_1", title: "Daily Grinder", description: "Complete a daily challenge", icon: "award", rarity: "common", target: 1 },
+  { id: "daily_7", title: "Daily Devotee", description: "Complete 7 daily challenges", icon: "award", rarity: "rare", target: 7 },
+  { id: "daily_30", title: "Calendar Master", description: "Complete 30 daily challenges", icon: "trophy", rarity: "epic", target: 30 },
 ];
 
 export interface AchievementItem extends AchievementDef {
@@ -267,6 +294,10 @@ export interface AchievementStatsInput {
   totalTimeSec: number;
   distinctLanguages: number;
   githubTests: number;
+  perfectRuns?: number;
+  maxConsistency?: number;
+  longestStreak?: number;
+  dailyTests?: number;
   grantedIds?: string[];
   revokedIds?: string[];
 }
@@ -291,6 +322,10 @@ export function parseIdList(raw: unknown): string[] {
 export function computeAchievements(input: AchievementStatsInput): AchievementItem[] {
   const isCreator = isCreatorUsername(input.username);
   const mins = Math.floor(input.totalTimeSec / 60);
+  const perfectRuns = Math.max(0, Math.floor(input.perfectRuns ?? 0));
+  const maxConsistency = Math.max(0, Number(input.maxConsistency ?? 0));
+  const longestStreak = Math.max(0, Math.floor(input.longestStreak ?? 0));
+  const dailyTests = Math.max(0, Math.floor(input.dailyTests ?? 0));
   const grantedSet = new Set(input.grantedIds ?? []);
   const revokedSet = new Set(input.revokedIds ?? []);
 
@@ -300,16 +335,43 @@ export function computeAchievements(input: AchievementStatsInput): AchievementIt
     ten_runs: { earned: input.totalTests >= 5, progress: Math.min(5, input.totalTests) },
     fifty_runs: { earned: input.totalTests >= 25, progress: Math.min(25, input.totalTests) },
     hundred_runs: { earned: input.totalTests >= 50, progress: Math.min(50, input.totalTests) },
+    runs_100: { earned: input.totalTests >= 100, progress: Math.min(100, input.totalTests) },
+    runs_250: { earned: input.totalTests >= 250, progress: Math.min(250, input.totalTests) },
+    runs_500: { earned: input.totalTests >= 500, progress: Math.min(500, input.totalTests) },
+    runs_1000: { earned: input.totalTests >= 1000, progress: Math.min(1000, input.totalTests) },
     speed_60: { earned: input.bestWpm >= 40, progress: Math.min(40, Math.round(input.bestWpm)) },
     speed_100: { earned: input.bestWpm >= 60, progress: Math.min(60, Math.round(input.bestWpm)) },
     speed_130: { earned: input.bestWpm >= 80, progress: Math.min(80, Math.round(input.bestWpm)) },
     speed_160: { earned: input.bestWpm >= 100, progress: Math.min(100, Math.round(input.bestWpm)) },
+    speed_120: { earned: input.bestWpm >= 120, progress: Math.min(120, Math.round(input.bestWpm)) },
+    speed_150: { earned: input.bestWpm >= 150, progress: Math.min(150, Math.round(input.bestWpm)) },
+    speed_180: { earned: input.bestWpm >= 180, progress: Math.min(180, Math.round(input.bestWpm)) },
+    speed_220: { earned: input.bestWpm >= 220, progress: Math.min(220, Math.round(input.bestWpm)) },
     acc_99: { earned: input.maxAccuracy >= 97, progress: Math.min(97, Math.floor(input.maxAccuracy)) },
     acc_100: { earned: input.maxAccuracy >= 100, progress: input.maxAccuracy >= 100 ? 100 : Math.floor(input.maxAccuracy) },
+    perfect_5: { earned: perfectRuns >= 5, progress: Math.min(5, perfectRuns) },
+    perfect_25: { earned: perfectRuns >= 25, progress: Math.min(25, perfectRuns) },
+    cons_90: { earned: maxConsistency >= 90, progress: Math.min(90, Math.floor(maxConsistency)) },
+    cons_95: { earned: maxConsistency >= 95, progress: Math.min(95, Math.floor(maxConsistency)) },
     polyglot_3: { earned: input.distinctLanguages >= 3, progress: Math.min(3, input.distinctLanguages) },
     polyglot_8: { earned: input.distinctLanguages >= 5, progress: Math.min(5, input.distinctLanguages) },
+    polyglot_10: { earned: input.distinctLanguages >= 10, progress: Math.min(10, input.distinctLanguages) },
+    polyglot_20: { earned: input.distinctLanguages >= 20, progress: Math.min(20, input.distinctLanguages) },
+    polyglot_40: { earned: input.distinctLanguages >= 40, progress: Math.min(40, input.distinctLanguages) },
     github_explorer: { earned: input.githubTests >= 1, progress: Math.min(1, input.githubTests) },
+    github_10: { earned: input.githubTests >= 10, progress: Math.min(10, input.githubTests) },
+    github_50: { earned: input.githubTests >= 50, progress: Math.min(50, input.githubTests) },
     marathon_30: { earned: mins >= 15, progress: Math.min(15, mins) },
+    marathon_60: { earned: mins >= 60, progress: Math.min(60, mins) },
+    marathon_300: { earned: mins >= 300, progress: Math.min(300, mins) },
+    marathon_1440: { earned: mins >= 1440, progress: Math.min(1440, mins) },
+    streak_3: { earned: longestStreak >= 3, progress: Math.min(3, longestStreak) },
+    streak_7: { earned: longestStreak >= 7, progress: Math.min(7, longestStreak) },
+    streak_30: { earned: longestStreak >= 30, progress: Math.min(30, longestStreak) },
+    streak_100: { earned: longestStreak >= 100, progress: Math.min(100, longestStreak) },
+    daily_1: { earned: dailyTests >= 1, progress: Math.min(1, dailyTests) },
+    daily_7: { earned: dailyTests >= 7, progress: Math.min(7, dailyTests) },
+    daily_30: { earned: dailyTests >= 30, progress: Math.min(30, dailyTests) },
   };
 
   return ALL_ACHIEVEMENT_DEFS.filter((def) => def.id !== "creator" || isCreator || grantedSet.has("creator")).map(

@@ -125,6 +125,9 @@ interface ProfilePayload {
     maxAccuracy: number;
     distinctLanguages: number;
     githubTests: number;
+    perfectRuns?: number;
+    maxConsistency?: number;
+    dailyTests?: number;
   };
   personalBests: Array<{
     language: LanguageId;
@@ -245,6 +248,7 @@ export function ProfileView({ username }: { username: string }) {
   const [privacySaving, setPrivacySaving] = useState(false);
   const [styleSaving, setStyleSaving] = useState(false);
   const [showAllBests, setShowAllBests] = useState(false);
+  const [showAllAchievements, setShowAllAchievements] = useState(false);
   const [achFilter, setAchFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -491,6 +495,10 @@ export function ProfileView({ username }: { username: string }) {
       totalTimeSec: data.stats.totalTimeSec,
       distinctLanguages: data.stats.distinctLanguages ?? data.personalBests.length,
       githubTests: data.stats.githubTests ?? 0,
+      perfectRuns: data.stats.perfectRuns ?? 0,
+      maxConsistency: data.stats.maxConsistency ?? 0,
+      longestStreak: data.streak?.longest ?? 0,
+      dailyTests: data.stats.dailyTests ?? 0,
       grantedIds: data.profile.grantedAchievements ?? [],
       revokedIds: data.profile.revokedAchievements ?? [],
     });
@@ -1930,26 +1938,37 @@ export function ProfileView({ username }: { username: string }) {
               {unlockedCount} / {achievements.length} unlocked
             </span>
           </div>
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--bg)] p-0.5 text-[0.7rem]">
-            {(["all", "unlocked", "locked"] as const).map((f) => (
+          <div className="flex items-center gap-2">
+            {visibleAchievements.length > 12 && (
               <button
-                key={f}
                 type="button"
-                onClick={() => setAchFilter(f)}
-                className={`px-2.5 py-1 rounded-[5px] cursor-pointer transition-colors ${
-                  achFilter === f
-                    ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
-                    : "text-[var(--sub)] hover:text-[var(--text)]"
-                }`}
+                onClick={() => setShowAllAchievements((v) => !v)}
+                className="text-xs text-[var(--main)] hover:underline cursor-pointer mr-1"
               >
-                {f}
+                {showAllAchievements ? "show less" : `show all (${visibleAchievements.length})`}
               </button>
-            ))}
+            )}
+            <div className="flex items-center gap-1 rounded-lg bg-[var(--bg)] p-0.5 text-[0.7rem]">
+              {(["all", "unlocked", "locked"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setAchFilter(f)}
+                  className={`px-2.5 py-1 rounded-[5px] cursor-pointer transition-colors ${
+                    achFilter === f
+                      ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
+                      : "text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {visibleAchievements.map((ach) => {
+            {(showAllAchievements ? visibleAchievements : visibleAchievements.slice(0, 12)).map((ach) => {
               const ratio = Math.min(1, Math.max(0, ach.progress / Math.max(1, ach.target)));
               const isCreatorBadge = ach.unlocked && ach.id === "creator";
 
