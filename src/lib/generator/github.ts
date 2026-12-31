@@ -905,7 +905,8 @@ export async function fetchGithubSnippet(params: {
           code: fetched.code,
           language: fetched.detectedLanguage ?? params.language,
           meta: {
-            source: "github",
+            source: "custom",
+            isCustom: true,
             repo: parsed.repo,
             filePath: fetched.filePath,
             url: fetched.url,
@@ -966,7 +967,8 @@ export async function fetchGithubSnippet(params: {
         code: cleaned,
         language: detectedLang ?? params.language,
         meta: {
-          source: "github",
+          source: "custom",
+          isCustom: true,
           repo: parsed.repo,
           filePath: parsed.filePath,
           url: parsed.htmlUrl,

@@ -114,13 +114,74 @@ export function calcConsistency(perSecondRaw: number[]): number {
 }
 
 export const STANDARD_TIME_SUBMODES = ["15", "30", "60", "120"] as const;
+export const STANDARD_LINES_SUBMODES = ["6", "12", "24", "40"] as const;
+export const STANDARD_SNIPPET_SUBMODES = ["short", "medium", "long"] as const;
 
-export function isStandardLeaderboardRun(mode: string, subMode: string): boolean {
+export function isStandardLeaderboardRun(
+  mode: string,
+  subMode: string,
+  source?: string
+): boolean {
   if (mode === "custom" || mode === "zen") return false;
+  if (source === "custom") return false;
+  if (mode === "github" && subMode === "custom") return false;
   if (mode === "time") {
     return (STANDARD_TIME_SUBMODES as readonly string[]).includes(String(subMode));
   }
+  if (mode === "lines") {
+    return (STANDARD_LINES_SUBMODES as readonly string[]).includes(String(subMode));
+  }
+  if (mode === "snippet") {
+    return (STANDARD_SNIPPET_SUBMODES as readonly string[]).includes(String(subMode));
+  }
   return true;
+}
+
+export function rankedResultsSql(alias = ""): string {
+  const p = alias ? `${alias}.` : "";
+  return `${p}is_flagged = 0 AND ${p}mode NOT IN ('custom', 'zen') AND ${p}source != 'custom' AND NOT (${p}mode = 'github' AND ${p}sub_mode = 'custom') AND (${p}mode != 'time' OR ${p}sub_mode IN ('15', '30', '60', '120')) AND (${p}mode != 'lines' OR ${p}sub_mode IN ('6', '12', '24', '40'))`;
+}
+
+export function detectRepetitiveText(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length < 30) return null;
+
+  const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length >= 6) {
+    const counts = new Map<string, number>();
+    let maxCount = 0;
+    for (const tok of tokens) {
+      if (tok.length < 2) continue;
+      const next = (counts.get(tok) ?? 0) + 1;
+      counts.set(tok, next);
+      if (next > maxCount) maxCount = next;
+    }
+    if (maxCount / tokens.length >= 0.45) {
+      return "repetitive word spam";
+    }
+  }
+
+  const collapsed = trimmed.toLowerCase().replace(/\s+/g, " ");
+  if (collapsed.length >= 40) {
+    const trigrams = new Set<string>();
+    const total = collapsed.length - 2;
+    for (let i = 0; i < total; i += 1) {
+      trigrams.add(collapsed.slice(i, i + 3));
+    }
+    if (total > 0 && trigrams.size / total < 0.22) {
+      return "repetitive low-entropy text";
+    }
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  if (compact.length >= 40) {
+    const uniqueChars = new Set(compact);
+    if (uniqueChars.size <= 6) {
+      return "low character variety";
+    }
+  }
+
+  return null;
 }
 
 export function computeCharStats(
@@ -346,6 +407,8 @@ export interface AntiCheatInput {
   durationSec: number;
   mode?: string;
   subMode?: string;
+  source?: string;
+  targetCode?: string;
   timeline?: Array<{ sec: number; wpm: number; raw: number; errors: number }>;
   telemetry?: AntiCheatTelemetry;
   playerBaseline?: {
@@ -394,6 +457,15 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
   };
 
   // Hard integrity & physics checks
+  if (input.targetCode) {
+    const repReason = detectRepetitiveText(input.targetCode);
+    if (repReason) {
+      addSignal(85, repReason, true);
+    }
+  }
+  if (input.durationSec > 0 && input.durationSec < 5 && input.wpm >= 190 && input.mode !== "time") {
+    addSignal(45, "very short high-speed burst");
+  }
   if (input.wpm > 260 || input.rawWpm > 320) {
     addSignal(90, "speed exceeds human threshold", true);
   }

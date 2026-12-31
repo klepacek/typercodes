@@ -49,6 +49,7 @@ import {
   getSlowestSequences,
   getSymbolCategoryStats,
   getWeakSymbols,
+  isStandardLeaderboardRun,
   parseFlagReason,
 } from "@/lib/scoring";
 import { LANGUAGE_MAP } from "@/lib/languages";
@@ -1772,7 +1773,7 @@ export function ResultsView({
           flagged for review ({parseFlagReason(stats.flagReason).summary}) — excluded from public leaderboards.
         </div>
       )}
-      {(stats.mode === "custom" || stats.mode === "zen") && !stats.isFlagged && (
+      {!isStandardLeaderboardRun(stats.mode, stats.subMode, stats.source) && !stats.isFlagged && (
         <div className="text-xs text-[var(--sub)] text-center">
           unranked mode — excluded from leaderboards, rank progression, and achievements.
         </div>

@@ -543,6 +543,7 @@ export interface SnippetResponse {
     filePath?: string;
     url?: string;
     cached?: boolean;
+    isCustom?: boolean;
     fallbackReason?: string;
     weakSymbols?: string[];
   };

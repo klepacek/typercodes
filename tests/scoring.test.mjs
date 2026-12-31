@@ -116,3 +116,75 @@ test("evaluateAntiCheat flags impossible speed and tampered wpm", () => {
   });
   assert.equal(mismatch.isFlagged, true);
 });
+
+test("isStandardLeaderboardRun rejects custom sources and non-standard submodes", () => {
+  assert.equal(scoring.isStandardLeaderboardRun("github", "github", "github"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("github", "github", "custom"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("github", "custom", "github"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("time", "30", "procedural"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("time", "5", "procedural"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("lines", "12", "procedural"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("lines", "2", "procedural"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("snippet", "medium", "procedural"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("snippet", "tiny", "procedural"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("custom", "custom", "custom"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("zen", "zen", "procedural"), false);
+  assert.equal(scoring.isStandardLeaderboardRun("daily", "daily", "procedural"), true);
+  assert.match(scoring.rankedResultsSql("r"), /r\.source != 'custom'/);
+  assert.match(scoring.rankedResultsSql(""), /mode != 'lines'/);
+});
+
+test("detectRepetitiveText catches word spam and low-entropy strings while passing real code", () => {
+  assert.equal(
+    scoring.detectRepetitiveText("power power power power power power power power power power power power"),
+    "repetitive word spam"
+  );
+  assert.equal(
+    scoring.detectRepetitiveText("abcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabc"),
+    "repetitive low-entropy text"
+  );
+  assert.equal(
+    scoring.detectRepetitiveText("export async function fetchUserProfile(id: string): Promise<User> {\n  return db.query({ id });\n}"),
+    null
+  );
+});
+
+test("evaluateAntiCheat flags repetitive text and very short high-speed bursts", () => {
+  const spam = scoring.evaluateAntiCheat({
+    wpm: 180,
+    rawWpm: 180,
+    cpm: 900,
+    accuracy: 100,
+    consistency: 92,
+    durationSec: 4.5,
+    charsCorrect: 68,
+    charsIncorrect: 0,
+    charsExtra: 0,
+    charsMissed: 0,
+    mode: "github",
+    subMode: "github",
+    source: "github",
+    targetCode: "power power power power power power power power power power power power",
+  });
+  assert.equal(spam.isFlagged, true);
+  assert.ok(spam.reasons.includes("repetitive word spam"));
+
+  const shortBurst = scoring.evaluateAntiCheat({
+    wpm: 205,
+    rawWpm: 205,
+    cpm: 1025,
+    accuracy: 100,
+    consistency: 90,
+    durationSec: 3.5,
+    charsCorrect: 60,
+    charsIncorrect: 0,
+    charsExtra: 0,
+    charsMissed: 0,
+    mode: "github",
+    subMode: "github",
+    source: "github",
+    targetCode: "export const config = { timeout: 2500, retries: 3, region: 'eu-central-1' };",
+  });
+  assert.equal(shortBurst.isFlagged, true);
+  assert.ok(shortBurst.reasons.includes("very short high-speed burst"));
+});

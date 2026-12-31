@@ -33,6 +33,7 @@ import {
   formatMetric,
   formatSpeed,
   getIncompleteTestReason,
+  isStandardLeaderboardRun,
   isTrackedSequence,
 } from "@/lib/scoring";
 import { MobileSymbolBar } from "./MobileSymbolBar";
@@ -1116,6 +1117,9 @@ export function TypingTest() {
       }
       const consistency = calcConsistency(timeline.map((t) => t.raw));
 
+      const isCustomSource =
+        prefs.mode === "custom" || meta.source === "custom" || Boolean(meta.isCustom);
+
       const subMode =
         prefs.mode === "time"
           ? `${activeTimeLimit}`
@@ -1123,10 +1127,12 @@ export function TypingTest() {
           ? `${overrideLines ?? prefs.linesSubMode}`
           : prefs.mode === "snippet"
           ? prefs.snippetSubMode
+          : prefs.mode === "github" && isCustomSource
+          ? "custom"
           : prefs.mode;
 
-      const source: CodeSource =
-        prefs.mode === "custom" ? "custom" : meta.source || "procedural";
+      const source: CodeSource = isCustomSource ? "custom" : meta.source || "procedural";
+      const isRanked = isStandardLeaderboardRun(prefs.mode, subMode, source);
 
       const syntaxDna = Array.from(dnaMapRef.current.values());
       const bigrams = Array.from(bigramMapRef.current.values());
@@ -1168,7 +1174,7 @@ export function TypingTest() {
       // Local guest PB tracking & optimistic user PB check (ranked modes only)
       let localNewPb = false;
       let optimisticUserPb = false;
-      if (prefs.mode !== "zen" && prefs.mode !== "custom" && !discardReason) {
+      if (isRanked && !discardReason) {
         if (!user) {
           try {
             const key = "typercodes:pbs";
@@ -1196,6 +1202,8 @@ export function TypingTest() {
             durationSec,
             mode: prefs.mode,
             subMode,
+            source,
+            targetCode: code,
             timeline,
             telemetry: telemetryPayload,
           });
@@ -1303,7 +1311,7 @@ export function TypingTest() {
                 savedData.saved &&
                 !savedData.guest &&
                 !savedData.isFlagged &&
-                prefs.mode !== "custom"
+                isRanked
               ) {
                 userPbsRef.current[pbKey] = Math.max(userPbsRef.current[pbKey] ?? 0, wpm);
                 try {
@@ -1364,7 +1372,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
+    [activeTimeLimit, code, computeCharStats, finished, meta.isCustom, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
@@ -2289,10 +2297,11 @@ export function TypingTest() {
       return;
     }
     charRefs.current.clear();
+    updatePrefs({ mode: "custom" });
     setCode(cleaned);
     setCodeLanguage(null);
     setSnippetKey((k) => k + 1);
-    setMeta({ source: "custom" });
+    setMeta({ source: "custom", isCustom: true });
     setCustomModalOpen(false);
     resetSessionState();
     setTimeout(() => {
@@ -2868,6 +2877,11 @@ export function TypingTest() {
               >
                 {meta.repo}
               </a>
+            )}
+            {(meta.isCustom || meta.source === "custom") && (
+              <span className="text-[0.72rem] text-[var(--sub)]/75 px-1.5 py-0.5 rounded bg-[var(--bg-alt)]">
+                unranked
+              </span>
             )}
             {(prefs.mode === "github" || meta.repo) && (
               <CustomTooltip
