@@ -7,6 +7,16 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.48.0] — Dec 31, 2026
+*Click-to-color Partner Theme Inspector & smart color suggestions*
+
+### Features
+- feat(studio): added a live click-any-element Partner Theme Inspector overlay across every route with dashed hover outlines, automatic color-token detection, a quick token switcher for hidden tokens (caret, error, syntax), floating CustomColorPicker with 6 contrast-checked suggestions, undo history, direct Save, and upward Suggest Palette mood picker, plus direct element clicking inside the Theme Studio preview and clickable contrast audit checks ([@klepacek](https://github.com/klepacek)) ([`7381c3a`](https://github.com/typercodes/typercodes/commit/7381c3a))
+- feat(themes): added a smart contrast-aware color and palette suggestion engine in partnerThemes.ts with ensureContrastHex, suggestTokenColors (6 unique contrast-checked options for every token), and 7 harmonious PALETTE_MOODS that all pass WCAG contrast checks with zero fails ([@klepacek](https://github.com/klepacek)) ([`55366bb`](https://github.com/typercodes/typercodes/commit/55366bb))
+
+### Fixes
+- fix(header): prevented the post-test XP gain toast from lingering over the typing mode bar after starting or leaving a test by clearing it immediately on result close, typing start, or route navigation and giving the toast card an opaque background surface ([@klepacek](https://github.com/klepacek)) ([`2b5f9d8`](https://github.com/typercodes/typercodes/commit/2b5f9d8))
+
 ## [v2.47.1] — Dec 30, 2026
 *Cleaner result screen with no overlapping popups*
 

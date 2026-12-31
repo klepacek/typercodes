@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.48.0",
+    date: "Dec 31, 2026",
+    title: "Click-to-color Partner Theme Inspector & smart color suggestions",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(studio)", text: "added a live click-any-element Partner Theme Inspector overlay across every route with dashed hover outlines, automatic color-token detection, a quick token switcher for hidden tokens (caret, error, syntax), floating CustomColorPicker with 6 contrast-checked suggestions, undo history, direct Save, and upward Suggest Palette mood picker, plus direct element clicking inside the Theme Studio preview and clickable contrast audit checks", commit: "7381c3a" },
+      { kind: "feat", prefix: "feat(themes)", text: "added a smart contrast-aware color and palette suggestion engine in partnerThemes.ts with ensureContrastHex, suggestTokenColors (6 unique contrast-checked options for every token), and 7 harmonious PALETTE_MOODS that all pass WCAG contrast checks with zero fails", commit: "55366bb" },
+      { kind: "fix", prefix: "fix(header)", text: "prevented the post-test XP gain toast from lingering over the typing mode bar after starting or leaving a test by clearing it immediately on result close, typing start, or route navigation and giving the toast card an opaque background surface", commit: "2b5f9d8" },
+    ],
+  },
+  {
     version: "v2.47.1",
     date: "Dec 30, 2026",
     title: "Cleaner result screen with no overlapping popups",
