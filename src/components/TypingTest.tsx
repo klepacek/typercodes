@@ -2430,7 +2430,10 @@ export function TypingTest() {
         }`}
       >
         {/* Pill 1: Code modifiers */}
-        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
+        <div
+          data-tc-token="bgAlt"
+          className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
+        >
           <CustomTooltip
             heading="Comments"
             detail="Include or hide code comments in generated and GitHub snippets."
@@ -2494,7 +2497,10 @@ export function TypingTest() {
         </div>
 
         {/* Pill 2: Modes (5 core inline + compact more menu for zen & custom) */}
-        <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
+        <div
+          data-tc-token="bgAlt"
+          className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
+        >
           {(
             [
               {
@@ -2651,7 +2657,10 @@ export function TypingTest() {
         {/* Pill 3: Sub-mode options + Daily local countdown */}
         {prefs.mode === "daily" && <DailyStatusBar />}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
-          <div className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0">
+          <div
+            data-tc-token="bgAlt"
+            className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
+          >
             {prefs.mode === "time" &&
               ([15, 30, 60, 120] as const).map((sec) => (
                 <button
@@ -3004,6 +3013,7 @@ export function TypingTest() {
                 {/* Liquid GPU-composited caret */}
                 {focused && !loading && prefs.caretStyle !== "off" && (
                   <span
+                    data-tc-token="caret"
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-0 left-0 z-10 will-change-transform ${
                       !isKeying && prefs.caretStyle !== "outline" ? "tc-caret-blink" : ""

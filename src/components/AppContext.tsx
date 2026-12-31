@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { usePathname } from "next/navigation";
 import type {
   AnnouncementDTO,
+  PartnerThemeColors,
   PublicUser,
   PublishedPartnerThemeDTO,
   SiteSettingsDTO,
@@ -16,7 +17,13 @@ import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
 import { preloadSoundPack } from "@/lib/sound";
 import { partnerThemeToDefinition } from "@/lib/partnerThemes";
-import { applyUserThemeToDom, resolveAccessibleThemeId, type ThemeDefinition } from "@/lib/themes";
+import {
+  applyThemeObjectToDom,
+  applyUserThemeToDom,
+  isLightHex,
+  resolveAccessibleThemeId,
+  type ThemeDefinition,
+} from "@/lib/themes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 
@@ -27,6 +34,18 @@ const SCALE_MIGRATION_KEY = "typercodes:scale_v6";
 const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
+
+export interface PartnerLiveEditorState {
+  active: boolean;
+  themeId: string | null;
+  name: string;
+  slug: string;
+  creatorLabel: string;
+  creatorUrl: string;
+  description: string;
+  colors: PartnerThemeColors;
+  history: PartnerThemeColors[];
+}
 
 interface AppContextValue {
   user: PublicUser | null;
@@ -68,6 +87,11 @@ interface AppContextValue {
   activeTroll: TrollConfig | null;
   xpGainToast: (XpGainPayload & { seq: number }) | null;
   notifyXpGain: (gain: XpGainPayload) => void;
+  partnerLiveEditor: PartnerLiveEditorState | null;
+  startPartnerLiveEditor: (state: Omit<PartnerLiveEditorState, "active" | "history">) => void;
+  updatePartnerLiveColors: (next: PartnerThemeColors, pushHistory?: boolean) => void;
+  undoPartnerLiveColors: () => void;
+  stopPartnerLiveEditor: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -122,6 +146,7 @@ export function AppProvider({
   const [supportOpen, setSupportOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [xpGainToast, setXpGainToast] = useState<(XpGainPayload & { seq: number }) | null>(null);
+  const [partnerLiveEditor, setPartnerLiveEditor] = useState<PartnerLiveEditorState | null>(null);
   const xpToastSeqRef = React.useRef(0);
   const xpToastTimerRef = React.useRef<number | null>(null);
   const isResultScreenOpenRef = React.useRef(isResultScreenOpen);
@@ -268,8 +293,49 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const startPartnerLiveEditor = useCallback(
+    (state: Omit<PartnerLiveEditorState, "active" | "history">) => {
+      setPartnerLiveEditor({ ...state, active: true, history: [] });
+    },
+    []
+  );
+
+  const updatePartnerLiveColors = useCallback((next: PartnerThemeColors, pushHistory = true) => {
+    setPartnerLiveEditor((prev) => {
+      if (!prev) return prev;
+      const history = pushHistory ? [...prev.history.slice(-24), prev.colors] : prev.history;
+      return { ...prev, colors: next, history };
+    });
+  }, []);
+
+  const undoPartnerLiveColors = useCallback(() => {
+    setPartnerLiveEditor((prev) => {
+      if (!prev || prev.history.length === 0) return prev;
+      const last = prev.history[prev.history.length - 1]!;
+      return { ...prev, colors: last, history: prev.history.slice(0, -1) };
+    });
+  }, []);
+
+  const stopPartnerLiveEditor = useCallback(() => {
+    setPartnerLiveEditor(null);
+  }, []);
+
   // Keep DOM theme variables & font family in sync whenever preferences, active season, or system scheme change
   useEffect(() => {
+    if (partnerLiveEditor?.active) {
+      applyThemeObjectToDom(
+        partnerThemeToDefinition({
+          slug: partnerLiveEditor.slug || "preview",
+          name: partnerLiveEditor.name || "preview",
+          creatorLabel: partnerLiveEditor.creatorLabel,
+          creatorUrl: partnerLiveEditor.creatorUrl,
+          description: partnerLiveEditor.description,
+          isLight: isLightHex(partnerLiveEditor.colors.bg),
+          colors: partnerLiveEditor.colors,
+        })
+      );
+      return;
+    }
     const applyResolved = () => {
       let targetTheme = prefs.theme;
       if (prefs.autoSwitchTheme && typeof window !== "undefined") {
@@ -293,6 +359,7 @@ export function AppProvider({
     mq.addEventListener?.("change", onChange);
     return () => mq.removeEventListener?.("change", onChange);
   }, [
+    partnerLiveEditor,
     prefs.autoSwitchDarkTheme,
     prefs.autoSwitchLightTheme,
     prefs.autoSwitchTheme,
@@ -665,6 +732,11 @@ export function AppProvider({
         activeTroll,
         xpGainToast,
         notifyXpGain,
+        partnerLiveEditor,
+        startPartnerLiveEditor,
+        updatePartnerLiveColors,
+        undoPartnerLiveColors,
+        stopPartnerLiveEditor,
       }}
     >
       {children}

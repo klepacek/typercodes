@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
+  Crosshair,
   Download,
   ExternalLink,
   Eye,
@@ -28,14 +30,19 @@ import {
   auditThemeContrast,
   canPartnerEditStatus,
   deriveSyntaxFromCore,
+  getContrastRatio,
   getPartnerThemeStatusLabel,
   MAX_THEMES_PER_PARTNER,
   normalizePartnerSlug,
+  PALETTE_MOODS,
   PARTNER_THEME_DEFAULT_COLORS,
   partnerThemeToDefinition,
   sanitizePartnerColors,
   serializeThemeExportJson,
+  suggestHarmoniousPalette,
+  suggestTokenColors,
   THEME_COLOR_TOKENS,
+  type PaletteMoodId,
 } from "@/lib/partnerThemes";
 import {
   applyThemeObjectToDom,
@@ -60,15 +67,36 @@ function TokenPreviewCard({
   creatorLabel,
   tab,
   onTabChange,
+  selectedToken,
+  onPickToken,
 }: {
   colors: PartnerThemeColors;
   name: string;
   creatorLabel: string;
   tab: "arena" | "results" | "type";
   onTabChange: (t: "arena" | "results" | "type") => void;
+  selectedToken: PartnerThemeTokenKey;
+  onPickToken: (token: PartnerThemeTokenKey) => void;
 }) {
   const [typed, setTyped] = useState("const pace = meas");
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const pick = (token: PartnerThemeTokenKey) => ({
+    title: `Click to edit ${token}`,
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation();
+      onPickToken(token);
+    },
+    className:
+      "cursor-pointer rounded-[3px] hover:outline hover:outline-1 hover:outline-dashed hover:outline-[var(--main)]",
+    style:
+      selectedToken === token
+        ? {
+            outline: `1px dashed ${colors.main}`,
+            outlineOffset: 2,
+          }
+        : undefined,
+  });
 
   const vars: React.CSSProperties = {
     ["--bg" as string]: colors.bg,
@@ -95,15 +123,20 @@ function TokenPreviewCard({
       className="rounded-xl overflow-hidden border border-[var(--sub-alt)]/60 bg-[var(--bg)] text-[var(--text)]"
     >
       <div
-        className="flex items-center justify-between gap-2 px-3 py-2 border-b text-[0.7rem]"
+        className="flex items-center justify-between gap-2 px-3 py-2 border-b text-[0.7rem] cursor-pointer"
         style={{ backgroundColor: colors.bgAlt, borderColor: colors.subAlt }}
+        title="Click to edit bgAlt"
+        onClick={() => onPickToken("bgAlt")}
       >
         <div className="flex items-center gap-1">
           {(["arena", "results", "type"] as const).map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => onTabChange(t)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTabChange(t);
+              }}
               className="px-2 py-1 rounded-md cursor-pointer transition-colors"
               style={{
                 backgroundColor: tab === t ? colors.bg : "transparent",
@@ -120,88 +153,155 @@ function TokenPreviewCard({
       </div>
 
       {tab === "arena" && (
-        <div className="p-4 flex flex-col gap-4" style={{ backgroundColor: colors.bg }}>
+        <div
+          className="p-4 flex flex-col gap-4 cursor-pointer"
+          style={{ backgroundColor: colors.bg }}
+          title="Click to edit bg"
+          onClick={() => onPickToken("bg")}
+        >
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-medium" style={{ color: colors.text }}>
               <span
-                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[11px]"
-                style={{ border: `1.5px solid ${colors.main}`, color: colors.main }}
+                {...pick("main")}
+                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[11px] cursor-pointer hover:outline hover:outline-1 hover:outline-dashed hover:outline-[var(--main)]"
+                style={{
+                  border: `1.5px solid ${colors.main}`,
+                  color: colors.main,
+                  ...(selectedToken === "main" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}),
+                }}
               >
                 {"{t.c}"}
               </span>
-              <span>typer.codes</span>
+              <span {...pick("text")}>typer.codes</span>
             </div>
             <div className="flex items-center gap-3" style={{ color: colors.sub }}>
-              <span style={{ color: colors.main }}>time 30</span>
-              <span>lines</span>
-              <span>github</span>
+              <span {...pick("main")} style={{ color: colors.main, ...(selectedToken === "main" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                time 30
+              </span>
+              <span {...pick("sub")}>lines</span>
+              <span {...pick("sub")}>github</span>
             </div>
           </div>
 
           <div className="font-mono text-[13px] leading-6 select-none">
             <div>
-              <span style={{ color: colors.synCmt }}>{"// syntax preview"}</span>
+              <span {...pick("synCmt")} style={{ color: colors.synCmt, ...(selectedToken === "synCmt" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {"// click any word to pick its color"}
+              </span>
             </div>
             <div>
-              <span style={{ color: colors.synKw }}>export async function </span>
-              <span style={{ color: colors.synFn }}>runTest</span>
-              <span style={{ color: colors.synOp }}>{"(lang: "}</span>
-              <span style={{ color: colors.synType }}>Language</span>
-              <span style={{ color: colors.synOp }}>{") {"}</span>
+              <span {...pick("synKw")} style={{ color: colors.synKw, ...(selectedToken === "synKw" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                export async function{" "}
+              </span>
+              <span {...pick("synFn")} style={{ color: colors.synFn, ...(selectedToken === "synFn" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                runTest
+              </span>
+              <span {...pick("synOp")} style={{ color: colors.synOp, ...(selectedToken === "synOp" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {"(lang: "}
+              </span>
+              <span {...pick("synType")} style={{ color: colors.synType, ...(selectedToken === "synType" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                Language
+              </span>
+              <span {...pick("synOp")} style={{ color: colors.synOp, ...(selectedToken === "synOp" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {") {"}
+              </span>
             </div>
             <div>
-              <span style={{ color: colors.text }}>{"  const wpm = "}</span>
-              <span style={{ color: colors.synNum }}>118</span>
-              <span style={{ color: colors.synOp }}>;</span>
+              <span {...pick("text")} style={{ color: colors.text, ...(selectedToken === "text" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {"  const wpm = "}
+              </span>
+              <span {...pick("synNum")} style={{ color: colors.synNum, ...(selectedToken === "synNum" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                118
+              </span>
+              <span {...pick("synOp")} style={{ color: colors.synOp, ...(selectedToken === "synOp" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                ;
+              </span>
             </div>
             <div>
-              <span style={{ color: colors.text }}>{"  const msg = "}</span>
-              <span style={{ color: colors.synStr }}>{`"ship clean"`}</span>
+              <span {...pick("text")} style={{ color: colors.text, ...(selectedToken === "text" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {"  const msg = "}
+              </span>
+              <span {...pick("synStr")} style={{ color: colors.synStr, ...(selectedToken === "synStr" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {`"ship clean"`}
+              </span>
               <span
-                className="inline-block w-[2px] h-4 align-middle mx-[1px]"
-                style={{ backgroundColor: colors.caret }}
+                {...pick("caret")}
+                className="inline-block w-[3px] h-4 align-middle mx-[2px] cursor-pointer"
+                style={{
+                  backgroundColor: colors.caret,
+                  ...(selectedToken === "caret" ? { outline: `1px dashed ${colors.text}`, outlineOffset: 2 } : {}),
+                }}
               />
-              <span style={{ color: colors.error, textDecoration: "underline" }}>x</span>
               <span
+                {...pick("error")}
+                style={{
+                  color: colors.error,
+                  textDecoration: "underline",
+                  ...(selectedToken === "error" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}),
+                }}
+              >
+                x
+              </span>
+              <span
+                {...pick("errorExtra")}
                 style={{
                   color: colors.text,
                   backgroundColor: colors.errorExtra,
                   padding: "0 2px",
                   borderRadius: 2,
+                  ...(selectedToken === "errorExtra" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}),
                 }}
               >
                 q
               </span>
-              <span style={{ color: colors.sub }}>{"; return msg; }"}</span>
+              <span {...pick("sub")} style={{ color: colors.sub, ...(selectedToken === "sub" ? { outline: `1px dashed ${colors.main}`, outlineOffset: 2 } : {}) }}>
+                {"; return msg; }"}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t text-[11px]" style={{ borderColor: colors.subAlt, color: colors.sub }}>
-            <span>by {creatorLabel || "partner"}</span>
-            <span style={{ color: colors.main }}>{isLightHex(colors.bg) ? "light" : "dark"}</span>
+          <div
+            className="flex items-center justify-between pt-2 border-t text-[11px] cursor-pointer"
+            style={{ borderColor: colors.subAlt, color: colors.sub }}
+            title="Click to edit subAlt"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPickToken("subAlt");
+            }}
+          >
+            <span {...pick("sub")}>by {creatorLabel || "partner"}</span>
+            <span {...pick("main")} style={{ color: colors.main }}>
+              {isLightHex(colors.bg) ? "light" : "dark"}
+            </span>
           </div>
         </div>
       )}
 
       {tab === "results" && (
-        <div className="p-4 flex flex-col gap-3" style={{ backgroundColor: colors.bg }}>
+        <div
+          className="p-4 flex flex-col gap-3 cursor-pointer"
+          style={{ backgroundColor: colors.bg }}
+          title="Click to edit bg"
+          onClick={() => onPickToken("bg")}
+        >
           <div className="flex items-end justify-between gap-4">
             <div className="flex items-baseline gap-6">
               <div>
-                <div className="text-[11px]" style={{ color: colors.sub }}>wpm</div>
-                <div className="text-3xl font-medium tabular-nums" style={{ color: colors.main }}>118</div>
+                <div {...pick("sub")} className="text-[11px] cursor-pointer" style={{ color: colors.sub }}>wpm</div>
+                <div {...pick("main")} className="text-3xl font-medium tabular-nums cursor-pointer" style={{ color: colors.main }}>118</div>
               </div>
               <div>
-                <div className="text-[11px]" style={{ color: colors.sub }}>acc</div>
-                <div className="text-3xl font-medium tabular-nums" style={{ color: colors.text }}>97%</div>
+                <div {...pick("sub")} className="text-[11px] cursor-pointer" style={{ color: colors.sub }}>acc</div>
+                <div {...pick("text")} className="text-3xl font-medium tabular-nums cursor-pointer" style={{ color: colors.text }}>97%</div>
               </div>
               <div>
-                <div className="text-[11px]" style={{ color: colors.sub }}>raw</div>
-                <div className="text-xl tabular-nums" style={{ color: colors.sub }}>124</div>
+                <div {...pick("sub")} className="text-[11px] cursor-pointer" style={{ color: colors.sub }}>raw</div>
+                <div {...pick("sub")} className="text-xl tabular-nums cursor-pointer" style={{ color: colors.sub }}>124</div>
               </div>
             </div>
             <div
-              className="px-2.5 py-1 rounded text-[11px] font-medium"
+              {...pick("main")}
+              className="px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer"
               style={{ backgroundColor: colors.main, color: colors.bg }}
             >
               new pb
@@ -209,20 +309,43 @@ function TokenPreviewCard({
           </div>
 
           <div
-            className="rounded-lg p-3 border flex items-center justify-between gap-3"
+            className="rounded-lg p-3 border flex items-center justify-between gap-3 cursor-pointer"
             style={{ backgroundColor: colors.bgAlt, borderColor: colors.subAlt }}
+            title="Click to edit bgAlt"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPickToken("bgAlt");
+            }}
           >
             <div className="min-w-0">
-              <div className="text-xs font-medium truncate" style={{ color: colors.text }}>
+              <div {...pick("text")} className="text-xs font-medium truncate cursor-pointer" style={{ color: colors.text }}>
                 {name || "untitled theme"}
               </div>
-              <div className="text-[11px] truncate" style={{ color: colors.sub }}>
+              <div {...pick("sub")} className="text-[11px] truncate cursor-pointer" style={{ color: colors.sub }}>
                 by {creatorLabel || "partner"}
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              {[colors.main, colors.synType, colors.synStr, colors.synNum, colors.error].map((c, i) => (
-                <span key={i} className="w-3 h-3 rounded-full" style={{ backgroundColor: c }} />
+              {(
+                [
+                  ["main", colors.main],
+                  ["synType", colors.synType],
+                  ["synStr", colors.synStr],
+                  ["synNum", colors.synNum],
+                  ["error", colors.error],
+                ] as const
+              ).map(([tok, c]) => (
+                <button
+                  key={tok}
+                  type="button"
+                  title={`Click to edit ${tok}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPickToken(tok);
+                  }}
+                  className="w-3.5 h-3.5 rounded-full cursor-pointer border border-white/15"
+                  style={{ backgroundColor: c }}
+                />
               ))}
             </div>
           </div>
@@ -296,7 +419,18 @@ const TOKEN_GROUPS: Array<{ id: "surface" | "brand" | "text" | "syntax"; label: 
 ];
 
 export function ThemeStudio() {
-  const { user, prefs, siteSettings, partnerThemeDefs, refreshAuth } = useApp();
+  const router = useRouter();
+  const {
+    user,
+    prefs,
+    siteSettings,
+    partnerThemeDefs,
+    refreshAuth,
+    partnerLiveEditor,
+    startPartnerLiveEditor,
+    updatePartnerLiveColors,
+    stopPartnerLiveEditor,
+  } = useApp();
 
   const [loading, setLoading] = useState(true);
   const [themes, setThemes] = useState<PartnerThemeDTO[]>([]);
@@ -328,7 +462,8 @@ export function ThemeStudio() {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importDraft, setImportDraft] = useState("");
-  const [focusedToken, setFocusedToken] = useState<PartnerThemeTokenKey | null>(null);
+  const [focusedToken, setFocusedToken] = useState<PartnerThemeTokenKey | null>("main");
+  const liveSyncedOnMountRef = useRef(false);
 
   const hasAccess = Boolean(user && (user.isPartner || user.role === "admin"));
   const selectedTheme = useMemo(
@@ -337,6 +472,7 @@ export function ThemeStudio() {
   );
 
   const restoreUserTheme = useCallback(() => {
+    if (partnerLiveEditor?.active) return;
     const resolved = resolveAccessibleThemeId(
       prefs.theme,
       siteSettings.seasonal,
@@ -345,6 +481,7 @@ export function ThemeStudio() {
     );
     applyUserThemeToDom(resolved, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
   }, [
+    partnerLiveEditor?.active,
     partnerThemeDefs,
     prefs.customTheme,
     prefs.theme,
@@ -354,6 +491,7 @@ export function ThemeStudio() {
   ]);
 
   useEffect(() => {
+    if (partnerLiveEditor?.active) return;
     if (!previewFullSite) {
       restoreUserTheme();
       return;
@@ -372,7 +510,17 @@ export function ThemeStudio() {
     return () => {
       restoreUserTheme();
     };
-  }, [previewFullSite, colors, name, slug, creatorLabel, creatorUrl, description, restoreUserTheme]);
+  }, [
+    partnerLiveEditor?.active,
+    previewFullSite,
+    colors,
+    name,
+    slug,
+    creatorLabel,
+    creatorUrl,
+    description,
+    restoreUserTheme,
+  ]);
 
   const loadThemeDraft = useCallback(
     (t: PartnerThemeDTO) => {
@@ -420,7 +568,31 @@ export function ThemeStudio() {
       if (data && Array.isArray(data.themes)) {
         setThemes(data.themes);
         if (typeof data.maxThemes === "number") setMaxThemes(data.maxThemes);
-        if (data.themes.length > 0 && !selectedId && !isCreating) {
+        if (partnerLiveEditor?.active && !liveSyncedOnMountRef.current) {
+          liveSyncedOnMountRef.current = true;
+          const matching = partnerLiveEditor.themeId
+            ? data.themes.find((t) => t.id === partnerLiveEditor.themeId)
+            : null;
+          if (matching) {
+            setIsCreating(false);
+            setSelectedId(matching.id);
+            setName(matching.name);
+            setSlug(matching.slug);
+            setCreatorLabel(matching.creatorLabel);
+            setCreatorUrl(matching.creatorUrl);
+            setDescription(matching.description);
+          } else {
+            setIsCreating(true);
+            setSelectedId(null);
+            setName(partnerLiveEditor.name);
+            setSlug(partnerLiveEditor.slug);
+            setCreatorLabel(partnerLiveEditor.creatorLabel);
+            setCreatorUrl(partnerLiveEditor.creatorUrl);
+            setDescription(partnerLiveEditor.description);
+          }
+          setColors(partnerLiveEditor.colors);
+          setHexDrafts(partnerLiveEditor.colors);
+        } else if (data.themes.length > 0 && !selectedId && !isCreating) {
           loadThemeDraft(data.themes[0]!);
         } else if (data.themes.length === 0) {
           startNewTheme();
@@ -465,11 +637,75 @@ export function ThemeStudio() {
     [selectedTheme?.requestedTokens]
   );
 
+  const activeQuickToken: PartnerThemeTokenKey = focusedToken ?? "main";
+  const activeQuickMeta = useMemo(
+    () => THEME_COLOR_TOKENS.find((t) => t.key === activeQuickToken) ?? THEME_COLOR_TOKENS[0]!,
+    [activeQuickToken]
+  );
+  const activeQuickSuggestions = useMemo(
+    () => suggestTokenColors(activeQuickToken, colors),
+    [activeQuickToken, colors]
+  );
+  const activeQuickIsSurface =
+    activeQuickToken === "bg" ||
+    activeQuickToken === "bgAlt" ||
+    activeQuickToken === "subAlt" ||
+    activeQuickToken === "errorExtra";
+  const activeQuickRatio = useMemo(
+    () =>
+      activeQuickIsSurface
+        ? null
+        : Number(getContrastRatio(colors[activeQuickToken], colors.bg).toFixed(1)),
+    [activeQuickIsSurface, activeQuickToken, colors]
+  );
+
+  const syncLiveColors = useCallback(
+    (next: PartnerThemeColors) => {
+      if (partnerLiveEditor?.active) {
+        updatePartnerLiveColors(next, false);
+      }
+    },
+    [partnerLiveEditor?.active, updatePartnerLiveColors]
+  );
+
   const handleColorChange = (key: PartnerThemeTokenKey, raw: string) => {
     setHexDrafts((prev) => ({ ...prev, [key]: raw }));
     if (/^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
-      setColors((prev) => ({ ...prev, [key]: raw.trim().toLowerCase() }));
+      const normalized = raw.trim().toLowerCase();
+      setColors((prev) => {
+        const next = { ...prev, [key]: normalized };
+        syncLiveColors(next);
+        return next;
+      });
     }
+  };
+
+  const handlePickPreviewToken = (token: PartnerThemeTokenKey) => {
+    setFocusedToken(token);
+  };
+
+  const handleSuggestPalette = (moodId: string) => {
+    const mood = moodId as PaletteMoodId;
+    const next = suggestHarmoniousPalette(mood);
+    setColors(next);
+    setHexDrafts(next);
+    syncLiveColors(next);
+    const meta = PALETTE_MOODS.find((m) => m.id === mood);
+    setNotice({ kind: "ok", text: `Applied ${meta?.label || mood} palette` });
+  };
+
+  const handleEditOnLiveSite = () => {
+    setPreviewFullSite(false);
+    startPartnerLiveEditor({
+      themeId: isCreating ? null : selectedTheme?.id ?? null,
+      name: name.trim() || "untitled",
+      slug: normalizePartnerSlug(slug || name || "preview"),
+      creatorLabel: creatorLabel.trim() || user?.username || "",
+      creatorUrl: creatorUrl.trim(),
+      description: description.trim(),
+      colors,
+    });
+    router.push("/");
   };
 
   const handleClonePreset = (presetId: string) => {
@@ -495,6 +731,7 @@ export function ThemeStudio() {
     };
     setColors(next);
     setHexDrafts(next);
+    syncLiveColors(next);
     setNotice({ kind: "ok", text: `Loaded colors from ${preset.name}` });
   };
 
@@ -503,6 +740,7 @@ export function ThemeStudio() {
     const next = { ...colors, ...derived };
     setColors(next);
     setHexDrafts(next);
+    syncLiveColors(next);
     setNotice({ kind: "ok", text: "Balanced syntax tokens from your core palette" });
   };
 
@@ -691,10 +929,12 @@ export function ThemeStudio() {
         const next = sanitizePartnerColors(parsed.colors, colors);
         setColors(next);
         setHexDrafts(next);
+        syncLiveColors(next);
       } else {
         const next = sanitizePartnerColors(parsed, colors);
         setColors(next);
         setHexDrafts(next);
+        syncLiveColors(next);
       }
       if (typeof parsed.name === "string" && !name) setName(parsed.name.slice(0, 40));
       if (typeof parsed.slug === "string" && !slug) setSlug(normalizePartnerSlug(parsed.slug));
@@ -767,15 +1007,29 @@ export function ThemeStudio() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setPreviewFullSite((v) => !v)}
+            onClick={handleEditOnLiveSite}
+            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-[var(--main)] text-[var(--bg)] text-xs font-medium cursor-pointer transition-opacity hover:opacity-90"
+          >
+            <Crosshair size={13} />
+            <span>Edit on live site</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (partnerLiveEditor?.active) {
+                stopPartnerLiveEditor();
+              } else {
+                setPreviewFullSite((v) => !v);
+              }
+            }}
             className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs cursor-pointer transition-colors border ${
-              previewFullSite
-                ? "bg-[var(--main)] text-[var(--bg)] border-[var(--main)] font-medium"
+              previewFullSite || partnerLiveEditor?.active
+                ? "bg-[var(--bg-alt)] text-[var(--main)] border-[var(--main)] font-medium"
                 : "bg-[var(--bg-alt)] text-[var(--text)] border-[var(--sub-alt)]/50 hover:text-[var(--main)]"
             }`}
           >
             <Eye size={13} />
-            <span>{previewFullSite ? "Stop full-site preview" : "Preview full site"}</span>
+            <span>{previewFullSite || partnerLiveEditor?.active ? "Stop full-site preview" : "Preview full site"}</span>
           </button>
           <button
             type="button"
@@ -962,6 +1216,19 @@ export function ThemeStudio() {
                 <div className="w-44">
                   <CustomSelect
                     value=""
+                    placeholder="Suggest palette"
+                    disabled={!editable}
+                    onChange={handleSuggestPalette}
+                    options={PALETTE_MOODS.map((m) => ({
+                      value: m.id,
+                      label: m.label,
+                      hint: m.description,
+                    }))}
+                  />
+                </div>
+                <div className="w-44">
+                  <CustomSelect
+                    value=""
                     placeholder="Clone base preset"
                     disabled={!editable}
                     onChange={handleClonePreset}
@@ -1053,9 +1320,12 @@ export function ThemeStudio() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {audit.checks.map((c) => (
-                <div
+                <button
                   key={c.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg)] text-xs"
+                  type="button"
+                  onClick={() => setFocusedToken(c.fgKey)}
+                  title={`Click to edit ${c.fgKey}`}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg)] hover:bg-[var(--sub-alt)]/40 text-xs text-left cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -1075,7 +1345,7 @@ export function ThemeStudio() {
                   >
                     {c.ratio.toFixed(1)} {c.level}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </section>
@@ -1134,7 +1404,80 @@ export function ThemeStudio() {
             creatorLabel={creatorLabel || user.username}
             tab={previewTab}
             onTabChange={setPreviewTab}
+            selectedToken={activeQuickToken}
+            onPickToken={handlePickPreviewToken}
           />
+
+          {/* Selected Element & Smart Suggestions */}
+          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-[var(--text)]">
+                    {activeQuickMeta.label}
+                  </span>
+                  <span className="text-[11px] font-mono text-[var(--sub)]">
+                    {activeQuickMeta.key}
+                  </span>
+                  {activeQuickRatio !== null && (
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        activeQuickRatio >= 4.5
+                          ? "text-[var(--main)]"
+                          : activeQuickRatio >= 3
+                          ? "text-[var(--sub)]"
+                          : "text-[var(--error)]"
+                      }`}
+                    >
+                      {activeQuickRatio}:1
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--sub)] mt-0.5 leading-snug">
+                  {activeQuickMeta.description}
+                </p>
+              </div>
+              <span className="text-[10px] text-[var(--sub)] shrink-0">
+                click preview
+              </span>
+            </div>
+
+            <div className={!editable ? "opacity-70 pointer-events-none" : ""}>
+              <CustomColorPicker
+                label={activeQuickMeta.label}
+                value={colors[activeQuickToken]}
+                draftValue={hexDrafts[activeQuickToken]}
+                onChange={(val) => handleColorChange(activeQuickToken, val)}
+              />
+            </div>
+
+            <div className={`flex flex-col gap-1.5 ${!editable ? "opacity-70 pointer-events-none" : ""}`}>
+              <span className="text-[11px] text-[var(--sub)]">Suggested colors</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {activeQuickSuggestions.map((s) => (
+                  <button
+                    key={s.hex}
+                    type="button"
+                    onClick={() => handleColorChange(activeQuickToken, s.hex)}
+                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] hover:bg-[var(--sub-alt)]/50 text-left cursor-pointer transition-colors"
+                  >
+                    <span
+                      className="w-4 h-4 rounded shrink-0 border border-white/15"
+                      style={{ backgroundColor: s.hex }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-[var(--text)] truncate leading-tight">
+                        {s.label}
+                      </span>
+                      <span className="block text-[10px] font-mono text-[var(--sub)] tabular-nums leading-tight">
+                        {s.ratio !== undefined ? `${s.ratio}:1` : s.hex}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
 
           {selectedTheme?.status === "published" && (
             <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--main)]/35 p-4 flex items-center justify-between gap-3 text-xs">
