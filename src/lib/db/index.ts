@@ -23,6 +23,7 @@ import {
   DEFAULT_SEASONAL_SETTINGS,
 } from "../types";
 import { sanitizeHexColor } from "../themes";
+import { rankedResultsSql } from "../scoring";
 import { getPartnerThemeId, sanitizePartnerColors, sanitizePartnerUrl } from "../partnerThemes";
 import { sanitizeSeasonalSettings } from "../seasons";
 import { LANGUAGES, isValidLanguage } from "../languages";
@@ -606,9 +607,7 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
     `SELECT r.user_id
      FROM test_results r
      JOIN users u ON u.id = r.user_id
-     WHERE r.is_flagged = 0
-       AND r.mode NOT IN ('custom', 'zen')
-       AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
+     WHERE ${rankedResultsSql("r")}
        AND r.user_id IS NOT NULL
        AND u.is_banned = 0
        AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'

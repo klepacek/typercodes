@@ -14,6 +14,7 @@ import {
   resolveTypingTier,
 } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
+import { rankedResultsSql } from "@/lib/scoring";
 import { clearUserNotificationsByAdmin, createUserNotification } from "@/lib/notifications";
 import {
   isValidEmail,
@@ -85,7 +86,7 @@ export async function GET(req: Request) {
             u.created_at, u.last_login_at, u.last_active_at,
             COUNT(DISTINCT r.id) as test_count,
             SUM(CASE WHEN r.is_flagged = 1 THEN 1 ELSE 0 END) as flagged_count,
-            COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) as best_wpm,
+            COALESCE(MAX(CASE WHEN ${rankedResultsSql("r")} THEN r.wpm ELSE 0 END), 0) as best_wpm,
             (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) as active_sessions,
             (SELECT COUNT(*) FROM user_notifications n WHERE n.user_id = u.id) as message_count
      FROM users u
@@ -594,7 +595,7 @@ export async function PATCH(req: Request) {
 
   if (body.action === "level_up") {
     const bestRow = await db.first<{ best_wpm: number }>(
-      "SELECT COALESCE(MAX(wpm), 0) as best_wpm FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')",
+      `SELECT COALESCE(MAX(wpm), 0) as best_wpm FROM test_results WHERE user_id = ? AND ${rankedResultsSql()}`,
       [targetId]
     );
     const bestWpm = Number(bestRow?.best_wpm ?? 0);

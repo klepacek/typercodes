@@ -19,7 +19,9 @@ import { runInBackground } from "@/lib/env";
 import {
   evaluateAntiCheat,
   getIncompleteTestReason,
+  isStandardLeaderboardRun,
   mergeSyntaxDna,
+  rankedResultsSql,
   round1,
 } from "@/lib/scoring";
 import { computeStreaksFromDates, nextStreakState } from "@/lib/streaks";
@@ -56,7 +58,7 @@ export async function GET(req: Request) {
     }>(
       `SELECT language, mode, sub_mode, MAX(wpm) AS best_wpm
        FROM test_results
-       WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
+       WHERE user_id = ? AND ${rankedResultsSql()}
        GROUP BY language, mode, sub_mode`,
       [user.id]
     );
@@ -202,7 +204,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Site is currently under maintenance." }, { status: 503 });
   }
   const db = await getDb();
-  const isRankedMode = mode !== "custom" && mode !== "zen";
+  const isRankedMode = isStandardLeaderboardRun(mode, subMode, source);
 
   let playerBaseline: { cleanTests: number; avgWpm: number; bestWpm: number } | null = null;
   if (user && isRankedMode) {
@@ -211,7 +213,7 @@ export async function POST(req: Request) {
               COALESCE(AVG(wpm), 0) AS avg_wpm,
               COALESCE(MAX(wpm), 0) AS best_wpm
        FROM test_results
-       WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+       WHERE user_id = ? AND ${rankedResultsSql()}`,
       [user.id]
     );
     if (baseRow && Number(baseRow.clean_tests) > 0) {
@@ -236,6 +238,8 @@ export async function POST(req: Request) {
     durationSec,
     mode,
     subMode,
+    source,
+    targetCode: typeof body.targetCode === "string" ? body.targetCode.slice(0, 4000) : undefined,
     timeline,
     telemetry,
     playerBaseline,
@@ -293,8 +297,7 @@ export async function POST(req: Request) {
         `SELECT r.user_id, r.wpm
          FROM test_results r
          JOIN users u ON u.id = r.user_id
-         WHERE r.is_flagged = 0
-           AND r.mode NOT IN ('custom', 'zen')
+         WHERE ${rankedResultsSql("r")}
            AND r.user_id IS NOT NULL
            AND u.is_banned = 0
            AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
@@ -305,8 +308,7 @@ export async function POST(req: Request) {
         `SELECT r.user_id, r.wpm
          FROM test_results r
          JOIN users u ON u.id = r.user_id
-         WHERE r.is_flagged = 0
-           AND r.mode NOT IN ('custom', 'zen')
+         WHERE ${rankedResultsSql("r")}
            AND r.language = ?
            AND r.user_id IS NOT NULL
            AND u.is_banned = 0
@@ -332,7 +334,7 @@ export async function POST(req: Request) {
                 SUM(CASE WHEN source = 'github' THEN 1 ELSE 0 END) AS github_tests,
                 SUM(CASE WHEN language = ? THEN 1 ELSE 0 END) AS has_lang
          FROM test_results
-         WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+         WHERE user_id = ? AND ${rankedResultsSql()}`,
         [language, user.id]
       ),
       db.first<{
@@ -446,7 +448,7 @@ export async function POST(req: Request) {
       );
     } else {
       const dateRows = await db.all<{ created_at: string }>(
-        "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen') ORDER BY created_at DESC LIMIT 365",
+        `SELECT created_at FROM test_results WHERE user_id = ? AND ${rankedResultsSql()} ORDER BY created_at DESC LIMIT 365`,
         [user.id]
       );
       const backfilled = computeStreaksFromDates(

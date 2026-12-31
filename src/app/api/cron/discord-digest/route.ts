@@ -3,6 +3,7 @@ import { getDb, getSiteSettings, plainAll } from "@/lib/db";
 import { getEnvVar } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth/session";
 import { DISCORD_API } from "@/lib/discord";
+import { rankedResultsSql } from "@/lib/scoring";
 import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
 import { previousUtcDay, utcDayString } from "@/lib/streaks";
 
@@ -161,7 +162,7 @@ export async function POST(req: Request) {
                 SUM(ROUND(r.wpm * (r.accuracy / 100.0) * 1.5 + 15)) AS xp
          FROM test_results r
          JOIN users u ON u.id = r.user_id
-         WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen')
+         WHERE ${rankedResultsSql("r")}
            AND r.created_at >= ?
            AND u.is_banned = 0
            AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'

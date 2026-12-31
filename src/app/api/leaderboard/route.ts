@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isValidLanguage } from "@/lib/languages";
+import { rankedResultsSql } from "@/lib/scoring";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const PAGE_SIZE = 20;
@@ -35,9 +36,7 @@ async function loadOverallBestWpmMap(
     const rows = await db.all<{ user_id: string; best_wpm: number }>(
       `SELECT user_id, MAX(wpm) AS best_wpm
        FROM test_results
-       WHERE is_flagged = 0
-         AND mode NOT IN ('custom', 'zen')
-         AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))
+       WHERE ${rankedResultsSql()}
          AND user_id IN (${placeholders})
        GROUP BY user_id`,
       chunk
@@ -113,9 +112,7 @@ export async function GET(req: Request) {
   if (board === "weekly-xp") {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const where: string[] = [
-      "r.is_flagged = 0",
-      "r.mode NOT IN ('custom', 'zen')",
-      "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
+      rankedResultsSql("r"),
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
       "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
@@ -232,9 +229,7 @@ export async function GET(req: Request) {
 
   // all-time & daily: deduplicate to each developer's best run
   const where: string[] = [
-    "r.is_flagged = 0",
-    "r.mode NOT IN ('custom', 'zen')",
-    "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
+    rankedResultsSql("r"),
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
     "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",

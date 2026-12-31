@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getDbDriver } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
-import { round1 } from "@/lib/scoring";
+import { rankedResultsSql, round1 } from "@/lib/scoring";
 import { isValidLanguage } from "@/lib/languages";
 import { parseTzOffsetMinutes, toSqliteOffsetModifier } from "@/lib/timezone";
 
@@ -340,7 +340,7 @@ export async function GET(req: Request) {
                 CASE WHEN r.user_id IS NOT NULL THEN (
                   SELECT ROUND(AVG(tr.wpm), 1)
                   FROM test_results tr
-                  WHERE tr.user_id = r.user_id AND tr.is_flagged = 0 AND tr.mode NOT IN ('custom', 'zen')
+                  WHERE tr.user_id = r.user_id AND ${rankedResultsSql("tr")}
                 ) ELSE NULL END AS clean_avg_wpm,
                 CASE WHEN r.user_id IS NOT NULL THEN (
                   SELECT COUNT(*)

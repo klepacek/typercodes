@@ -1,5 +1,6 @@
 import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle } from "@/lib/db";
 import { resolveTypingTier } from "@/lib/gamification";
+import { rankedResultsSql } from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
 import { renderProfileOgPng } from "@/lib/ogPng";
 
@@ -84,7 +85,7 @@ export async function GET(
                 COALESCE(MAX(wpm), 0) AS best_wpm,
                 COALESCE(AVG(accuracy), 0) AS avg_acc
          FROM test_results
-         WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+         WHERE user_id = ? AND ${rankedResultsSql()}`,
         [userId]
       );
       tests = Number(statRow?.total_tests ?? 0);
@@ -99,7 +100,7 @@ export async function GET(
         ).current;
       } else if (tests > 0) {
         const dates = await db.all<{ created_at: string }>(
-          "SELECT created_at FROM test_results WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen') ORDER BY created_at DESC LIMIT 365",
+          `SELECT created_at FROM test_results WHERE user_id = ? AND ${rankedResultsSql()} ORDER BY created_at DESC LIMIT 365`,
           [userId]
         );
         streak = computeStreaksFromDates(dates.map((d) => String(d.created_at))).current;

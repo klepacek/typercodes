@@ -7,6 +7,7 @@ import { verifyDiscordSignature } from "@/lib/discordInteractions";
 import { TYPING_TIERS, resolveTypingTier } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
 import { createRaceRoom } from "@/lib/race";
+import { rankedResultsSql } from "@/lib/scoring";
 import { utcDayString } from "@/lib/streaks";
 
 const GOLD = 0xe87a48;
@@ -361,8 +362,7 @@ export async function POST(req: Request) {
         db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
           `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
            FROM test_results
-           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
-             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+           WHERE user_id = ? AND ${rankedResultsSql()}`,
           [String(userRow.id)]
         ),
         getLeaderboardChampionUserId().catch(() => null),
@@ -421,8 +421,7 @@ export async function POST(req: Request) {
                   SUM(ROUND(r.wpm * (r.accuracy / 100.0) * 1.5 + 15)) AS xp
            FROM test_results r
            JOIN users u ON u.id = r.user_id
-           WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen')
-             AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
+           WHERE ${rankedResultsSql("r")}
              AND r.created_at >= ?
              AND u.is_banned = 0
              AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
@@ -448,9 +447,7 @@ export async function POST(req: Request) {
       }
 
       const where: string[] = [
-        "r.is_flagged = 0",
-        "r.mode NOT IN ('custom', 'zen')",
-        "(r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))",
+        rankedResultsSql("r"),
         "u.is_banned = 0",
         `u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'`,
       ];
@@ -618,8 +615,7 @@ export async function POST(req: Request) {
           `SELECT r.wpm, u.username, r.language
            FROM test_results r
            JOIN users u ON u.id = r.user_id
-           WHERE r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen')
-             AND (r.mode != 'time' OR r.sub_mode IN ('15', '30', '60', '120'))
+           WHERE ${rankedResultsSql("r")}
              AND u.is_banned = 0
            ORDER BY r.wpm DESC
            LIMIT 1`
@@ -875,15 +871,13 @@ export async function POST(req: Request) {
         db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
           `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
            FROM test_results
-           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
-             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+           WHERE user_id = ? AND ${rankedResultsSql()}`,
           [String(row1.id)]
         ),
         db.first<{ best_wpm: number | null; avg_acc: number | null; total: number }>(
           `SELECT MAX(wpm) AS best_wpm, AVG(accuracy) AS avg_acc, COUNT(*) AS total
            FROM test_results
-           WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
-             AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+           WHERE user_id = ? AND ${rankedResultsSql()}`,
           [String(row2.id)]
         ),
       ]);
@@ -972,8 +966,7 @@ export async function POST(req: Request) {
         if (linked) {
           const agg = await db.first<{ best_wpm: number | null }>(
             `SELECT MAX(wpm) AS best_wpm FROM test_results
-             WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')
-               AND (mode != 'time' OR sub_mode IN ('15', '30', '60', '120'))`,
+             WHERE user_id = ? AND ${rankedResultsSql()}`,
             [String(linked.id)]
           );
           const best = Number(agg?.best_wpm ?? 0);

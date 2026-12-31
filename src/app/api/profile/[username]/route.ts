@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle, parseTroll } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
-import { round1 } from "@/lib/scoring";
+import { isStandardLeaderboardRun, round1 } from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
 import { dayStringForOffset, parseTzOffsetMinutes, toSqliteOffsetModifier } from "@/lib/timezone";
 import { DEFAULT_PROFILE_CUSTOMIZATION } from "@/lib/types";
@@ -115,9 +115,7 @@ export async function GET(
     const validResults = results.filter(
       (r) =>
         !r.is_flagged &&
-        r.mode !== "custom" &&
-        r.mode !== "zen" &&
-        (r.mode !== "time" || ["15", "30", "60", "120"].includes(String(r.sub_mode)))
+        isStandardLeaderboardRun(String(r.mode), String(r.sub_mode), String(r.source))
     );
     const totalTests = validResults.length;
     const totalTimeSec = validResults.reduce((acc, r) => acc + Number(r.duration_sec || 0), 0);

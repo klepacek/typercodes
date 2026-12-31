@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb, parsePrivacy } from "@/lib/db";
+import { rankedResultsSql } from "@/lib/scoring";
 import { ProfileView } from "@/components/ProfileView";
 
 export async function generateMetadata({
@@ -13,7 +14,7 @@ export async function generateMetadata({
     const db = await getDb();
     const row = await db.first<{ username: string; bio: string; privacy_json: string; best_wpm: number }>(
       `SELECT u.username, u.bio, u.privacy_json,
-              COALESCE(MAX(CASE WHEN r.is_flagged = 0 AND r.mode NOT IN ('custom', 'zen') THEN r.wpm ELSE 0 END), 0) AS best_wpm
+              COALESCE(MAX(CASE WHEN ${rankedResultsSql("r")} THEN r.wpm ELSE 0 END), 0) AS best_wpm
        FROM users u
        LEFT JOIN test_results r ON r.user_id = u.id
        WHERE u.username = ? AND u.is_banned = 0

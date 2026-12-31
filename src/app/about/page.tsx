@@ -19,6 +19,7 @@ function GithubIcon({ size = 16 }: { size?: number }) {
   );
 }
 import { getDb, getSiteSettings } from "@/lib/db";
+import { rankedResultsSql } from "@/lib/scoring";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { AboutStatsChart, SupportSection, type WpmBucket } from "@/components/AboutInteractive";
@@ -94,7 +95,7 @@ export default async function AboutPage() {
         ),
         db.first<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM users"),
         db.all<{ bucket: number; cnt: number }>(
-          "SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE is_flagged = 0 AND mode NOT IN ('custom', 'zen') GROUP BY bucket"
+          `SELECT CAST(wpm / 10 AS INTEGER) AS bucket, COUNT(*) AS cnt FROM test_results WHERE ${rankedResultsSql()} GROUP BY bucket`
         ),
       ]);
 

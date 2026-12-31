@@ -1,6 +1,7 @@
 import { getDb, getLeaderboardChampionUserId, getSiteSettings } from "./db";
 import { getEnvVar } from "./env";
 import { isCreatorUsername } from "./gamification";
+import { rankedResultsSql } from "./scoring";
 
 export const DISCORD_API = "https://discord.com/api/v10";
 export const DISCORD_INVITE_URL = "https://discord.gg/tvscv9AXXz";
@@ -186,7 +187,7 @@ export async function syncUserDiscordRoles(
     db.first<{ best_wpm: number | null }>(
       `SELECT MAX(wpm) AS best_wpm
        FROM test_results
-       WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+       WHERE user_id = ? AND ${rankedResultsSql()}`,
       [userId]
     ),
     getLeaderboardChampionUserId().catch(() => null),
@@ -320,8 +321,7 @@ export async function syncAllLinkedDiscordRoles(): Promise<DiscordBulkSyncResult
        FROM users u
        LEFT JOIN test_results r
          ON r.user_id = u.id
-        AND r.is_flagged = 0
-        AND r.mode NOT IN ('custom', 'zen')
+        AND ${rankedResultsSql("r")}
        WHERE u.discord_id != ''
        GROUP BY u.id`
     ),

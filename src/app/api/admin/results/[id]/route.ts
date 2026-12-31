@@ -5,6 +5,7 @@ import { syncUserDiscordRoles } from "@/lib/discord";
 import { LANGUAGE_MAP, isValidLanguage } from "@/lib/languages";
 import { createUserNotification } from "@/lib/notifications";
 import { pruneReplayAfterModeration } from "@/lib/replayDb";
+import { rankedResultsSql } from "@/lib/scoring";
 import type { ReplayFrame } from "@/lib/replay";
 import type { LanguageId, SyntaxDnaEntry } from "@/lib/types";
 
@@ -85,7 +86,7 @@ export async function GET(
                 COALESCE(MAX(wpm), 0) AS best_wpm,
                 COALESCE(AVG(accuracy), 0) AS avg_acc
          FROM test_results
-         WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen')`,
+         WHERE user_id = ? AND ${rankedResultsSql()}`,
         [userId]
       ),
       db.first<{ c: number }>(
@@ -95,7 +96,7 @@ export async function GET(
       db.all<Record<string, unknown>>(
         `SELECT id, language, mode, sub_mode, wpm, accuracy, consistency, duration_sec, created_at
          FROM test_results
-         WHERE user_id = ? AND is_flagged = 0 AND mode NOT IN ('custom', 'zen') AND id != ?
+         WHERE user_id = ? AND ${rankedResultsSql()} AND id != ?
          ORDER BY created_at DESC
          LIMIT 6`,
         [userId, id]
