@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.49.1",
+    date: "Dec 31, 2026",
+    title: "Internal admin diagnostics & maintenance",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "chore(admin)", text: "added internal admin-only timing utilities and unit tests", commit: "6c417c2" },
+      { kind: "impr", prefix: "chore(admin)", text: "added internal admin-only command palette diagnostics with preview and ranked toggle support", commit: "e9b0dfa" },
+    ],
+  },
+  {
     version: "v2.49.0",
     date: "Dec 31, 2026",
     title: "Balanced Core Code leaderboard & 27 new achievements",

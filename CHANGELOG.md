@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.49.1] — Dec 31, 2026
+*Internal admin diagnostics & maintenance*
+
+### Improvements
+- chore(admin): added internal admin-only timing utilities and unit tests ([@klepacek](https://github.com/klepacek)) ([`6c417c2`](https://github.com/typercodes/typercodes/commit/6c417c2))
+- chore(admin): added internal admin-only command palette diagnostics with preview and ranked toggle support ([@klepacek](https://github.com/klepacek)) ([`e9b0dfa`](https://github.com/typercodes/typercodes/commit/e9b0dfa))
+
 ## [v2.49.0] — Dec 31, 2026
 *Balanced Core Code leaderboard & 27 new achievements*
 
