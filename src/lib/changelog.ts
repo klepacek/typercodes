@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.48.2",
+    date: "Dec 31, 2026",
+    title: "Close custom text, custom GitHub import & spam abuse loopholes",
+    ping: false,
+    changes: [
+      { kind: "security", prefix: "fix(anticheat)", text: "excluded source='custom', custom GitHub imports (mode='github' subMode='custom'), and non-standard time/lines/snippet submodes from ranked runs, PBs, XP, streaks, and leaderboards; added detectRepetitiveText to flag repeated word spam and low-entropy strings plus a <5s 190+ WPM burst signal; forced pasted custom code into unranked custom mode and labeled custom GitHub imports as unranked", commit: "4e27e79" },
+      { kind: "security", prefix: "fix(api)", text: "unified all ranked SQL queries across results, leaderboard, profile, public profile metadata, about stats, player search, OG cards, admin review, Discord interactions, digest cron, and db helpers onto the shared rankedResultsSql helper (and mirrored the exact filter in typercodes-bot)", commit: "b841d87" },
+    ],
+  },
+  {
     version: "v2.48.1",
     date: "Dec 31, 2026",
     title: "Live theme creator side panel, instant 60fps updates & sample code",

@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.48.2] — Dec 31, 2026
+*Close custom text, custom GitHub import & spam abuse loopholes*
+
+### Security
+- fix(anticheat): excluded source='custom', custom GitHub imports (mode='github' subMode='custom'), and non-standard time/lines/snippet submodes from ranked runs, PBs, XP, streaks, and leaderboards; added detectRepetitiveText to flag repeated word spam and low-entropy strings plus a <5s 190+ WPM burst signal; forced pasted custom code into unranked custom mode and labeled custom GitHub imports as unranked ([@klepacek](https://github.com/klepacek)) ([`4e27e79`](https://github.com/typercodes/typercodes/commit/4e27e79))
+- fix(api): unified all ranked SQL queries across results, leaderboard, profile, public profile metadata, about stats, player search, OG cards, admin review, Discord interactions, digest cron, and db helpers onto the shared rankedResultsSql helper (and mirrored the exact filter in typercodes-bot) ([@klepacek](https://github.com/klepacek)) ([`b841d87`](https://github.com/typercodes/typercodes/commit/b841d87))
+
 ## [v2.48.1] — Dec 31, 2026
 *Live theme creator side panel, instant 60fps updates & sample code*
 

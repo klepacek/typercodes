@@ -41,7 +41,8 @@ test("isStandardLeaderboardRun filters custom time durations", () => {
   assert.equal(scoring.isStandardLeaderboardRun("time", "45"), false);
   assert.equal(scoring.isStandardLeaderboardRun("custom", "custom"), false);
   assert.equal(scoring.isStandardLeaderboardRun("zen", "zen"), false);
-  assert.equal(scoring.isStandardLeaderboardRun("lines", "10"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("lines", "12"), true);
+  assert.equal(scoring.isStandardLeaderboardRun("lines", "10"), false);
   assert.equal(scoring.isStandardLeaderboardRun("daily", "daily"), true);
 });
 
