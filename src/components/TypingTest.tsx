@@ -267,6 +267,7 @@ export function TypingTest() {
     changelogOpen,
     siteSettings,
     partnerThemeDefs,
+    partnerLiveEditor,
     activeTroll,
   } = useApp();
   const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -2414,7 +2415,7 @@ export function TypingTest() {
       ? "max-w-[1260px]"
       : "max-w-full";
 
-  const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning;
+  const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning && !partnerLiveEditor?.active;
 
   return (
     <div
@@ -2431,7 +2432,7 @@ export function TypingTest() {
       >
         {/* Pill 1: Code modifiers */}
         <div
-          data-tc-token="bgAlt"
+          data-tc-token-self="bgAlt"
           className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
         >
           <CustomTooltip
@@ -2498,7 +2499,7 @@ export function TypingTest() {
 
         {/* Pill 2: Modes (5 core inline + compact more menu for zen & custom) */}
         <div
-          data-tc-token="bgAlt"
+          data-tc-token-self="bgAlt"
           className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap sm:flex-wrap justify-start sm:justify-center gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
         >
           {(
@@ -2658,7 +2659,7 @@ export function TypingTest() {
         {prefs.mode === "daily" && <DailyStatusBar />}
         {(prefs.mode === "time" || prefs.mode === "lines" || prefs.mode === "snippet" || prefs.mode === "custom") && (
           <div
-            data-tc-token="bgAlt"
+            data-tc-token-self="bgAlt"
             className="max-w-full overflow-x-auto tc-no-scrollbar flex items-center flex-nowrap gap-3.5 sm:gap-5 rounded-lg bg-[var(--bg-alt)] px-3.5 py-2.5 sm:px-5 sm:py-3 whitespace-nowrap [&>*]:shrink-0"
           >
             {prefs.mode === "time" &&
@@ -3053,7 +3054,64 @@ export function TypingTest() {
                   </span>
                 )}
 
-                <div key={snippetKey} className="tc-words-enter">
+                {partnerLiveEditor?.active && partnerLiveEditor.showSampleCode && !startedAt && !finished ? (
+                  <div className="flex flex-col gap-1 select-none" data-tc-token-self="bg">
+                    <div className="flex items-start min-h-[1.6em]">
+                      <span data-tc-token="synCmt" style={{ color: "var(--syn-cmt)" }}>
+                        {"// click any word, caret, error, or button to recolor"}
+                      </span>
+                    </div>
+                    <div className="flex items-start min-h-[1.6em]">
+                      <span data-tc-token="synKw" style={{ color: "var(--syn-kw)" }}>export async function</span>
+                      <span>{" "}</span>
+                      <span data-tc-token="synFn" style={{ color: "var(--syn-fn)" }}>measurePace</span>
+                      <span data-tc-token="synOp" style={{ color: "var(--syn-op)" }}>(</span>
+                      <span data-tc-token="text" style={{ color: "var(--text)" }}>lang</span>
+                      <span data-tc-token="synOp" style={{ color: "var(--syn-op)" }}>: </span>
+                      <span data-tc-token="synType" style={{ color: "var(--syn-type)" }}>Language</span>
+                      <span data-tc-token="synOp" style={{ color: "var(--syn-op)" }}>) {"{"}</span>
+                    </div>
+                    <div className="flex items-start min-h-[1.6em]">
+                      <span data-tc-token="text" style={{ color: "var(--text)" }}>{"  const wpm = "}</span>
+                      <span data-tc-token="synNum" style={{ color: "var(--syn-num)" }}>124</span>
+                      <span data-tc-token="synOp" style={{ color: "var(--syn-op)" }}>;</span>
+                      <span data-tc-token="text" style={{ color: "var(--text)" }}>{" const tag = "}</span>
+                      <span data-tc-token="synStr" style={{ color: "var(--syn-str)" }}>{`"clean"`}</span>
+                      <span
+                        data-tc-token="caret"
+                        aria-hidden="true"
+                        className="inline-block w-[0.11em] h-[1.15em] align-middle mx-[2px] rounded-full tc-caret-blink"
+                        style={{ backgroundColor: "var(--caret)" }}
+                      />
+                      <span
+                        data-tc-token="error"
+                        style={{ color: "var(--error)", textDecoration: "underline" }}
+                      >
+                        x
+                      </span>
+                      <span
+                        data-tc-token="errorExtra"
+                        style={{
+                          color: "var(--text)",
+                          backgroundColor: "var(--error-extra)",
+                          borderRadius: "3px",
+                          padding: "0 3px",
+                        }}
+                      >
+                        q
+                      </span>
+                    </div>
+                    <div className="flex items-start min-h-[1.6em]">
+                      <span data-tc-token="sub" style={{ color: "var(--sub)" }}>
+                        {"  return { lang, wpm, tag }; // untyped preview"}
+                      </span>
+                    </div>
+                    <div className="flex items-start min-h-[1.6em]">
+                      <span data-tc-token="synOp" style={{ color: "var(--syn-op)" }}>{"}"}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={snippetKey} className="tc-words-enter">
                   {parsedLines.map((line) => {
                     const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
                     const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
@@ -3083,6 +3141,7 @@ export function TypingTest() {
                     );
                   })}
                 </div>
+                )}
               </div>
             )}
           </div>

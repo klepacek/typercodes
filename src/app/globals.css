@@ -54,6 +54,10 @@
   }
 }
 
+html[data-tc-live-editing="true"] body {
+  transition: none !important;
+}
+
 ::selection {
   background-color: var(--main);
   color: var(--bg-alt);

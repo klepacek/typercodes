@@ -45,11 +45,8 @@ import {
   type PaletteMoodId,
 } from "@/lib/partnerThemes";
 import {
-  applyThemeObjectToDom,
-  applyUserThemeToDom,
   CORE_THEMES,
   isLightHex,
-  resolveAccessibleThemeId,
 } from "@/lib/themes";
 import { LocalDate } from "./ui/LocalDate";
 import type {
@@ -422,9 +419,6 @@ export function ThemeStudio() {
   const router = useRouter();
   const {
     user,
-    prefs,
-    siteSettings,
-    partnerThemeDefs,
     refreshAuth,
     partnerLiveEditor,
     startPartnerLiveEditor,
@@ -447,7 +441,6 @@ export function ThemeStudio() {
   const [colors, setColors] = useState<PartnerThemeColors>(PARTNER_THEME_DEFAULT_COLORS);
   const [hexDrafts, setHexDrafts] = useState<PartnerThemeColors>(PARTNER_THEME_DEFAULT_COLORS);
   const [previewTab, setPreviewTab] = useState<"arena" | "results" | "type">("arena");
-  const [previewFullSite, setPreviewFullSite] = useState(false);
   const [submitNote, setSubmitNote] = useState("");
   const [commentText, setCommentText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -471,56 +464,19 @@ export function ThemeStudio() {
     [themes, selectedId]
   );
 
-  const restoreUserTheme = useCallback(() => {
-    if (partnerLiveEditor?.active) return;
-    const resolved = resolveAccessibleThemeId(
-      prefs.theme,
-      siteSettings.seasonal,
-      siteSettings.defaultTheme,
-      partnerThemeDefs
-    );
-    applyUserThemeToDom(resolved, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
-  }, [
-    partnerLiveEditor?.active,
-    partnerThemeDefs,
-    prefs.customTheme,
-    prefs.theme,
-    prefs.themeMode,
-    siteSettings.defaultTheme,
-    siteSettings.seasonal,
-  ]);
-
+  // Keep Theme Studio inputs mirrored if live editor colors or metadata change externally
   useEffect(() => {
-    if (partnerLiveEditor?.active) return;
-    if (!previewFullSite) {
-      restoreUserTheme();
-      return;
+    if (!partnerLiveEditor?.active) return;
+    setColors(partnerLiveEditor.colors);
+    setHexDrafts(partnerLiveEditor.colors);
+    if (partnerLiveEditor.name && partnerLiveEditor.name !== "untitled") {
+      setName(partnerLiveEditor.name);
     }
-    applyThemeObjectToDom(
-      partnerThemeToDefinition({
-        slug: slug || "preview",
-        name: name || "preview",
-        creatorLabel,
-        creatorUrl,
-        description,
-        isLight: isLightHex(colors.bg),
-        colors,
-      })
-    );
-    return () => {
-      restoreUserTheme();
-    };
-  }, [
-    partnerLiveEditor?.active,
-    previewFullSite,
-    colors,
-    name,
-    slug,
-    creatorLabel,
-    creatorUrl,
-    description,
-    restoreUserTheme,
-  ]);
+    if (partnerLiveEditor.themeId && partnerLiveEditor.themeId !== selectedId) {
+      setSelectedId(partnerLiveEditor.themeId);
+      setIsCreating(false);
+    }
+  }, [partnerLiveEditor?.active, partnerLiveEditor?.colors, partnerLiveEditor?.name, partnerLiveEditor?.themeId, selectedId]);
 
   const loadThemeDraft = useCallback(
     (t: PartnerThemeDTO) => {
@@ -533,9 +489,21 @@ export function ThemeStudio() {
       setDescription(t.description);
       setColors(t.colors);
       setHexDrafts(t.colors);
-      setFocusedToken(null);
+      setFocusedToken("main");
+      if (partnerLiveEditor?.active) {
+        startPartnerLiveEditor({
+          themeId: t.id,
+          name: t.name,
+          slug: t.slug,
+          creatorLabel: t.creatorLabel,
+          creatorUrl: t.creatorUrl,
+          description: t.description,
+          colors: t.colors,
+          showSampleCode: partnerLiveEditor.showSampleCode,
+        });
+      }
     },
-    []
+    [partnerLiveEditor?.active, partnerLiveEditor?.showSampleCode, startPartnerLiveEditor]
   );
 
   const startNewTheme = useCallback(() => {
@@ -550,8 +518,20 @@ export function ThemeStudio() {
     setColors(PARTNER_THEME_DEFAULT_COLORS);
     setHexDrafts(PARTNER_THEME_DEFAULT_COLORS);
     setNotice(null);
-    setFocusedToken(null);
-  }, [user?.username]);
+    setFocusedToken("main");
+    if (partnerLiveEditor?.active) {
+      startPartnerLiveEditor({
+        themeId: null,
+        name: "untitled",
+        slug: "preview",
+        creatorLabel: user?.username || "",
+        creatorUrl: "",
+        description: "",
+        colors: PARTNER_THEME_DEFAULT_COLORS,
+        showSampleCode: partnerLiveEditor.showSampleCode,
+      });
+    }
+  }, [partnerLiveEditor?.active, partnerLiveEditor?.showSampleCode, startPartnerLiveEditor, user?.username]);
 
   const fetchList = useCallback(async () => {
     if (!user) {
@@ -695,7 +675,6 @@ export function ThemeStudio() {
   };
 
   const handleEditOnLiveSite = () => {
-    setPreviewFullSite(false);
     startPartnerLiveEditor({
       themeId: isCreating ? null : selectedTheme?.id ?? null,
       name: name.trim() || "untitled",
@@ -704,8 +683,26 @@ export function ThemeStudio() {
       creatorUrl: creatorUrl.trim(),
       description: description.trim(),
       colors,
+      showSampleCode: true,
     });
     router.push("/");
+  };
+
+  const handleToggleFullSitePreview = () => {
+    if (partnerLiveEditor?.active) {
+      stopPartnerLiveEditor();
+    } else {
+      startPartnerLiveEditor({
+        themeId: isCreating ? null : selectedTheme?.id ?? null,
+        name: name.trim() || "untitled",
+        slug: normalizePartnerSlug(slug || name || "preview"),
+        creatorLabel: creatorLabel.trim() || user?.username || "",
+        creatorUrl: creatorUrl.trim(),
+        description: description.trim(),
+        colors,
+        showSampleCode: true,
+      });
+    }
   };
 
   const handleClonePreset = (presetId: string) => {
@@ -1015,21 +1012,15 @@ export function ThemeStudio() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (partnerLiveEditor?.active) {
-                stopPartnerLiveEditor();
-              } else {
-                setPreviewFullSite((v) => !v);
-              }
-            }}
+            onClick={handleToggleFullSitePreview}
             className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs cursor-pointer transition-colors border ${
-              previewFullSite || partnerLiveEditor?.active
+              partnerLiveEditor?.active
                 ? "bg-[var(--bg-alt)] text-[var(--main)] border-[var(--main)] font-medium"
                 : "bg-[var(--bg-alt)] text-[var(--text)] border-[var(--sub-alt)]/50 hover:text-[var(--main)]"
             }`}
           >
             <Eye size={13} />
-            <span>{previewFullSite || partnerLiveEditor?.active ? "Stop full-site preview" : "Preview full site"}</span>
+            <span>{partnerLiveEditor?.active ? "Stop full-site preview" : "Preview full site"}</span>
           </button>
           <button
             type="button"

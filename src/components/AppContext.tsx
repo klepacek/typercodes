@@ -45,6 +45,23 @@ export interface PartnerLiveEditorState {
   description: string;
   colors: PartnerThemeColors;
   history: PartnerThemeColors[];
+  showSampleCode: boolean;
+}
+
+function applyLiveEditorToDom(state: PartnerLiveEditorState) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.tcLiveEditing = "true";
+  applyThemeObjectToDom(
+    partnerThemeToDefinition({
+      slug: state.slug || "preview",
+      name: state.name || "preview",
+      creatorLabel: state.creatorLabel,
+      creatorUrl: state.creatorUrl,
+      description: state.description,
+      isLight: isLightHex(state.colors.bg),
+      colors: state.colors,
+    })
+  );
 }
 
 interface AppContextValue {
@@ -88,8 +105,20 @@ interface AppContextValue {
   xpGainToast: (XpGainPayload & { seq: number }) | null;
   notifyXpGain: (gain: XpGainPayload) => void;
   partnerLiveEditor: PartnerLiveEditorState | null;
-  startPartnerLiveEditor: (state: Omit<PartnerLiveEditorState, "active" | "history">) => void;
+  startPartnerLiveEditor: (
+    state: Omit<PartnerLiveEditorState, "active" | "history" | "showSampleCode"> & {
+      showSampleCode?: boolean;
+    }
+  ) => void;
   updatePartnerLiveColors: (next: PartnerThemeColors, pushHistory?: boolean) => void;
+  updatePartnerLiveMeta: (
+    patch: Partial<
+      Pick<
+        PartnerLiveEditorState,
+        "themeId" | "name" | "slug" | "creatorLabel" | "creatorUrl" | "description" | "showSampleCode"
+      >
+    >
+  ) => void;
   undoPartnerLiveColors: () => void;
   stopPartnerLiveEditor: () => void;
 }
@@ -294,47 +323,76 @@ export function AppProvider({
   }, []);
 
   const startPartnerLiveEditor = useCallback(
-    (state: Omit<PartnerLiveEditorState, "active" | "history">) => {
-      setPartnerLiveEditor({ ...state, active: true, history: [] });
+    (
+      state: Omit<PartnerLiveEditorState, "active" | "history" | "showSampleCode"> & {
+        showSampleCode?: boolean;
+      }
+    ) => {
+      const next: PartnerLiveEditorState = {
+        ...state,
+        active: true,
+        history: [],
+        showSampleCode: state.showSampleCode ?? true,
+      };
+      applyLiveEditorToDom(next);
+      setPartnerLiveEditor(next);
     },
     []
   );
 
-  const updatePartnerLiveColors = useCallback((next: PartnerThemeColors, pushHistory = true) => {
+  const updatePartnerLiveColors = useCallback((nextColors: PartnerThemeColors, pushHistory = true) => {
     setPartnerLiveEditor((prev) => {
       if (!prev) return prev;
       const history = pushHistory ? [...prev.history.slice(-24), prev.colors] : prev.history;
-      return { ...prev, colors: next, history };
+      const next: PartnerLiveEditorState = { ...prev, colors: nextColors, history };
+      applyLiveEditorToDom(next);
+      return next;
     });
   }, []);
+
+  const updatePartnerLiveMeta = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          PartnerLiveEditorState,
+          "themeId" | "name" | "slug" | "creatorLabel" | "creatorUrl" | "description" | "showSampleCode"
+        >
+      >
+    ) => {
+      setPartnerLiveEditor((prev) => (prev ? { ...prev, ...patch } : prev));
+    },
+    []
+  );
 
   const undoPartnerLiveColors = useCallback(() => {
     setPartnerLiveEditor((prev) => {
       if (!prev || prev.history.length === 0) return prev;
       const last = prev.history[prev.history.length - 1]!;
-      return { ...prev, colors: last, history: prev.history.slice(0, -1) };
+      const next: PartnerLiveEditorState = {
+        ...prev,
+        colors: last,
+        history: prev.history.slice(0, -1),
+      };
+      applyLiveEditorToDom(next);
+      return next;
     });
   }, []);
 
   const stopPartnerLiveEditor = useCallback(() => {
+    if (typeof document !== "undefined") {
+      delete document.documentElement.dataset.tcLiveEditing;
+    }
     setPartnerLiveEditor(null);
   }, []);
 
   // Keep DOM theme variables & font family in sync whenever preferences, active season, or system scheme change
   useEffect(() => {
     if (partnerLiveEditor?.active) {
-      applyThemeObjectToDom(
-        partnerThemeToDefinition({
-          slug: partnerLiveEditor.slug || "preview",
-          name: partnerLiveEditor.name || "preview",
-          creatorLabel: partnerLiveEditor.creatorLabel,
-          creatorUrl: partnerLiveEditor.creatorUrl,
-          description: partnerLiveEditor.description,
-          isLight: isLightHex(partnerLiveEditor.colors.bg),
-          colors: partnerLiveEditor.colors,
-        })
-      );
+      applyLiveEditorToDom(partnerLiveEditor);
       return;
+    }
+    if (typeof document !== "undefined") {
+      delete document.documentElement.dataset.tcLiveEditing;
     }
     const applyResolved = () => {
       let targetTheme = prefs.theme;
@@ -735,6 +793,7 @@ export function AppProvider({
         partnerLiveEditor,
         startPartnerLiveEditor,
         updatePartnerLiveColors,
+        updatePartnerLiveMeta,
         undoPartnerLiveColors,
         stopPartnerLiveEditor,
       }}
