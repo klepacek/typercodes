@@ -473,7 +473,7 @@ export function Header() {
               <LogOut size={16} strokeWidth={2.1} />
             </button>
 
-            {xpGainToast && (() => {
+            {xpGainToast && isResultScreenOpen && !isTypingActive && (() => {
               const prevProg = getLevelProgress(xpGainToast.prevXp);
               const nextProg = getLevelProgress(xpGainToast.nextXp);
               const leveledUp = nextProg.level > prevProg.level;
@@ -483,7 +483,7 @@ export function Header() {
                 <div
                   key={xpGainToast.seq}
                   aria-live="polite"
-                  className="hidden sm:flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-40 tc-popover-in"
+                  className="hidden sm:flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-40 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-3 py-2 tc-popover-in"
                 >
                   <div className="h-[3px] w-full rounded-full bg-[var(--sub-alt)] overflow-hidden">
                     <div

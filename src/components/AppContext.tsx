@@ -124,21 +124,40 @@ export function AppProvider({
   const [xpGainToast, setXpGainToast] = useState<(XpGainPayload & { seq: number }) | null>(null);
   const xpToastSeqRef = React.useRef(0);
   const xpToastTimerRef = React.useRef<number | null>(null);
+  const isResultScreenOpenRef = React.useRef(isResultScreenOpen);
+  const isTypingActiveRef = React.useRef(isTypingActive);
+  isResultScreenOpenRef.current = isResultScreenOpen;
+  isTypingActiveRef.current = isTypingActive;
 
   useEffect(() => () => {
     if (xpToastTimerRef.current !== null) window.clearTimeout(xpToastTimerRef.current);
   }, []);
 
+  const clearXpGainToast = useCallback(() => {
+    if (xpToastTimerRef.current !== null) {
+      window.clearTimeout(xpToastTimerRef.current);
+      xpToastTimerRef.current = null;
+    }
+    setXpGainToast(null);
+  }, []);
+
   const notifyXpGain = useCallback((gain: XpGainPayload) => {
+    setUserState((prev) => (prev ? { ...prev, xp: gain.nextXp } : prev));
+    if (!isResultScreenOpenRef.current || isTypingActiveRef.current) return;
     const seq = ++xpToastSeqRef.current;
     setXpGainToast({ ...gain, seq });
-    setUserState((prev) => (prev ? { ...prev, xp: gain.nextXp } : prev));
     if (xpToastTimerRef.current !== null) window.clearTimeout(xpToastTimerRef.current);
     xpToastTimerRef.current = window.setTimeout(() => {
       setXpGainToast(null);
       xpToastTimerRef.current = null;
     }, 5200);
   }, []);
+
+  useEffect(() => {
+    if (!isResultScreenOpen || isTypingActive) {
+      clearXpGainToast();
+    }
+  }, [clearXpGainToast, isResultScreenOpen, isTypingActive]);
 
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
@@ -297,7 +316,8 @@ export function AppProvider({
   useEffect(() => {
     setTypingActive(false);
     setResultScreenOpen(false);
-  }, [pathname]);
+    clearXpGainToast();
+  }, [clearXpGainToast, pathname]);
 
   // Lightweight privacy-friendly page view beacon (hashed visitor + ephemeral tab session, no cookies/PII)
   useEffect(() => {
