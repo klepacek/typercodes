@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.48.3",
+    date: "Dec 31, 2026",
+    title: "Cleaner profile hero layout & date-only leaderboard rows",
+    ping: false,
+    changes: [
+      { kind: "impr", prefix: "impr(profile)", text: "reorganized the profile hero card into four clear rows: identity with top-right action buttons, labeled metadata and links, a deduplicated 4-stat strip (Best speed, Ranked tests, Avg accuracy, Time typing), and side-by-side XP Level and Typing Rank progress bars; renamed the streak card heading to Daily streak", commit: "324d767" },
+      { kind: "impr", prefix: "impr(leaderboard)", text: "removed the time-of-day line from leaderboard rows so only the date is displayed", commit: "a72e424" },
+    ],
+  },
+  {
     version: "v2.48.2",
     date: "Dec 31, 2026",
     title: "Close custom text, custom GitHub import & spam abuse loopholes",

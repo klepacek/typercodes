@@ -7,6 +7,13 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.48.3] — Dec 31, 2026
+*Cleaner profile hero layout & date-only leaderboard rows*
+
+### Improvements
+- impr(profile): reorganized the profile hero card into four clear rows: identity with top-right action buttons, labeled metadata and links, a deduplicated 4-stat strip (Best speed, Ranked tests, Avg accuracy, Time typing), and side-by-side XP Level and Typing Rank progress bars; renamed the streak card heading to Daily streak ([@klepacek](https://github.com/klepacek)) ([`324d767`](https://github.com/typercodes/typercodes/commit/324d767))
+- impr(leaderboard): removed the time-of-day line from leaderboard rows so only the date is displayed ([@klepacek](https://github.com/klepacek)) ([`a72e424`](https://github.com/typercodes/typercodes/commit/a72e424))
+
 ## [v2.48.2] — Dec 31, 2026
 *Close custom text, custom GitHub import & spam abuse loopholes*
 
