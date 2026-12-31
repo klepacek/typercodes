@@ -128,3 +128,34 @@ test("partnerThemeToDefinition integrates with theme lookup helpers", () => {
     "typer-dark"
   );
 });
+
+test("suggestTokenColors returns 6 valid unique hex suggestions for every token", () => {
+  for (const token of pt.THEME_COLOR_TOKENS) {
+    const darkSuggestions = pt.suggestTokenColors(token.key, pt.PARTNER_THEME_DEFAULT_COLORS);
+    assert.equal(darkSuggestions.length, 6, `dark suggestions count for ${token.key}`);
+    const darkHexes = new Set(darkSuggestions.map((s) => s.hex));
+    assert.equal(darkHexes.size, 6, `dark suggestions unique for ${token.key}`);
+    for (const s of darkSuggestions) {
+      assert.match(s.hex, /^#[0-9a-f]{6}$/);
+    }
+
+    const lightBase = pt.suggestHarmoniousPalette("warm-light");
+    const lightSuggestions = pt.suggestTokenColors(token.key, lightBase);
+    assert.equal(lightSuggestions.length, 6, `light suggestions count for ${token.key}`);
+    const lightHexes = new Set(lightSuggestions.map((s) => s.hex));
+    assert.equal(lightHexes.size, 6, `light suggestions unique for ${token.key}`);
+    for (const s of lightSuggestions) {
+      assert.match(s.hex, /^#[0-9a-f]{6}$/);
+    }
+  }
+});
+
+test("suggestHarmoniousPalette moods all pass WCAG contrast audit with zero fails", () => {
+  assert.ok(pt.PALETTE_MOODS.length >= 6);
+  for (const mood of pt.PALETTE_MOODS) {
+    const palette = pt.suggestHarmoniousPalette(mood.id);
+    assert.equal(Object.keys(palette).length, 16);
+    const audit = pt.auditThemeContrast(palette);
+    assert.equal(audit.fails, 0, `${mood.id} should have 0 contrast fails, got ${audit.fails}`);
+  }
+});
