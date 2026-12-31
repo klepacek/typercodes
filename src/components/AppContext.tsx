@@ -17,6 +17,7 @@ import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { applyFontFamilyToDom } from "@/lib/fonts";
 import { preloadSoundPack } from "@/lib/sound";
 import { partnerThemeToDefinition } from "@/lib/partnerThemes";
+import { DEFAULT_ADMIN_AUTO_WRITE, type AdminAutoWriteConfig } from "@/lib/autoWrite";
 import {
   applyThemeObjectToDom,
   applyUserThemeToDom,
@@ -121,6 +122,9 @@ interface AppContextValue {
   ) => void;
   undoPartnerLiveColors: () => void;
   stopPartnerLiveEditor: () => void;
+  adminAutoWrite: AdminAutoWriteConfig;
+  updateAdminAutoWrite: (patch: Partial<AdminAutoWriteConfig>) => void;
+  stopAdminAutoWrite: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -176,6 +180,7 @@ export function AppProvider({
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [xpGainToast, setXpGainToast] = useState<(XpGainPayload & { seq: number }) | null>(null);
   const [partnerLiveEditor, setPartnerLiveEditor] = useState<PartnerLiveEditorState | null>(null);
+  const [adminAutoWrite, setAdminAutoWrite] = useState<AdminAutoWriteConfig>(DEFAULT_ADMIN_AUTO_WRITE);
   const xpToastSeqRef = React.useRef(0);
   const xpToastTimerRef = React.useRef<number | null>(null);
   const isResultScreenOpenRef = React.useRef(isResultScreenOpen);
@@ -384,6 +389,20 @@ export function AppProvider({
     }
     setPartnerLiveEditor(null);
   }, []);
+
+  const updateAdminAutoWrite = useCallback((patch: Partial<AdminAutoWriteConfig>) => {
+    setAdminAutoWrite((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const stopAdminAutoWrite = useCallback(() => {
+    setAdminAutoWrite((prev) => (prev.enabled ? { ...prev, enabled: false } : prev));
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.role !== "admin") {
+      setAdminAutoWrite((prev) => (prev.enabled ? { ...prev, enabled: false } : prev));
+    }
+  }, [user]);
 
   // Keep DOM theme variables & font family in sync whenever preferences, active season, or system scheme change
   useEffect(() => {
@@ -796,6 +815,9 @@ export function AppProvider({
         updatePartnerLiveMeta,
         undoPartnerLiveColors,
         stopPartnerLiveEditor,
+        adminAutoWrite,
+        updateAdminAutoWrite,
+        stopAdminAutoWrite,
       }}
     >
       {children}

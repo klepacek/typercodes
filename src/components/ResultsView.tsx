@@ -107,6 +107,7 @@ export interface CompletedTestStats {
   prevPbWpm?: number | null;
   hasReplay?: boolean;
   discardReason?: string | null;
+  autoWritePreview?: boolean;
   isFlagged?: boolean;
   flagReason?: string | null;
   unlockedAchievements?: UnlockedAchievementItem[];
@@ -1763,7 +1764,12 @@ export function ResultsView({
         </div>
       )}
 
-      {stats.discardReason && !stats.isFlagged && (
+      {stats.autoWritePreview && (
+        <div className="text-xs text-[var(--sub)] text-center">
+          admin auto-write preview — excluded from stats, XP, and leaderboards.
+        </div>
+      )}
+      {stats.discardReason && !stats.isFlagged && !stats.autoWritePreview && (
         <div className="text-xs text-[var(--sub)] text-center">
           test not saved ({stats.discardReason}) — excluded from history and leaderboards.
         </div>

@@ -46,6 +46,8 @@ import {
   resolveAccessibleThemeId,
 } from "@/lib/themes";
 import { previewKeySound } from "@/lib/sound";
+import { AUTO_WRITE_PRESETS } from "@/lib/autoWrite";
+import { CustomSlider } from "./ui/CustomSlider";
 import type {
   CaretStyle,
   DifficultyMode,
@@ -66,7 +68,8 @@ type PaletteView =
   | "highlight"
   | "difficulty"
   | "funbox"
-  | "players";
+  | "players"
+  | "auto-write";
 
 type FilterTab = "all" | "modes" | "languages" | "themes" | "fonts" | "players";
 
@@ -305,6 +308,9 @@ export function CommandPalette() {
     siteSettings,
     partnerThemeDefs,
     user,
+    adminAutoWrite,
+    updateAdminAutoWrite,
+    stopAdminAutoWrite,
   } = useApp();
 
   const [rendered, setRendered] = useState(false);
@@ -1014,6 +1020,19 @@ export function CommandPalette() {
 
     if (user?.role === "admin") {
       base.push({
+        id: "open-admin-autowrite",
+        label: adminAutoWrite.enabled ? "auto-write: active (configure)" : "auto-write mode...",
+        group: "admin",
+        hint: adminAutoWrite.enabled
+          ? `${adminAutoWrite.wpm} wpm · ${adminAutoWrite.countForStats ? "ranked" : "preview"}`
+          : "hidden tool",
+        keywords: ["auto", "autowrite", "auto-write", "bot", "humanizer", "demo", "admin"],
+        icon: <Zap {...ICON_PROPS} />,
+        active: adminAutoWrite.enabled,
+        recordRecent: false,
+        action: () => jumpToView("auto-write"),
+      });
+      base.push({
         id: "nav-admin",
         label: "open admin panel",
         group: "navigate",
@@ -1028,6 +1047,9 @@ export function CommandPalette() {
 
     return base;
   }, [
+    adminAutoWrite.countForStats,
+    adminAutoWrite.enabled,
+    adminAutoWrite.wpm,
     closePalette,
     goToTypingAndReset,
     jumpToView,
@@ -1385,7 +1407,8 @@ export function CommandPalette() {
 
   if (!rendered) return null;
 
-  const isTopFilterView = FILTER_TABS.some((t) => t.view === effectiveView);
+  const isAutoWriteView = effectiveView === "auto-write" && user?.role === "admin";
+  const isTopFilterView = !isAutoWriteView && FILTER_TABS.some((t) => t.view === effectiveView);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const count = Math.max(1, filtered.length);
@@ -1428,7 +1451,9 @@ export function CommandPalette() {
   };
 
   const placeholderText =
-    effectiveView === "players"
+    isAutoWriteView
+      ? "auto-write controls (admin only)"
+      : effectiveView === "players"
       ? "search username..."
       : effectiveView === "root"
       ? "search commands, @player, l:lang, t:theme, m:mode..."
@@ -1515,7 +1540,172 @@ export function CommandPalette() {
           </div>
         )}
 
-        {/* Results list */}
+        {/* Results list or hidden admin auto-write controls */}
+        {isAutoWriteView ? (
+          <div className="p-4 flex flex-col gap-4 max-h-[460px] overflow-y-auto text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[var(--sub)]">Presets</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {AUTO_WRITE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => updateAdminAutoWrite(preset.patch)}
+                    className="px-2.5 py-1 rounded-md bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 text-[var(--text)] hover:border-[var(--main)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-3.5">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Speed</span>
+                  <span className="font-mono text-[var(--main)] tabular-nums">{adminAutoWrite.wpm} wpm</span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Auto-write speed in WPM"
+                  min={20}
+                  max={450}
+                  step={5}
+                  value={adminAutoWrite.wpm}
+                  onChange={(wpm) => updateAdminAutoWrite({ wpm })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Consistency</span>
+                  <span className="font-mono text-[var(--text)] tabular-nums">{adminAutoWrite.consistency}%</span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Auto-write consistency percentage"
+                  min={40}
+                  max={100}
+                  step={1}
+                  value={adminAutoWrite.consistency}
+                  onChange={(consistency) => updateAdminAutoWrite({ consistency })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Accuracy</span>
+                  <span className="font-mono text-[var(--text)] tabular-nums">{adminAutoWrite.accuracy}%</span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Auto-write accuracy percentage"
+                  min={85}
+                  max={100}
+                  step={1}
+                  value={adminAutoWrite.accuracy}
+                  onChange={(accuracy) => updateAdminAutoWrite({ accuracy })}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {(
+                [
+                  {
+                    key: "humanizer" as const,
+                    label: "Humanizer",
+                    hint: "Natural speed waves, jitter, and realistic rhythm",
+                    value: adminAutoWrite.humanizer,
+                    disabled: false,
+                  },
+                  {
+                    key: "autoCorrectMistakes" as const,
+                    label: "Auto-correct typos",
+                    hint: "Backspace and retype simulated QWERTY mistakes",
+                    value: adminAutoWrite.autoCorrectMistakes,
+                    disabled: !adminAutoWrite.humanizer || adminAutoWrite.accuracy >= 100,
+                  },
+                  {
+                    key: "pauseOnSymbols" as const,
+                    label: "Symbol & line pauses",
+                    hint: "Slightly slower on shifted brackets, symbols, and Enter",
+                    value: adminAutoWrite.pauseOnSymbols,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "countForStats" as const,
+                    label: "Count towards leaderboard & stats",
+                    hint: adminAutoWrite.countForStats
+                      ? "Saves to profile, XP, PBs, and leaderboard"
+                      : "Preview only, excluded from stats and leaderboards",
+                    value: adminAutoWrite.countForStats,
+                    disabled: false,
+                  },
+                ] as const
+              ).map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  disabled={row.disabled}
+                  onClick={() => updateAdminAutoWrite({ [row.key]: !row.value })}
+                  className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--bg-alt)] border text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    row.value && !row.disabled
+                      ? "border-[var(--main)]/45"
+                      : "border-[var(--sub-alt)]/45"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[var(--text)] font-medium">{row.label}</div>
+                    <div className="text-[0.68rem] text-[var(--sub)]">{row.hint}</div>
+                  </div>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded text-[0.68rem] font-medium ${
+                      row.value && !row.disabled
+                        ? "bg-[var(--main)] text-[var(--bg)]"
+                        : "bg-[var(--bg)] text-[var(--sub)]"
+                    }`}
+                  >
+                    {row.value ? "on" : "off"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => jumpToView("root")}
+                className="px-3 py-2 rounded-lg bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              >
+                Back
+              </button>
+              {adminAutoWrite.enabled ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAdminAutoWrite();
+                    closePalette();
+                  }}
+                  className="px-4 py-2 rounded-lg bg-[var(--error)] text-white font-medium cursor-pointer"
+                >
+                  Stop auto-write
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateAdminAutoWrite({ enabled: true });
+                    closePalette();
+                    if (pathname !== "/" && !pathname.startsWith("/r/")) {
+                      router.push("/");
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg bg-[var(--main)] text-[var(--bg)] font-medium cursor-pointer"
+                >
+                  Start auto-write
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
         <div className="max-h-[380px] overflow-y-auto py-1.5">
           {filtered.length === 0 ? (
             <div className="px-5 py-10 text-center text-xs text-[var(--sub)] flex flex-col items-center gap-1.5">
@@ -1624,6 +1814,7 @@ export function CommandPalette() {
             })
           )}
         </div>
+        )}
 
         {/* Footer keyboard hints */}
         <div className="border-t border-[var(--sub-alt)]/50 px-4 py-2 flex items-center justify-between gap-3 text-[0.68rem] text-[var(--sub)] select-none">

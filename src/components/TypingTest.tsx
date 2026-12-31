@@ -44,6 +44,7 @@ import { CustomAmountModal } from "./typing/CustomAmountModal";
 import { DailyStatusBar } from "./typing/DailyStatusBar";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
+import { computeAutoWriteStep } from "@/lib/autoWrite";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 import { getBrowserTzOffsetMinutes, localDayString } from "@/lib/timezone";
@@ -269,6 +270,8 @@ export function TypingTest() {
     siteSettings,
     partnerThemeDefs,
     partnerLiveEditor,
+    adminAutoWrite,
+    stopAdminAutoWrite,
     activeTroll,
   } = useApp();
   const [runawayOffset, setRunawayOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -366,6 +369,20 @@ export function TypingTest() {
 
   const tabArmedRef = useRef<number>(0);
   const lastWarnedSecRef = useRef<number | null>(null);
+  const usedAutoWriteRef = useRef(false);
+  const autoWriteCodeRef = useRef(code);
+  const autoWriteCfgRef = useRef(adminAutoWrite);
+  const autoWriteHandlersRef = useRef<{
+    processChar: (ch: string) => void;
+    processEnter: (shiftKey?: boolean) => void;
+    processBackspace: () => void;
+  }>({
+    processChar: () => undefined,
+    processEnter: () => undefined,
+    processBackspace: () => undefined,
+  });
+  autoWriteCodeRef.current = code;
+  autoWriteCfgRef.current = adminAutoWrite;
   const hasLoadedInitialSnippetRef = useRef<boolean>(false);
   const lastKeyMsRef = useRef<number>(0);
   const keyingTimerRef = useRef<number | null>(null);
@@ -612,6 +629,7 @@ export function TypingTest() {
     appendingMoreRef.current = false;
     startTrackedRef.current = false;
     lastWarnedSecRef.current = null;
+    usedAutoWriteRef.current = false;
     replayLastPerfRef.current = 0;
     replayFramesRef.current = [];
   }, [setTypingActive]);
@@ -1217,6 +1235,11 @@ export function TypingTest() {
       }
 
       const prevPbWpm = user ? (userPbsRef.current[pbKey] ?? null) : null;
+      const wasAdminAutoWrite = Boolean(user?.role === "admin" && usedAutoWriteRef.current);
+      const skipAutoWriteSave = wasAdminAutoWrite && !autoWriteCfgRef.current.countForStats;
+      if (wasAdminAutoWrite) {
+        stopAdminAutoWrite();
+      }
 
       const payload: CompletedTestStats = {
         language: prefs.language,
@@ -1239,9 +1262,10 @@ export function TypingTest() {
         bigrams,
         targetCode: code,
         typedCode: finalTyped,
-        isNewPb: !discardReason ? (user ? optimisticUserPb : localNewPb) : false,
+        isNewPb: !discardReason && !skipAutoWriteSave ? (user ? optimisticUserPb : localNewPb) : false,
         prevPbWpm,
         discardReason,
+        autoWritePreview: skipAutoWriteSave,
         snippetSeed: meta.seed,
         targetLines: targetLinesForMode,
         includeComments: prefs.includeComments,
@@ -1250,6 +1274,9 @@ export function TypingTest() {
       };
 
       setCompletedStats(payload);
+      if (skipAutoWriteSave) {
+        return;
+      }
       if (prefs.mode !== "zen" && !discardReason && wpm > 0) {
         lastRunWpmRef.current = wpm;
         try {
@@ -1285,6 +1312,9 @@ export function TypingTest() {
               dailyDate: prefs.mode === "daily" ? localDayString() : undefined,
               telemetry: telemetryPayload,
               replayFrames: replayFramesRef.current,
+              ...(wasAdminAutoWrite && autoWriteCfgRef.current.countForStats
+                ? { adminAutoWrite: true }
+                : {}),
             }),
           });
           if (res.ok) {
@@ -1372,7 +1402,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.isCustom, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, targetLinesForMode, user]
+    [activeTimeLimit, code, computeCharStats, finished, meta.isCustom, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, stopAdminAutoWrite, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
@@ -2310,6 +2340,93 @@ export function TypingTest() {
     }, 20);
   };
 
+  // Keep latest handlers wired for admin auto-write loop
+  autoWriteHandlersRef.current = {
+    processChar,
+    processEnter,
+    processBackspace,
+  };
+
+  useEffect(() => {
+    if (
+      user?.role !== "admin" ||
+      !adminAutoWrite.enabled ||
+      finished ||
+      loading ||
+      !code ||
+      paletteOpen ||
+      drawerOpen
+    ) {
+      return;
+    }
+
+    usedAutoWriteRef.current = true;
+    pageActiveRef.current = true;
+    setPageActive(true);
+    setFocused(true);
+
+    let cancelled = false;
+    let timerId: number | null = null;
+    let wavePhase = Math.random() * Math.PI * 2;
+    const queue: Array<
+      | { kind: "backspace"; delayMs: number }
+      | { kind: "char"; ch: string; delayMs: number }
+    > = [];
+
+    const tick = () => {
+      if (cancelled) return;
+      const cfg = autoWriteCfgRef.current;
+      const target = autoWriteCodeRef.current;
+      if (!cfg.enabled || !target) return;
+
+      if (queue.length > 0) {
+        const nextAct = queue.shift()!;
+        if (nextAct.kind === "backspace") {
+          autoWriteHandlersRef.current.processBackspace();
+        } else if (nextAct.ch === "\n") {
+          autoWriteHandlersRef.current.processEnter(false);
+        } else {
+          autoWriteHandlersRef.current.processChar(nextAct.ch);
+        }
+        timerId = window.setTimeout(tick, nextAct.delayMs);
+        return;
+      }
+
+      const idx = typedRef.current.length;
+      if (idx >= target.length) return;
+      const targetChar = target[idx]!;
+      const prevChar = idx > 0 ? target[idx - 1] : "";
+      wavePhase += 0.22;
+
+      const step = computeAutoWriteStep({
+        targetChar,
+        prevChar,
+        config: cfg,
+        wavePhase,
+      });
+
+      if (step.typoChar) {
+        autoWriteHandlersRef.current.processChar(step.typoChar);
+        if (cfg.autoCorrectMistakes) {
+          queue.push({ kind: "backspace", delayMs: step.correctionPauseMs });
+          queue.push({ kind: "char", ch: targetChar, delayMs: step.recoveryPauseMs });
+        }
+      } else if (targetChar === "\n") {
+        autoWriteHandlersRef.current.processEnter(false);
+      } else {
+        autoWriteHandlersRef.current.processChar(targetChar);
+      }
+
+      timerId = window.setTimeout(tick, step.delayMs);
+    };
+
+    timerId = window.setTimeout(tick, 90);
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [adminAutoWrite.enabled, code, drawerOpen, finished, loading, paletteOpen, user?.role]);
+
   const liveCorrectChars = useMemo(() => {
     if (prefs.liveSpeedStyle === "off" && prefs.showLiveWpm === false) return 0;
     return computeCharStats(typed, code).correct;
@@ -3202,6 +3319,23 @@ export function TypingTest() {
         {prefs.mode === "zen" && typed.length > 0 && (
           <div className="hidden sm:block text-center text-[0.72rem] text-[var(--sub)] select-none pt-1">
             <span className="tc-kbd">shift + enter</span> to finish
+          </div>
+        )}
+
+        {/* Hidden admin-only active auto-write status bar */}
+        {user?.role === "admin" && adminAutoWrite.enabled && (
+          <div className="flex items-center justify-center gap-3 text-[0.72rem] text-[var(--sub)] pt-1 select-none">
+            <span className="tabular-nums">
+              auto-write · {adminAutoWrite.wpm} wpm ·{" "}
+              {adminAutoWrite.countForStats ? "ranked" : "preview"}
+            </span>
+            <button
+              type="button"
+              onClick={stopAdminAutoWrite}
+              className="text-[var(--error)] hover:underline cursor-pointer"
+            >
+              stop
+            </button>
           </div>
         )}
 

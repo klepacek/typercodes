@@ -225,25 +225,28 @@ export async function POST(req: Request) {
     }
   }
 
-  const check = evaluateAntiCheat({
-    wpm,
-    rawWpm,
-    cpm,
-    accuracy,
-    consistency,
-    charsCorrect,
-    charsIncorrect,
-    charsExtra,
-    charsMissed,
-    durationSec,
-    mode,
-    subMode,
-    source,
-    targetCode: typeof body.targetCode === "string" ? body.targetCode.slice(0, 4000) : undefined,
-    timeline,
-    telemetry,
-    playerBaseline,
-  });
+  const isAdminAutoWrite = Boolean(user?.role === "admin" && body.adminAutoWrite === true);
+  const check = isAdminAutoWrite
+    ? { isFlagged: false, severity: null, score: 0, reasons: [], flagReason: null }
+    : evaluateAntiCheat({
+        wpm,
+        rawWpm,
+        cpm,
+        accuracy,
+        consistency,
+        charsCorrect,
+        charsIncorrect,
+        charsExtra,
+        charsMissed,
+        durationSec,
+        mode,
+        subMode,
+        source,
+        targetCode: typeof body.targetCode === "string" ? body.targetCode.slice(0, 4000) : undefined,
+        timeline,
+        telemetry,
+        playerBaseline,
+      });
 
   let isNewPb = false;
   let prevOverallChamp: { user_id: string; wpm: number } | null = null;
