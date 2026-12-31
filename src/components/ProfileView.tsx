@@ -760,7 +760,7 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div
-      className="w-full max-w-[1360px] mx-auto py-8 flex flex-col gap-8"
+      className="w-full max-w-[1360px] mx-auto py-8 flex flex-col gap-6"
       style={{ ["--profile-accent" as string]: accent }}
     >
       {/* Header panel */}
@@ -790,297 +790,288 @@ export function ProfileView({ username }: { username: string }) {
         )}
 
         <div className="p-6">
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-center gap-5 min-w-0">
-              <div className="relative shrink-0 group">
-                <div
-                  className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg)] ${
-                    custom.avatarRing === "subtle" ? "border border-[var(--sub-alt)]/70" : ""
-                  }`}
-                  style={getAvatarRingStyle(custom.avatarRing, accent)}
-                >
-                  {avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt={`${data.profile.username} avatar`}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <User size={24} strokeWidth={1.5} className="text-[var(--sub)]" />
-                  )}
-                </div>
-
-                {isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => setAvatarOpen(true)}
-                    aria-label="Upload profile picture"
-                    title="Upload and crop avatar"
-                    className="absolute inset-0 rounded-full bg-black/65 opacity-0 group-hover:opacity-100 focus:opacity-100 flex flex-col items-center justify-center gap-1 text-xs text-[var(--text)] transition-opacity duration-150 cursor-pointer"
+          <div className="flex flex-col gap-5">
+            {/* Row 1: Identity + Top-right action bar */}
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-5">
+              <div className="flex items-start gap-5 min-w-0">
+                <div className="relative shrink-0 group">
+                  <div
+                    className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg)] ${
+                      custom.avatarRing === "subtle" ? "border border-[var(--sub-alt)]/70" : ""
+                    }`}
+                    style={getAvatarRingStyle(custom.avatarRing, accent)}
                   >
-                    <Camera size={16} strokeWidth={1.5} />
-                    <span>Edit</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-medium text-[var(--text)] tracking-[-0.01em] truncate">
-                    {data.profile.username}
-                  </h1>
-
-                  {isCreator ? (
-                    <UserTag icon="crown" label="Creator" size="md" />
-                  ) : data.profile.role === "admin" ? (
-                    <UserTag icon="shield" label="Admin" size="md" />
-                  ) : null}
-
-                  {data.profile.isOg && vis.showOgTag !== false && (
-                    <UserTag icon="award" label="OG" size="md" />
-                  )}
-
-                  {isChampion ? (
-                    <UserTag
-                      icon={tier.icon}
-                      label={tier.label}
-                      size="md"
-                      rgb
-                      title={`#1 on leaderboard · ${tier.label}`}
-                    />
-                  ) : !hasRoleTag ? (
-                    <UserTag icon={tier.icon} label={tier.label} size="md" />
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--text)] leading-none">
-                      {tier.label}
-                    </span>
-                  )}
-
-                  {data.profile.customTag && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--sub)] leading-none">
-                      {data.profile.customTag}
-                    </span>
-                  )}
-                </div>
-
-                {data.profile.bio ? (
-                  <p className="text-sm text-[var(--text)]/85 max-w-md leading-relaxed">
-                    {data.profile.bio}
-                  </p>
-                ) : isCreator ? (
-                  <p className="text-sm text-[var(--sub)] max-w-md leading-relaxed">
-                    Founder of typer.codes
-                  </p>
-                ) : null}
-
-                {custom.pinnedQuote && (
-                  <p className="text-xs text-[var(--sub)] flex items-center gap-1.5 max-w-md">
-                    <Quote size={11} className="shrink-0 opacity-75" />
-                    <span className="truncate">{custom.pinnedQuote}</span>
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--sub)]">
-                  <span>Joined {joined}</span>
-                  {custom.keyboard && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Keyboard size={12} />
-                      <span>{custom.keyboard}</span>
-                    </span>
-                  )}
-                  {custom.favoriteLang && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <LanguageIcon
-                        language={custom.favoriteLang}
-                        size={13}
-                        style={{ color: accent }}
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={`${data.profile.username} avatar`}
+                        className="w-full h-full object-cover"
                       />
-                      <span>{LANGUAGE_MAP[custom.favoriteLang]?.name || custom.favoriteLang}</span>
-                    </span>
-                  )}
-                  {data.profile.githubHandle && (
-                    <a
-                      href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                    >
-                      <GithubIcon size={12} className="shrink-0" />
-                      <span>github.com/{data.profile.githubHandle}</span>
-                    </a>
-                  )}
-                  {data.profile.discordUsername && (
-                    <a
-                      href="https://discord.gg/tvscv9AXXz"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                      title="Linked Discord account"
-                    >
-                      <DiscordIcon size={12} className="shrink-0" />
-                      <span>@{data.profile.discordUsername}</span>
-                    </a>
-                  )}
-                  {custom.twitterHandle && (
-                    <a
-                      href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                    >
-                      <span>@{custom.twitterHandle}</span>
-                    </a>
-                  )}
-                  {custom.website && (
-                    <a
-                      href={custom.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                    >
-                      <Globe size={12} />
-                      <span>{cleanWebsiteHost}</span>
-                    </a>
-                  )}
-                </div>
+                    ) : (
+                      <User size={24} strokeWidth={1.5} className="text-[var(--sub)]" />
+                    )}
+                  </div>
 
-                {vis.showStats && (() => {
-                  const xpProg = getLevelProgress(data.profile.xp ?? 0);
-                  return (
-                    <CustomTooltip
-                      className="block w-full max-w-[340px]"
-                      heading={`Level ${xpProg.level}`}
-                      detail={`${xpProg.totalXp.toLocaleString()} total XP · ${xpProg.xpForNext - xpProg.xpIntoLevel} XP to level ${xpProg.level + 1}`}
-                    >
-                      <div className="flex items-center gap-3 pt-0.5 tabular-nums">
-                        <span className="text-sm font-medium text-[var(--text)] leading-none shrink-0">
-                          {xpProg.level}
-                        </span>
-                        <div className="h-2 flex-1 rounded-full bg-[var(--bg)] overflow-hidden">
-                          <div
-                            className="h-full w-full origin-left bg-[var(--main)] transition-transform duration-500 ease-[var(--ease-out-expo)]"
-                            style={{ transform: `scaleX(${Math.max(0.015, xpProg.progressRatio)})` }}
-                          />
-                        </div>
-                        <span className="text-xs text-[var(--sub)] leading-none shrink-0">
-                          {xpProg.xpIntoLevel}/{xpProg.xpForNext}
-                        </span>
-                      </div>
-                    </CustomTooltip>
-                  );
-                })()}
-
-                <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
-                  <button
-                    type="button"
-                    onClick={handleShareProfile}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
-                  >
-                    {shared ? <Check size={12} className="text-[var(--main)]" /> : <Share2 size={12} />}
-                    <span>{shared ? "Copied" : "Share"}</span>
-                  </button>
-                  <a
-                    href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=7`}
-                    download={`typercodes-${data.profile.username}.png`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
-                  >
-                    <Download size={12} />
-                    <span>Card PNG</span>
-                  </a>
                   {isOwner && (
                     <button
                       type="button"
-                      aria-expanded={manageOpen}
-                      onClick={() => {
-                        setManageOpen((v) => !v);
-                        setMsg(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)] hover:border-[var(--sub)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
-                      style={manageOpen ? { borderColor: accent, color: accent } : undefined}
+                      onClick={() => setAvatarOpen(true)}
+                      aria-label="Upload profile picture"
+                      title="Upload and crop avatar"
+                      className="absolute inset-0 rounded-full bg-black/65 opacity-0 group-hover:opacity-100 focus:opacity-100 flex flex-col items-center justify-center gap-1 text-xs text-[var(--text)] transition-opacity duration-150 cursor-pointer"
                     >
-                      {manageOpen ? <X size={12} /> : <Pencil size={12} />}
-                      <span className="inline-grid">
-                        <span
-                          className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
-                          aria-hidden={manageOpen}
-                        >
-                          Edit profile
-                        </span>
-                        <span
-                          className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
-                          aria-hidden={!manageOpen}
-                        >
-                          Close editor
-                        </span>
-                      </span>
+                      <Camera size={16} strokeWidth={1.5} />
+                      <span>Edit</span>
                     </button>
                   )}
-                  {isAdminViewer && data.adminMeta && user && (
-                    <ProfileAdminBar
-                      adminMeta={data.adminMeta}
-                      currentAdminId={user.id}
-                      username={data.profile.username}
-                      isOg={Boolean(data.profile.isOg)}
-                      bio={data.profile.bio}
-                      githubHandle={data.profile.githubHandle}
-                      customTag={data.profile.customTag}
-                      levelOverride={data.profile.levelOverride ?? ""}
-                      streakCurrent={data.streak?.current ?? 0}
-                      streakLongest={data.streak?.longest ?? 0}
-                      discordLinked={Boolean(data.profile.discordLinked)}
-                      privacy={data.privacy}
-                      onAddScore={() => {
-                        setScoreModalInitial(null);
-                        setScoreModalMode("create");
-                      }}
-                      onRefresh={reloadProfile}
-                      onNotice={(kind, text) => setMsg({ kind, text })}
-                    />
-                  )}
                 </div>
-                {isAdminViewer && data.adminMeta && (() => {
-                  const online = isUserRecentlyActive(data.adminMeta.lastActiveAt);
-                  const rel = formatLastActive(data.adminMeta.lastActiveAt);
-                  const exact = data.adminMeta.lastActiveAt
-                    ? `Last seen ${new Date(data.adminMeta.lastActiveAt).toLocaleString()}`
-                    : "No recorded activity yet.";
-                  return (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-1">
-                      <CustomTooltip
-                        heading="user activity (admin only)"
-                        detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
+
+                <div className="flex flex-col gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl font-medium text-[var(--text)] tracking-[-0.01em] truncate">
+                      {data.profile.username}
+                    </h1>
+
+                    {isCreator ? (
+                      <UserTag icon="crown" label="Creator" size="md" />
+                    ) : data.profile.role === "admin" ? (
+                      <UserTag icon="shield" label="Admin" size="md" />
+                    ) : null}
+
+                    {data.profile.isOg && vis.showOgTag !== false && (
+                      <UserTag icon="award" label="OG" size="md" />
+                    )}
+
+                    {isChampion ? (
+                      <UserTag
+                        icon={tier.icon}
+                        label={tier.label}
+                        size="md"
+                        rgb
+                        title={`#1 on leaderboard · ${tier.label}`}
+                      />
+                    ) : !hasRoleTag ? (
+                      <UserTag icon={tier.icon} label={tier.label} size="md" />
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--text)] leading-none">
+                        {tier.label}
+                      </span>
+                    )}
+
+                    {data.profile.customTag && (
+                      <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--sub)] leading-none">
+                        {data.profile.customTag}
+                      </span>
+                    )}
+                  </div>
+
+                  {data.profile.bio ? (
+                    <p className="text-sm text-[var(--text)]/85 max-w-xl leading-relaxed">
+                      {data.profile.bio}
+                    </p>
+                  ) : isCreator ? (
+                    <p className="text-sm text-[var(--sub)] max-w-xl leading-relaxed">
+                      Founder of typer.codes
+                    </p>
+                  ) : null}
+
+                  {custom.pinnedQuote && (
+                    <p className="text-xs italic text-[var(--sub)] flex items-center gap-1.5 max-w-xl">
+                      <Quote size={11} className="shrink-0 opacity-75 not-italic" />
+                      <span className="truncate">{custom.pinnedQuote}</span>
+                    </p>
+                  )}
+
+                  {isAdminViewer && data.adminMeta && (() => {
+                    const online = isUserRecentlyActive(data.adminMeta.lastActiveAt);
+                    const rel = formatLastActive(data.adminMeta.lastActiveAt);
+                    const exact = data.adminMeta.lastActiveAt
+                      ? `Last seen ${new Date(data.adminMeta.lastActiveAt).toLocaleString()}`
+                      : "No recorded activity yet.";
+                    return (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <CustomTooltip
+                          heading="user activity (admin only)"
+                          detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
+                        >
+                          <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
+                            {online ? "active now" : `last active ${rel}`}
+                          </span>
+                        </CustomTooltip>
+                        {data.adminMeta.isBanned && (
+                          <span className="text-[var(--error)]">
+                            banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
+                          </span>
+                        )}
+                        {data.adminMeta.isPrivate && (
+                          <span className="text-[var(--sub)]">
+                            private profile (visible to admins)
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs md:self-start shrink-0">
+                <button
+                  type="button"
+                  onClick={handleShareProfile}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                >
+                  {shared ? <Check size={12} className="text-[var(--main)]" /> : <Share2 size={12} />}
+                  <span>{shared ? "Copied" : "Share"}</span>
+                </button>
+                <a
+                  href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=7`}
+                  download={`typercodes-${data.profile.username}.png`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
+                >
+                  <Download size={12} />
+                  <span>Card PNG</span>
+                </a>
+                {isOwner && (
+                  <button
+                    type="button"
+                    aria-expanded={manageOpen}
+                    onClick={() => {
+                      setManageOpen((v) => !v);
+                      setMsg(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)] hover:border-[var(--sub)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                    style={manageOpen ? { borderColor: accent, color: accent } : undefined}
+                  >
+                    {manageOpen ? <X size={12} /> : <Pencil size={12} />}
+                    <span className="inline-grid">
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
+                        aria-hidden={manageOpen}
                       >
-                        <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
-                          {online ? "active now" : `last active ${rel}`}
-                        </span>
-                      </CustomTooltip>
-                      {data.adminMeta.isBanned && (
-                        <span className="text-[var(--error)]">
-                          banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
-                        </span>
-                      )}
-                      {data.adminMeta.isPrivate && (
-                        <span className="text-[var(--sub)]">
-                          private profile (visible to admins)
-                        </span>
-                      )}
-                    </div>
-                  );
-                })()}
+                        Edit profile
+                      </span>
+                      <span
+                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
+                        aria-hidden={!manageOpen}
+                      >
+                        Close editor
+                      </span>
+                    </span>
+                  </button>
+                )}
+                {isAdminViewer && data.adminMeta && user && (
+                  <ProfileAdminBar
+                    adminMeta={data.adminMeta}
+                    currentAdminId={user.id}
+                    username={data.profile.username}
+                    isOg={Boolean(data.profile.isOg)}
+                    bio={data.profile.bio}
+                    githubHandle={data.profile.githubHandle}
+                    customTag={data.profile.customTag}
+                    levelOverride={data.profile.levelOverride ?? ""}
+                    streakCurrent={data.streak?.current ?? 0}
+                    streakLongest={data.streak?.longest ?? 0}
+                    discordLinked={Boolean(data.profile.discordLinked)}
+                    privacy={data.privacy}
+                    onAddScore={() => {
+                      setScoreModalInitial(null);
+                      setScoreModalMode("create");
+                    }}
+                    onRefresh={reloadProfile}
+                    onNotice={(kind, text) => setMsg({ kind, text })}
+                  />
+                )}
               </div>
             </div>
 
-            {vis.showStats && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 shrink-0">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Best wpm</span>
-                  <span
-                    className="text-2xl font-medium tabular-nums leading-none"
-                    style={{ color: accent }}
-                  >
-                    {Math.round(data.stats.bestWpm)}
+            {/* Row 2: Labeled Metadata & Social Links */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--sub)]">
+              <span>
+                Joined <span className="text-[var(--text)]/85">{joined}</span>
+              </span>
+              {custom.keyboard && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Keyboard size={12} className="shrink-0" />
+                  <span>
+                    Keyboard: <span className="text-[var(--text)]/85">{custom.keyboard}</span>
                   </span>
+                </span>
+              )}
+              {custom.favoriteLang && (
+                <span className="inline-flex items-center gap-1.5">
+                  <LanguageIcon
+                    language={custom.favoriteLang}
+                    size={13}
+                    style={{ color: accent }}
+                  />
+                  <span>
+                    Favorite:{" "}
+                    <span className="text-[var(--text)]/85">
+                      {LANGUAGE_MAP[custom.favoriteLang]?.name || custom.favoriteLang}
+                    </span>
+                  </span>
+                </span>
+              )}
+              {data.profile.githubHandle && (
+                <a
+                  href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                >
+                  <GithubIcon size={12} className="shrink-0" />
+                  <span>github.com/{data.profile.githubHandle}</span>
+                </a>
+              )}
+              {data.profile.discordUsername && (
+                <a
+                  href="https://discord.gg/tvscv9AXXz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                  title="Linked Discord account"
+                >
+                  <DiscordIcon size={12} className="shrink-0" />
+                  <span>@{data.profile.discordUsername}</span>
+                </a>
+              )}
+              {custom.twitterHandle && (
+                <a
+                  href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                >
+                  <span>@{custom.twitterHandle}</span>
+                </a>
+              )}
+              {custom.website && (
+                <a
+                  href={custom.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
+                >
+                  <Globe size={12} />
+                  <span>{cleanWebsiteHost}</span>
+                </a>
+              )}
+            </div>
+
+            {/* Row 3: 4-Stat Summary Strip */}
+            {vis.showStats && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-5 border-t border-[var(--bg)]">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-[var(--sub)]">Best speed</span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className="text-2xl font-medium tabular-nums leading-none"
+                      style={{ color: accent }}
+                    >
+                      {Math.round(data.stats.bestWpm)}
+                    </span>
+                    <span className="text-xs text-[var(--sub)]">wpm</span>
+                  </div>
                   {topBestLang && (
                     <span className="text-[0.68rem] text-[var(--sub)] truncate">
                       {LANGUAGE_MAP[topBestLang]?.name || topBestLang}
@@ -1088,47 +1079,15 @@ export function ProfileView({ username }: { username: string }) {
                   )}
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Tests</span>
+                  <span className="text-xs text-[var(--sub)]">Ranked tests</span>
                   <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
                     {data.stats.totalTests}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Avg acc</span>
+                  <span className="text-xs text-[var(--sub)]">Avg accuracy</span>
                   <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
                     {data.stats.avgAcc.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Streak</span>
-                  <CustomTooltip
-                    heading={`${data.streak?.current ?? 0}-day streak`}
-                    detail={
-                      data.streak
-                        ? data.streak.atRisk
-                          ? `Best ${data.streak.longest}d. At risk — ${getStreakResetCountdown(new Date(), tzOffset)} left today to keep it.`
-                          : `Best ${data.streak.longest}d.${
-                              data.streak.activeToday ? " Secured today." : " Complete a ranked test today to start."
-                            }`
-                        : "Daily typing streak"
-                    }
-                  >
-                    <span
-                      className="inline-flex items-center gap-1 text-2xl font-medium tabular-nums leading-none"
-                      style={{
-                        color: data.streak?.atRisk
-                          ? "var(--error)"
-                          : (data.streak?.current ?? 0) > 0
-                          ? accent
-                          : "var(--text)",
-                      }}
-                    >
-                      <Flame size={18} strokeWidth={2} />
-                      <span>{data.streak?.current ?? 0}d</span>
-                    </span>
-                  </CustomTooltip>
-                  <span className="text-[0.68rem] text-[var(--sub)] tabular-nums">
-                    best {data.streak?.longest ?? 0}d
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -1139,36 +1098,69 @@ export function ProfileView({ username }: { username: string }) {
                 </div>
               </div>
             )}
-          </div>
 
-          {/* Rank progress bar */}
-          {vis.showStats && (
-            <div className="flex flex-col gap-2 pt-4 border-t border-[var(--bg)]">
-              <div className="flex items-center justify-between text-xs text-[var(--sub)]">
-                <span>
-                  Rank: <span className="text-[var(--text)]">{tier.label}</span>
-                  {isChampion && <span className="ml-2 text-[var(--text)]">· #1 overall</span>}
-                  {data.profile.levelOverride && <span className="ml-2">(assigned)</span>}
-                </span>
-                <span className="tabular-nums">
-                  {tier.nextWpm && !data.profile.levelOverride
-                    ? `${Math.round(data.stats.bestWpm)} / ${tier.nextWpm} wpm`
-                    : tier.nextWpm
-                    ? `${tier.minWpm} wpm tier`
-                    : "Max rank"}
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                <div
-                  className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{
-                    backgroundColor: accent,
-                    transform: `scaleX(${data.profile.levelOverride ? 1 : nextTierRatio})`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
+            {/* Row 4: Side-by-side XP Level & Typing Rank progress bars */}
+            {vis.showStats && (() => {
+              const xpProg = getLevelProgress(data.profile.xp ?? 0);
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-5 border-t border-[var(--bg)]">
+                  <CustomTooltip
+                    className="block w-full"
+                    heading={`Level ${xpProg.level}`}
+                    detail={`${xpProg.totalXp.toLocaleString()} total XP · ${xpProg.xpForNext - xpProg.xpIntoLevel} XP to level ${xpProg.level + 1}`}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-xs text-[var(--sub)] tabular-nums">
+                        <span>
+                          XP Level:{" "}
+                          <span className="text-[var(--text)] font-medium">
+                            Level {xpProg.level}
+                          </span>
+                        </span>
+                        <span>
+                          {xpProg.xpIntoLevel} / {xpProg.xpForNext} XP
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                        <div
+                          className="h-full w-full origin-left rounded-full transition-transform duration-500 ease-[var(--ease-out-expo)]"
+                          style={{
+                            backgroundColor: accent,
+                            transform: `scaleX(${Math.max(0.015, xpProg.progressRatio)})`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </CustomTooltip>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs text-[var(--sub)] tabular-nums">
+                      <span>
+                        Rank: <span className="text-[var(--text)] font-medium">{tier.label}</span>
+                        {isChampion && <span className="ml-2 text-[var(--text)]">· #1 overall</span>}
+                        {data.profile.levelOverride && <span className="ml-2">(assigned)</span>}
+                      </span>
+                      <span>
+                        {tier.nextWpm && !data.profile.levelOverride
+                          ? `${Math.round(data.stats.bestWpm)} / ${tier.nextWpm} wpm`
+                          : tier.nextWpm
+                          ? `${tier.minWpm} wpm tier`
+                          : "Max rank"}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                      <div
+                        className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        style={{
+                          backgroundColor: accent,
+                          transform: `scaleX(${data.profile.levelOverride ? 1 : nextTierRatio})`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Account self-service panel (4 clean tabs) */}
@@ -1701,7 +1693,7 @@ export function ProfileView({ username }: { username: string }) {
             <div className="md:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-[var(--sub)]">
-                  Streak
+                  Daily streak
                 </span>
                 {isOwner && (
                   <CustomTooltip
