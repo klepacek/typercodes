@@ -23,6 +23,7 @@ import {
   DEFAULT_SEASONAL_SETTINGS,
 } from "../types";
 import { sanitizeHexColor } from "../themes";
+import { coreCodeLanguagesSql } from "../languages";
 import { rankedResultsSql } from "../scoring";
 import { getPartnerThemeId, sanitizePartnerColors, sanitizePartnerUrl } from "../partnerThemes";
 import { sanitizeSeasonalSettings } from "../seasons";
@@ -608,6 +609,7 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
      FROM test_results r
      JOIN users u ON u.id = r.user_id
      WHERE ${rankedResultsSql("r")}
+       AND ${coreCodeLanguagesSql("r")}
        AND r.user_id IS NOT NULL
        AND u.is_banned = 0
        AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'

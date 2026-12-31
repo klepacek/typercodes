@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
-import { isValidLanguage } from "@/lib/languages";
+import { coreCodeLanguagesSql, isValidLanguage } from "@/lib/languages";
 import { rankedResultsSql } from "@/lib/scoring";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
       ? "daily"
       : "all-time";
 
-  const langParam = url.searchParams.get("lang") || "all";
+  const langParam = url.searchParams.get("lang") || (board === "weekly-xp" ? "all" : "code");
   const subModeParam = url.searchParams.get("subMode") || "all";
   const page = Math.max(1, Math.floor(Number(url.searchParams.get("page")) || 1));
 
@@ -120,7 +120,9 @@ export async function GET(req: Request) {
     ];
     const params: Array<string | number> = [cutoff];
 
-    if (langParam !== "all" && isValidLanguage(langParam)) {
+    if (langParam === "code") {
+      where.push(coreCodeLanguagesSql("r"));
+    } else if (langParam !== "all" && isValidLanguage(langParam)) {
       where.push("r.language = ?");
       params.push(langParam);
     }
@@ -236,7 +238,9 @@ export async function GET(req: Request) {
   ];
   const params: Array<string | number> = [];
 
-  if (langParam !== "all" && isValidLanguage(langParam)) {
+  if (langParam === "code") {
+    where.push(coreCodeLanguagesSql("r"));
+  } else if (langParam !== "all" && isValidLanguage(langParam)) {
     where.push("r.language = ?");
     params.push(langParam);
   }

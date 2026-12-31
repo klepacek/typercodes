@@ -3,7 +3,7 @@ import { getDb, getSiteSettings, invalidateChampionCache, touchUserActivity } fr
 import { newId } from "@/lib/auth/crypto";
 import { getCurrentUser, invalidateSessionCache, verifyCsrfOrigin } from "@/lib/auth/session";
 import { checkPersistentRateLimit, getClientIp } from "@/lib/auth/rateLimit";
-import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
+import { coreCodeLanguagesSql, isCoreCodeLanguage, isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
 import {
   computeAchievements,
   getTypingTier,
@@ -298,6 +298,7 @@ export async function POST(req: Request) {
          FROM test_results r
          JOIN users u ON u.id = r.user_id
          WHERE ${rankedResultsSql("r")}
+           AND ${coreCodeLanguagesSql("r")}
            AND r.user_id IS NOT NULL
            AND u.is_banned = 0
            AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
@@ -526,6 +527,7 @@ export async function POST(req: Request) {
       // 1. #1 Leaderboard overtaken (Inbox to previous #1) / claimed (Notification to user)
       if (
         visibleOnLeaderboard &&
+        isCoreCodeLanguage(language) &&
         prevOverallChamp &&
         String(prevOverallChamp.user_id) !== user.id &&
         wpm > Number(prevOverallChamp.wpm)
@@ -687,7 +689,10 @@ export async function POST(req: Request) {
 
     // Best-effort silent automatic Discord role sync on ranked PB or #1 overtake
     const tookOverallFirst = Boolean(
-      prevOverallChamp && prevOverallChamp.user_id !== user.id && wpm > Number(prevOverallChamp.wpm)
+      isCoreCodeLanguage(language) &&
+      prevOverallChamp &&
+      prevOverallChamp.user_id !== user.id &&
+      wpm > Number(prevOverallChamp.wpm)
     );
     const syncTasks: Promise<unknown>[] = [];
     if (isNewPb && user.discordId) {

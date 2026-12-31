@@ -17,7 +17,7 @@ import {
   Swords,
   User,
 } from "lucide-react";
-import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
+import { CORE_CODE_LANGUAGES, LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
@@ -178,7 +178,7 @@ const leaderboardCache = new Map<string, LeaderboardCacheEntry>();
 export default function LeaderboardPage() {
   const { user } = useApp();
   const [board, setBoard] = useState<BoardType>("all-time");
-  const [lang, setLang] = useState<string>("all");
+  const [lang, setLang] = useState<string>("code");
   const [subMode, setSubMode] = useState<SubModeFilter>("all");
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -316,8 +316,10 @@ export default function LeaderboardPage() {
   }, [loadLeaderboard, nextUpdateAt]);
 
   const langLabel =
-    lang === "all"
-      ? "Code"
+    lang === "code"
+      ? "Core Code"
+      : lang === "all"
+      ? "All Languages"
       : (LANGUAGE_MAP[lang as LanguageId]?.name || lang).replace(/\b\w/g, (c) => c.toUpperCase());
 
   const titleText =
@@ -379,7 +381,7 @@ export default function LeaderboardPage() {
                 {entry.username}
               </Link>
               <UserBadge entry={entry} />
-              {lang === "all" && langTag && !isWeekly && (
+              {(lang === "all" || lang === "code") && langTag && !isWeekly && (
                 <span className="hidden sm:inline text-[0.65rem] text-[var(--sub)] opacity-75">.{langTag}</span>
               )}
             </div>
@@ -581,14 +583,23 @@ export default function LeaderboardPage() {
             }}
             options={[
               {
+                value: "code",
+                label: `core code (${CORE_CODE_LANGUAGES.length})`,
+                hint: "balanced",
+                icon: <Globe size={13} strokeWidth={2} />,
+              },
+              {
                 value: "all",
-                label: `all languages (${LANGUAGES.length})`,
+                label: `all languages (${LANGUAGES.length}, incl. cli)`,
                 icon: <Globe size={13} strokeWidth={2} />,
               },
               ...LANGUAGES.map((l) => ({
                 value: l.id,
                 label: l.name,
-                hint: `.${l.short}`,
+                hint:
+                  l.category === "code"
+                    ? `.${l.short}`
+                    : `.${l.short} · ${l.category === "shell" ? "shell" : "config"}`,
                 icon: <LanguageIcon language={l.id} size={13} />,
               })),
             ]}
@@ -685,9 +696,16 @@ export default function LeaderboardPage() {
 
       {/* Right main leaderboard panel */}
       <section className="flex flex-col gap-4 min-w-0">
-        <h1 className="text-[1.75rem] sm:text-[2.1rem] font-normal tracking-tight text-[var(--text)] pb-4 border-b border-[var(--bg-alt)]">
-          {titleText}
-        </h1>
+        <div className="pb-4 border-b border-[var(--bg-alt)] flex flex-col gap-1.5">
+          <h1 className="text-[1.75rem] sm:text-[2.1rem] font-normal tracking-tight text-[var(--text)]">
+            {titleText}
+          </h1>
+          {!isWeekly && lang === "code" && (
+            <p className="text-xs text-[var(--sub)]">
+              Core programming languages only · switch filter for CLI, SQL, and config boards
+            </p>
+          )}
+        </div>
 
         {/* Countdown + pagination controls */}
         <div className="flex flex-wrap items-center justify-between gap-3">
