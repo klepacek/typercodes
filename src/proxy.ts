@@ -19,6 +19,9 @@ export function proxy(req: NextRequest) {
   }
 
   const isDev = process.env.NODE_ENV !== "production";
+  const isHttps =
+    req.nextUrl.protocol === "https:" ||
+    req.headers.get("x-forwarded-proto") === "https";
   const isLocalHost =
     host === "localhost" ||
     host.startsWith("localhost:") ||
@@ -44,7 +47,7 @@ export function proxy(req: NextRequest) {
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(isDev || isLocalHost ? [] : ["upgrade-insecure-requests"]),
+    ...(!isHttps || isDev || isLocalHost ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 
   const requestHeaders = new Headers(req.headers);
@@ -64,9 +67,6 @@ export function proxy(req: NextRequest) {
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.headers.set("Content-Security-Policy", csp);
 
-  const isHttps =
-    req.nextUrl.protocol === "https:" ||
-    req.headers.get("x-forwarded-proto") === "https";
   if (isHttps) {
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
