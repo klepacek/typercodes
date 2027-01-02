@@ -149,6 +149,7 @@ interface LeaderboardEligibility {
   requiredTimeSec: number;
   totalTimeSec: number;
   eligible: boolean;
+  excludedByAdmin?: boolean;
 }
 
 interface LeaderboardCacheEntry {
@@ -751,13 +752,19 @@ export default function LeaderboardPage() {
           )}
         </div>
 
-        {/* 10-minute leaderboard eligibility notice */}
+        {/* 10-minute / admin leaderboard eligibility notice */}
         {!loading && eligibility && !eligibility.eligible && (
           <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3.5 text-center text-sm text-[var(--sub)]">
-            Your account must have 10 minutes typed to be placed on the leaderboard{" "}
-            <span className="text-[var(--text)] tabular-nums">
-              ({formatMinutesLabel(eligibility.totalTimeSec)} / 10m 00s)
-            </span>
+            {eligibility.excludedByAdmin ? (
+              <span>Your account is currently excluded from leaderboards by an admin.</span>
+            ) : (
+              <>
+                Your account must have 10 minutes typed to be placed on the leaderboard{" "}
+                <span className="text-[var(--text)] tabular-nums">
+                  ({formatMinutesLabel(eligibility.totalTimeSec)} / 10m 00s)
+                </span>
+              </>
+            )}
           </div>
         )}
         {!loading && !user && (

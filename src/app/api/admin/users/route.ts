@@ -14,7 +14,7 @@ import {
   resolveTypingTier,
 } from "@/lib/gamification";
 import { isValidLanguage } from "@/lib/languages";
-import { rankedResultsSql } from "@/lib/scoring";
+import { normalizeLeaderboardOverride, rankedResultsSql, type LeaderboardOverride } from "@/lib/scoring";
 import { clearUserNotificationsByAdmin, createUserNotification } from "@/lib/notifications";
 import {
   isValidEmail,
@@ -72,13 +72,19 @@ export async function GET(req: Request) {
     where.push("u.is_partner = 1");
   } else if (filter === "shadowbanned") {
     where.push("COALESCE(u.is_shadowbanned, 0) = 1");
+  } else if (filter === "lb_included") {
+    where.push("COALESCE(u.leaderboard_override, 'auto') = 'include'");
+  } else if (filter === "lb_excluded") {
+    where.push("COALESCE(u.leaderboard_override, 'auto') = 'exclude'");
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const now = new Date().toISOString();
 
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, COALESCE(u.is_shadowbanned, 0) AS is_shadowbanned, u.ban_reason, u.custom_tag,
+    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, COALESCE(u.is_shadowbanned, 0) AS is_shadowbanned,
+            COALESCE(u.leaderboard_override, 'auto') AS leaderboard_override,
+            u.ban_reason, u.custom_tag,
             u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
             u.streak_current, u.streak_longest, u.streak_last_day,
@@ -111,6 +117,7 @@ export async function GET(req: Request) {
       isPartner: Boolean(u.is_partner),
       isBanned: Boolean(u.is_banned),
       isShadowbanned: Boolean(u.is_shadowbanned),
+      leaderboardOverride: normalizeLeaderboardOverride(u.leaderboard_override),
       banReason: String(u.ban_reason ?? ""),
       customTag: String(u.custom_tag ?? ""),
       bio: String(u.bio ?? ""),
@@ -225,12 +232,20 @@ export async function PATCH(req: Request) {
   let body: {
     id?: string;
     ids?: string[];
-    bulkAction?: "ban" | "unban" | "kick_sessions" | "clear_trolls";
+    bulkAction?:
+      | "ban"
+      | "unban"
+      | "kick_sessions"
+      | "clear_trolls"
+      | "lb_include"
+      | "lb_exclude"
+      | "lb_auto";
     role?: "user" | "admin";
     isOg?: boolean;
     isPartner?: boolean;
     isBanned?: boolean;
     isShadowbanned?: boolean;
+    leaderboardOverride?: LeaderboardOverride;
     banReason?: string;
     customTag?: string;
     bio?: string;
@@ -316,6 +331,20 @@ export async function PATCH(req: Request) {
       } else if (body.bulkAction === "clear_trolls") {
         await db.run("UPDATE users SET troll_json = '{}' WHERE id = ?", [uid]);
         invalidateSessionCache(uid);
+        affected++;
+      } else if (
+        body.bulkAction === "lb_include" ||
+        body.bulkAction === "lb_exclude" ||
+        body.bulkAction === "lb_auto"
+      ) {
+        const nextOv: LeaderboardOverride =
+          body.bulkAction === "lb_include"
+            ? "include"
+            : body.bulkAction === "lb_exclude"
+            ? "exclude"
+            : "auto";
+        await db.run("UPDATE users SET leaderboard_override = ? WHERE id = ?", [nextOv, uid]);
+        invalidateChampionCache();
         affected++;
       }
     }
@@ -670,6 +699,13 @@ export async function PATCH(req: Request) {
         ? 1
         : 0
       : Number(target.is_shadowbanned ?? 0);
+  const prevLbOverride = normalizeLeaderboardOverride(target.leaderboard_override);
+  const nextLbOverride: LeaderboardOverride =
+    body.leaderboardOverride === "auto" ||
+    body.leaderboardOverride === "include" ||
+    body.leaderboardOverride === "exclude"
+      ? body.leaderboardOverride
+      : prevLbOverride;
   const nextBanned =
     typeof body.isBanned === "boolean" ? (body.isBanned ? 1 : 0) : Number(target.is_banned);
   const nextBanReason =
@@ -825,7 +861,7 @@ export async function PATCH(req: Request) {
 
   await db.run(
     `UPDATE users
-     SET username = ?, email = ?, role = ?, is_og = ?, is_partner = ?, is_banned = ?, is_shadowbanned = ?, ban_reason = ?, custom_tag = ?,
+     SET username = ?, email = ?, role = ?, is_og = ?, is_partner = ?, is_banned = ?, is_shadowbanned = ?, leaderboard_override = ?, ban_reason = ?, custom_tag = ?,
          bio = ?, github_handle = ?, avatar_url = ?, level_override = ?,
          streak_current = ?, streak_longest = ?, streak_last_day = ?,
          privacy_json = ?, profile_style_json = ?
@@ -838,6 +874,7 @@ export async function PATCH(req: Request) {
       nextIsPartner,
       nextBanned,
       nextShadowbanned,
+      nextLbOverride,
       nextBanReason,
       nextCustomTag,
       nextBio,
@@ -873,7 +910,8 @@ export async function PATCH(req: Request) {
     nextIsOg !== Number(target.is_og ?? 0) ||
     nextIsPartner !== prevIsPartner ||
     nextBanned !== Number(target.is_banned ?? 0) ||
-    nextShadowbanned !== Number(target.is_shadowbanned ?? 0)
+    nextShadowbanned !== Number(target.is_shadowbanned ?? 0) ||
+    nextLbOverride !== prevLbOverride
   ) {
     invalidateChampionCache();
     await Promise.race([

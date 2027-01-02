@@ -161,3 +161,22 @@ test("evaluateAntiCheat exempts practice/funbox/custom runs and requires multi-s
   assert.equal(multiSignal.severity, "high");
   assert.ok(new Set(multiSignal.signals.map((s) => s.category)).size >= 2);
 });
+
+test("resolveLeaderboardEligibility respects admin include/exclude overrides", () => {
+  assert.equal(scoring.normalizeLeaderboardOverride("include"), "include");
+  assert.equal(scoring.normalizeLeaderboardOverride("exclude"), "exclude");
+  assert.equal(scoring.normalizeLeaderboardOverride("invalid"), "auto");
+  assert.equal(scoring.normalizeLeaderboardOverride(undefined), "auto");
+
+  // Auto enforces 10-minute minimum
+  assert.equal(scoring.resolveLeaderboardEligibility(45, "auto"), false);
+  assert.equal(scoring.resolveLeaderboardEligibility(600, "auto"), true);
+
+  // Admin force-include overrides short typing time
+  assert.equal(scoring.resolveLeaderboardEligibility(0, "include"), true);
+  assert.equal(scoring.resolveLeaderboardEligibility(45, "include"), true);
+
+  // Admin exclude blocks even veteran accounts
+  assert.equal(scoring.resolveLeaderboardEligibility(3600, "exclude"), false);
+  assert.equal(scoring.resolveLeaderboardEligibility(45, "exclude"), false);
+});

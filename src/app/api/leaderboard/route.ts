@@ -4,8 +4,9 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { coreCodeLanguagesSql, isValidLanguage } from "@/lib/languages";
 import {
   MIN_LEADERBOARD_TIME_SEC,
-  isLeaderboardEligible,
+  normalizeLeaderboardOverride,
   rankedResultsSql,
+  resolveLeaderboardEligibility,
 } from "@/lib/scoring";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
@@ -80,19 +81,35 @@ export async function GET(req: Request) {
     getLeaderboardChampionUserId().catch(() => null),
   ]);
 
-  let eligibility: { requiredTimeSec: number; totalTimeSec: number; eligible: boolean } | null = null;
+  let eligibility: {
+    requiredTimeSec: number;
+    totalTimeSec: number;
+    eligible: boolean;
+    excludedByAdmin: boolean;
+  } | null = null;
   if (currentUser) {
-    const timeRow = await db.first<{ total_sec: number }>(
-      `SELECT COALESCE(SUM(duration_sec), 0) AS total_sec
-       FROM test_results
-       WHERE user_id = ? AND ${rankedResultsSql()}`,
-      [currentUser.id]
-    );
+    const [timeRow, userOverrideRow] = await Promise.all([
+      db.first<{ total_sec: number }>(
+        `SELECT COALESCE(SUM(duration_sec), 0) AS total_sec
+         FROM test_results
+         WHERE user_id = ? AND ${rankedResultsSql()}`,
+        [currentUser.id]
+      ),
+      db.first<{ lb_override: string }>(
+        `SELECT COALESCE(leaderboard_override, 'auto') AS lb_override
+         FROM users
+         WHERE id = ?
+         LIMIT 1`,
+        [currentUser.id]
+      ),
+    ]);
     const totalTimeSec = Math.round(Number(timeRow?.total_sec ?? 0));
+    const lbOverride = normalizeLeaderboardOverride(userOverrideRow?.lb_override);
     eligibility = {
       requiredTimeSec: MIN_LEADERBOARD_TIME_SEC,
       totalTimeSec,
-      eligible: isLeaderboardEligible(totalTimeSec),
+      eligible: resolveLeaderboardEligibility(totalTimeSec, lbOverride),
+      excludedByAdmin: lbOverride === "exclude",
     };
   }
 
@@ -180,9 +197,9 @@ export async function GET(req: Request) {
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
       "(COALESCE(u.is_shadowbanned, 0) = 0 OR r.user_id = ?)",
-      "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
+      "COALESCE(u.leaderboard_override, 'auto') != 'exclude'",
+      `(COALESCE(u.leaderboard_override, 'auto') = 'include' OR (u.privacy_json NOT LIKE '%"showOnLeaderboard":false%' AND ${eligibleUsersSubquery}))`,
       "r.created_at >= ?",
-      eligibleUsersSubquery,
     ];
     const params: Array<string | number> = [currentUser?.id ?? "", cutoff];
 
@@ -311,8 +328,8 @@ export async function GET(req: Request) {
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
     "(COALESCE(u.is_shadowbanned, 0) = 0 OR r.user_id = ?)",
-    "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
-    eligibleUsersSubquery,
+    "COALESCE(u.leaderboard_override, 'auto') != 'exclude'",
+    `(COALESCE(u.leaderboard_override, 'auto') = 'include' OR (u.privacy_json NOT LIKE '%"showOnLeaderboard\":false%' AND ${eligibleUsersSubquery}))`,
   ];
   const params: Array<string | number> = [currentUser?.id ?? ""];
 

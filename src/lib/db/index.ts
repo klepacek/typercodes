@@ -260,6 +260,8 @@ async function ensureUserColumns(client: DbClient): Promise<void> {
     "ALTER TABLE users ADD COLUMN is_partner INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN is_shadowbanned INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN leaderboard_override TEXT NOT NULL DEFAULT 'auto'",
+    "CREATE INDEX IF NOT EXISTS idx_users_leaderboard_override ON users(leaderboard_override)",
     "ALTER TABLE race_participants ADD COLUMN ready INTEGER NOT NULL DEFAULT 0",
   ];
   for (const sql of statements) {
@@ -636,13 +638,19 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
        AND r.user_id IS NOT NULL
        AND u.is_banned = 0
        AND COALESCE(u.is_shadowbanned, 0) = 0
-       AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
-       AND r.user_id IN (
-         SELECT er.user_id
-         FROM test_results er
-         WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
-         GROUP BY er.user_id
-         HAVING SUM(er.duration_sec) >= 600
+       AND COALESCE(u.leaderboard_override, 'auto') != 'exclude'
+       AND (
+         COALESCE(u.leaderboard_override, 'auto') = 'include'
+         OR (
+           u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+           AND r.user_id IN (
+             SELECT er.user_id
+             FROM test_results er
+             WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+             GROUP BY er.user_id
+             HAVING SUM(er.duration_sec) >= 600
+           )
+         )
        )
      ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
      LIMIT 1`

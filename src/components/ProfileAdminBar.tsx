@@ -32,6 +32,8 @@ export interface ProfileAdminMeta {
   userId: string;
   email: string;
   isBanned: boolean;
+  isShadowbanned?: boolean;
+  leaderboardOverride?: "auto" | "include" | "exclude";
   isPartner?: boolean;
   banReason: string;
   isPrivate: boolean;
@@ -468,6 +470,39 @@ export function ProfileAdminBar({
               <Palette size={13} />
               <span>{adminMeta.isPartner ? "Revoke partner" : "Grant partner"}</span>
             </button>
+            <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--sub)]">Leaderboard</span>
+              <div className="flex items-center gap-0.5 rounded-md bg-[var(--bg)] p-0.5">
+                {(["auto", "include", "exclude"] as const).map((mode) => {
+                  const cur = adminMeta.leaderboardOverride ?? "auto";
+                  const active = cur === mode;
+                  const label = mode === "include" ? "in" : mode === "exclude" ? "out" : "auto";
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void patchUser(
+                          { leaderboardOverride: mode },
+                          `Leaderboard visibility set to ${mode}.`
+                        );
+                      }}
+                      className={`px-2 py-0.5 rounded text-[0.68rem] cursor-pointer transition-colors ${
+                        active
+                          ? mode === "exclude"
+                            ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                            : "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="border-t border-[var(--sub-alt)]/50 my-1" />
             <Link
               href={`/admin?tab=users&user=${encodeURIComponent(username)}`}
@@ -883,6 +918,36 @@ export function ProfileAdminBar({
               </div>
 
               <div className="pt-3 border-t border-[var(--bg-alt)] flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[0.68rem] text-[var(--sub)]">leaderboard visibility</div>
+                  <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-alt)] p-1 text-xs">
+                    {(["auto", "include", "exclude"] as const).map((mode) => {
+                      const active = (adminMeta.leaderboardOverride ?? "auto") === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void patchUser(
+                              { leaderboardOverride: mode },
+                              `Leaderboard visibility set to ${mode}.`
+                            )
+                          }
+                          className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                            active
+                              ? mode === "exclude"
+                                ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                                : "bg-[var(--main)] text-[var(--bg)] font-medium"
+                              : "text-[var(--sub)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="text-[0.68rem] text-[var(--sub)]">quick actions</div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <button

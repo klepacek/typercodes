@@ -154,6 +154,8 @@ interface ProfilePayload {
   };
   leaderboardRanks?: {
     eligible: boolean;
+    excludedByAdmin?: boolean;
+    includedByAdmin?: boolean;
     totalTimeSec: number;
     time15: number | null;
     time30: number | null;
@@ -1301,6 +1303,8 @@ export function ProfileView({
                 </span>
               </span>
             </div>
+          ) : data.leaderboardRanks.excludedByAdmin ? (
+            <span className="text-xs text-[var(--sub)]">Excluded from leaderboards</span>
           ) : (
             <span className="text-xs text-[var(--sub)] tabular-nums">
               Type {formatClockDuration(Math.max(0, 600 - data.leaderboardRanks.totalTimeSec))} more to reach 10m eligibility

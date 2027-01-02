@@ -5,9 +5,10 @@ import { parseIdList } from "@/lib/gamification";
 import { coreCodeLanguagesSql } from "@/lib/languages";
 import {
   MIN_LEADERBOARD_TIME_SEC,
-  isLeaderboardEligible,
   isStandardLeaderboardRun,
+  normalizeLeaderboardOverride,
   rankedResultsSql,
+  resolveLeaderboardEligibility,
   round1,
 } from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
@@ -28,7 +29,9 @@ export async function GET(
       getLeaderboardChampionUserId().catch(() => null),
     ]);
     const userRow = await db.first<Record<string, unknown>>(
-      `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, u.ban_reason, u.bio,
+      `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, COALESCE(u.is_shadowbanned, 0) AS is_shadowbanned,
+              COALESCE(u.leaderboard_override, 'auto') AS leaderboard_override,
+              u.ban_reason, u.bio,
               u.github_handle, u.avatar_url, u.custom_tag, u.troll_json, u.totp_enabled,
               u.level_override, u.granted_achievements_json, u.revoked_achievements_json,
               u.privacy_json, u.profile_style_json, u.streak_current, u.streak_longest,
@@ -215,9 +218,16 @@ export async function GET(
       }
     }
 
-    const eligibleForLb = isLeaderboardEligible(totalTimeSec);
+    const lbOverride = normalizeLeaderboardOverride(userRow.leaderboard_override);
+    const eligibleForLb = resolveLeaderboardEligibility(totalTimeSec, lbOverride);
     const computeTimeRank = async (subMode: string): Promise<number | null> => {
-      if (!eligibleForLb || privacy.isPrivate || privacy.showOnLeaderboard === false) return null;
+      if (
+        !eligibleForLb ||
+        lbOverride === "exclude" ||
+        (lbOverride !== "include" && (privacy.isPrivate || privacy.showOnLeaderboard === false))
+      ) {
+        return null;
+      }
       const myBest = timePbs[subMode]?.wpm;
       if (!myBest) return null;
       const row = await db.first<{ ahead: number }>(
@@ -232,13 +242,20 @@ export async function GET(
              AND r.sub_mode = ?
              AND r.user_id IS NOT NULL
              AND u.is_banned = 0
-             AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
-             AND r.user_id IN (
-               SELECT er.user_id
-               FROM test_results er
-               WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
-               GROUP BY er.user_id
-               HAVING SUM(er.duration_sec) >= ${MIN_LEADERBOARD_TIME_SEC}
+             AND COALESCE(u.is_shadowbanned, 0) = 0
+             AND COALESCE(u.leaderboard_override, 'auto') != 'exclude'
+             AND (
+               COALESCE(u.leaderboard_override, 'auto') = 'include'
+               OR (
+                 u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+                 AND r.user_id IN (
+                   SELECT er.user_id
+                   FROM test_results er
+                   WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+                   GROUP BY er.user_id
+                   HAVING SUM(er.duration_sec) >= ${MIN_LEADERBOARD_TIME_SEC}
+                 )
+               )
              )
            GROUP BY r.user_id
          )
@@ -316,6 +333,8 @@ export async function GET(
       userId: string;
       email: string;
       isBanned: boolean;
+      isShadowbanned: boolean;
+      leaderboardOverride: "auto" | "include" | "exclude";
       isPartner: boolean;
       banReason: string;
       isPrivate: boolean;
@@ -341,6 +360,8 @@ export async function GET(
         userId,
         email: String(userRow.email ?? ""),
         isBanned: Boolean(userRow.is_banned),
+        isShadowbanned: Boolean(userRow.is_shadowbanned),
+        leaderboardOverride: lbOverride,
         isPartner: Boolean(userRow.is_partner),
         banReason: String(userRow.ban_reason ?? ""),
         isPrivate: privacy.isPrivate,
@@ -435,6 +456,8 @@ export async function GET(
       leaderboardRanks: visibility.showStats
         ? {
             eligible: eligibleForLb,
+            excludedByAdmin: lbOverride === "exclude",
+            includedByAdmin: lbOverride === "include",
             totalTimeSec: Math.round(totalTimeSec),
             time15: rank15,
             time30: rank30,

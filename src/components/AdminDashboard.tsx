@@ -261,6 +261,7 @@ interface AdminUserRow {
   isPartner?: boolean;
   isBanned: boolean;
   isShadowbanned?: boolean;
+  leaderboardOverride?: "auto" | "include" | "exclude";
   banReason?: string;
   customTag?: string;
   bio?: string;
@@ -462,7 +463,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "shadowbanned" | "admins" | "og" | "partners">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "shadowbanned" | "lb_included" | "lb_excluded" | "admins" | "og" | "partners">("all");
   const [partnerPendingCount, setPartnerPendingCount] = useState<number>(0);
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
   const [manageTab, setManageTab] = useState<
@@ -626,7 +627,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "shadowbanned" | "admins" | "og" | "partners" = "all") => {
+  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "shadowbanned" | "lb_included" | "lb_excluded" | "admins" | "og" | "partners" = "all") => {
     const res = await fetch(
       `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
       { cache: "no-store" }
@@ -704,7 +705,14 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   };
 
   const handleBulkUserAction = async (
-    bulkAction: "ban" | "unban" | "kick_sessions" | "clear_trolls"
+    bulkAction:
+      | "ban"
+      | "unban"
+      | "kick_sessions"
+      | "clear_trolls"
+      | "lb_include"
+      | "lb_exclude"
+      | "lb_auto"
   ) => {
     if (selectedUserIds.length === 0) return;
     const res = await fetch("/api/admin/users", {
@@ -1476,6 +1484,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       isPartner?: boolean;
       isBanned?: boolean;
       isShadowbanned?: boolean;
+      leaderboardOverride?: "auto" | "include" | "exclude";
       banReason?: string;
       customTag?: string;
       bio?: string;
@@ -1779,20 +1788,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         </div>
       </div>
 
-      {/* Wrapped top-ribbon borderless admin navigation */}
+      {/* 2-tier workspace navigation */}
       <AdminSidebar
         groups={navGroups}
         activeTab={tab}
+        subtitle={tabMeta[tab].subtitle}
         onSelectTab={selectTab}
       />
 
       <div className="min-w-0 flex flex-col gap-6">
-        <div className="min-w-0">
-          <h2 className="text-base font-medium text-[var(--text)] leading-tight">
-            {tabMeta[tab].title}
-          </h2>
-          <p className="text-xs text-[var(--sub)] mt-0.5">{tabMeta[tab].subtitle}</p>
-        </div>
 
       {/* OVERVIEW TAB */}
       {tab === "overview" && overview && (() => {
@@ -3337,7 +3341,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 />
               </div>
               <div className="flex flex-wrap items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
-                {(["all", "online", "active", "banned", "shadowbanned", "admins", "og", "partners"] as const).map((f) => (
+                {(["all", "online", "active", "banned", "shadowbanned", "lb_included", "lb_excluded", "admins", "og", "partners"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -3351,7 +3355,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                         : "text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
                   >
-                    {f}
+                    {f === "lb_included" ? "lb in" : f === "lb_excluded" ? "lb out" : f}
                   </button>
                 ))}
               </div>
@@ -3502,6 +3506,27 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 >
                   clear trolls
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("lb_include")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--main)] hover:opacity-85 cursor-pointer"
+                >
+                  lb include
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("lb_exclude")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--error)] hover:opacity-85 cursor-pointer"
+                >
+                  lb exclude
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBulkUserAction("lb_auto")}
+                  className="px-2.5 py-1 rounded bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  lb auto
+                </button>
               </div>
             </div>
           )}
@@ -3623,6 +3648,37 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <CustomTooltip
+                            heading="leaderboard toggle"
+                            detail="auto (follows 10m rule), in (force included on leaderboard), out (excluded from leaderboard). Click to cycle."
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cur = u.leaderboardOverride ?? "auto";
+                                const next =
+                                  cur === "auto"
+                                    ? "include"
+                                    : cur === "include"
+                                    ? "exclude"
+                                    : "auto";
+                                void handleUpdateUser(u.id, { leaderboardOverride: next });
+                              }}
+                              className={`tc-mt-btn py-1 px-2 text-[0.7rem] ${
+                                u.leaderboardOverride === "include"
+                                  ? "bg-[var(--main)]/15 text-[var(--main)] font-medium"
+                                  : u.leaderboardOverride === "exclude"
+                                  ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                              }`}
+                            >
+                              {u.leaderboardOverride === "include"
+                                ? "lb: in"
+                                : u.leaderboardOverride === "exclude"
+                                ? "lb: out"
+                                : "lb: auto"}
+                            </button>
+                          </CustomTooltip>
                           <button
                             type="button"
                             onClick={() => {
@@ -4866,6 +4922,39 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             <Eye size={13} strokeWidth={1.75} />
                             <span>{managedUser.isShadowbanned ? "unshadowban" : "shadowban"}</span>
                           </button>
+
+                          <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-alt)] p-1 text-xs">
+                            <span className="px-2 text-[var(--sub)]">lb:</span>
+                            {(["auto", "include", "exclude"] as const).map((mode) => {
+                              const active = (managedUser.leaderboardOverride ?? "auto") === mode;
+                              return (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  onClick={async () => {
+                                    const r = await handleUpdateUser(managedUser.id, {
+                                      leaderboardOverride: mode,
+                                    });
+                                    if (r.ok) {
+                                      setManagedUser({
+                                        ...managedUser,
+                                        leaderboardOverride: mode,
+                                      });
+                                    }
+                                  }}
+                                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                                    active
+                                      ? mode === "exclude"
+                                        ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                                        : "bg-[var(--main)] text-[var(--bg)] font-medium"
+                                      : "text-[var(--sub)] hover:text-[var(--text)]"
+                                  }`}
+                                >
+                                  {mode}
+                                </button>
+                              );
+                            })}
+                          </div>
 
                           <button
                             type="button"

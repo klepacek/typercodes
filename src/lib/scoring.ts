@@ -117,9 +117,25 @@ export const STANDARD_TIME_SUBMODES = ["15", "30", "60", "120"] as const;
 export const STANDARD_LINES_SUBMODES = ["6", "12", "24", "40"] as const;
 export const STANDARD_SNIPPET_SUBMODES = ["short", "medium", "long"] as const;
 export const MIN_LEADERBOARD_TIME_SEC = 600;
+export type LeaderboardOverride = "auto" | "include" | "exclude";
+
+export function normalizeLeaderboardOverride(value: unknown): LeaderboardOverride {
+  if (value === "include" || value === "exclude") return value;
+  return "auto";
+}
 
 export function isLeaderboardEligible(totalTimeSec: number): boolean {
   return Number.isFinite(totalTimeSec) && totalTimeSec >= MIN_LEADERBOARD_TIME_SEC;
+}
+
+export function resolveLeaderboardEligibility(
+  totalTimeSec: number,
+  override?: LeaderboardOverride | string | null
+): boolean {
+  const mode = normalizeLeaderboardOverride(override);
+  if (mode === "include") return true;
+  if (mode === "exclude") return false;
+  return isLeaderboardEligible(totalTimeSec);
 }
 
 export function isStandardLeaderboardRun(
