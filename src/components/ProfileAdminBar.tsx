@@ -470,9 +470,9 @@ export function ProfileAdminBar({
               <Palette size={13} />
               <span>{adminMeta.isPartner ? "Revoke partner" : "Grant partner"}</span>
             </button>
-            <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+            <div className="px-3 py-1.5 flex flex-col gap-1.5 text-xs">
               <span className="text-[var(--sub)]">Leaderboard</span>
-              <div className="flex items-center gap-0.5 rounded-md bg-[var(--bg)] p-0.5">
+              <div className="grid grid-cols-3 gap-0.5 rounded-md bg-[var(--bg)] p-0.5">
                 {(["auto", "include", "exclude"] as const).map((mode) => {
                   const cur = adminMeta.leaderboardOverride ?? "auto";
                   const active = cur === mode;
@@ -489,7 +489,7 @@ export function ProfileAdminBar({
                           `Leaderboard visibility set to ${mode}.`
                         );
                       }}
-                      className={`px-2 py-0.5 rounded text-[0.68rem] cursor-pointer transition-colors ${
+                      className={`py-1 rounded text-center text-[0.68rem] cursor-pointer transition-colors ${
                         active
                           ? mode === "exclude"
                             ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
