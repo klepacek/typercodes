@@ -105,7 +105,7 @@ test("theme and font libraries have unique ids and updated typer-dark accent", (
 
   const typerDark = themesMod.CORE_THEMES.find((t) => t.id === "typer-dark");
   assert.ok(typerDark);
-  assert.equal(typerDark.main, "#58c9a5");
+  assert.equal(typerDark.main, "#a78bfa");
 
   const fontIds = fontsMod.CODE_FONTS.map((f) => f.id);
   assert.equal(new Set(fontIds).size, fontIds.length, "duplicate font ids found");

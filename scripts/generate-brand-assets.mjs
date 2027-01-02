@@ -13,17 +13,17 @@ const BRANDING_DIR = path.join(PUBLIC_DIR, "branding");
 const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const PALETTE = {
-  bg: "#24272b",
-  bgAlt: "#1c1f23",
-  main: "#58c9a5",
-  sub: "#66707c",
-  subAlt: "#31363c",
-  text: "#e6eaef",
-  error: "#e06370",
-  lightBg: "#eef2f5",
-  lightSurface: "#e2e8ed",
-  lightText: "#1c1f23",
-  lightMain: "#1f9d76",
+  bg: "#22242a",
+  bgAlt: "#191b20",
+  main: "#a78bfa",
+  sub: "#73798c",
+  subAlt: "#303340",
+  text: "#eceef5",
+  error: "#f06575",
+  lightBg: "#f2f1f8",
+  lightSurface: "#e6e4f0",
+  lightText: "#191b20",
+  lightMain: "#7c3aed",
 };
 
 /** Exact {t.c} keyboard mark geometry matching src/components/BrandLogo.tsx */
@@ -401,9 +401,9 @@ async function main() {
 ## core colors (typer dark)
 | token | hex | role |
 | --- | --- | --- |
-| \`--bg\` | \`#24272b\` | main canvas background |
-| \`--bg-alt\` | \`#1c1f23\` | recessed surface and cards |
-| \`--main\` | \`#58c9a5\` | primary brand mint accent and caret |
+| \`--bg\` | \`#22242a\` | main canvas background |
+| \`--bg-alt\` | \`#191b20\` | recessed surface and cards |
+| \`--main\` | \`#a78bfa\` | primary brand violet accent and caret |
 | \`--sub\` | \`#66707c\` | muted metadata and untyped text |
 | \`--sub-alt\` | \`#31363c\` | hairlines and secondary controls |
 | \`--text\` | \`#e6eaef\` | primary foreground ink |
@@ -411,7 +411,7 @@ async function main() {
 
 ## typography
 * brand display: **Lexend Deca** (weight 600, tight tracking)
-* code & UI default: **Roboto Mono** (weight 500)
+* code & UI default: **JetBrains Mono** (weight 400)
 
 ## asset inventory (\`public/branding/\`)
 * \`logo-mark-dark.svg\` / \`logo-mark-dark.png\` (512x512)

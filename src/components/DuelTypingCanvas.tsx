@@ -5,7 +5,7 @@ import { Crown, MousePointer2 } from "lucide-react";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import { useApp } from "./AppContext";
 import { MobileSymbolBar } from "./MobileSymbolBar";
-import type { HighlightMode, LanguageId } from "@/lib/types";
+import type { HighlightMode, IndicateTyposMode, LanguageId } from "@/lib/types";
 
 export interface DuelRacer {
   id: string;
@@ -70,10 +70,11 @@ interface DuelCodeLineProps {
   showWhitespaces: boolean;
   highlightMode: HighlightMode;
   blindMode: boolean;
-  indicateTypos: "off" | "replace";
+  indicateTypos: IndicateTyposMode;
   flipTestColors: boolean;
   colorfulMode: boolean;
   highContrast: boolean;
+  blockCaretIndex?: number;
   registerCharRef: (idx: number, el: HTMLSpanElement | null) => void;
 }
 
@@ -90,6 +91,7 @@ const DuelCodeLine = React.memo(function DuelCodeLine({
   flipTestColors,
   colorfulMode,
   highContrast,
+  blockCaretIndex = -1,
   registerCharRef,
 }: DuelCodeLineProps) {
   return (
@@ -145,10 +147,19 @@ const DuelCodeLine = React.memo(function DuelCodeLine({
                 ? typedChar
                 : ch;
 
+            const isBelowTypo = isError && indicateTypos === "below" && Boolean(typedChar);
+            const isBlockActive = blockCaretIndex === absIdx;
+            if (isBlockActive) {
+              color = "var(--bg)";
+            }
+
             return (
               <span
                 key={localIdx}
                 ref={(el) => registerCharRef(absIdx, el)}
+                className={`${isBlockActive ? "relative z-10 inline-block" : ""} ${
+                  isBelowTypo ? "relative inline-block" : ""
+                }`.trim() || undefined}
                 style={{
                   color,
                   opacity:
@@ -165,6 +176,14 @@ const DuelCodeLine = React.memo(function DuelCodeLine({
                 }}
               >
                 {displayChar}
+                {isBelowTypo && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-[82%] text-[0.58em] leading-none text-[var(--error)] opacity-90"
+                  >
+                    {typedChar === " " ? "·" : typedChar}
+                  </span>
+                )}
               </span>
             );
           };
@@ -226,8 +245,11 @@ export function DuelTypingCanvas({
   onBackspace,
   onEnter,
   onFocusChange,
+  onRestartShortcut,
+  onForfeitShortcut,
   waitingOverlay,
   dimmed = false,
+  showProgressBar = true,
   opponentHiddenCount = 0,
 }: {
   code: string;
@@ -243,8 +265,11 @@ export function DuelTypingCanvas({
   onBackspace: () => void;
   onEnter: () => void;
   onFocusChange?: (focused: boolean) => void;
+  onRestartShortcut?: () => void;
+  onForfeitShortcut?: () => void;
   waitingOverlay?: React.ReactNode;
   dimmed?: boolean;
+  showProgressBar?: boolean;
   opponentHiddenCount?: number;
 }) {
   const { prefs } = useApp();
@@ -252,6 +277,7 @@ export function DuelTypingCanvas({
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const charRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
   const keyingTimerRef = useRef<number | null>(null);
+  const tabArmedRef = useRef<number>(0);
 
   const [focused, setFocused] = useState(false);
   const [isKeying, setIsKeying] = useState(false);
@@ -350,7 +376,10 @@ export function DuelTypingCanvas({
     const top = sRect.top - cRect.top;
     const left = sRect.left - cRect.left;
     const height = Math.max(20, sRect.height || effectiveFontSize * 1.45);
-    const width = Math.max(8, sRect.width > 4 ? sRect.width : effectiveFontSize * 0.6);
+    const width =
+      sRect.width >= 4
+        ? sRect.width
+        : Math.max(8, Math.round(effectiveFontSize * 0.62));
 
     setCaretPos({ left, top, height, width });
 
@@ -399,6 +428,22 @@ export function DuelTypingCanvas({
   }, [prefs.smoothCaret, prefs.smoothCaretSpeed]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Tab") {
+      tabArmedRef.current = Date.now();
+    }
+    if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
+      e.preventDefault();
+      e.stopPropagation();
+      tabArmedRef.current = 0;
+      onRestartShortcut?.();
+      return;
+    }
+    if (e.key === "Enter" && e.shiftKey && onForfeitShortcut) {
+      e.preventDefault();
+      e.stopPropagation();
+      onForfeitShortcut();
+      return;
+    }
     if (!active || disabled) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (
@@ -458,10 +503,11 @@ export function DuelTypingCanvas({
   const showOutOfFocus = active && !disabled && !focused && !waitingOverlay;
 
   return (
-    <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-5">
-      {/* Slim frameless progress bars above the code */}
-      <div className="flex flex-col gap-2.5">
-        {racers.map((r, idx) => {
+    <div className="w-full max-w-[1320px] mx-auto flex flex-col gap-5">
+      {/* Slim frameless progress bars above the code (toggleable) */}
+      {showProgressBar && (
+        <div className="flex flex-col gap-2.5">
+          {racers.map((r, idx) => {
           const fillColor = r.isSelf
             ? "var(--main)"
             : r.color || OPPONENT_COLORS[idx % OPPONENT_COLORS.length]!;
@@ -512,7 +558,8 @@ export function DuelTypingCanvas({
               : `${opponentHiddenCount} opponents hidden until finish`}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Frameless typing canvas — matches TypingTest.tsx */}
       <div
@@ -618,16 +665,21 @@ export function DuelTypingCanvas({
             {focused && !disabled && active && prefs.caretStyle !== "off" && (
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-0 left-0 z-10 will-change-transform ${
+                className={`pointer-events-none absolute top-0 left-0 will-change-transform ${
+                  prefs.caretStyle === "block" ? "z-0" : "z-10"
+                } ${
                   !isKeying && prefs.caretStyle !== "outline" ? "tc-caret-blink" : ""
                 }`}
                 style={{
+                  boxSizing: "border-box",
                   transform: `translate3d(${
                     prefs.caretStyle === "line" ? caretPos.left - 1 : caretPos.left
                   }px, ${
                     prefs.caretStyle === "underline"
                       ? caretPos.top + caretPos.height - 3
-                      : caretPos.top + 2
+                      : prefs.caretStyle === "line"
+                      ? caretPos.top + 2
+                      : caretPos.top
                   }px, 0)`,
                   transition:
                     caretTransitionMs > 0
@@ -635,13 +687,20 @@ export function DuelTypingCanvas({
                       : "opacity 140ms ease",
                   width: prefs.caretStyle === "line" ? "2.5px" : `${caretPos.width}px`,
                   height:
-                    prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 4}px`,
+                    prefs.caretStyle === "underline"
+                      ? "3px"
+                      : prefs.caretStyle === "line"
+                      ? `${Math.max(18, caretPos.height - 4)}px`
+                      : `${caretPos.height}px`,
                   backgroundColor:
                     prefs.caretStyle === "outline" ? "transparent" : "var(--caret)",
                   border:
                     prefs.caretStyle === "outline" ? "2px solid var(--caret)" : "none",
-                  borderRadius: "9999px",
-                  opacity: prefs.caretStyle === "block" ? 0.4 : 1,
+                  borderRadius:
+                    prefs.caretStyle === "line" || prefs.caretStyle === "underline"
+                      ? "9999px"
+                      : "4px",
+                  opacity: 1,
                 }}
               />
             )}
@@ -670,6 +729,7 @@ export function DuelTypingCanvas({
                   flipTestColors={prefs.flipTestColors}
                   colorfulMode={prefs.colorfulMode}
                   highContrast={prefs.highContrast}
+                  blockCaretIndex={focused && active && !disabled && prefs.caretStyle === "block" ? typed.length : -1}
                   registerCharRef={registerCharRef}
                 />
               );

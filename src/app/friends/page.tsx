@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Flame, User, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Check, Flame, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { useApp } from "@/components/AppContext";
+import { UserAvatar } from "@/components/UserAvatar";
 import { safeJson } from "@/lib/http";
 
 interface FriendItem {
@@ -98,27 +99,18 @@ export default function FriendsPage() {
     );
   }
 
-  const renderAvatar = (f: FriendItem) => {
-    const src =
-      f.avatarUrl ||
-      (f.githubHandle
-        ? `https://github.com/${encodeURIComponent(f.githubHandle)}.png?size=96`
-        : "");
-    return src ? (
-      <img
-        src={src}
-        alt=""
-        className="w-10 h-10 rounded-full object-cover bg-[var(--bg)] border border-[var(--sub-alt)]/60 shrink-0"
-      />
-    ) : (
-      <span className="w-10 h-10 rounded-full bg-[var(--bg)] border border-[var(--sub-alt)]/60 flex items-center justify-center text-[var(--sub)] shrink-0">
-        <User size={18} strokeWidth={1.85} />
-      </span>
-    );
-  };
+  const renderAvatar = (f: FriendItem) => (
+    <UserAvatar
+      src={f.avatarUrl}
+      githubHandle={f.githubHandle}
+      username={f.username}
+      size={40}
+      className="border border-[var(--sub-alt)]/60"
+    />
+  );
 
   return (
-    <div className="w-full max-w-[960px] mx-auto py-8 flex flex-col gap-6">
+    <div className="w-full max-w-[1180px] mx-auto py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--bg-alt)] pb-4">
         <div className="flex items-center gap-3">
           <Users size={22} strokeWidth={1.85} className="text-[var(--main)]" />

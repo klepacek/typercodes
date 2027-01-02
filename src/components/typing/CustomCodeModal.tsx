@@ -12,6 +12,7 @@ interface CustomCodeModalProps {
   codeDraft: string;
   onCodeDraftChange: (value: string) => void;
   error: string | null;
+  busy?: boolean;
   onSubmit: () => void;
   focusTarget?: "github" | "code";
 }
@@ -24,6 +25,7 @@ export function CustomCodeModal({
   codeDraft,
   onCodeDraftChange,
   error,
+  busy = false,
   onSubmit,
   focusTarget = "code",
 }: CustomCodeModalProps) {
@@ -84,6 +86,9 @@ export function CustomCodeModal({
             placeholder="encode/httpx  or  https://github.com/owner/repo/blob/main/src/index.ts"
             className="tc-input text-xs"
           />
+          {error && urlDraft.trim() && (
+            <div className="text-xs text-[var(--error)] pt-0.5">{error}</div>
+          )}
         </div>
 
         <div className="text-center text-[0.7rem] text-[var(--sub)]">or paste code directly</div>
@@ -97,14 +102,19 @@ export function CustomCodeModal({
           className="tc-input text-xs font-mono-code resize-y"
         />
 
-        {error && <div className="text-xs text-[var(--error)]">{error}</div>}
+        {error && !urlDraft.trim() && <div className="text-xs text-[var(--error)]">{error}</div>}
 
         <div className="flex items-center justify-end gap-3 pt-1">
           <button type="button" onClick={onClose} className="tc-btn-subtle text-xs">
             cancel
           </button>
-          <button type="button" onClick={onSubmit} className="tc-btn-primary text-xs">
-            use snippet
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onSubmit}
+            className="tc-btn-primary text-xs"
+          >
+            {busy ? "importing..." : "use snippet"}
           </button>
         </div>
       </div>

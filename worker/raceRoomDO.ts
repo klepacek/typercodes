@@ -8,6 +8,7 @@ const ROOM_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
 export interface RaceParticipant {
   id: string;
   username: string;
+  ready?: boolean;
   progressPct: number;
   wpm: number;
   accuracy: number;
@@ -206,6 +207,7 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
       room.participants[playerId] = {
         id: playerId,
         username: safeName,
+        ready: false,
         progressPct: 0,
         wpm: 0,
         accuracy: 100,
@@ -231,12 +233,81 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
     room.countdownEndsAt = now + 3000;
     room.startedAt = null;
     for (const p of Object.values(room.participants)) {
+      p.ready = false;
       p.progressPct = 0;
       p.wpm = 0;
       p.accuracy = 100;
       p.finishedAt = null;
       p.place = null;
       p.lastSeenAt = now;
+    }
+    await this.persistRoom(room);
+    this.broadcastState(room);
+    return { room };
+  }
+
+  private async applyReady(
+    room: RaceRoom,
+    playerId: string,
+    ready: boolean
+  ): Promise<{ room: RaceRoom; error?: string; status?: number }> {
+    const participant = room.participants[playerId];
+    if (!participant) {
+      return { room, error: "Player is not in this room.", status: 404 };
+    }
+    if (room.status !== "waiting") {
+      return { room };
+    }
+    const now = Date.now();
+    participant.ready = ready;
+    participant.lastSeenAt = now;
+
+    const players = Object.values(room.participants);
+    if (players.length >= 2 && players.every((p) => Boolean(p.ready))) {
+      room.status = "countdown";
+      room.countdownEndsAt = now + 3000;
+      room.startedAt = null;
+      for (const p of players) {
+        p.progressPct = 0;
+        p.wpm = 0;
+        p.accuracy = 100;
+        p.finishedAt = null;
+        p.place = null;
+      }
+    }
+    await this.persistRoom(room);
+    this.broadcastState(room);
+    return { room };
+  }
+
+  private async applyForfeit(
+    room: RaceRoom,
+    playerId: string,
+    params: { progressPct?: number; wpm?: number; accuracy?: number }
+  ): Promise<{ room: RaceRoom; error?: string; status?: number }> {
+    await this.advanceIfCountdownElapsed(room);
+    const participant = room.participants[playerId];
+    if (!participant) {
+      return { room, error: "Player is not in this room.", status: 404 };
+    }
+    const now = Date.now();
+    if (participant.finishedAt === null) {
+      const doneCount = Object.values(room.participants).filter((p) => p.finishedAt !== null).length;
+      if (Number.isFinite(Number(params.progressPct))) {
+        participant.progressPct = Math.max(0, Math.min(99.9, Number(params.progressPct)));
+      }
+      if (Number.isFinite(Number(params.wpm))) {
+        participant.wpm = Math.max(0, Math.min(300, Math.round(Number(params.wpm))));
+      }
+      if (Number.isFinite(Number(params.accuracy))) {
+        participant.accuracy = Math.max(0, Math.min(100, Math.round(Number(params.accuracy))));
+      }
+      participant.finishedAt = now;
+      participant.place = doneCount + 1;
+      participant.lastSeenAt = now;
+    }
+    if (Object.values(room.participants).every((p) => p.finishedAt !== null)) {
+      room.status = "finished";
     }
     await this.persistRoom(room);
     this.broadcastState(room);
@@ -310,6 +381,7 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
     room.countdownEndsAt = null;
     room.startedAt = null;
     for (const p of Object.values(room.participants)) {
+      p.ready = false;
       p.progressPct = 0;
       p.wpm = 0;
       p.accuracy = 100;
@@ -459,6 +531,7 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
               [body.hostId]: {
                 id: body.hostId,
                 username: safeName,
+                ready: false,
                 progressPct: 0,
                 wpm: 0,
                 accuracy: 100,
@@ -531,6 +604,37 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
       return Response.json({ room: res.room });
     }
 
+    if (path === "/ready" && request.method === "POST") {
+      const room = this.loadRoom();
+      if (!room) {
+        return Response.json({ error: "Race room not found or expired." }, { status: 404 });
+      }
+      const body = (await request.json()) as { playerId: string; ready?: boolean };
+      const res = await this.applyReady(room, body.playerId, Boolean(body.ready));
+      if (res.error) {
+        return Response.json({ error: res.error }, { status: res.status || 400 });
+      }
+      return Response.json({ room: res.room });
+    }
+
+    if (path === "/forfeit" && request.method === "POST") {
+      const room = this.loadRoom();
+      if (!room) {
+        return Response.json({ error: "Race room not found or expired." }, { status: 404 });
+      }
+      const body = (await request.json()) as {
+        playerId: string;
+        progressPct?: number;
+        wpm?: number;
+        accuracy?: number;
+      };
+      const res = await this.applyForfeit(room, body.playerId, body);
+      if (res.error) {
+        return Response.json({ error: res.error }, { status: res.status || 400 });
+      }
+      return Response.json({ room: res.room });
+    }
+
     if (path === "/leave" && request.method === "POST") {
       const room = this.loadRoom();
       if (!room) {
@@ -548,6 +652,7 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
     if (typeof message !== "string") return;
     let msg: {
       type?: string;
+      ready?: boolean;
       progressPct?: number;
       wpm?: number;
       accuracy?: number;
@@ -593,6 +698,14 @@ export class RaceRoomDO extends DurableObject<RaceWorkerEnv> {
 
     if (msg.type === "progress") {
       await this.applyProgress(room, attachment.playerId, msg);
+      return;
+    }
+    if (msg.type === "ready") {
+      await this.applyReady(room, attachment.playerId, Boolean(msg.ready));
+      return;
+    }
+    if (msg.type === "forfeit") {
+      await this.applyForfeit(room, attachment.playerId, msg);
       return;
     }
     if (msg.type === "start") {

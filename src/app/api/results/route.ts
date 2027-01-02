@@ -14,6 +14,7 @@ import {
 } from "@/lib/gamification";
 import { createUserNotification } from "@/lib/notifications";
 import { saveBoundedReplay } from "@/lib/replayDb";
+import { compileReplayTimeline, sanitizeReplayPayload } from "@/lib/replay";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { runInBackground } from "@/lib/env";
 import {
@@ -173,6 +174,13 @@ export async function POST(req: Request) {
         intervalMeanMs: numOrUndef(rawTel.intervalMeanMs),
         intervalStdDevMs: numOrUndef(rawTel.intervalStdDevMs),
         intervalMinMs: numOrUndef(rawTel.intervalMinMs),
+        dwellMeanMs: numOrUndef(rawTel.dwellMeanMs),
+        dwellStdDevMs: numOrUndef(rawTel.dwellStdDevMs),
+        imeComposed: rawTel.imeComposed === true,
+        inputDevice:
+          rawTel.inputDevice === "touch" || rawTel.inputDevice === "mixed"
+            ? (rawTel.inputDevice as "touch" | "mixed")
+            : ("keyboard" as const),
       }
     : undefined;
 
@@ -205,7 +213,44 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Site is currently under maintenance." }, { status: 503 });
   }
   const db = await getDb();
-  const isRankedMode = isStandardLeaderboardRun(mode, subMode, source);
+  const practiceOnly = body.practiceOnly === true;
+  const isRankedMode = !practiceOnly && isStandardLeaderboardRun(mode, subMode, source);
+
+  const sanitizedReplay = sanitizeReplayPayload(body.targetCode, body.replayFrames);
+  let replaySummary:
+    | {
+        eventCount: number;
+        durationMs: number;
+        computedCharsCorrect: number;
+        backspaceCount: number;
+        maxPasteJump: number;
+        nonMonotonicTimestamps: number;
+      }
+    | null = null;
+  if (sanitizedReplay) {
+    let maxPasteJump = 0;
+    let nonMonotonicTimestamps = 0;
+    if (Array.isArray(body.replayFrames)) {
+      for (const rawFrame of body.replayFrames) {
+        if (!Array.isArray(rawFrame) || rawFrame.length < 2) continue;
+        const dt = Number(rawFrame[0]);
+        if (Number.isFinite(dt) && dt < 0) nonMonotonicTimestamps += 1;
+        if (typeof rawFrame[1] === "string" && !rawFrame[1].startsWith("\n")) {
+          if (rawFrame[1].length > maxPasteJump) maxPasteJump = rawFrame[1].length;
+        }
+      }
+    }
+    const compiled = compileReplayTimeline(sanitizedReplay.targetCode, sanitizedReplay.frames);
+    const lastStep = compiled.steps[compiled.steps.length - 1];
+    replaySummary = {
+      eventCount: sanitizedReplay.frames.length,
+      durationMs: compiled.totalDurationMs,
+      computedCharsCorrect: lastStep ? lastStep.correctChars : 0,
+      backspaceCount: lastStep ? lastStep.backspaces : 0,
+      maxPasteJump,
+      nonMonotonicTimestamps,
+    };
+  }
 
   let playerBaseline: { cleanTests: number; avgWpm: number; bestWpm: number } | null = null;
   if (user && isRankedMode) {
@@ -228,7 +273,7 @@ export async function POST(req: Request) {
 
   const isAdminAutoWrite = Boolean(user?.role === "admin" && body.adminAutoWrite === true);
   const check = isAdminAutoWrite
-    ? { isFlagged: false, severity: null, score: 0, reasons: [], flagReason: null }
+    ? { outcome: "clean" as const, isInvalid: false, isFlagged: false, severity: null, score: 0, reasons: [], signals: [], flagReason: null }
     : evaluateAntiCheat({
         wpm,
         rawWpm,
@@ -240,14 +285,32 @@ export async function POST(req: Request) {
         charsExtra,
         charsMissed,
         durationSec,
+        language,
         mode,
         subMode,
         source,
+        practiceOnly,
         targetCode: typeof body.targetCode === "string" ? body.targetCode.slice(0, 4000) : undefined,
         timeline,
         telemetry,
+        replaySummary,
         playerBaseline,
       });
+
+  if (check.isInvalid) {
+    return NextResponse.json(
+      {
+        saved: false,
+        discarded: true,
+        discardReason: "invalid low-accuracy / key-spam run (auto-excluded)",
+        isInvalid: true,
+        isFlagged: false,
+        flagReason: null,
+        isNewPb: false,
+      },
+      { status: 200 }
+    );
+  }
 
   let isNewPb = false;
   let prevOverallChamp: { user_id: string; wpm: number } | null = null;

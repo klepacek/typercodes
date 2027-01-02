@@ -4,6 +4,7 @@ import { composeProceduralCode } from "./composer";
 import { emitWeakSequenceDrill } from "./drill";
 import { emitCodeWithMeta } from "./emitters";
 import { applyCodeModifiers } from "./modifiers";
+import { enforceExactLineCount } from "./packs/shared";
 import { createRng } from "./prng";
 
 export function generateProceduralSnippet(options: GenerateOptions): SnippetResponse {
@@ -23,6 +24,22 @@ export function generateProceduralSnippet(options: GenerateOptions): SnippetResp
     const result = composed ?? emitCodeWithMeta(options.language, mod);
     code = applyCodeModifiers(result.code, options.language, mod, modRng);
     archetype = result.archetype;
+  }
+
+  if (options.strictLineCount && typeof options.targetLines === "number") {
+    code = enforceExactLineCount(code, options.targetLines, (pass) => {
+      const subSeed = (mod.seed ^ Math.imul(pass, 0x85ebca6b)) >>> 0;
+      const subMod = buildProceduralModule({ ...options, seed: subSeed, daily: false });
+      const subRng = createRng(subSeed ^ 0xc2b2ae35);
+      if (subMod.weakSymbols.length > 0) {
+        const extraDrill = emitWeakSequenceDrill(options.language, subMod);
+        return applyCodeModifiers(extraDrill.code, options.language, subMod, subRng);
+      }
+      const extraResult =
+        (subRng.chance(0.25) ? composeProceduralCode(options.language, subMod) : null) ??
+        emitCodeWithMeta(options.language, subMod);
+      return applyCodeModifiers(extraResult.code, options.language, subMod, subRng);
+    });
   }
 
   return {

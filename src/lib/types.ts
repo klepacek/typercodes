@@ -95,7 +95,8 @@ export type KeymapStyle = "staggered" | "matrix" | "split";
 export type KeymapLegendStyle = "lowercase" | "uppercase" | "blank" | "dynamic";
 export type ShowAverageMode = "off" | "speed" | "acc" | "both";
 export type ConfidenceMode = "off" | "on" | "max";
-export type IndicateTyposMode = "off" | "replace";
+export type IndicateTyposMode = "off" | "below" | "replace";
+export type TapeMode = "off" | "letter" | "word";
 export type SmoothCaretSpeed = "off" | "slow" | "medium" | "fast";
 export type LiveMetricStyle = "off" | "mini" | "text";
 export type LiveProgressStyle = "off" | "bar" | "text" | "mini";
@@ -185,21 +186,23 @@ export interface CustomFontConfig {
 }
 
 export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
-  bg: "#24272b",
-  bgAlt: "#1c1f23",
-  main: "#58c9a5",
-  caret: "#58c9a5",
-  sub: "#66707c",
-  subAlt: "#31363c",
-  text: "#e6eaef",
-  error: "#e06370",
-  errorExtra: "#7a2934",
-  colorfulError: "#e06370",
-  colorfulErrorExtra: "#7a2934",
+  bg: "#22242a",
+  bgAlt: "#191b20",
+  main: "#a78bfa",
+  caret: "#b794f4",
+  sub: "#73798c",
+  subAlt: "#303340",
+  text: "#eceef5",
+  error: "#f06575",
+  errorExtra: "#7c2a36",
+  colorfulError: "#f06575",
+  colorfulErrorExtra: "#7c2a36",
 };
 export type FunboxMode =
   | "none"
   | "all_caps"
+  | "random_case"
+  | "snake_vs_camel"
   | "nospace"
   | "weakspot"
   | "crt"
@@ -207,9 +210,22 @@ export type FunboxMode =
   | "nausea"
   | "mirror"
   | "read_ahead"
+  | "read_ahead_hard"
+  | "memory"
   | "backwards"
   | "upside_down"
-  | "doubled";
+  | "doubled"
+  | "arrows"
+  | "plus_zero"
+  | "58008"
+  | "ascii_chaos";
+
+export interface ChaosSettings {
+  runawayRestart: boolean;
+  blurPulse: boolean;
+  rainbowChaos: boolean;
+  swapKeys: boolean;
+}
 
 export type AnnouncementPlacement = "banner" | "inbox" | "both";
 export type AnnouncementVariant = "accent" | "info" | "warning" | "release";
@@ -414,6 +430,17 @@ export interface UserPreferences {
   customFont: CustomFontConfig;
   savedCustomThemes: SavedCustomTheme[];
   customBackground: CustomBackgroundConfig;
+  // v2.60 Tape mode, multi-funbox rules, practice chaos & Monkeytype expansions
+  tapeMode: TapeMode;
+  tapeMargin: number;
+  funboxes: Array<Exclude<FunboxMode, "none">>;
+  chaosSettings: ChaosSettings;
+  freedomMode: boolean;
+  lazyMode: boolean;
+  hideExtraLetters: boolean;
+  autoSkipComments: boolean;
+  highlightBracketPairs: boolean;
+  symbolHints: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -426,7 +453,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   includeComments: true,
   includeTypes: true,
   symbolBoost: false,
-  fontSize: 32,
+  fontSize: 26,
   lineNumbers: false,
   showWhitespaces: false,
   autoIndent: true,
@@ -469,7 +496,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   flipTestColors: false,
   colorfulMode: false,
   highContrast: false,
-  fontFamily: "roboto-mono",
+  fontFamily: "jetbrains-mono",
   codeLigatures: false,
   typedEffect: "keep",
   showAllLines: false,
@@ -503,10 +530,25 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoSwitchTheme: false,
   autoSwitchDarkTheme: "typer-dark",
   autoSwitchLightTheme: "paper-light",
-  fontWeight: 500,
+  fontWeight: 400,
   customFont: { name: "", source: "none", url: "" },
   savedCustomThemes: [],
   customBackground: { url: "", fit: "cover", opacity: 0.25, blur: 0 },
+  tapeMode: "off",
+  tapeMargin: 50,
+  funboxes: [],
+  chaosSettings: {
+    runawayRestart: false,
+    blurPulse: false,
+    rainbowChaos: false,
+    swapKeys: false,
+  },
+  freedomMode: false,
+  lazyMode: false,
+  hideExtraLetters: false,
+  autoSkipComments: false,
+  highlightBracketPairs: true,
+  symbolHints: false,
 };
 
 export interface AnnouncementDTO {
@@ -606,6 +648,8 @@ export interface SnippetResponse {
     isCustom?: boolean;
     fallbackReason?: string;
     weakSymbols?: string[];
+    error?: string;
+    status?: number;
   };
 }
 

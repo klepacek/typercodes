@@ -10,7 +10,7 @@ import { createRaceRoom } from "@/lib/race";
 import { rankedResultsSql } from "@/lib/scoring";
 import { utcDayString } from "@/lib/streaks";
 
-const GOLD = 0x58c9a5;
+const GOLD = 0xa78bfa;
 const SLATE = 0x31363c;
 const EPHEMERAL_FLAG = 64;
 const RACE_PINGS_ROLE_ID = "1586547590462177464";

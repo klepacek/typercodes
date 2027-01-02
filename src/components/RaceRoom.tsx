@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Crown, Eye, EyeOff, LogOut, Play, RotateCcw, Swords } from "lucide-react";
+import { BarChart2, Check, Copy, Crown, Eye, EyeOff, LogOut, Play, RotateCcw, Swords } from "lucide-react";
 import { useApp } from "./AppContext";
 import { LANGUAGE_MAP } from "@/lib/languages";
 import { calcAccuracy, calcWpm } from "@/lib/scoring";
@@ -20,6 +20,7 @@ import type { LanguageId } from "@/lib/types";
 interface RaceParticipantDTO {
   id: string;
   username: string;
+  ready?: boolean;
   progressPct: number;
   wpm: number;
   accuracy: number;
@@ -52,24 +53,41 @@ export function RaceRoom({ code }: { code: string }) {
   const [playerName, setPlayerName] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const [hideGhost, setHideGhost] = useState(false);
+  const [showGhostCaret, setShowGhostCaret] = useState(true);
+  const [showProgressBar, setShowProgressBar] = useState(true);
   const [wsConnected, setWsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const tabArmedRef = useRef<number>(0);
   const [joinedOnce, setJoinedOnce] = useState(false);
 
   useEffect(() => {
     try {
-      setHideGhost(window.localStorage.getItem("typercodes:duel_hide_ghost") === "1");
+      const ghostSaved = window.localStorage.getItem("typercodes:duel_show_ghost");
+      if (ghostSaved !== null) setShowGhostCaret(ghostSaved === "1");
+      const progSaved = window.localStorage.getItem("typercodes:duel_show_progress");
+      if (progSaved !== null) setShowProgressBar(progSaved === "1");
     } catch {
       // ignore storage errors
     }
   }, []);
 
-  const toggleHideGhost = useCallback(() => {
-    setHideGhost((prev) => {
+  const toggleGhostCaret = useCallback(() => {
+    setShowGhostCaret((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem("typercodes:duel_hide_ghost", next ? "1" : "0");
+        window.localStorage.setItem("typercodes:duel_show_ghost", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleProgressBar = useCallback(() => {
+    setShowProgressBar((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("typercodes:duel_show_progress", next ? "1" : "0");
       } catch {
         // ignore storage errors
       }
@@ -535,6 +553,109 @@ export function RaceRoom({ code }: { code: string }) {
     return { racers: nextRacers, ghosts: nextGhosts };
   }, [me?.accuracy, me?.wpm, myFinished, nowTick, playerId, room, typed]);
 
+  const handleToggleReady = useCallback(async () => {
+    if (!room || !playerId || room.status !== "waiting") return;
+    const nextReady = !(me?.ready ?? false);
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: "ready", ready: nextReady }));
+        return;
+      } catch {
+        // fall back to HTTP POST
+      }
+    }
+    const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "ready", playerId, ready: nextReady }),
+    });
+    if (res.ok) {
+      const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+      if (d?.room) applyServerRoom(d.room);
+    }
+  }, [applyServerRoom, code, me?.ready, playerId, room]);
+
+  const handleRestartRace = useCallback(async () => {
+    if (!room || !playerId) return;
+    setTyped("");
+    typedRef.current = "";
+    keystrokesRef.current = 0;
+    errorsRef.current = 0;
+    if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
+    const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "rematch", playerId }),
+    });
+    if (res.ok) {
+      const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+      if (d?.room) applyServerRoom(d.room);
+    }
+  }, [applyServerRoom, code, playerId, room]);
+
+  const handleEndRaceEarly = useCallback(async () => {
+    if (!room || !playerId || room.status !== "racing" || myFinished) return;
+    let correct = 0;
+    for (let i = 0; i < Math.min(typedRef.current.length, room.snippet.length); i++) {
+      if (typedRef.current[i] === room.snippet[i]) correct++;
+    }
+    const elapsedSec = Math.max(0.5, (Date.now() - (room.startedAt || Date.now())) / 1000);
+    const progressPct = Number(
+      ((typedRef.current.length / Math.max(1, room.snippet.length)) * 100).toFixed(2)
+    );
+    const wpm = Math.round(calcWpm(correct, elapsedSec));
+    const accuracy = Math.round(
+      calcAccuracy(
+        Math.max(0, keystrokesRef.current - errorsRef.current),
+        Math.max(1, keystrokesRef.current)
+      )
+    );
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: "forfeit", progressPct, wpm, accuracy }));
+        return;
+      } catch {
+        // fall back to HTTP POST
+      }
+    }
+    const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "forfeit", playerId, progressPct, wpm, accuracy }),
+    });
+    if (res.ok) {
+      const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
+      if (d?.room) applyServerRoom(d.room);
+    }
+  }, [applyServerRoom, code, myFinished, playerId, room]);
+
+  // Global Tab + Enter (restart) and Shift + Enter (end early) shortcuts inside race rooms
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (!room) return;
+      if (e.key === "Tab") {
+        tabArmedRef.current = Date.now();
+        return;
+      }
+      if (e.key === "Enter" && Date.now() - tabArmedRef.current < 1500) {
+        if (room.hostId === playerId && (room.status === "racing" || room.status === "finished")) {
+          e.preventDefault();
+          tabArmedRef.current = 0;
+          void handleRestartRace();
+        }
+        return;
+      }
+      if (e.key === "Enter" && e.shiftKey && room.status === "racing" && !myFinished) {
+        e.preventDefault();
+        void handleEndRaceEarly();
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, [handleEndRaceEarly, handleRestartRace, myFinished, playerId, room]);
+
   const handleExitRace = useCallback(async () => {
     if (exiting) return;
     setExiting(true);
@@ -592,52 +713,37 @@ export function RaceRoom({ code }: { code: string }) {
         {countdownLeft > 0 ? countdownLeft : "go"}
       </div>
     ) : room.status === "waiting" ? (
-      <div className="text-center text-xs text-[var(--text)]/85">
-        {isHost ? "press start race when everyone has joined" : "waiting for host to start..."}
-      </div>
-    ) : null;
-
-  return (
-    <div className="w-full max-w-[1440px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
-      {/* Minimal frameless top action strip */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200 ${
-          room.status === "racing" && !myFinished ? "opacity-45 hover:opacity-100" : "opacity-100"
-        }`}
-      >
-        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
-          <Swords size={16} className="text-[var(--main)]" />
-          <span className="text-[var(--sub)]">race</span>
-          <span className="text-[var(--text)] font-medium tracking-wider">{room.code}</span>
-          <span className="text-[var(--sub)]">{langName}</span>
-          <span className="text-[0.7rem] text-[var(--sub)]/75 pl-1">
-            {wsConnected ? "live ws" : "syncing"}
-          </span>
+      <div className="pointer-events-auto rounded-xl bg-[var(--bg-alt)]/95 border border-[var(--sub-alt)]/70 px-6 py-5 flex flex-col items-center gap-4 max-w-md w-full mx-4">
+        <div className="text-xs text-[var(--sub)]">
+          {room.participants.length < 2
+            ? "ready up or start solo when ready"
+            : "all racers ready up to begin countdown"}
         </div>
-
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {room.participants.map((p) => (
+            <span
+              key={p.id}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+                p.ready
+                  ? "bg-[var(--main)]/15 border-[var(--main)]/50 text-[var(--main)]"
+                  : "bg-[var(--bg)] border-[var(--sub-alt)]/60 text-[var(--sub)]"
+              }`}
+            >
+              {p.ready && <Check size={11} strokeWidth={2.5} />}
+              <span>{p.username}</span>
+            </span>
+          ))}
+        </div>
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={toggleHideGhost}
-            title="Hide live opponent ghost cursor and progress bar until you finish"
-            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              hideGhost ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
-            }`}
+            onClick={() => void handleToggleReady()}
+            className={me?.ready ? "tc-mt-btn-active text-xs px-4 py-2" : "tc-mt-btn text-xs px-4 py-2"}
           >
-            {hideGhost ? <EyeOff size={13} /> : <Eye size={13} />}
-            <span>{hideGhost ? "opponent hidden" : "hide opponent"}</span>
+            <Check size={13} />
+            <span>{me?.ready ? "ready" : "ready up"}</span>
           </button>
-
-          <button
-            type="button"
-            onClick={copyShareUrl}
-            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-          >
-            {copiedLink ? <Check size={13} className="text-[var(--main)]" /> : <Copy size={13} />}
-            <span>{copiedLink ? "copied" : "copy invite"}</span>
-          </button>
-
-          {isHost && room.status === "waiting" && (
+          {isHost && (
             <button
               type="button"
               onClick={async () => {
@@ -651,36 +757,86 @@ export function RaceRoom({ code }: { code: string }) {
                   if (d?.room) applyServerRoom(d.room);
                 }
               }}
-              className="tc-btn-primary text-xs px-4 py-1.5"
+              className="tc-btn-primary text-xs px-4 py-2"
             >
               <Play size={13} />
-              start race
+              <span>start race</span>
             </button>
           )}
+        </div>
+      </div>
+    ) : null;
+
+  return (
+    <div className="w-full max-w-[1320px] mx-auto py-4 sm:py-6 flex flex-col gap-6">
+      {/* Minimal frameless top action strip matching homepage */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200 ${
+          room.status === "racing" && !myFinished ? "opacity-45 hover:opacity-100" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+          <Swords size={16} className="text-[var(--main)]" />
+          <span className="text-[var(--sub)]">race</span>
+          <span className="text-[var(--text)] font-medium tracking-wider">{room.code}</span>
+          <span className="text-[var(--sub)]">{langName}</span>
+          <span className="text-[0.72rem] text-[var(--sub)]/75 pl-1">
+            {wsConnected ? "live ws" : "syncing"}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3.5 text-xs">
+          <button
+            type="button"
+            onClick={toggleGhostCaret}
+            title="Toggle opponent ghost carets"
+            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              showGhostCaret ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            {showGhostCaret ? <Eye size={13} /> : <EyeOff size={13} />}
+            <span>ghost caret</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleProgressBar}
+            title="Toggle live racer progress bar"
+            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              showProgressBar ? "text-[var(--main)]" : "text-[var(--sub)] hover:text-[var(--text)]"
+            }`}
+          >
+            <BarChart2 size={13} />
+            <span>progress bar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={copyShareUrl}
+            className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            {copiedLink ? <Check size={13} className="text-[var(--main)]" /> : <Copy size={13} />}
+            <span>{copiedLink ? "copied" : "copy invite"}</span>
+          </button>
 
           {isHost && (room.status === "finished" || room.status === "racing") && (
             <button
               type="button"
-              onClick={async () => {
-                setTyped("");
-                typedRef.current = "";
-                keystrokesRef.current = 0;
-                errorsRef.current = 0;
-                if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
-                const res = await fetch(`/api/race/${encodeURIComponent(code)}`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "rematch", playerId }),
-                });
-                if (res.ok) {
-                  const d = await safeJson<{ room?: RaceRoomDTO } | null>(res, null);
-                  if (d?.room) applyServerRoom(d.room);
-                }
-              }}
+              onClick={() => void handleRestartRace()}
               className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer"
             >
               <RotateCcw size={13} />
-              <span>rematch</span>
+              <span>restart</span>
+            </button>
+          )}
+
+          {room.status === "racing" && !myFinished && (
+            <button
+              type="button"
+              onClick={() => void handleEndRaceEarly()}
+              className="inline-flex items-center gap-1.5 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            >
+              <span>end early</span>
             </button>
           )}
 
@@ -703,25 +859,45 @@ export function RaceRoom({ code }: { code: string }) {
         typed={typed}
         active={room.status === "racing" && !myFinished}
         disabled={room.status !== "racing" || myFinished}
-        racers={
-          hideGhost && !myFinished && room.status !== "finished"
-            ? racers.filter((r) => r.isSelf)
-            : racers
-        }
-        ghosts={hideGhost && !myFinished && room.status !== "finished" ? [] : ghosts}
+        showProgressBar={showProgressBar}
+        racers={racers}
+        ghosts={showGhostCaret && room.status !== "finished" ? ghosts : []}
         opponentHiddenCount={
-          hideGhost && !myFinished && room.status !== "finished"
-            ? Math.max(0, racers.length - 1)
-            : 0
+          !showGhostCaret && room.status === "racing" ? Math.max(0, racers.length - 1) : 0
         }
         ghostTransitionMs={wsConnected ? 90 : 240}
         inputRef={inputRef}
         onChar={processRaceChar}
         onBackspace={processRaceBackspace}
         onEnter={processRaceEnter}
+        onRestartShortcut={() => {
+          if (isHost && (room.status === "racing" || room.status === "finished")) {
+            void handleRestartRace();
+          }
+        }}
+        onForfeitShortcut={() => {
+          if (room.status === "racing" && !myFinished) {
+            void handleEndRaceEarly();
+          }
+        }}
         waitingOverlay={waitingOverlay}
         dimmed={room.status === "waiting" || room.status === "countdown"}
       />
+
+      <div className="hidden sm:flex items-center justify-center gap-6 text-[0.76rem] text-[var(--sub)] select-none">
+        {isHost && (
+          <div className="flex items-center gap-2">
+            <span className="tc-kbd">tab + enter</span>
+            <span>restart race</span>
+          </div>
+        )}
+        {room.status === "racing" && !myFinished && (
+          <div className="flex items-center gap-2">
+            <span className="tc-kbd">shift + enter</span>
+            <span>end early</span>
+          </div>
+        )}
+      </div>
 
       {/* Standings strip when finished */}
       {(room.status === "finished" || myFinished) && (

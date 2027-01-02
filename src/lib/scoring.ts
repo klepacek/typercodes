@@ -392,6 +392,19 @@ export function getWeakBigrams(dna: BigramDnaEntry[], limit = 6): Array<{
 }
 
 export type FlagSeverity = "high" | "medium" | "low" | "manual";
+export type AntiCheatOutcome = "invalid" | "exempt" | "clean" | "low" | "medium" | "high";
+export type AntiCheatSignalCategory =
+  | "speed_integrity"
+  | "timing_cadence"
+  | "replay_consistency"
+  | "baseline_context";
+
+export interface AntiCheatSignal {
+  category: AntiCheatSignalCategory;
+  points: number;
+  label: string;
+  hard?: boolean;
+}
 
 export interface AntiCheatTelemetry {
   untrustedEvents?: number;
@@ -401,6 +414,19 @@ export interface AntiCheatTelemetry {
   intervalMeanMs?: number;
   intervalStdDevMs?: number;
   intervalMinMs?: number;
+  dwellMeanMs?: number;
+  dwellStdDevMs?: number;
+  imeComposed?: boolean;
+  inputDevice?: "keyboard" | "touch" | "mixed";
+}
+
+export interface AntiCheatReplaySummary {
+  eventCount: number;
+  durationMs: number;
+  computedCharsCorrect: number;
+  backspaceCount: number;
+  maxPasteJump: number;
+  nonMonotonicTimestamps: number;
 }
 
 export interface AntiCheatInput {
@@ -414,12 +440,15 @@ export interface AntiCheatInput {
   charsExtra: number;
   charsMissed: number;
   durationSec: number;
+  language?: string;
   mode?: string;
   subMode?: string;
   source?: string;
+  practiceOnly?: boolean;
   targetCode?: string;
   timeline?: Array<{ sec: number; wpm: number; raw: number; errors: number }>;
   telemetry?: AntiCheatTelemetry;
+  replaySummary?: AntiCheatReplaySummary | null;
   playerBaseline?: {
     cleanTests: number;
     avgWpm: number;
@@ -428,10 +457,13 @@ export interface AntiCheatInput {
 }
 
 export interface AntiCheatReport {
+  outcome: AntiCheatOutcome;
+  isInvalid: boolean;
   isFlagged: boolean;
   severity: FlagSeverity | null;
   score: number;
   reasons: string[];
+  signals: AntiCheatSignal[];
   flagReason: string | null;
 }
 
@@ -455,146 +487,256 @@ export function getIncompleteTestReason(input: {
 }
 
 export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
+  const signals: AntiCheatSignal[] = [];
+  const totalChars = input.charsCorrect + input.charsIncorrect + input.charsExtra;
+  const expectedWpm = input.durationSec > 0 ? calcWpm(input.charsCorrect, input.durationSec) : 0;
+
+  const isNumericTamper =
+    input.accuracy < 0 ||
+    input.accuracy > 100 ||
+    input.charsCorrect > totalChars ||
+    (input.durationSec > 0 &&
+      input.wpm >= 35 &&
+      Math.abs(expectedWpm - input.wpm) > Math.max(12, expectedWpm * 0.35));
+
+  // Auto-exclude obvious key-mash / invalid runs without polluting the review queue
+  if (
+    !isNumericTamper &&
+    (input.accuracy < 50 ||
+      input.charsCorrect < 10 ||
+      (input.charsIncorrect > input.charsCorrect * 2 && input.accuracy < 55))
+  ) {
+    return {
+      outcome: "invalid",
+      isInvalid: true,
+      isFlagged: false,
+      severity: null,
+      score: 0,
+      reasons: ["invalid low-accuracy / key-spam run (auto-excluded)"],
+      signals: [],
+      flagReason: null,
+    };
+  }
+
+  // Exempt practice/funbox/custom/zen modes from cheat flagging (except blatant numeric tampering)
+  if (!isNumericTamper && (input.practiceOnly || input.mode === "zen" || input.source === "custom")) {
+    return {
+      outcome: "exempt",
+      isInvalid: false,
+      isFlagged: false,
+      severity: null,
+      score: 0,
+      reasons: [],
+      signals: [],
+      flagReason: null,
+    };
+  }
+
   let score = 0;
   const reasons: string[] = [];
   let hardFail = false;
 
-  const addSignal = (pts: number, reason: string, isHard = false) => {
+  const addSignal = (
+    category: AntiCheatSignalCategory,
+    pts: number,
+    reason: string,
+    isHard = false
+  ) => {
     score += pts;
     reasons.push(reason);
+    signals.push({ category, points: pts, label: reason, hard: isHard });
     if (isHard) hardFail = true;
   };
 
-  // Hard integrity & physics checks
+  const tel = input.telemetry;
+  const isTouchOrIme = tel?.inputDevice === "touch" || Boolean(tel?.imeComposed);
+  const netThreshold =
+    input.language === "cli" || input.language === "text" || input.language === "bash" ? 270 : 250;
+
+  // 1. Speed & Snippet Integrity (never trigger on rawWpm or low-accuracy runs)
   if (input.targetCode) {
     const repReason = detectRepetitiveText(input.targetCode);
     if (repReason) {
-      addSignal(85, repReason, true);
+      addSignal("speed_integrity", 85, repReason, true);
     }
   }
-  if (input.durationSec > 0 && input.durationSec < 5 && input.wpm >= 190 && input.mode !== "time") {
-    addSignal(45, "very short high-speed burst");
+  if (input.durationSec > 0 && input.durationSec < 5 && input.wpm >= 195 && input.mode !== "time") {
+    addSignal("speed_integrity", 45, "very short high-speed burst");
   }
-  if (input.wpm > 260 || input.rawWpm > 320) {
-    addSignal(90, "speed exceeds human threshold", true);
+  if (input.wpm > netThreshold && input.accuracy >= 55 && input.charsCorrect >= 20) {
+    addSignal("speed_integrity", 90, "net speed exceeds human threshold", true);
   }
-  if (input.durationSec > 0) {
-    const expectedWpm = calcWpm(input.charsCorrect, input.durationSec);
-    if (Math.abs(expectedWpm - input.wpm) > Math.max(8, expectedWpm * 0.25)) {
-      addSignal(85, "wpm mismatch with character count", true);
-    }
+  if (
+    input.durationSec > 0 &&
+    Math.abs(expectedWpm - input.wpm) > Math.max(10, expectedWpm * 0.3)
+  ) {
+    addSignal("speed_integrity", 85, "wpm mismatch with character count", true);
   }
-  if (input.rawWpm + 5 < input.wpm && input.wpm >= 45) {
-    addSignal(80, "raw wpm lower than net wpm", true);
+  if (input.rawWpm + 18 < input.wpm && input.wpm >= 50) {
+    addSignal("speed_integrity", 75, "raw wpm far below net wpm", true);
   }
   if (input.accuracy < 0 || input.accuracy > 100) {
-    addSignal(80, "invalid accuracy range", true);
+    addSignal("speed_integrity", 80, "invalid accuracy range", true);
   }
-  const totalChars = input.charsCorrect + input.charsIncorrect + input.charsExtra;
   if (input.charsCorrect > totalChars) {
-    addSignal(85, "character count inconsistency", true);
+    addSignal("speed_integrity", 85, "character count inconsistency", true);
   }
   if (typeof input.cpm === "number" && input.cpm > 0 && input.durationSec >= 3) {
     const expectedCpm = (input.charsCorrect / input.durationSec) * 60;
-    if (Math.abs(expectedCpm - input.cpm) > Math.max(45, expectedCpm * 0.3)) {
-      addSignal(75, "cpm mismatch", true);
+    if (Math.abs(expectedCpm - input.cpm) > Math.max(45, expectedCpm * 0.32)) {
+      addSignal("speed_integrity", 75, "cpm mismatch", true);
     }
   }
   if (input.mode === "time") {
     const subSec = Number(input.subMode);
     if (Number.isFinite(subSec) && subSec >= 15 && input.durationSec < subSec * 0.6 && input.wpm >= 60) {
-      addSignal(70, "timed duration shorter than mode", true);
+      addSignal("speed_integrity", 70, "timed duration shorter than mode", true);
     }
   }
 
-  // Behavioral telemetry checks (low false positives)
-  const tel = input.telemetry;
+  // 2. Timing & Cadence Telemetry (code-ergonomic & mobile/IME guardrails)
   if (tel) {
     if ((tel.untrustedEvents ?? 0) >= 3) {
-      addSignal(85, `untrusted synthetic keystrokes (${Math.round(tel.untrustedEvents!)})`);
+      addSignal(
+        "timing_cadence",
+        85,
+        `untrusted synthetic keystrokes (${Math.round(tel.untrustedEvents!)})`,
+        true
+      );
     }
-    if ((tel.maxBurstChars ?? 0) >= 12) {
-      addSignal(75, `multi-char paste/burst (${Math.round(tel.maxBurstChars!)} chars)`);
+    const burstLimit = isTouchOrIme ? 22 : 14;
+    if ((tel.maxBurstChars ?? 0) >= burstLimit) {
+      addSignal("timing_cadence", 65, `multi-char paste/burst (${Math.round(tel.maxBurstChars!)} chars)`);
     }
-    if ((tel.pasteAttempts ?? 0) >= 3 && input.wpm >= 90) {
-      addSignal(45, `repeated paste attempts (${Math.round(tel.pasteAttempts!)})`);
+    if ((tel.pasteAttempts ?? 0) >= 3 && input.wpm >= 95) {
+      addSignal("timing_cadence", 35, `repeated paste attempts (${Math.round(tel.pasteAttempts!)})`);
     }
     const sampleCount = tel.intervalSampleCount ?? 0;
     if (
-      sampleCount >= 40 &&
-      input.wpm >= 90 &&
+      !isTouchOrIme &&
+      sampleCount >= 45 &&
+      input.wpm >= 95 &&
       typeof tel.intervalStdDevMs === "number" &&
       tel.intervalStdDevMs < 6
     ) {
-      addSignal(70, `robotic keystroke cadence (std ${round1(tel.intervalStdDevMs)}ms)`);
+      addSignal("timing_cadence", 55, `robotic keystroke cadence (std ${round1(tel.intervalStdDevMs)}ms)`);
     }
     if (
-      sampleCount >= 40 &&
+      !isTouchOrIme &&
+      sampleCount >= 45 &&
       typeof tel.intervalMeanMs === "number" &&
       tel.intervalMeanMs > 0 &&
-      tel.intervalMeanMs < 28 &&
-      input.wpm >= 140
+      tel.intervalMeanMs < 26 &&
+      input.wpm >= 145
     ) {
-      addSignal(65, `impossible avg key interval (${Math.round(tel.intervalMeanMs)}ms)`);
+      addSignal("timing_cadence", 55, `impossible avg key interval (${Math.round(tel.intervalMeanMs)}ms)`);
+    }
+    if (
+      !isTouchOrIme &&
+      sampleCount >= 35 &&
+      input.wpm >= 100 &&
+      typeof tel.dwellMeanMs === "number" &&
+      typeof tel.dwellStdDevMs === "number" &&
+      tel.dwellMeanMs < 12 &&
+      tel.dwellStdDevMs < 2.2
+    ) {
+      addSignal("timing_cadence", 45, `unnatural key dwell distribution (${round1(tel.dwellStdDevMs)}ms)`);
     }
   }
 
-  // Timeline & consistency anomaly checks
+  // 3. Replay & Timeline Consistency
   if (
     typeof input.consistency === "number" &&
     input.consistency >= 98.5 &&
     input.durationSec >= 10 &&
     input.charsCorrect >= 80 &&
-    input.wpm >= 110
+    input.wpm >= 115 &&
+    !isTouchOrIme
   ) {
-    addSignal(45, `robotic consistency (${round1(input.consistency)}%)`);
+    addSignal("replay_consistency", 40, `robotic consistency (${round1(input.consistency)}%)`);
   }
   if (Array.isArray(input.timeline) && input.timeline.length > 0) {
     let maxPointWpm = 0;
     for (const p of input.timeline) {
       if (Number.isFinite(p?.wpm) && p.wpm > maxPointWpm) maxPointWpm = p.wpm;
     }
-    if (maxPointWpm > 340) {
-      addSignal(70, `impossible 1s speed spike (${Math.round(maxPointWpm)} wpm)`);
+    if (maxPointWpm > 360) {
+      addSignal("replay_consistency", 60, `impossible 1s speed spike (${Math.round(maxPointWpm)} wpm)`);
     }
-    if (input.timeline.length >= 8 && input.wpm >= 110) {
+    if (input.timeline.length >= 10 && input.wpm >= 115 && !isTouchOrIme) {
       const vals = input.timeline.map((p) => Number(p.wpm) || 0);
       const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
       const variance = vals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / vals.length;
       const std = Math.sqrt(variance);
-      if (std < 1.5) {
-        addSignal(50, "flatline timeline variance");
+      if (std < 1.4) {
+        addSignal("replay_consistency", 45, "flatline timeline variance");
       }
     }
   }
+  if (input.replaySummary) {
+    const rs = input.replaySummary;
+    if (rs.nonMonotonicTimestamps > 0) {
+      addSignal("replay_consistency", 80, "non-monotonic replay timestamps", true);
+    }
+    if (!isTouchOrIme && rs.maxPasteJump >= 20) {
+      addSignal("replay_consistency", 60, `replay paste jump (${rs.maxPasteJump} chars)`);
+    }
+    if (
+      rs.eventCount >= 20 &&
+      rs.computedCharsCorrect > 0 &&
+      Math.abs(rs.computedCharsCorrect - input.charsCorrect) > Math.max(18, input.charsCorrect * 0.35)
+    ) {
+      addSignal("replay_consistency", 55, "replay char count mismatch");
+    }
+  }
 
-  // Historical baseline outlier detection (only with >= 5 clean ranked runs)
+  // 4. Account Baseline Context (cannot alone trigger high risk)
   const base = input.playerBaseline;
   if (
     base &&
     base.cleanTests >= 5 &&
     base.avgWpm > 0 &&
-    input.wpm >= Math.max(115, base.avgWpm * 2.2) &&
-    input.wpm - base.bestWpm >= 45
+    input.wpm >= Math.max(125, base.avgWpm * 2.2) &&
+    input.wpm - base.bestWpm >= 50
   ) {
-    addSignal(45, `outlier jump (${Math.round(input.wpm)} vs ${Math.round(base.avgWpm)} avg)`);
+    addSignal("baseline_context", 35, `outlier jump (${Math.round(input.wpm)} vs ${Math.round(base.avgWpm)} avg)`);
   }
 
-  const isFlagged = hardFail || score >= 40;
+  const distinctCategories = new Set(signals.map((s) => s.category)).size;
+  const isFlagged = hardFail || score >= 45;
   if (!isFlagged) {
-    return { isFlagged: false, severity: null, score, reasons: [], flagReason: null };
+    return {
+      outcome: "clean",
+      isInvalid: false,
+      isFlagged: false,
+      severity: null,
+      score: Math.min(100, score),
+      reasons,
+      signals,
+      flagReason: null,
+    };
   }
 
-  const cappedScore = Math.min(100, score);
+  // Require >= 2 independent categories or hard tamper proof for high risk
+  const rawCapped = Math.min(100, score);
+  const cappedScore = !hardFail && distinctCategories < 2 ? Math.min(58, rawCapped) : rawCapped;
   const severity: FlagSeverity =
-    cappedScore >= 75 ? "high" : cappedScore >= 45 ? "medium" : "low";
+    cappedScore >= 75 && (hardFail || distinctCategories >= 2)
+      ? "high"
+      : cappedScore >= 45
+      ? "medium"
+      : "low";
+  const outcome: AntiCheatOutcome = severity;
   const flagReason = `[${severity} · ${cappedScore}] ${reasons.join("; ")}`.slice(0, 220);
 
   return {
+    outcome,
+    isInvalid: false,
     isFlagged: true,
     severity,
     score: cappedScore,
     reasons,
+    signals,
     flagReason,
   };
 }

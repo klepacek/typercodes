@@ -3,6 +3,7 @@ import { getCurrentUser, verifyCsrfOrigin } from "@/lib/auth/session";
 import { getSiteSettings } from "@/lib/db";
 import { checkPersistentRateLimit, checkRateLimit, getClientIp } from "@/lib/auth/rateLimit";
 import {
+  forfeitRaceParticipant,
   getRaceRoom,
   isValidGuestPlayerId,
   joinRaceRoom,
@@ -11,6 +12,7 @@ import {
   rematchRaceRoom,
   sanitizeRaceUsername,
   serializeRoom,
+  setRaceReady,
   signRaceGuestId,
   startRaceRoom,
   updateRaceProgress,
@@ -45,9 +47,10 @@ export async function POST(
   const { code } = await context.params;
 
   let body: {
-    action?: "join" | "start" | "progress" | "rematch" | "leave";
+    action?: "join" | "ready" | "start" | "progress" | "forfeit" | "rematch" | "leave";
     playerId?: string;
     username?: string;
+    ready?: boolean;
     progressPct?: number;
     wpm?: number;
     accuracy?: number;
@@ -137,6 +140,34 @@ export async function POST(
       });
     }
     return res;
+  }
+
+  if (body.action === "ready") {
+    const res = await setRaceReady(code, playerId, Boolean(body.ready));
+    if (!res.room) {
+      return NextResponse.json(
+        { error: res.error || "Could not update ready state." },
+        { status: res.status || 400, headers: NO_STORE }
+      );
+    }
+    return NextResponse.json({ room: serializeRoom(res.room) }, { headers: NO_STORE });
+  }
+
+  if (body.action === "forfeit") {
+    const res = await forfeitRaceParticipant({
+      code,
+      playerId,
+      progressPct: Number(body.progressPct || 0),
+      wpm: Number(body.wpm || 0),
+      accuracy: Number(body.accuracy || 100),
+    });
+    if (!res.room) {
+      return NextResponse.json(
+        { error: res.error || "Could not end race early." },
+        { status: res.status || 400, headers: NO_STORE }
+      );
+    }
+    return NextResponse.json({ room: serializeRoom(res.room) }, { headers: NO_STORE });
   }
 
   if (body.action === "start") {

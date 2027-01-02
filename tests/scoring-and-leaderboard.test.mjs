@@ -71,3 +71,93 @@ test("compileReplayTimeline excludes auto-indent spaces from keystrokes and corr
   assert.equal(last.correctChars, 4);
   assert.equal(last.errors, 0);
 });
+
+test("evaluateAntiCheat auto-excludes key-spam without false-positive flagging", () => {
+  // Real screenshot case: 7 wpm / 424 raw, 1.6% accuracy, 17/1044/0/280 chars over 30s
+  const spamReport = scoring.evaluateAntiCheat({
+    wpm: 7,
+    rawWpm: 424,
+    cpm: 34,
+    accuracy: 1.6,
+    consistency: 95.1,
+    charsCorrect: 17,
+    charsIncorrect: 1044,
+    charsExtra: 0,
+    charsMissed: 280,
+    durationSec: 30,
+    language: "python",
+    mode: "time",
+    subMode: "30",
+    source: "procedural",
+  });
+  assert.equal(spamReport.outcome, "invalid");
+  assert.equal(spamReport.isInvalid, true);
+  assert.equal(spamReport.isFlagged, false);
+});
+
+test("evaluateAntiCheat exempts practice/funbox/custom runs and requires multi-signal for high risk", () => {
+  const practiceReport = scoring.evaluateAntiCheat({
+    wpm: 280,
+    rawWpm: 285,
+    accuracy: 98,
+    charsCorrect: 400,
+    charsIncorrect: 8,
+    charsExtra: 0,
+    charsMissed: 0,
+    durationSec: 18,
+    mode: "time",
+    subMode: "30",
+    practiceOnly: true,
+  });
+  assert.equal(practiceReport.outcome, "exempt");
+  assert.equal(practiceReport.isFlagged, false);
+
+  // Single timing anomaly alone caps at medium (not high risk)
+  const singleSignal = scoring.evaluateAntiCheat({
+    wpm: 120,
+    rawWpm: 124,
+    accuracy: 97,
+    charsCorrect: 150,
+    charsIncorrect: 5,
+    charsExtra: 0,
+    charsMissed: 0,
+    durationSec: 15,
+    mode: "time",
+    subMode: "15",
+    telemetry: {
+      intervalSampleCount: 80,
+      intervalStdDevMs: 4.5,
+    },
+  });
+  assert.equal(singleSignal.isFlagged, true);
+  assert.equal(singleSignal.severity, "medium");
+
+  // Multiple independent categories (timing + replay/timeline consistency) elevate to high risk
+  const multiSignal = scoring.evaluateAntiCheat({
+    wpm: 165,
+    rawWpm: 165,
+    accuracy: 99,
+    consistency: 99.1,
+    charsCorrect: 210,
+    charsIncorrect: 2,
+    charsExtra: 0,
+    charsMissed: 0,
+    durationSec: 15,
+    mode: "time",
+    subMode: "15",
+    telemetry: {
+      intervalSampleCount: 80,
+      intervalStdDevMs: 3.5,
+      intervalMeanMs: 22,
+    },
+    timeline: Array.from({ length: 12 }, (_, idx) => ({
+      sec: idx + 1,
+      wpm: 165,
+      raw: 165,
+      errors: 0,
+    })),
+  });
+  assert.equal(multiSignal.isFlagged, true);
+  assert.equal(multiSignal.severity, "high");
+  assert.ok(new Set(multiSignal.signals.map((s) => s.category)).size >= 2);
+});

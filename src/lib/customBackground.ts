@@ -3,11 +3,23 @@
 export const LOCAL_BG_STORAGE_KEY = "typercodes:custom_bg_local";
 export const CUSTOM_BG_CHANGE_EVENT = "typercodes:custom-bg-change";
 
+export function sanitizeCustomBgUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048 || /["'<>\\\n\r]/.test(trimmed)) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
 export function getLocalBackgroundImage(): string {
   if (typeof window === "undefined") return "";
   try {
     const val = localStorage.getItem(LOCAL_BG_STORAGE_KEY) || "";
-    return val.startsWith("data:image/") ? val : "";
+    return val.startsWith("data:image/") && !val.startsWith("data:image/svg+xml") ? val : "";
   } catch {
     return "";
   }

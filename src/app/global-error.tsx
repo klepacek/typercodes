@@ -47,8 +47,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#24272b",
-          color: "#e6eaef",
+          backgroundColor: "#22242a",
+          color: "#eceef5",
           fontFamily: "system-ui, -apple-system, sans-serif",
           padding: "24px",
         }}
@@ -67,7 +67,7 @@ export default function GlobalError({
             style={{
               fontSize: "22px",
               fontWeight: 500,
-              color: isChunkErr ? "#58c9a5" : "#e06370",
+              color: isChunkErr ? "#a78bfa" : "#f06575",
             }}
           >
             {isChunkErr ? "site updated — reloading..." : "something went wrong"}
@@ -82,8 +82,8 @@ export default function GlobalError({
               type="button"
               onClick={() => (isChunkErr ? window.location.reload() : reset())}
               style={{
-                backgroundColor: "#58c9a5",
-                color: "#1c1f23",
+                backgroundColor: "#a78bfa",
+                color: "#191b20",
                 border: "none",
                 borderRadius: "8px",
                 padding: "9px 16px",
@@ -97,8 +97,8 @@ export default function GlobalError({
             <a
               href="/"
               style={{
-                backgroundColor: "#1c1f23",
-                color: "#e6eaef",
+                backgroundColor: "#191b20",
+                color: "#eceef5",
                 textDecoration: "none",
                 borderRadius: "8px",
                 padding: "9px 16px",

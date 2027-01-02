@@ -3,9 +3,9 @@
 ## core colors (typer dark)
 | token | hex | role |
 | --- | --- | --- |
-| `--bg` | `#24272b` | main canvas background |
-| `--bg-alt` | `#1c1f23` | recessed surface and cards |
-| `--main` | `#58c9a5` | primary brand mint accent and caret |
+| `--bg` | `#22242a` | main canvas background |
+| `--bg-alt` | `#191b20` | recessed surface and cards |
+| `--main` | `#a78bfa` | primary brand violet accent and caret |
 | `--sub` | `#66707c` | muted metadata and untyped text |
 | `--sub-alt` | `#31363c` | hairlines and secondary controls |
 | `--text` | `#e6eaef` | primary foreground ink |
@@ -13,7 +13,7 @@
 
 ## typography
 * brand display: **Lexend Deca** (weight 600, tight tracking)
-* code & UI default: **Roboto Mono** (weight 500)
+* code & UI default: **JetBrains Mono** (weight 400)
 
 ## asset inventory (`public/branding/`)
 * `logo-mark-dark.svg` / `logo-mark-dark.png` (512x512)

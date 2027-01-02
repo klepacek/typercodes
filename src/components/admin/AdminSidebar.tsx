@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 
 export type AdminTabId =
   | "overview"
+  | "insights"
   | "results"
   | "users"
   | "sessions"
   | "announcements"
   | "moderation"
+  | "reports"
   | "troll"
   | "partner-themes"
   | "settings"

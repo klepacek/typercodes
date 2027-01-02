@@ -7,7 +7,7 @@ import { rankedResultsSql } from "@/lib/scoring";
 import { SEASON_MAP, resolveEffectiveSeason } from "@/lib/seasons";
 import { previousUtcDay, utcDayString } from "@/lib/streaks";
 
-const GOLD = 0x58c9a5;
+const GOLD = 0xa78bfa;
 const DAILY_PINGS_ROLE_ID = "1587529813407563868";
 const ANNOUNCEMENT_PINGS_ROLE_ID = "1587444151140749428";
 const EVENT_PINGS_ROLE_ID = "1587529815370633237";

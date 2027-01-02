@@ -44,7 +44,7 @@ export function Footer() {
       )}
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-3 gap-y-2 sm:gap-4 text-[0.72rem] sm:text-[0.8rem] text-[var(--sub)]">
+      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-2.5 sm:gap-5 text-[0.78rem] sm:text-[0.86rem] text-[var(--sub)]">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
           <a
             href="mailto:contact@typer.codes"

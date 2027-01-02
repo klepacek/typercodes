@@ -129,6 +129,19 @@ function weaveSeqLine(
   return `const drill_${idx} = (${field}, "${safe}") => ({ ok: true, max: ${threshold} });`;
 }
 
+export function countPairOccurrences(code: string, pair: string): number {
+  if (!pair) return 0;
+  let count = 0;
+  let idx = 0;
+  while (true) {
+    const found = code.indexOf(pair, idx);
+    if (found === -1) break;
+    count += 1;
+    idx = found + Math.max(1, pair.length);
+  }
+  return count;
+}
+
 export function emitWeakSequenceDrill(
   language: LanguageId,
   mod: ProceduralModule
@@ -136,6 +149,7 @@ export function emitWeakSequenceDrill(
   const rng = createRng(mod.seed ^ 0x5d11);
   const rawTargets = mod.weakSymbols.filter((s) => s.length > 0 && s.length <= 4).slice(0, 10);
   const targets = rawTargets.length > 0 ? rawTargets : ["=>", "!=", "{}", "()"];
+  const top3 = targets.slice(0, 3);
   const entity = toPascal(mod.entityWords);
   const camelCol = toCamel(mod.collectionWords);
   const snakeCol = toSnake(mod.collectionWords);
@@ -150,19 +164,47 @@ export function emitWeakSequenceDrill(
       : toCamel(fn.stringField.words);
   const slug = toKebab(mod.entityWords);
 
-  const lines: string[] = [];
+  const indent = language === "html" ? "" : "    ";
+  const bodyLines: string[] = [];
   const label = targets.map((t) => t.replace(/ /g, "·")).join(" ");
+
+  const loopCount = Math.max(targets.length * 2, Math.min(12, Math.max(8, mod.targetLines - 3)));
+  for (let i = 0; i < loopCount; i++) {
+    const seq = targets[i % targets.length]!;
+    bodyLines.push(`${indent}${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
+  }
+
+  // Guarantee each of the top 3 slowest pairs appears at least 3 times in the drill snippet
+  let extraIdx = loopCount;
+  for (const pair of top3) {
+    let attempts = 0;
+    while (countPairOccurrences(bodyLines.join("\n"), pair) < 3 && attempts < 6) {
+      let line = weaveSeqLine(language, pair, entity, col, field, fn.threshold, extraIdx++);
+      if (!line.includes(pair)) {
+        const cleanPair = pair.replace(/"/g, "'");
+        if (language === "python") {
+          line = `drill_tok_${extraIdx} = "${cleanPair}"  # ${cleanPair}`;
+        } else if (language === "html") {
+          line = `  <span data-pair="${cleanPair}">${cleanPair}</span>`;
+        } else if (language === "rust") {
+          line = `let pair_tok_${extraIdx} = "${cleanPair}";`;
+        } else {
+          line = `const drillTok${extraIdx} = "${cleanPair}";`;
+        }
+      }
+      bodyLines.push(`${indent}${line}`);
+      attempts += 1;
+    }
+  }
+
+  const lines: string[] = [];
   if (mod.includeComments) {
     lines.push(buildCommentLine(language, `syntax dna drill: ${label}`));
   }
 
-  // Opening frame appropriate for the language
   if (language === "python") {
     lines.push(`def drill_${toSnake(mod.entityWords)}(${col}: list, limit: int = ${fn.threshold}):`);
-    for (let i = 0; i < Math.max(targets.length, 6); i++) {
-      const seq = targets[i % targets.length]!;
-      lines.push(`    ${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
-    }
+    lines.push(...bodyLines);
     if (hasSeq(targets, "->")) {
       lines.push(`    return check_${field}_1(${fn.threshold})`);
     } else {
@@ -173,20 +215,14 @@ export function emitWeakSequenceDrill(
 
   if (language === "html") {
     lines.push(`<section id="${slug}-drill" data-focus="${slug}">`);
-    for (let i = 0; i < Math.max(targets.length, 6); i++) {
-      const seq = targets[i % targets.length]!;
-      lines.push(weaveSeqLine(language, seq, entity, col, field, fn.threshold, i));
-    }
+    lines.push(...bodyLines);
     lines.push(`</section>`);
     return { code: clampToTargetLines(lines), archetype: "syntax_dna_drill" };
   }
 
   if (language === "rust") {
     lines.push(`pub fn drill_${toSnake(mod.entityWords)}(${col}: &[&str], count: usize) -> Option<usize> {`);
-    for (let i = 0; i < Math.max(targets.length, 6); i++) {
-      const seq = targets[i % targets.length]!;
-      lines.push(`    ${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
-    }
+    lines.push(...bodyLines);
     lines.push(`    Some(count)`);
     lines.push(`}`);
     return { code: clampToTargetLines(lines), archetype: "syntax_dna_drill" };
@@ -194,10 +230,7 @@ export function emitWeakSequenceDrill(
 
   if (language === "go") {
     lines.push(`func Drill${entity}(${col} []string, ch <-chan int) (int, error) {`);
-    for (let i = 0; i < Math.max(targets.length, 6); i++) {
-      const seq = targets[i % targets.length]!;
-      lines.push(`    ${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
-    }
+    lines.push(...bodyLines);
     lines.push(`    return len(${col}), nil`);
     lines.push(`}`);
     return { code: clampToTargetLines(lines), archetype: "syntax_dna_drill" };
@@ -206,10 +239,7 @@ export function emitWeakSequenceDrill(
   if (language === "c" || language === "cpp") {
     lines.push(`int drill_${toSnake(mod.entityWords)}(const char *ptr, std::size_t len) {`);
     lines.push(`    int total = 0;`);
-    for (let i = 0; i < Math.max(targets.length, 6); i++) {
-      const seq = targets[i % targets.length]!;
-      lines.push(`    ${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
-    }
+    lines.push(...bodyLines);
     lines.push(`    return total;`);
     lines.push(`}`);
     return { code: clampToTargetLines(lines), archetype: "syntax_dna_drill" };
@@ -222,12 +252,7 @@ export function emitWeakSequenceDrill(
     : `export function drill${entity}(${col}, count = ${rng.int(1, 9)}) {`;
   lines.push(sig);
   lines.push(`    const ready = count > 0;`);
-  const ordered = rng.shuffle(targets);
-  const loopCount = Math.max(ordered.length, Math.min(10, Math.max(6, mod.targetLines - 4)));
-  for (let i = 0; i < loopCount; i++) {
-    const seq = ordered[i % ordered.length]!;
-    lines.push(`    ${weaveSeqLine(language, seq, entity, col, field, fn.threshold, i)}`);
-  }
+  lines.push(...bodyLines);
   if (hasSeq(targets, "=>")) {
     lines.push(`    return () => ({ ${field}: count, ok: ready });`);
   } else {

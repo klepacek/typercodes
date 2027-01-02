@@ -43,6 +43,8 @@ import {
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { UserAvatar } from "./UserAvatar";
+import { ReportModal } from "./ReportModal";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { FloatingToast } from "./ui/FloatingToast";
@@ -196,7 +198,7 @@ const RING_OPTIONS: Array<{ id: ProfileAvatarRing; label: string }> = [
 
 const ACCENT_SWATCHES = [
   { hex: "", label: "Theme" },
-  { hex: "#58c9a5", label: "Mint" },
+  { hex: "#a78bfa", label: "Violet" },
   { hex: "#56f09f", label: "Mint" },
   { hex: "#4facfe", label: "Sky" },
   { hex: "#c471ed", label: "Lavender" },
@@ -245,10 +247,17 @@ function AchievementIcon({ kind }: { kind: AchievementItem["icon"] }) {
 const PROFILE_CLIENT_TTL_MS = 25_000;
 const profileCache = new Map<string, { data: ProfilePayload; ts: number }>();
 
-export function ProfileView({ username }: { username: string }) {
+export function ProfileView({
+  username,
+  viewMode = "stats",
+}: {
+  username: string;
+  viewMode?: "stats" | "public";
+}) {
   const router = useRouter();
   const { user, setUser } = useApp();
-  const isOwner = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
+  const isAccountOwner = Boolean(user && user.username.toLowerCase() === username.toLowerCase());
+  const isOwner = isAccountOwner && viewMode !== "public";
 
   const [data, setData] = useState<ProfilePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -257,6 +266,7 @@ export function ProfileView({ username }: { username: string }) {
   const [bannerOpen, setBannerOpen] = useState(false);
 
   const [manageOpen, setManageOpen] = useState(false);
+  const [reportUserOpen, setReportUserOpen] = useState(false);
   const [editTab, setEditTab] = useState<EditTab>("profile");
   const [bioDraft, setBioDraft] = useState("");
   const [ghDraft, setGhDraft] = useState("");
@@ -858,9 +868,22 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div
-      className="w-full max-w-[1160px] mx-auto py-8 flex flex-col gap-5"
+      className="w-full max-w-[1320px] mx-auto py-8 flex flex-col gap-6"
       style={{ ["--profile-accent" as string]: accent }}
     >
+      {isAccountOwner && viewMode === "public" && (
+        <div className="rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-[var(--sub)]">
+            Viewing your public profile as other visitors see it
+          </span>
+          <Link
+            href="/profile"
+            className="text-[var(--main)] hover:underline font-medium"
+          >
+            open user stats &rarr;
+          </Link>
+        </div>
+      )}
       {/* Monkeytype-style Hero Profile Card */}
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
         {data.profile.bannerUrl && (
@@ -899,15 +922,13 @@ export function ProfileView({ username }: { username: string }) {
                     }`}
                     style={getAvatarRingStyle(custom.avatarRing, accent)}
                   >
-                    {avatarSrc ? (
-                      <img
-                        src={avatarSrc}
-                        alt={`${data.profile.username} avatar`}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <User size={28} strokeWidth={1.75} className="text-[var(--sub)]" />
-                    )}
+                    <UserAvatar
+                      src={avatarSrc}
+                      githubHandle={data.profile.githubHandle}
+                      username={data.profile.username}
+                      size={80}
+                      alt={`${data.profile.username} avatar`}
+                    />
                   </div>
 
                   {isOwner && (
@@ -1184,6 +1205,19 @@ export function ProfileView({ username }: { username: string }) {
                 </CustomTooltip>
               )}
 
+              {!isAccountOwner && (
+                <CustomTooltip heading="report user" detail="Flag suspicious scores or profile content for review.">
+                  <button
+                    type="button"
+                    aria-label="Report user"
+                    onClick={() => setReportUserOpen(true)}
+                    className="tc-icon-btn p-2 rounded-lg text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg)] cursor-pointer"
+                  >
+                    <Flag size={16} strokeWidth={1.85} />
+                  </button>
+                </CustomTooltip>
+              )}
+
               <CustomTooltip heading="copy profile link" detail="Share direct URL to this profile.">
                 <button
                   type="button"
@@ -1201,7 +1235,7 @@ export function ProfileView({ username }: { username: string }) {
 
               <CustomTooltip heading="download png card" detail="Download profile summary image.">
                 <a
-                  href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=8`}
+                  href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=9`}
                   download={`typercodes-${data.profile.username}.png`}
                   aria-label="Download profile PNG card"
                   className="tc-icon-btn p-2 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
@@ -2465,6 +2499,14 @@ export function ProfileView({ username }: { username: string }) {
         }}
       />
       <FloatingToast toast={msg} onDismiss={() => setMsg(null)} />
+      <ReportModal
+        open={reportUserOpen}
+        targetType="user"
+        targetId={data.profile.username}
+        targetUsername={data.profile.username}
+        title={`Report ${data.profile.username}`}
+        onClose={() => setReportUserOpen(false)}
+      />
     </div>
   );
 }

@@ -89,6 +89,7 @@ export async function verifyRaceGuestCookie(
 export interface RaceParticipant {
   id: string;
   username: string;
+  ready?: boolean;
   progressPct: number;
   wpm: number;
   accuracy: number;
@@ -161,6 +162,7 @@ async function hydrateRoom(row: Record<string, unknown>): Promise<RaceRoom> {
     participants[pid] = {
       id: pid,
       username: String(p.username),
+      ready: Boolean(p.ready),
       progressPct: Number(p.progress_pct ?? 0),
       wpm: Number(p.wpm ?? 0),
       accuracy: Number(p.accuracy ?? 100),
@@ -278,6 +280,7 @@ export async function createRaceRoom(params: {
           [params.hostId]: {
             id: params.hostId,
             username: params.hostUsername,
+            ready: false,
             progressPct: 0,
             wpm: 0,
             accuracy: 100,
@@ -382,6 +385,112 @@ export async function joinRaceRoom(
     clean,
   ]);
   return { room: await hydrateRoom({ ...row, host_id: nextHostId }) };
+}
+
+export async function setRaceReady(
+  code: string,
+  playerId: string,
+  ready: boolean
+): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const clean = normalizeCode(code);
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/ready", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId, ready }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Could not update ready state.", status: res.status };
+    }
+    return { room: data.room };
+  }
+  const room = await getRaceRoom(clean);
+  if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
+  if (!room.participants[playerId]) {
+    return { room: null, error: "Player is not in this room.", status: 404 };
+  }
+  if (room.status !== "waiting") return { room };
+
+  const db = await getDb();
+  const now = Date.now();
+  await db
+    .run("UPDATE race_participants SET ready = ?, last_seen_at = ? WHERE room_code = ? AND player_id = ?", [
+      ready ? 1 : 0,
+      now,
+      room.code,
+      playerId,
+    ])
+    .catch(() => undefined);
+
+  const refreshed = await getRaceRoom(room.code);
+  if (!refreshed) return { room: null };
+  const players = Object.values(refreshed.participants);
+  if (players.length >= 2 && players.every((p) => Boolean(p.ready))) {
+    return startRaceRoom(room.code, room.hostId);
+  }
+  return { room: refreshed };
+}
+
+export async function forfeitRaceParticipant(params: {
+  code: string;
+  playerId: string;
+  progressPct?: number;
+  wpm?: number;
+  accuracy?: number;
+}): Promise<{ room: RaceRoom | null; error?: string; status?: number }> {
+  const clean = normalizeCode(params.code);
+  if (!clean) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const stub = await getRaceRoomStub(clean);
+  if (stub) {
+    const res = await stub.fetch("https://race-do/forfeit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId: params.playerId,
+        progressPct: params.progressPct,
+        wpm: params.wpm,
+        accuracy: params.accuracy,
+      }),
+    });
+    const data = (await res.json()) as { room?: RaceRoom; error?: string };
+    if (!res.ok || !data.room) {
+      return { room: null, error: data.error || "Could not end race early.", status: res.status };
+    }
+    return { room: data.room };
+  }
+  const room = await getRaceRoom(clean);
+  if (!room) return { room: null, error: "Race room not found or expired.", status: 404 };
+  const participant = room.participants[params.playerId];
+  if (!participant) return { room: null, error: "Player is not in this room.", status: 404 };
+  const db = await getDb();
+  const now = Date.now();
+  if (participant.finishedAt === null) {
+    const doneRow = await db.first<{ c: number }>(
+      "SELECT COUNT(*) AS c FROM race_participants WHERE room_code = ? AND finished_at IS NOT NULL",
+      [room.code]
+    );
+    const place = Number(doneRow?.c ?? 0) + 1;
+    const pct = Math.max(0, Math.min(99.9, Number(params.progressPct ?? participant.progressPct ?? 0)));
+    const wpm = Math.max(0, Math.min(300, Math.round(Number(params.wpm ?? participant.wpm ?? 0))));
+    const acc = Math.max(0, Math.min(100, Math.round(Number(params.accuracy ?? participant.accuracy ?? 100))));
+    await db.run(
+      `UPDATE race_participants
+       SET progress_pct = ?, wpm = ?, accuracy = ?, finished_at = ?, place = ?, last_seen_at = ?
+       WHERE room_code = ? AND player_id = ? AND finished_at IS NULL`,
+      [pct, wpm, acc, now, place, now, room.code, params.playerId]
+    );
+  }
+  const remainingRow = await db.first<{ c: number }>(
+    "SELECT COUNT(*) AS c FROM race_participants WHERE room_code = ? AND finished_at IS NULL",
+    [room.code]
+  );
+  if (Number(remainingRow?.c ?? 0) === 0) {
+    await db.run("UPDATE race_rooms SET status = 'finished', updated_at = ? WHERE code = ?", [now, room.code]);
+  }
+  return { room: await getRaceRoom(room.code) };
 }
 
 export async function startRaceRoom(

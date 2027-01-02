@@ -224,12 +224,17 @@ export async function GET(req: Request) {
               return list;
             });
 
+    const since24hIso = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+    const since7dIso = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const since30dIso = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+
     // Single scan of analytics_events replaces 11 separate full-table scans
     const [
       totalUsersRow,
       newUsersRow,
       activeAnnRow,
       flaggedRow,
+      openReportsRow,
       cacheRow,
       analyticsRows,
       resultsAggRow,
@@ -243,11 +248,17 @@ export async function GET(req: Request) {
       auditLogs,
       countryOptions,
       languageOptionsRows,
+      activeUserWindowRow,
+      wpmBucketRow,
+      accBucketRow,
+      peakHourRows,
+      cohortUserRows,
     ] = await Promise.all([
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"),
       db.first<{ c: number }>(`SELECT COUNT(*) as c FROM users WHERE ${signupWhere}`, signupParams),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements WHERE is_active = 1"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results WHERE is_flagged = 1"),
+      db.first<{ c: number }>("SELECT COUNT(*) as c FROM reports WHERE status = 'open'"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM snippet_cache"),
       db.all<AnalyticsEventRow>(
         `SELECT e.event_type, e.path, e.referrer_host, e.language, e.device, e.browser,
@@ -363,6 +374,52 @@ export async function GET(req: Request) {
       countriesPromise,
       db.all<{ language: string }>(
         "SELECT DISTINCT language FROM test_results WHERE language != '' ORDER BY language ASC"
+      ),
+      db.first<{ dau: number; wau: number; mau: number }>(
+        `SELECT COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS dau,
+                COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS wau,
+                COUNT(DISTINCT CASE WHEN created_at >= ? THEN user_id END) AS mau
+         FROM test_results
+         WHERE user_id IS NOT NULL AND created_at >= ?`,
+        [since24hIso, since7dIso, since30dIso, since30dIso]
+      ),
+      db.first<Record<string, number>>(
+        `SELECT SUM(CASE WHEN r.wpm < 40 THEN 1 ELSE 0 END) AS b0,
+                SUM(CASE WHEN r.wpm >= 40 AND r.wpm < 60 THEN 1 ELSE 0 END) AS b1,
+                SUM(CASE WHEN r.wpm >= 60 AND r.wpm < 80 THEN 1 ELSE 0 END) AS b2,
+                SUM(CASE WHEN r.wpm >= 80 AND r.wpm < 100 THEN 1 ELSE 0 END) AS b3,
+                SUM(CASE WHEN r.wpm >= 100 AND r.wpm < 120 THEN 1 ELSE 0 END) AS b4,
+                SUM(CASE WHEN r.wpm >= 120 AND r.wpm < 150 THEN 1 ELSE 0 END) AS b5,
+                SUM(CASE WHEN r.wpm >= 150 THEN 1 ELSE 0 END) AS b6
+         FROM test_results r
+         LEFT JOIN users u ON u.id = r.user_id
+         WHERE ${resultWhere} AND r.is_flagged = 0`,
+        resultParams
+      ),
+      db.first<Record<string, number>>(
+        `SELECT SUM(CASE WHEN r.accuracy < 80 THEN 1 ELSE 0 END) AS a0,
+                SUM(CASE WHEN r.accuracy >= 80 AND r.accuracy < 90 THEN 1 ELSE 0 END) AS a1,
+                SUM(CASE WHEN r.accuracy >= 90 AND r.accuracy < 95 THEN 1 ELSE 0 END) AS a2,
+                SUM(CASE WHEN r.accuracy >= 95 AND r.accuracy < 98 THEN 1 ELSE 0 END) AS a3,
+                SUM(CASE WHEN r.accuracy >= 98 AND r.accuracy < 100 THEN 1 ELSE 0 END) AS a4,
+                SUM(CASE WHEN r.accuracy >= 100 THEN 1 ELSE 0 END) AS a5
+         FROM test_results r
+         LEFT JOIN users u ON u.id = r.user_id
+         WHERE ${resultWhere} AND r.is_flagged = 0`,
+        resultParams
+      ),
+      db.all<{ hr: number; cnt: number }>(
+        `SELECT CAST(SUBSTR(datetime(r.created_at, ?), 12, 2) AS INTEGER) AS hr, COUNT(*) AS cnt
+         FROM test_results r
+         LEFT JOIN users u ON u.id = r.user_id
+         WHERE ${resultWhere}
+         GROUP BY hr
+         ORDER BY hr ASC`,
+        [sqlMod, ...resultParams]
+      ),
+      db.all<{ created_at: string; last_active_at: string | null }>(
+        `SELECT created_at, last_active_at FROM users WHERE created_at >= ?`,
+        [since30dIso]
       ),
     ]);
 
@@ -583,6 +640,58 @@ export async function GET(req: Request) {
       };
     });
 
+    const dau = Number(activeUserWindowRow?.dau ?? 0);
+    const wau = Number(activeUserWindowRow?.wau ?? 0);
+    const mau = Number(activeUserWindowRow?.mau ?? 0);
+    const dauMauRatio = mau > 0 ? round1((dau / mau) * 100) : 0;
+    const signupConversionPct =
+      uniqueVisitors > 0 ? round1((newUsersInRange / uniqueVisitors) * 100) : 0;
+
+    const cohortDefs = [
+      { label: "Last 7d", cutoff: now - 7 * 24 * 60 * 60 * 1000 },
+      { label: "Last 14d", cutoff: now - 14 * 24 * 60 * 60 * 1000 },
+      { label: "Last 30d", cutoff: now - 30 * 24 * 60 * 60 * 1000 },
+    ];
+    const retentionCohorts = cohortDefs.map((cd) => {
+      let signups = 0;
+      let retainedD1 = 0;
+      let retainedD7 = 0;
+      for (const u of cohortUserRows) {
+        const createdMs = Date.parse(u.created_at || "");
+        if (!Number.isFinite(createdMs) || createdMs < cd.cutoff) continue;
+        signups += 1;
+        const activeMs = Date.parse(u.last_active_at || "");
+        if (Number.isFinite(activeMs)) {
+          if (activeMs - createdMs >= 24 * 60 * 60 * 1000) retainedD1 += 1;
+          if (activeMs - createdMs >= 7 * 24 * 60 * 60 * 1000) retainedD7 += 1;
+        }
+      }
+      return { label: cd.label, signups, retainedD1, retainedD7 };
+    });
+
+    const wpmBuckets = [
+      { label: "0–39", count: Number(wpmBucketRow?.b0 ?? 0) },
+      { label: "40–59", count: Number(wpmBucketRow?.b1 ?? 0) },
+      { label: "60–79", count: Number(wpmBucketRow?.b2 ?? 0) },
+      { label: "80–99", count: Number(wpmBucketRow?.b3 ?? 0) },
+      { label: "100–119", count: Number(wpmBucketRow?.b4 ?? 0) },
+      { label: "120–149", count: Number(wpmBucketRow?.b5 ?? 0) },
+      { label: "150+", count: Number(wpmBucketRow?.b6 ?? 0) },
+    ];
+    const accBuckets = [
+      { label: "<80%", count: Number(accBucketRow?.a0 ?? 0) },
+      { label: "80–89%", count: Number(accBucketRow?.a1 ?? 0) },
+      { label: "90–94%", count: Number(accBucketRow?.a2 ?? 0) },
+      { label: "95–97%", count: Number(accBucketRow?.a3 ?? 0) },
+      { label: "98–99%", count: Number(accBucketRow?.a4 ?? 0) },
+      { label: "100%", count: Number(accBucketRow?.a5 ?? 0) },
+    ];
+    const peakHourMap = new Map(peakHourRows.map((r) => [Number(r.hr), Number(r.cnt ?? 0)]));
+    const peakHours = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      count: peakHourMap.get(hour) ?? 0,
+    }));
+
     const payload = {
       driver,
       filters: { range, device, country, language, playerType, excludeAdmin },
@@ -610,7 +719,19 @@ export async function GET(req: Request) {
         newUsersInRange,
         activeAnnouncements: Number(activeAnnRow?.c ?? 0),
         flaggedCount: Number(flaggedRow?.c ?? 0),
+        openReportsCount: Number(openReportsRow?.c ?? 0),
         cachedSnippets: Number(cacheRow?.c ?? 0),
+      },
+      insights: {
+        dau,
+        wau,
+        mau,
+        dauMauRatio,
+        signupConversionPct,
+        retentionCohorts,
+        wpmBuckets,
+        accBuckets,
+        peakHours,
       },
       funnel: {
         visited: uniqueVisitors,

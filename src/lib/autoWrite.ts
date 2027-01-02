@@ -7,6 +7,8 @@ export interface AdminAutoWriteConfig {
   autoCorrectMistakes: boolean;
   pauseOnSymbols: boolean;
   countForStats: boolean;
+  hiddenCountdownSec: number;
+  fakeAttempts: number;
 }
 
 export const DEFAULT_ADMIN_AUTO_WRITE: AdminAutoWriteConfig = {
@@ -18,6 +20,8 @@ export const DEFAULT_ADMIN_AUTO_WRITE: AdminAutoWriteConfig = {
   autoCorrectMistakes: true,
   pauseOnSymbols: true,
   countForStats: false,
+  hiddenCountdownSec: 0,
+  fakeAttempts: 0,
 };
 
 export interface AutoWritePreset {
@@ -29,9 +33,9 @@ export interface AutoWritePreset {
 export const AUTO_WRITE_PRESETS: AutoWritePreset[] = [
   {
     id: "natural",
-    label: "Natural 115",
+    label: "Natural 115.40",
     patch: {
-      wpm: 115,
+      wpm: 115.4,
       humanizer: true,
       consistency: 84,
       accuracy: 97,
@@ -41,9 +45,9 @@ export const AUTO_WRITE_PRESETS: AutoWritePreset[] = [
   },
   {
     id: "fast",
-    label: "Fast 175",
+    label: "Fast 175.25",
     patch: {
-      wpm: 175,
+      wpm: 175.25,
       humanizer: true,
       consistency: 90,
       accuracy: 98,
@@ -53,7 +57,7 @@ export const AUTO_WRITE_PRESETS: AutoWritePreset[] = [
   },
   {
     id: "robot",
-    label: "Robot 240",
+    label: "Robot 240.00",
     patch: {
       wpm: 240,
       humanizer: false,

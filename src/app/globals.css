@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #24272b;
-  --bg-alt: #1c1f23;
-  --main: #58c9a5;
-  --caret: #58c9a5;
-  --sub: #66707c;
-  --sub-alt: #31363c;
-  --text: #e6eaef;
-  --error: #e06370;
-  --error-extra: #7a2934;
-  --error-colorful: #e06370;
-  --error-extra-colorful: #7a2934;
+  --bg: #22242a;
+  --bg-alt: #191b20;
+  --main: #a78bfa;
+  --caret: #b794f4;
+  --sub: #73798c;
+  --sub-alt: #303340;
+  --text: #eceef5;
+  --error: #f06575;
+  --error-extra: #7c2a36;
+  --error-colorful: #f06575;
+  --error-extra-colorful: #7c2a36;
 
-  --syn-kw: #58c9a5;
-  --syn-type: #7eb6e6;
-  --syn-fn: #e6eaef;
-  --syn-str: #a7cf8c;
-  --syn-num: #d9b56c;
-  --syn-cmt: #8b95a2;
-  --syn-op: #bcc5d0;
+  --syn-kw: #a78bfa;
+  --syn-type: #7dd3fc;
+  --syn-fn: #eceef5;
+  --syn-str: #a3d997;
+  --syn-num: #f0c475;
+  --syn-cmt: #8e95aa;
+  --syn-op: #c4cad9;
 
-  --font-mono: var(--font-roboto-mono), "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
-  --font-weight: 500;
+  --font-weight: 400;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
@@ -37,8 +37,15 @@
 
   html {
     height: 100%;
+    font-size: 16px;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 17px;
+    }
   }
 
   body {
@@ -150,7 +157,8 @@ html.tc-troll-comic .font-brand {
   100% { filter: hue-rotate(360deg) saturate(1.35); }
 }
 
-html.tc-troll-rainbow body {
+html.tc-troll-rainbow body,
+.tc-troll-rainbow {
   animation: tc-troll-rainbow-kf 2.4s linear infinite;
 }
 

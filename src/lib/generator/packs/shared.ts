@@ -189,3 +189,39 @@ export function clampToTargetLines(lines: string[], _targetLines?: number): stri
   while (cleaned.length > 0 && cleaned[cleaned.length - 1] === "") cleaned.pop();
   return cleaned.join("\n");
 }
+
+export function enforceExactLineCount(
+  initialCode: string,
+  targetLines: number,
+  supplyExtraBlock: (pass: number) => string
+): string {
+  const target = Math.max(1, Math.floor(targetLines));
+  let lines = initialCode
+    .split("\n")
+    .map((l) => l.replace(/\s+$/g, ""))
+    .filter((l, idx, arr) => l !== "" || (idx > 0 && arr[idx - 1] !== ""));
+
+  let pass = 1;
+  while (lines.length < target && pass <= 10) {
+    const extra = supplyExtraBlock(pass)
+      .split("\n")
+      .map((l) => l.replace(/\s+$/g, ""))
+      .filter(Boolean);
+    if (extra.length === 0) break;
+    lines.push(...extra);
+    pass += 1;
+  }
+
+  if (lines.length > target) {
+    lines = lines.slice(0, target);
+    while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") {
+      lines[lines.length - 1] = lines[Math.max(0, lines.length - 2)] || "  // done";
+    }
+  }
+
+  while (lines.length < target) {
+    lines.push(lines[lines.length % Math.max(1, lines.length)] || "");
+  }
+
+  return lines.slice(0, target).join("\n");
+}

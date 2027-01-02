@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -7,6 +8,7 @@ import {
   ArrowUp,
   Award,
   Ban,
+  BarChart3,
   Camera,
   ChevronDown,
   ChevronLeft,
@@ -69,6 +71,17 @@ import {
 } from "@/lib/gamification";
 import { parseFlagReason, type FlagSeverity } from "@/lib/scoring";
 import { UserTag } from "./UserTag";
+import { UserAvatar } from "./UserAvatar";
+import type { AdminInsightsData } from "./admin/AdminInsightsTab";
+
+const AdminInsightsTab = dynamic(
+  () => import("./admin/AdminInsightsTab").then((m) => m.AdminInsightsTab),
+  { ssr: false }
+);
+const AdminReportsTab = dynamic(
+  () => import("./admin/AdminReportsTab").then((m) => m.AdminReportsTab),
+  { ssr: false }
+);
 import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomNumberInput } from "./ui/CustomNumberInput";
@@ -165,8 +178,10 @@ interface OverviewData {
     newUsersInRange: number;
     activeAnnouncements: number;
     flaggedCount: number;
+    openReportsCount?: number;
     cachedSnippets: number;
   };
+  insights?: AdminInsightsData;
   funnel: {
     visited: number;
     started: number;
@@ -245,6 +260,7 @@ interface AdminUserRow {
   isOg?: boolean;
   isPartner?: boolean;
   isBanned: boolean;
+  isShadowbanned?: boolean;
   banReason?: string;
   customTag?: string;
   bio?: string;
@@ -446,7 +462,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [settings, setSettings] = useState<SiteSettingsDTO | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "admins" | "og" | "partners">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "online" | "active" | "banned" | "shadowbanned" | "admins" | "og" | "partners">("all");
   const [partnerPendingCount, setPartnerPendingCount] = useState<number>(0);
   const [managedUser, setManagedUser] = useState<AdminUserRow | null>(null);
   const [manageTab, setManageTab] = useState<
@@ -610,7 +626,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     }
   }, []);
 
-  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "admins" | "og" | "partners" = "all") => {
+  const loadUsers = useCallback(async (q = "", filter: "all" | "online" | "active" | "banned" | "shadowbanned" | "admins" | "og" | "partners" = "all") => {
     const res = await fetch(
       `/api/admin/users?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`,
       { cache: "no-store" }
@@ -994,6 +1010,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         notify("err", "Failed to delete result");
         return;
       }
+      const delData = await safeJson<{ newBest?: { wpm: number; hasReplay: boolean } | null }>(delRes, {});
+      const pbSuffix = delData.newBest
+        ? ` (new PB: ${Math.round(delData.newBest.wpm)} wpm${delData.newBest.hasReplay ? ", replay kept" : ""})`
+        : "";
       if (action === "delete_and_ban" && reviewData.player && reviewData.player.role !== "admin") {
         await fetch("/api/admin/users", {
           method: "PATCH",
@@ -1004,9 +1024,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             banReason: reviewReasonDraft.trim() || "anti-cheat violation",
           }),
         });
-        notify("ok", `Deleted result and banned ${reviewData.player.username}`);
+        notify("ok", `Deleted result and banned ${reviewData.player.username}${pbSuffix}`);
       } else {
-        notify("ok", "Result deleted");
+        notify("ok", `Result deleted${pbSuffix}`);
       }
     }
 
@@ -1160,11 +1180,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     } else {
       const validTabs: TabId[] = [
         "overview",
+        "insights",
         "results",
         "users",
         "sessions",
         "announcements",
         "moderation",
+        "reports",
         "troll",
         "partner-themes",
         "settings",
@@ -1453,6 +1475,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       isOg?: boolean;
       isPartner?: boolean;
       isBanned?: boolean;
+      isShadowbanned?: boolean;
       banReason?: string;
       customTag?: string;
       bio?: string;
@@ -1535,7 +1558,15 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           })
         : await fetch(`/api/admin/results/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) {
-      notify("ok", action === "approve" ? "Result approved." : "Result deleted.");
+      if (action === "delete") {
+        const delData = await safeJson<{ newBest?: { wpm: number; hasReplay: boolean } | null }>(res, {});
+        const pbSuffix = delData.newBest
+          ? ` (new PB: ${Math.round(delData.newBest.wpm)} wpm${delData.newBest.hasReplay ? ", replay kept" : ""})`
+          : "";
+        notify("ok", `Result deleted${pbSuffix}`);
+      } else {
+        notify("ok", "Result approved.");
+      }
       setSelectedFlagged((prev) => prev.filter((x) => x !== id));
       await loadOverview();
     }
@@ -1576,6 +1607,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       title: "Monitor",
       items: [
         { id: "overview", label: "Overview", icon: <Activity size={15} strokeWidth={1.75} /> },
+        { id: "insights", label: "Insights", icon: <BarChart3 size={15} strokeWidth={1.75} /> },
         { id: "results", label: "Results explorer", icon: <Search size={15} strokeWidth={1.75} /> },
       ],
     },
@@ -1599,6 +1631,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           label: "Flagged & audit",
           icon: <Shield size={15} strokeWidth={1.75} />,
           badge: overview?.metrics.flaggedCount || undefined,
+          warn: true,
+        },
+        {
+          id: "reports",
+          label: "User reports",
+          icon: <Flag size={15} strokeWidth={1.75} />,
+          badge: overview?.metrics.openReportsCount || undefined,
           warn: true,
         },
         {
@@ -1630,6 +1669,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       title: "Overview",
       subtitle: "Traffic, conversion funnel, typing activity, and recent runs",
     },
+    insights: {
+      title: "Analytics insights",
+      subtitle: "DAU/WAU/MAU trends, retention cohorts, speed distributions, and peak hours",
+    },
     results: {
       title: "Results explorer",
       subtitle: "Search, inspect, edit, replay, or delete individual test runs",
@@ -1649,6 +1692,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     moderation: {
       title: "Flagged & audit",
       subtitle: "Anti-cheat review queue and administrator audit logs",
+    },
+    reports: {
+      title: "User & snippet reports",
+      subtitle: "Player reports submitted on profiles, runs, leaderboard entries, and code snippets",
     },
     troll: {
       title: "Pranks & effects",
@@ -3289,8 +3336,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   className="tc-input pl-9 text-xs py-2"
                 />
               </div>
-              <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
-                {(["all", "online", "active", "banned", "admins", "og", "partners"] as const).map((f) => (
+              <div className="flex flex-wrap items-center gap-1 bg-[var(--bg-alt)] p-1 rounded-lg text-[0.72rem]">
+                {(["all", "online", "active", "banned", "shadowbanned", "admins", "og", "partners"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -3504,13 +3551,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="w-7 h-7 rounded-full bg-[var(--bg)] overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
-                            {avatarSrc ? (
-                              <img src={avatarSrc} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <User size={13} strokeWidth={1.75} />
-                            )}
-                          </span>
+                          <UserAvatar
+                            src={avatarSrc}
+                            username={u.username}
+                            size={28}
+                          />
                           <div className="min-w-0">
                             <a
                               href={`/u/${encodeURIComponent(u.username)}`}
@@ -3556,6 +3601,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               </span>
                             )}
                           </div>
+                        ) : u.isShadowbanned ? (
+                          <span className="text-[var(--main)] text-xs">shadowbanned</span>
                         ) : (() => {
                           const online = isUserRecentlyActive(u.lastActiveAt);
                           const rel = formatLastActive(u.lastActiveAt);
@@ -3619,19 +3666,23 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               >
                 <div className="shrink-0 flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-[var(--bg-alt)] border border-[var(--sub-alt)] overflow-hidden flex items-center justify-center shrink-0 text-[var(--sub)]">
-                      {managedUser.avatarUrl ? (
-                        <img src={managedUser.avatarUrl} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <User size={16} strokeWidth={1.75} />
-                      )}
-                    </div>
+                    <UserAvatar
+                      src={managedUser.avatarUrl}
+                      username={managedUser.username}
+                      size={40}
+                      className="border border-[var(--sub-alt)]"
+                    />
                     <div className="min-w-0">
                       <h3 className="text-base font-medium text-[var(--text)] flex items-center gap-2 truncate">
                         <span>{managedUser.username}</span>
                         {managedUser.isBanned && (
                           <span className="text-[0.68rem] px-2 py-0.5 rounded-md bg-[var(--bg-alt)] text-[var(--error)] border border-[var(--error)]/35">
                             banned
+                          </span>
+                        )}
+                        {managedUser.isShadowbanned && !managedUser.isBanned && (
+                          <span className="text-[0.68rem] px-2 py-0.5 rounded-md bg-[var(--bg-alt)] text-[var(--main)] border border-[var(--main)]/35">
+                            shadowbanned
                           </span>
                         )}
                       </h3>
@@ -4791,6 +4842,35 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           <button
                             type="button"
                             onClick={() => {
+                              const nextShadow = !managedUser.isShadowbanned;
+                              askConfirm({
+                                title: nextShadow
+                                  ? `shadowban ${managedUser.username}?`
+                                  : `remove shadowban on ${managedUser.username}?`,
+                                description: nextShadow
+                                  ? "Their scores still save privately, but disappear from public leaderboards."
+                                  : "Their ranked scores will become visible on public leaderboards again.",
+                                confirmLabel: nextShadow ? "shadowban" : "unshadowban",
+                                danger: nextShadow,
+                                onConfirm: async () => {
+                                  const r = await handleUpdateUser(managedUser.id, {
+                                    isShadowbanned: nextShadow,
+                                  });
+                                  if (r.ok) {
+                                    setManagedUser({ ...managedUser, isShadowbanned: nextShadow });
+                                  }
+                                },
+                              });
+                            }}
+                            className="tc-mt-btn py-2 px-3 text-xs"
+                          >
+                            <Eye size={13} strokeWidth={1.75} />
+                            <span>{managedUser.isShadowbanned ? "unshadowban" : "shadowban"}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
                               const nextRole = managedUser.role === "admin" ? "user" : "admin";
                               askConfirm({
                                 title:
@@ -5020,6 +5100,21 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             />
           )}
         </div>
+      )}
+
+      {/* INSIGHTS TAB */}
+      {tab === "insights" && overview && (
+        <AdminInsightsTab
+          insights={overview.insights}
+          funnel={overview.funnel}
+          byLanguage={overview.byLanguage}
+          byMode={overview.byMode}
+        />
+      )}
+
+      {/* REPORTS TAB */}
+      {tab === "reports" && (
+        <AdminReportsTab onCountsChange={() => void loadOverview()} />
       )}
 
       {/* MODERATION & AUDIT TAB */}

@@ -16,6 +16,7 @@ import {
   Cpu,
   Crown,
   Download,
+  Flag,
   Flame,
   Gem,
   GitBranch,
@@ -59,6 +60,7 @@ import { findThemeById } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { ReplayModal } from "./ReplayModal";
+import { ReportModal } from "./ReportModal";
 import { getDailyNumber } from "./typing/DailyStatusBar";
 import { playMilestoneChime } from "@/lib/sound";
 
@@ -195,6 +197,7 @@ export function ResultsView({
   const [showReview, setShowReview] = useState(false);
   const [dnaExpanded, setDnaExpanded] = useState(false);
   const [showOwnReplay, setShowOwnReplay] = useState(false);
+  const [reportSnippetOpen, setReportSnippetOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [displayWpm, setDisplayWpm] = useState(stats.wpm);
@@ -1085,7 +1088,7 @@ export function ResultsView({
 
   return (
     <div
-      className={`w-full max-w-[1160px] mx-auto py-4 flex flex-col gap-8 tc-results-enter ${
+      className={`w-full max-w-[1320px] mx-auto py-6 flex flex-col gap-10 tc-results-enter ${
         leaving ? "tc-stage-out" : ""
       }`}
     >
@@ -1465,6 +1468,16 @@ export function ResultsView({
             </button>
           </CustomTooltip>
         )}
+        <CustomTooltip heading="report bad snippet" detail="Flag broken syntax or formatting in this code snippet.">
+          <button
+            type="button"
+            aria-label="Report bad snippet"
+            onClick={() => setReportSnippetOpen(true)}
+            className="p-3 rounded-lg text-[var(--sub)] hover:text-[var(--error)] hover:bg-[var(--bg-alt)]/60 transition-colors cursor-pointer"
+          >
+            <Flag size={18} strokeWidth={2} />
+          </button>
+        </CustomTooltip>
         <CustomTooltip disabled={shareOpen} heading="share & export" detail="Copy link, challenge a friend, or save a PNG card.">
           <button
             ref={shareBtnRef}
@@ -1939,6 +1952,23 @@ export function ResultsView({
       <ReplayModal
         resultId={showOwnReplay && stats.resultId ? stats.resultId : null}
         onClose={() => setShowOwnReplay(false)}
+      />
+      <ReportModal
+        open={reportSnippetOpen}
+        targetType="snippet"
+        targetId={stats.resultId || `${stats.language}:${stats.snippetSeed ?? ""}`}
+        title="Report bad snippet"
+        metadata={{
+          language: stats.language,
+          mode: stats.mode,
+          subMode: stats.subMode,
+          source: stats.source,
+          sourceRepo: stats.sourceRepo,
+          snippetSeed: stats.snippetSeed,
+          targetLines: stats.targetLines,
+          excerpt: stats.targetCode ? stats.targetCode.slice(0, 600) : "",
+        }}
+        onClose={() => setReportSnippetOpen(false)}
       />
     </div>
   );

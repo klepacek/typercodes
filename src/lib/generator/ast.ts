@@ -11,6 +11,7 @@ import {
 export interface GenerateOptions {
   language: LanguageId;
   targetLines?: number;
+  strictLineCount?: boolean;
   includeComments?: boolean;
   includeTypes?: boolean;
   symbolBoost?: boolean;

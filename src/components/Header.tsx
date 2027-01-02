@@ -24,6 +24,7 @@ import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
 import { SeasonalBurst, type SeasonalBurstState } from "./SeasonalBurst";
 import { NotificationPopover, type NotificationPeekItem } from "./NotificationPopover";
+import { UserAvatar } from "./UserAvatar";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { resolveEffectiveSeason } from "@/lib/seasons";
 import { isFirstVisitSession } from "@/lib/firstVisit";
@@ -513,15 +514,13 @@ export function Header() {
                 }`}
                 title={user.username}
               >
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt=""
-                    className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--sub-alt)]"
-                  />
-                ) : (
-                  <User size={19} strokeWidth={1.85} />
-                )}
+                <UserAvatar
+                  src={user.avatarUrl}
+                  githubHandle={user.githubHandle}
+                  username={user.username}
+                  size={22}
+                  className="ring-1 ring-[var(--sub-alt)]"
+                />
                 <span className="hidden sm:inline font-medium">{user.username}</span>
                 <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.72rem] font-medium leading-none tabular-nums">
                   {getLevelProgress(user.xp ?? 0).level}
@@ -589,7 +588,7 @@ export function Header() {
               )}
             </div>
 
-            {xpGainToast && isResultScreenOpen && !isTypingActive && (() => {
+            {xpGainToast && !isTypingActive && (() => {
               const prevProg = getLevelProgress(xpGainToast.prevXp);
               const nextProg = getLevelProgress(xpGainToast.nextXp);
               const leveledUp = nextProg.level > prevProg.level;
@@ -599,7 +598,7 @@ export function Header() {
                 <div
                   key={xpGainToast.seq}
                   aria-live="polite"
-                  className="hidden sm:flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-40 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-3 py-2 tc-popover-in"
+                  className="flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-50 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-3 py-2 tc-popover-in"
                 >
                   <div className="h-[3px] w-full rounded-full bg-[var(--sub-alt)] overflow-hidden">
                     <div

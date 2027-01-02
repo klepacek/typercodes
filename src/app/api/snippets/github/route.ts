@@ -40,6 +40,20 @@ export async function GET(req: Request) {
     includeComments,
   });
 
+  if (customUrl && (snippet.meta?.error || !snippet.code)) {
+    const status =
+      typeof snippet.meta?.status === "number" && snippet.meta.status >= 400
+        ? snippet.meta.status
+        : 400;
+    return NextResponse.json(
+      {
+        error: snippet.meta?.error || "Could not load snippet from GitHub.",
+        meta: snippet.meta,
+      },
+      { status, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   return NextResponse.json(snippet, {
     headers: { "Cache-Control": "no-store" },
   });

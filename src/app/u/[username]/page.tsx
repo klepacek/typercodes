@@ -46,7 +46,7 @@ export async function generateMetadata({
       const description =
         row.bio?.trim() ||
         `${row.username}'s coding typing profile on typer.codes${wpm > 0 ? ` — ${wpm} WPM personal best.` : "."}`;
-      const ogImg = `/api/og/profile/${encodeURIComponent(row.username)}?v=7`;
+      const ogImg = `/api/og/profile/${encodeURIComponent(row.username)}?v=9`;
       return {
         title,
         description,
@@ -78,5 +78,5 @@ export default async function PublicProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  return <ProfileView username={decodeURIComponent(username)} />;
+  return <ProfileView username={decodeURIComponent(username)} viewMode="public" />;
 }

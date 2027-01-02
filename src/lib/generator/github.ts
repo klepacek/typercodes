@@ -6,11 +6,28 @@ import type { GithubSourceDTO, LanguageId, SnippetResponse } from "../types";
 import { generateProceduralSnippet } from "./index";
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const TREE_MEM_TTL_MS = 1000 * 60 * 15; // 15 minutes
+const TREE_D1_TTL_MS = 1000 * 60 * 30; // 30 minutes
 const ALLOWED_HOSTS = new Set(["github.com", "raw.githubusercontent.com", "api.github.com"]);
 const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 const BRANCH_RE = /^[A-Za-z0-9._/-]{1,120}$/;
 const MAX_FETCH_BYTES = 200_000;
+
+interface CachedTreeEntry {
+  path: string;
+  size: number;
+  sha: string;
+}
+
+const REPO_META_CACHE = new Map<
+  string,
+  { defaultBranch: string; isPrivate: boolean; expiresAt: number }
+>();
+const REPO_TREE_CACHE = new Map<
+  string,
+  { entries: CachedTreeEntry[]; expiresAt: number }
+>();
 
 function trimSlashes(input: string, maxLen = 200): string {
   const s = input.trim().slice(0, maxLen);
@@ -744,53 +761,163 @@ export function extractCleanWindow(
   return result;
 }
 
-export async function fetchFromSource(
+async function fetchRepoMetaCached(
+  repo: string,
+  useAuthToken = false
+): Promise<{ defaultBranch: string; isPrivate: boolean } | { error: string; status: number }> {
+  const now = Date.now();
+  const hit = REPO_META_CACHE.get(repo);
+  if (hit && hit.expiresAt > now) {
+    return { defaultBranch: hit.defaultBranch, isPrivate: hit.isPrivate };
+  }
+  const metaRes = await fetchGithubApi(`https://api.github.com/repos/${repo}`, useAuthToken);
+  if (!metaRes.ok) {
+    return {
+      status: metaRes.status,
+      error:
+        metaRes.status === 404
+          ? "repository not found or private. custom imports support public github repositories"
+          : metaRes.status === 403 || metaRes.status === 429
+          ? "github api rate limit reached. try pasting a direct blob or raw file url"
+          : `github responded with status ${metaRes.status}`,
+    };
+  }
+  const metaData = (await metaRes.json()) as { default_branch?: string; private?: boolean };
+  const result = {
+    defaultBranch:
+      metaData.default_branch && isSafeBranch(metaData.default_branch)
+        ? metaData.default_branch
+        : "main",
+    isPrivate: metaData.private === true,
+  };
+  REPO_META_CACHE.set(repo, { ...result, expiresAt: now + TREE_MEM_TTL_MS });
+  return result;
+}
+
+async function fetchRepoTreeCached(
+  repo: string,
+  branch: string,
+  useAuthToken: boolean
+): Promise<{ entries: CachedTreeEntry[] } | { error: string; status: number }> {
+  const cacheKey = `${repo}@${branch}`;
+  const now = Date.now();
+  const memHit = REPO_TREE_CACHE.get(cacheKey);
+  if (memHit && memHit.expiresAt > now) {
+    return { entries: memHit.entries };
+  }
+
+  try {
+    const db = await getDb();
+    const cutoff = new Date(now - TREE_D1_TTL_MS).toISOString();
+    const row = await db.first<{ content: string }>(
+      `SELECT content FROM snippet_cache
+       WHERE language = '_tree' AND repo = ? AND file_path = ? AND fetched_at >= ?
+       ORDER BY fetched_at DESC LIMIT 1`,
+      [repo, branch, cutoff]
+    );
+    if (row?.content) {
+      const parsed = JSON.parse(row.content) as CachedTreeEntry[];
+      if (Array.isArray(parsed)) {
+        REPO_TREE_CACHE.set(cacheKey, { entries: parsed, expiresAt: now + TREE_MEM_TTL_MS });
+        return { entries: parsed };
+      }
+    }
+  } catch {
+    // ignore D1 tree cache read error
+  }
+
+  const treeUrl = `https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(
+    branch
+  )}?recursive=1`;
+  const treeRes = await fetchGithubApi(treeUrl, useAuthToken);
+  if (!treeRes.ok) {
+    return {
+      status: treeRes.status,
+      error:
+        treeRes.status === 404
+          ? "branch or repository tree not found on github"
+          : treeRes.status === 403 || treeRes.status === 429
+          ? "github api rate limit reached while listing repo files. try a direct blob or raw url"
+          : `github responded with status ${treeRes.status}`,
+    };
+  }
+
+  const treeData = (await treeRes.json()) as {
+    tree?: Array<{ path?: string; type?: string; size?: number; sha?: string }>;
+  };
+  const entries: CachedTreeEntry[] = [];
+  for (const entry of treeData.tree ?? []) {
+    if (entry.type !== "blob" || !entry.path) continue;
+    const size = entry.size ?? 0;
+    if (size < 120 || size > 45000) continue;
+    entries.push({ path: entry.path, size, sha: entry.sha ?? "" });
+    if (entries.length >= 2500) break;
+  }
+
+  REPO_TREE_CACHE.set(cacheKey, { entries, expiresAt: now + TREE_MEM_TTL_MS });
+  try {
+    const db = await getDb();
+    const fetchedAt = new Date().toISOString();
+    await db.run(
+      `DELETE FROM snippet_cache WHERE language = '_tree' AND repo = ? AND file_path = ?`,
+      [repo, branch]
+    );
+    await db.run(
+      `INSERT INTO snippet_cache (id, language, repo, file_path, sha, content, fetched_at)
+       VALUES (?, '_tree', ?, ?, ?, ?, ?)`,
+      [newId(), repo, branch, "tree", JSON.stringify(entries), fetchedAt]
+    );
+  } catch {
+    // ignore D1 tree cache write error
+  }
+  return { entries };
+}
+
+export async function fetchFromSourceDetailed(
   source: GithubSourceDTO,
   targetLines: number,
   includeComments = true,
   useAuthToken = true,
   allowAnyLanguageFallback = false
-): Promise<{
-  code: string;
-  filePath: string;
-  url: string;
-  sha: string;
-  detectedLanguage?: LanguageId;
-} | null> {
+): Promise<
+  | {
+      code: string;
+      filePath: string;
+      url: string;
+      sha: string;
+      detectedLanguage?: LanguageId;
+    }
+  | { error: string; status: number }
+> {
   const langMeta = LANGUAGE_MAP[source.language];
   const exts = langMeta?.extensions ?? [];
-  const treeUrl = `https://api.github.com/repos/${source.repo}/git/trees/${encodeURIComponent(
-    source.branch
-  )}?recursive=1`;
+  const treeResult = await fetchRepoTreeCached(source.repo, source.branch, useAuthToken);
+  if ("error" in treeResult) {
+    return treeResult;
+  }
 
-  const treeRes = await fetchGithubApi(treeUrl, useAuthToken);
-  if (!treeRes.ok) return null;
-
-  const treeData = (await treeRes.json()) as {
-    tree?: Array<{ path?: string; type?: string; size?: number; sha?: string }>;
-  };
   const prefix = trimSlashes(source.pathPrefix);
-  const candidates = (treeData.tree ?? []).filter((entry) => {
-    if (entry.type !== "blob" || !entry.path) return false;
+  const candidates = treeResult.entries.filter((entry) => {
     if (prefix && !entry.path.startsWith(prefix)) return false;
     if (/\b(test|spec|mock|fixture|__tests__|generated|min\.)\b/i.test(entry.path)) return false;
-    const size = entry.size ?? 0;
-    return size >= 120 && size <= 45000;
+    return true;
   });
 
   let files = candidates.filter((entry) =>
-    exts.some((ext) => entry.path!.toLowerCase().endsWith(ext.toLowerCase()))
+    exts.some((ext) => entry.path.toLowerCase().endsWith(ext.toLowerCase()))
   );
   if (files.length === 0 && allowAnyLanguageFallback) {
-    files = candidates.filter((entry) => detectLanguageFromPath(entry.path!) !== null);
+    files = candidates.filter((entry) => detectLanguageFromPath(entry.path) !== null);
   }
 
-  if (files.length === 0) return null;
+  if (files.length === 0) {
+    return { error: `no supported source files found in ${source.repo}`, status: 422 };
+  }
 
   // Try up to 4 random files to find a clean window
   for (let attempt = 0; attempt < Math.min(4, files.length); attempt++) {
     const chosen = files[Math.floor(Math.random() * files.length)]!;
-    const encodedPath = chosen.path!.split("/").map(encodeURIComponent).join("/");
+    const encodedPath = chosen.path.split("/").map(encodeURIComponent).join("/");
     const rawUrl = `https://raw.githubusercontent.com/${source.repo}/${encodeURIComponent(
       source.branch
     )}/${encodedPath}`;
@@ -811,15 +938,38 @@ export async function fetchFromSource(
     if (cleaned) {
       return {
         code: cleaned,
-        filePath: chosen.path!,
+        filePath: chosen.path,
         url: `https://github.com/${source.repo}/blob/${encodeURIComponent(source.branch)}/${encodedPath}`,
-        sha: chosen.sha ?? "",
-        detectedLanguage: detectLanguageFromPath(chosen.path!) ?? source.language,
+        sha: chosen.sha,
+        detectedLanguage: detectLanguageFromPath(chosen.path) ?? source.language,
       };
     }
   }
 
-  return null;
+  return { error: `could not extract a clean code window from ${source.repo}`, status: 422 };
+}
+
+export async function fetchFromSource(
+  source: GithubSourceDTO,
+  targetLines: number,
+  includeComments = true,
+  useAuthToken = true,
+  allowAnyLanguageFallback = false
+): Promise<{
+  code: string;
+  filePath: string;
+  url: string;
+  sha: string;
+  detectedLanguage?: LanguageId;
+} | null> {
+  const res = await fetchFromSourceDetailed(
+    source,
+    targetLines,
+    includeComments,
+    useAuthToken,
+    allowAnyLanguageFallback
+  );
+  return "error" in res ? null : res;
 }
 
 export async function fetchGithubSnippet(params: {
@@ -836,47 +986,48 @@ export async function fetchGithubSnippet(params: {
     const parsed = parseCustomGithubUrl(params.customUrl);
     if (!parsed) {
       return {
-        ...generateProceduralSnippet({ language: params.language, targetLines }),
+        code: "",
+        language: params.language,
         meta: {
-          source: "procedural",
-          fallbackReason: "only https://github.com/owner/repo, tree/blob/raw URLs, or owner/repo are allowed",
+          source: "custom",
+          isCustom: true,
+          error: "only https://github.com/owner/repo, tree/blob/raw urls, or owner/repo are allowed",
+          status: 400,
         },
       };
     }
     try {
       if (parsed.kind === "repo") {
-        const metaRes = await fetchGithubApi(`https://api.github.com/repos/${parsed.repo}`, false);
-        if (!metaRes.ok) {
+        const meta = await fetchRepoMetaCached(parsed.repo, false);
+        if ("error" in meta) {
           return {
-            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            code: "",
+            language: params.language,
             meta: {
-              source: "procedural",
-              fallbackReason:
-                metaRes.status === 404
-                  ? "repository not found or private — custom imports support public GitHub repositories"
-                  : metaRes.status === 403 || metaRes.status === 429
-                  ? "GitHub API rate limit reached — try pasting a direct blob/raw file URL"
-                  : `github responded with status ${metaRes.status}`,
+              source: "custom",
+              isCustom: true,
+              error: meta.error,
+              status: meta.status,
             },
           };
         }
-        const metaData = (await metaRes.json()) as { default_branch?: string; private?: boolean };
-        if (metaData.private === true) {
+        if (meta.isPrivate) {
           return {
-            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            code: "",
+            language: params.language,
             meta: {
-              source: "procedural",
-              fallbackReason: "only public github repositories are supported for custom imports",
+              source: "custom",
+              isCustom: true,
+              error: "only public github repositories are supported for custom imports",
+              status: 403,
             },
           };
         }
         const branch =
           parsed.branch && isSafeBranch(parsed.branch)
             ? parsed.branch
-            : metaData.default_branch && isSafeBranch(metaData.default_branch)
-            ? metaData.default_branch
-            : "main";
-        const fetched = await fetchFromSource(
+            : meta.defaultBranch;
+        const fetched = await fetchFromSourceDetailed(
           {
             id: "custom",
             language: params.language,
@@ -892,12 +1043,15 @@ export async function fetchGithubSnippet(params: {
           false,
           true
         );
-        if (!fetched) {
+        if ("error" in fetched) {
           return {
-            ...generateProceduralSnippet({ language: params.language, targetLines }),
+            code: "",
+            language: params.language,
             meta: {
-              source: "procedural",
-              fallbackReason: `no supported source files found in ${parsed.repo}`,
+              source: "custom",
+              isCustom: true,
+              error: fetched.error,
+              status: fetched.status,
             },
           };
         }
@@ -928,14 +1082,19 @@ export async function fetchGithubSnippet(params: {
       });
       if (!res.ok) {
         return {
-          ...generateProceduralSnippet({ language: params.language, targetLines }),
+          code: "",
+          language: params.language,
           meta: {
-            source: "procedural",
-            fallbackReason:
+            source: "custom",
+            isCustom: true,
+            status: res.status,
+            error:
               res.status === 404
-                ? "GitHub could not find that file or branch — check the URL and branch name"
+                ? "github could not find that file or branch. check the url and branch name"
                 : res.status === 401 || res.status === 403
-                ? "GitHub denied access to that file — only public repositories are supported"
+                ? "github denied access to that file. only public repositories are supported"
+                : res.status === 429
+                ? "github rate limit reached. wait a moment and try again"
                 : `github responded with status ${res.status}`,
           },
         };
@@ -943,10 +1102,13 @@ export async function fetchGithubSnippet(params: {
       const text = await readResponseTextCapped(res, MAX_FETCH_BYTES);
       if (!text) {
         return {
-          ...generateProceduralSnippet({ language: params.language, targetLines }),
+          code: "",
+          language: params.language,
           meta: {
-            source: "procedural",
-            fallbackReason: "that file is too large to load safely",
+            source: "custom",
+            isCustom: true,
+            status: 413,
+            error: "that file is too large to load safely",
           },
         };
       }
@@ -955,10 +1117,13 @@ export async function fetchGithubSnippet(params: {
         buildFallbackWindowFromFile(text, targetLines, includeComments);
       if (!cleaned) {
         return {
-          ...generateProceduralSnippet({ language: params.language, targetLines }),
+          code: "",
+          language: params.language,
           meta: {
-            source: "procedural",
-            fallbackReason: "could not extract a clean readable window from that file",
+            source: "custom",
+            isCustom: true,
+            status: 422,
+            error: "could not extract a clean readable window from that file",
           },
         };
       }
@@ -976,10 +1141,13 @@ export async function fetchGithubSnippet(params: {
       };
     } catch {
       return {
-        ...generateProceduralSnippet({ language: params.language, targetLines }),
+        code: "",
+        language: params.language,
         meta: {
-          source: "procedural",
-          fallbackReason: "failed to reach github — generated a procedural snippet instead",
+          source: "custom",
+          isCustom: true,
+          status: 502,
+          error: "failed to reach github. check your url or try again",
         },
       };
     }

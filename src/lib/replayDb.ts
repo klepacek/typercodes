@@ -41,14 +41,30 @@ export async function saveBoundedReplay(params: {
     ]
   );
 
-  // Keep only the current clean PB replay per (user, language, mode, sub_mode) slot
+  // Keep the top 3 clean PB replays per (user, language, mode, sub_mode) slot so deleting a #1 run preserves the new #1's replay & ghost links
   if (!params.isFlagged && params.userId && params.isNewPb) {
     await db
       .run(
         `DELETE FROM result_replays
          WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND result_id != ?
-           AND result_id IN (SELECT id FROM test_results WHERE is_flagged = 0)`,
-        [params.userId, params.language, params.mode, params.subMode, params.resultId]
+           AND result_id IN (SELECT id FROM test_results WHERE is_flagged = 0)
+           AND result_id NOT IN (
+             SELECT id FROM test_results
+             WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND is_flagged = 0
+             ORDER BY wpm DESC, accuracy DESC, created_at ASC
+             LIMIT 3
+           )`,
+        [
+          params.userId,
+          params.language,
+          params.mode,
+          params.subMode,
+          params.resultId,
+          params.userId,
+          params.language,
+          params.mode,
+          params.subMode,
+        ]
       )
       .catch(() => undefined);
   }
@@ -85,24 +101,27 @@ export async function pruneReplayAfterModeration(resultId: string): Promise<void
     return;
   }
 
-  const best = await db.first<{ id: string }>(
+  const top3 = await db.all<{ id: string }>(
     `SELECT id FROM test_results
      WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND is_flagged = 0
      ORDER BY wpm DESC, accuracy DESC, created_at ASC
-     LIMIT 1`,
+     LIMIT 3`,
     [row.user_id, row.language, row.mode, row.sub_mode]
   );
+  const topIds = top3.map((r) => String(r.id));
 
-  if (best?.id === resultId) {
-    // Approved run is now the user's current PB — drop older clean replay(s) in this slot
+  if (topIds.includes(resultId)) {
+    // Approved run is within top 3 clean PBs — prune older clean replays outside top 3
+    const placeholders = topIds.map(() => "?").join(", ");
     await db.run(
       `DELETE FROM result_replays
-       WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ? AND result_id != ?
+       WHERE user_id = ? AND language = ? AND mode = ? AND sub_mode = ?
+         AND result_id NOT IN (${placeholders})
          AND result_id IN (SELECT id FROM test_results WHERE is_flagged = 0)`,
-      [row.user_id, row.language, row.mode, row.sub_mode, resultId]
+      [row.user_id, row.language, row.mode, row.sub_mode, ...topIds]
     );
   } else {
-    // Approved run is not a PB — clear replay blob immediately
+    // Approved run is outside top 3 PBs — clear replay blob immediately
     await db.run("DELETE FROM result_replays WHERE result_id = ?", [resultId]);
   }
 }

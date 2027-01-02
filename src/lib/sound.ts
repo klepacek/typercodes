@@ -285,27 +285,30 @@ export function playKeySound(
 ): void {
   if (volume <= 0) return;
 
-  // Error cue handling
+  // Error cue handling — play error overlay (if enabled) AND still play the active keystroke pack sound
   if (kind === "err") {
-    if (errorMode === "off") return;
-    const errSample = ERROR_SAMPLE_PACKS[errorMode];
-    if (errSample) {
-      playSampleDir(errSample.dir, errSample.count, {
-        volume: Math.min(1.0, volume * 0.65),
-        rate: 1 + (Math.random() - 0.5) * 0.03,
-        panSpread: 0.04,
-        awaitIfCold: true,
-      });
-      return;
+    if (errorMode !== "off") {
+      const errSample = ERROR_SAMPLE_PACKS[errorMode];
+      if (errSample) {
+        playSampleDir(errSample.dir, errSample.count, {
+          volume: Math.min(1.0, volume * 0.65),
+          rate: 1 + (Math.random() - 0.5) * 0.03,
+          panSpread: 0.04,
+          awaitIfCold: true,
+        });
+      } else {
+        const ctx = getCtx();
+        if (ctx) {
+          const now = ctx.currentTime;
+          const dest = makeOutputNode(ctx, 0.04);
+          const vol = Math.min(0.4, Math.max(0.01, volume * 0.35));
+          const wave: OscillatorType =
+            errorMode === "triangle" || errorMode === "square" ? errorMode : "sine";
+          triggerSoftTone(ctx, dest, now, wave, 260, 190, 0.055, vol * 0.5, 950, 0.002);
+        }
+      }
     }
-    // Backwards-compatible subtle low blip for errorMode === "beep"
-    const ctx = getCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const dest = makeOutputNode(ctx, 0.04);
-    const vol = Math.min(0.4, Math.max(0.01, volume * 0.35));
-    triggerSoftTone(ctx, dest, now, "sine", 260, 190, 0.055, vol * 0.5, 950, 0.002);
-    return;
+    if (pack === "off") return;
   }
 
   if (pack === "off") return;

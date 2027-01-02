@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Crown,
+  Flag,
   Flame,
   Globe,
   Layers,
@@ -15,7 +16,6 @@ import {
   Search,
   Sun,
   Swords,
-  User,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -23,6 +23,8 @@ import { CORE_CODE_LANGUAGES, LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
+import { UserAvatar } from "@/components/UserAvatar";
+import { ReportModal } from "@/components/ReportModal";
 import { CustomTooltip } from "@/components/ui/CustomTooltip";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { safeJson } from "@/lib/http";
@@ -132,32 +134,14 @@ interface LeaderboardPlayerResult {
   isChampion: boolean;
 }
 
-function AvatarCell({ entry }: { entry: { avatarUrl?: string; githubHandle: string } }) {
-  const [imgErr, setImgErr] = useState(false);
-  const handle = entry.githubHandle.replace(/^@/, "").trim();
-  const src =
-    entry.avatarUrl ||
-    (handle ? `https://github.com/${encodeURIComponent(handle)}.png?size=48` : "");
-
-  useEffect(() => {
-    setImgErr(false);
-  }, [src]);
-
-  const showImg = Boolean(src) && !imgErr;
-
+function AvatarCell({ entry }: { entry: { avatarUrl?: string; githubHandle: string; username?: string } }) {
   return (
-    <span className="w-6 h-6 rounded-full bg-[var(--bg)]/80 overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
-      {showImg ? (
-        <img
-          src={src}
-          alt=""
-          className="w-full h-full object-cover"
-          onError={() => setImgErr(true)}
-        />
-      ) : (
-        <User size={13} strokeWidth={2.1} />
-      )}
-    </span>
+    <UserAvatar
+      src={entry.avatarUrl}
+      githubHandle={entry.githubHandle}
+      username={entry.username}
+      size={24}
+    />
   );
 }
 
@@ -190,6 +174,7 @@ export default function LeaderboardPage() {
   const [nextUpdateAt, setNextUpdateAt] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<string>("--:--");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [reportTarget, setReportTarget] = useState<LeaderboardEntry | null>(null);
   const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
   const [eligibility, setEligibility] = useState<LeaderboardEligibility | null>(null);
   const [loading, setLoading] = useState(true);
@@ -489,6 +474,18 @@ export default function LeaderboardPage() {
                 </CustomTooltip>
               </span>
             )}
+            {!isSelf && (
+              <CustomTooltip heading="report score" detail={`Report ${entry.username}'s run for admin review`}>
+                <button
+                  type="button"
+                  onClick={() => setReportTarget(entry)}
+                  aria-label={`Report ${entry.username}'s run`}
+                  className="inline-flex items-center justify-center rounded-md text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer p-1"
+                >
+                  <Flag size={11} />
+                </button>
+              </CustomTooltip>
+            )}
             <span className="text-[0.76rem] text-[var(--sub)] whitespace-nowrap">{dateLabel}</span>
           </div>
         </td>
@@ -497,7 +494,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="w-full max-w-[1160px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[232px_1fr] gap-6 lg:gap-8 items-start">
+    <div className="w-full max-w-[1320px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[248px_1fr] gap-6 lg:gap-10 items-start">
       {/* Left Monkeytype-style sidebar */}
       <aside className="flex flex-col gap-3 lg:gap-4 lg:sticky lg:top-8">
         {/* Board picker */}
@@ -889,6 +886,26 @@ export default function LeaderboardPage() {
 
       <ScrollToTop />
       <ReplayModal resultId={activeReplayId} onClose={() => setActiveReplayId(null)} />
+      <ReportModal
+        open={Boolean(reportTarget)}
+        targetType={isWeekly ? "user" : "result"}
+        targetId={reportTarget?.id ?? ""}
+        targetUsername={reportTarget?.username ?? ""}
+        title={reportTarget ? `Report ${reportTarget.username}'s run` : "Report"}
+        metadata={
+          reportTarget
+            ? {
+                wpm: reportTarget.wpm,
+                accuracy: reportTarget.accuracy,
+                language: reportTarget.language,
+                mode: reportTarget.mode,
+                subMode: reportTarget.subMode,
+                board,
+              }
+            : undefined
+        }
+        onClose={() => setReportTarget(null)}
+      />
     </div>
   );
 }

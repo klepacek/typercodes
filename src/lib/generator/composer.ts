@@ -53,8 +53,21 @@ interface CompCtx {
   symBoost: boolean;
 }
 
+function shapeMatchedComment(shape: CompShape, windowMs: number, attempts: number, errMsg: string): string {
+  switch (shape) {
+    case "comp_sliding_window":
+      return `track counts inside rolling ${windowMs}ms window`;
+    case "comp_kv_parser":
+      return `parse delimited key=value pairs without mutating source`;
+    case "comp_retry_runner":
+      return `retry operation up to ${attempts} attempts on ${errMsg.replace(/[^a-z0-9 _-]/gi, "").slice(0, 24) || "failure"}`;
+  }
+}
+
 function buildCtx(shape: CompShape, mod: ProceduralModule, rng: Rng): CompCtx {
   const fn = mod.functions[0]!;
+  const windowMs = rng.pick([1000, 5000, 15000, 30000, 60000]);
+  const attempts = rng.int(2, 6);
   return {
     shape,
     rng,
@@ -70,13 +83,13 @@ function buildCtx(shape: CompShape, mod: ProceduralModule, rng: Rng): CompCtx {
     strCamel: toCamel(fn.stringField.words),
     strSnake: toSnake(fn.stringField.words),
     limit: fn.threshold,
-    windowMs: rng.pick([1000, 5000, 15000, 30000, 60000]),
-    attempts: rng.int(2, 6),
+    windowMs,
+    attempts,
     baseDelay: rng.pick([50, 100, 150, 200, 250, 500]),
     statusOk: fn.statusOk,
     statusAlt: fn.statusFallback,
     errMsg: fn.errorMsg,
-    comment: rng.pick(mod.pack.comments),
+    comment: shapeMatchedComment(shape, windowMs, attempts, fn.errorMsg),
     maskHex: rng.pick(["0x0f", "0x1f", "0x3f", "0x7f", "0xff"]),
     withTypes: mod.includeTypes,
     withComments: mod.includeComments,

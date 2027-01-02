@@ -179,11 +179,12 @@ export async function GET(req: Request) {
       rankedResultsSql("r"),
       "r.user_id IS NOT NULL",
       "u.is_banned = 0",
+      "(COALESCE(u.is_shadowbanned, 0) = 0 OR r.user_id = ?)",
       "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
       "r.created_at >= ?",
       eligibleUsersSubquery,
     ];
-    const params: Array<string | number> = [cutoff];
+    const params: Array<string | number> = [currentUser?.id ?? "", cutoff];
 
     if (friendUserIds) {
       const placeholders = friendUserIds.map(() => "?").join(", ");
@@ -309,10 +310,11 @@ export async function GET(req: Request) {
     rankedResultsSql("r"),
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
+    "(COALESCE(u.is_shadowbanned, 0) = 0 OR r.user_id = ?)",
     "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
     eligibleUsersSubquery,
   ];
-  const params: Array<string | number> = [];
+  const params: Array<string | number> = [currentUser?.id ?? ""];
 
   if (friendUserIds) {
     const placeholders = friendUserIds.map(() => "?").join(", ");

@@ -7,5 +7,5 @@ export default async function ProfilePage() {
   if (!user) {
     redirect("/login?next=/profile");
   }
-  return <ProfileView username={user.username} />;
+  return <ProfileView username={user.username} viewMode="stats" />;
 }

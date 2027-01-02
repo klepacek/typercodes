@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useApp } from "./AppContext";
-import { CUSTOM_BG_CHANGE_EVENT, getLocalBackgroundImage } from "@/lib/customBackground";
+import { CUSTOM_BG_CHANGE_EVENT, getLocalBackgroundImage, sanitizeCustomBgUrl } from "@/lib/customBackground";
 
 export function CustomBackgroundLayer() {
   const { prefs, partnerLiveEditor } = useApp();
@@ -21,10 +21,7 @@ export function CustomBackgroundLayer() {
 
   if (partnerLiveEditor?.active) return null;
 
-  const remoteUrl =
-    prefs.customBackground?.url && /^https?:\/\//i.test(prefs.customBackground.url)
-      ? prefs.customBackground.url
-      : "";
+  const remoteUrl = sanitizeCustomBgUrl(prefs.customBackground?.url || "");
   const activeSrc = localDataUrl || remoteUrl;
   if (!activeSrc) return null;
 

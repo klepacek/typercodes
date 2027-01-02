@@ -61,14 +61,14 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/favicon-48x48.png?v=8", sizes: "48x48", type: "image/png" },
-      { url: "/favicon-96x96.png?v=8", sizes: "96x96", type: "image/png" },
-      { url: "/favicon-192x192.png?v=8", sizes: "192x192", type: "image/png" },
-      { url: "/favicon-32x32.png?v=8", sizes: "32x32", type: "image/png" },
-      { url: "/icon.svg?v=8", type: "image/svg+xml" },
+      { url: "/favicon-48x48.png?v=9", sizes: "48x48", type: "image/png" },
+      { url: "/favicon-96x96.png?v=9", sizes: "96x96", type: "image/png" },
+      { url: "/favicon-192x192.png?v=9", sizes: "192x192", type: "image/png" },
+      { url: "/favicon-32x32.png?v=9", sizes: "32x32", type: "image/png" },
+      { url: "/icon.svg?v=9", type: "image/svg+xml" },
     ],
-    apple: "/apple-touch-icon.png?v=8",
-    shortcut: "/favicon.ico?v=8",
+    apple: "/apple-touch-icon.png?v=9",
+    shortcut: "/favicon.ico?v=9",
   },
   openGraph: {
     title: "typer.codes | minimalist typing test for developers",
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
     siteName: "typer.codes",
     images: [
       {
-        url: "/og-image.png?v=8",
+        url: "/og-image.png?v=9",
         width: 1200,
         height: 630,
         alt: "typer.codes | minimalist typing test for developers",
@@ -90,7 +90,7 @@ export const metadata: Metadata = {
     title: "typer.codes | minimalist typing test for developers",
     description:
       "Free typing test across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, 90+ themes, and live 1v1 races.",
-    images: ["/og-image.png?v=8"],
+    images: ["/og-image.png?v=9"],
   },
 };
 
@@ -98,7 +98,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#24272b",
+  themeColor: "#22242a",
 };
 
 export const dynamic = "force-dynamic";
@@ -232,7 +232,7 @@ export default async function RootLayout({
                 <SeasonalOverlay />
                 <TrollOverlay />
                 <AnnouncementBanner />
-                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1200px] mx-auto px-4 sm:px-8">
+                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1380px] mx-auto px-5 sm:px-10">
                   <Header />
                   <main className="flex-1 flex flex-col justify-center">
                     <PageTransition>{children}</PageTransition>

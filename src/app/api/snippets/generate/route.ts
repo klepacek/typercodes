@@ -43,9 +43,11 @@ export async function GET(req: Request) {
     .filter((s) => s.length > 0 && s.length <= 40)
     .slice(0, 16);
 
+  const modeParam = url.searchParams.get("mode");
   const snippet = generateProceduralSnippet({
     language,
     targetLines,
+    strictLineCount: modeParam === "lines",
     includeComments: commentsParam === null ? settings.generatorDefaults.includeComments : commentsParam === "1" || commentsParam === "true",
     includeTypes: typesParam === null ? settings.generatorDefaults.includeTypes : typesParam === "1" || typesParam === "true",
     symbolBoost: symbolsParam === null ? settings.generatorDefaults.symbolBoost : symbolsParam === "1" || symbolsParam === "true",
@@ -64,6 +66,11 @@ export async function GET(req: Request) {
   });
 
   return NextResponse.json(snippet, {
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Cache-Control":
+        seed !== undefined || daily
+          ? "public, max-age=300, stale-while-revalidate=600"
+          : "no-store",
+    },
   });
 }

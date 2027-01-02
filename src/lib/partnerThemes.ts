@@ -41,22 +41,22 @@ export const THEME_COLOR_TOKEN_KEYS = new Set<PartnerThemeTokenKey>(
 );
 
 export const PARTNER_THEME_DEFAULT_COLORS: PartnerThemeColors = {
-  bg: "#24272b",
-  bgAlt: "#1c1f23",
-  main: "#58c9a5",
-  caret: "#58c9a5",
-  sub: "#66707c",
-  subAlt: "#31363c",
-  text: "#e6eaef",
-  error: "#e06370",
-  errorExtra: "#7a2934",
-  synKw: "#58c9a5",
-  synType: "#7eb6e6",
-  synFn: "#e6eaef",
-  synStr: "#a7cf8c",
-  synNum: "#d9b56c",
-  synCmt: "#8b95a2",
-  synOp: "#bcc5d0",
+  bg: "#22242a",
+  bgAlt: "#191b20",
+  main: "#a78bfa",
+  caret: "#b794f4",
+  sub: "#73798c",
+  subAlt: "#303340",
+  text: "#eceef5",
+  error: "#f06575",
+  errorExtra: "#7c2a36",
+  synKw: "#a78bfa",
+  synType: "#7dd3fc",
+  synFn: "#eceef5",
+  synStr: "#a3d997",
+  synNum: "#f0c475",
+  synCmt: "#8e95aa",
+  synOp: "#c4cad9",
 };
 
 export function normalizePartnerSlug(raw: unknown): string {

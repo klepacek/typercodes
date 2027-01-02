@@ -440,15 +440,52 @@ export async function DELETE(
 
   const { id } = await context.params;
   const db = await getDb();
-  const existing = await db.first<{ user_id: string | null }>(
-    "SELECT user_id FROM test_results WHERE id = ? LIMIT 1",
+  const existing = await db.first<{
+    user_id: string | null;
+    language: string;
+    mode: string;
+    sub_mode: string;
+  }>(
+    "SELECT user_id, language, mode, sub_mode FROM test_results WHERE id = ? LIMIT 1",
     [id]
   );
   if (!existing) return NextResponse.json({ error: "Result not found." }, { status: 404 });
 
-  await db.run("DELETE FROM result_replays WHERE result_id = ?", [id]).catch(() => undefined);
-  const res = await db.run("DELETE FROM test_results WHERE id = ?", [id]);
-  if (res.changes === 0) return NextResponse.json({ error: "Result not found." }, { status: 404 });
+  await db.run("DELETE FROM result_replays WHERE result_id = ?", [id]);
+  await db.run("DELETE FROM test_results WHERE id = ?", [id]);
+
+  let newBest: {
+    id: string;
+    wpm: number;
+    accuracy: number;
+    hasReplay: boolean;
+  } | null = null;
+
+  if (existing.user_id) {
+    const slotBest = await db.first<{
+      id: string;
+      wpm: number;
+      accuracy: number;
+      has_replay: number;
+    }>(
+      `SELECT r.id, r.wpm, r.accuracy,
+              CASE WHEN rp.result_id IS NOT NULL THEN 1 ELSE 0 END AS has_replay
+       FROM test_results r
+       LEFT JOIN result_replays rp ON rp.result_id = r.id
+       WHERE r.user_id = ? AND r.language = ? AND r.mode = ? AND r.sub_mode = ? AND ${rankedResultsSql("r")}
+       ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
+       LIMIT 1`,
+      [existing.user_id, existing.language, existing.mode, existing.sub_mode]
+    );
+    if (slotBest) {
+      newBest = {
+        id: String(slotBest.id),
+        wpm: Number(slotBest.wpm),
+        accuracy: Number(slotBest.accuracy),
+        hasReplay: Boolean(slotBest.has_replay),
+      };
+    }
+  }
 
   invalidateChampionCache();
   if (existing.user_id) {
@@ -457,6 +494,8 @@ export async function DELETE(
       new Promise((r) => setTimeout(r, 2000)),
     ]);
   }
-  await logAdminAction(auth.user.id, "result.delete", "test_result", id, {});
-  return NextResponse.json({ ok: true });
+  await logAdminAction(auth.user.id, "result.delete", "test_result", id, {
+    recalculatedPb: newBest,
+  });
+  return NextResponse.json({ ok: true, newBest });
 }

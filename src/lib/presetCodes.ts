@@ -208,6 +208,23 @@ export function decodeSettingsPresetCode(
           opacity: safeOpacity,
           blur: safeBlur,
         };
+      } else if (k === "tapeMargin") {
+        const n = Number(v);
+        if (Number.isFinite(n)) {
+          next.tapeMargin = Math.max(10, Math.min(90, Math.round(n)));
+        }
+      } else if (k === "funboxes" && Array.isArray(v)) {
+        next.funboxes = v
+          .filter((id): id is NonNullable<UserPreferences["funboxes"]>[number] => typeof id === "string" && id !== "none")
+          .slice(0, 6);
+      } else if (k === "chaosSettings" && v && typeof v === "object") {
+        const cs = v as Record<string, unknown>;
+        next.chaosSettings = {
+          runawayRestart: Boolean(cs.runawayRestart),
+          blurPulse: Boolean(cs.blurPulse),
+          rainbowChaos: Boolean(cs.rainbowChaos),
+          swapKeys: Boolean(cs.swapKeys),
+        };
       } else {
         (next as Record<string, unknown>)[k] = v;
       }

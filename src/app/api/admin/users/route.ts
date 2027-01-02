@@ -70,13 +70,15 @@ export async function GET(req: Request) {
     where.push("u.is_og = 1");
   } else if (filter === "partners") {
     where.push("u.is_partner = 1");
+  } else if (filter === "shadowbanned") {
+    where.push("COALESCE(u.is_shadowbanned, 0) = 1");
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const now = new Date().toISOString();
 
   const rows = await db.all<Record<string, unknown>>(
-    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, u.ban_reason, u.custom_tag,
+    `SELECT u.id, u.username, u.email, u.role, u.is_og, u.is_partner, u.is_banned, COALESCE(u.is_shadowbanned, 0) AS is_shadowbanned, u.ban_reason, u.custom_tag,
             u.bio, u.avatar_url, u.github_handle, u.level_override, u.troll_json,
             u.granted_achievements_json, u.revoked_achievements_json,
             u.streak_current, u.streak_longest, u.streak_last_day,
@@ -108,6 +110,7 @@ export async function GET(req: Request) {
       isOg: Boolean(u.is_og),
       isPartner: Boolean(u.is_partner),
       isBanned: Boolean(u.is_banned),
+      isShadowbanned: Boolean(u.is_shadowbanned),
       banReason: String(u.ban_reason ?? ""),
       customTag: String(u.custom_tag ?? ""),
       bio: String(u.bio ?? ""),
@@ -227,6 +230,7 @@ export async function PATCH(req: Request) {
     isOg?: boolean;
     isPartner?: boolean;
     isBanned?: boolean;
+    isShadowbanned?: boolean;
     banReason?: string;
     customTag?: string;
     bio?: string;
@@ -645,6 +649,9 @@ export async function PATCH(req: Request) {
   if (isProtected && body.isBanned === true) {
     return NextResponse.json({ error: "Cannot ban yourself or the creator account" }, { status: 400 });
   }
+  if (isProtected && body.isShadowbanned === true) {
+    return NextResponse.json({ error: "Cannot shadowban yourself or the creator account" }, { status: 400 });
+  }
 
   const nextRole =
     body.role === "admin" || body.role === "user" ? body.role : String(target.role);
@@ -657,6 +664,12 @@ export async function PATCH(req: Request) {
         : 0
       : Number(target.is_partner ?? 0);
   const prevIsPartner = Number(target.is_partner ?? 0);
+  const nextShadowbanned =
+    typeof body.isShadowbanned === "boolean"
+      ? body.isShadowbanned
+        ? 1
+        : 0
+      : Number(target.is_shadowbanned ?? 0);
   const nextBanned =
     typeof body.isBanned === "boolean" ? (body.isBanned ? 1 : 0) : Number(target.is_banned);
   const nextBanReason =
@@ -812,7 +825,7 @@ export async function PATCH(req: Request) {
 
   await db.run(
     `UPDATE users
-     SET username = ?, email = ?, role = ?, is_og = ?, is_partner = ?, is_banned = ?, ban_reason = ?, custom_tag = ?,
+     SET username = ?, email = ?, role = ?, is_og = ?, is_partner = ?, is_banned = ?, is_shadowbanned = ?, ban_reason = ?, custom_tag = ?,
          bio = ?, github_handle = ?, avatar_url = ?, level_override = ?,
          streak_current = ?, streak_longest = ?, streak_last_day = ?,
          privacy_json = ?, profile_style_json = ?
@@ -824,6 +837,7 @@ export async function PATCH(req: Request) {
       nextIsOg,
       nextIsPartner,
       nextBanned,
+      nextShadowbanned,
       nextBanReason,
       nextCustomTag,
       nextBio,
@@ -858,7 +872,8 @@ export async function PATCH(req: Request) {
     nextRole !== target.role ||
     nextIsOg !== Number(target.is_og ?? 0) ||
     nextIsPartner !== prevIsPartner ||
-    nextBanned !== Number(target.is_banned ?? 0)
+    nextBanned !== Number(target.is_banned ?? 0) ||
+    nextShadowbanned !== Number(target.is_shadowbanned ?? 0)
   ) {
     invalidateChampionCache();
     await Promise.race([
@@ -887,6 +902,7 @@ export async function PATCH(req: Request) {
     isOg: Boolean(nextIsOg),
     isPartner: Boolean(nextIsPartner),
     isBanned: Boolean(nextBanned),
+    isShadowbanned: Boolean(nextShadowbanned),
     banReason: nextBanReason || undefined,
     customTag: nextCustomTag || undefined,
     levelOverride: nextLevelOverride || undefined,
@@ -904,6 +920,7 @@ export async function PATCH(req: Request) {
       isOg: Boolean(nextIsOg),
       isPartner: Boolean(nextIsPartner),
       isBanned: Boolean(nextBanned),
+      isShadowbanned: Boolean(nextShadowbanned),
       banReason: nextBanReason,
       customTag: nextCustomTag,
       bio: nextBio,

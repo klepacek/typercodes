@@ -33,6 +33,7 @@ import {
   Search,
   Share2,
   Shield,
+  SlidersHorizontal,
   Square,
   Star,
   TextCursor,
@@ -61,6 +62,12 @@ import {
   sanitizeHexColor,
   sortThemesDarkThenLight,
 } from "@/lib/themes";
+import {
+  FUNBOX_DEFINITIONS,
+  getFunboxConflict,
+  resolveActiveFunboxes,
+  toggleFunboxWithRules,
+} from "@/lib/funboxes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import {
   CODE_FONTS,
@@ -75,6 +82,7 @@ import {
   clearLocalBackgroundImage,
   getLocalBackgroundImage,
   readImageFileAsDataUrl,
+  sanitizeCustomBgUrl,
   setLocalBackgroundImage,
 } from "@/lib/customBackground";
 import {
@@ -118,6 +126,7 @@ import {
   type SoundOnErrorMode,
   type SoundPack,
   type StopOnErrorMode,
+  type TapeMode,
   type TimeWarningSeconds,
   type TypedEffectMode,
   type TypingSpeedUnit,
@@ -197,21 +206,6 @@ const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
   { id: "square", label: "square" },
   { id: "sawtooth", label: "sawtooth" },
   { id: "mechanical", label: "mechanical" },
-];
-
-const FUNBOX_MODES: Array<{ id: FunboxMode; label: string; style?: React.CSSProperties }> = [
-  { id: "none", label: "none" },
-  { id: "all_caps", label: "ALL CAPS" },
-  { id: "nospace", label: "nospace" },
-  { id: "weakspot", label: "weakspot" },
-  { id: "read_ahead", label: "read ahead" },
-  { id: "backwards", label: "backwards" },
-  { id: "doubled", label: "doubled" },
-  { id: "crt", label: "crt" },
-  { id: "earthquake", label: "earthquake" },
-  { id: "nausea", label: "nausea" },
-  { id: "mirror", label: "mirror", style: { transform: "scaleX(-1)", display: "inline-block" } },
-  { id: "upside_down", label: "upside down", style: { transform: "rotate(180deg)", display: "inline-block" } },
 ];
 
 function SettingRow({
@@ -644,9 +638,10 @@ function SettingsContent() {
       });
       return;
     }
-    if (/^https?:\/\//i.test(trimmed)) {
+    const safe = sanitizeCustomBgUrl(trimmed);
+    if (safe) {
       updatePrefs({
-        customBackground: { ...prefs.customBackground, url: trimmed.slice(0, 500) },
+        customBackground: { ...prefs.customBackground, url: safe.slice(0, 500) },
       });
     }
   };
@@ -1026,7 +1021,7 @@ function SettingsContent() {
             options={LANGUAGES.map((l) => ({
               value: l.id,
               label: l.name,
-              hint: `.${l.short}`,
+              hint: l.tier === "beta" ? `.${l.short} · beta` : `.${l.short}`,
               icon: <LanguageIcon language={l.id} size={13} />,
             }))}
             buttonClassName="bg-[var(--bg-alt)] py-2.5"
@@ -1035,17 +1030,118 @@ function SettingsContent() {
 
         <SettingRow
           icon={<Gamepad2 size={13} />}
-          title="funbox"
-          description="Special modes that alter code generation, visuals, or the behavior of the test."
+          title="funbox (unranked · practice only)"
+          description="Stack compatible modes to alter code generation, visuals, or behavior. Incompatible modes in the same conflict group cannot stack. Funbox runs never count toward leaderboards or PBs."
           stack
-          visible={match("funbox", "caps", "crt", "earthquake", "nausea", "mirror", "weakspot", "nospace", "behavior")}
+          visible={match("funbox", "caps", "crt", "earthquake", "nausea", "mirror", "weakspot", "nospace", "practice", "behavior")}
         >
-          <SegmentedButtons<FunboxMode>
-            value={prefs.funbox}
-            onChange={(funbox) => updatePrefs({ funbox })}
-            columns={4}
-            options={FUNBOX_MODES}
-          />
+          {(() => {
+            const activeFbs = resolveActiveFunboxes(prefs);
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {FUNBOX_DEFINITIONS.map((fb) => {
+                    const active = activeFbs.includes(fb.id);
+                    const conflictId = active ? null : getFunboxConflict(fb.id, activeFbs);
+                    const conflictMeta = conflictId
+                      ? FUNBOX_DEFINITIONS.find((f) => f.id === conflictId)
+                      : null;
+                    return (
+                      <button
+                        key={fb.id}
+                        type="button"
+                        disabled={Boolean(conflictId)}
+                        title={
+                          conflictMeta
+                            ? `Conflicts with "${conflictMeta.label}"`
+                            : fb.description
+                        }
+                        onClick={() => {
+                          const next = toggleFunboxWithRules(activeFbs, fb.id);
+                          updatePrefs({
+                            funboxes: next,
+                            funbox: next[0] ?? "none",
+                          });
+                        }}
+                        className={`${
+                          active ? "tc-mt-btn-active" : "tc-mt-btn"
+                        } w-full flex flex-col items-start justify-center gap-0.5 text-left py-2.5 px-3.5 ${
+                          conflictId ? "opacity-35 cursor-not-allowed" : ""
+                        }`}
+                      >
+                        <span className="text-[0.82rem] leading-tight" style={fb.previewStyle}>
+                          {fb.label}
+                        </span>
+                        <span className="text-[0.68rem] opacity-65 leading-tight truncate w-full">
+                          {conflictMeta ? `conflicts: ${conflictMeta.label}` : fb.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {activeFbs.length > 0 && (
+                  <div className="flex items-center justify-between gap-3 text-xs text-[var(--sub)]">
+                    <span>
+                      active ({activeFbs.length}): practice only, unranked
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ funboxes: [], funbox: "none" })}
+                      className="text-[var(--error)] hover:underline cursor-pointer"
+                    >
+                      clear all funboxes
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </SettingRow>
+
+        <SettingRow
+          icon={<TriangleAlert size={13} />}
+          title="practice-only chaos settings (unranked)"
+          description="Optional troll & chaos modifiers you can toggle on for practice runs. Tests remain unranked while any chaos modifier is enabled."
+          stack
+          visible={match("troll", "chaos", "runaway", "blur", "rainbow", "swap", "unranked", "practice", "behavior")}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {(
+              [
+                { key: "runawayRestart", label: "runaway restart", desc: "button dodges cursor" },
+                { key: "blurPulse", label: "blur pulse", desc: "canvas softly blurs in waves" },
+                { key: "rainbowChaos", label: "rainbow hue", desc: "cycles colors on canvas" },
+                { key: "swapKeys", label: "vowel swap", desc: "60% chance to swap vowels" },
+              ] as const
+            ).map((item) => {
+              const enabled = Boolean(prefs.chaosSettings?.[item.key]);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() =>
+                    updatePrefs({
+                      chaosSettings: {
+                        ...(prefs.chaosSettings ?? {
+                          runawayRestart: false,
+                          blurPulse: false,
+                          rainbowChaos: false,
+                          swapKeys: false,
+                        }),
+                        [item.key]: !enabled,
+                      },
+                    })
+                  }
+                  className={`${
+                    enabled ? "tc-mt-btn-active" : "tc-mt-btn"
+                  } w-full flex flex-col items-start gap-0.5 text-left py-2.5 px-3.5`}
+                >
+                  <span className="text-[0.82rem] leading-tight">{item.label}</span>
+                  <span className="text-[0.68rem] opacity-65 leading-tight">{item.desc}</span>
+                </button>
+              );
+            })}
+          </div>
         </SettingRow>
       </AccordionGroup>
 
@@ -1110,18 +1206,91 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<Shield size={13} />}
+          title="freedom mode"
+          description="Allow backspacing across words even when confidence mode is enabled."
+          visible={prefs.confidenceMode === "on" && match("freedom mode", "backspace", "confidence", "input")}
+        >
+          <ToggleButtons
+            value={prefs.freedomMode}
+            onChange={(freedomMode) => updatePrefs({ freedomMode })}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<Activity size={13} />}
           title="indicate typos"
-          description='Shows typos you made. "replace" displays the wrong key you typed instead of the expected character.'
-          visible={match("indicate typos", "replace", "input")}
+          description='Shows typos you made. "below" renders your typed key underneath, "replace" swaps it inline.'
+          visible={match("indicate typos", "replace", "below", "input")}
         >
           <SegmentedButtons<IndicateTyposMode>
             value={prefs.indicateTypos}
             onChange={(indicateTypos) => updatePrefs({ indicateTypos })}
             options={[
               { id: "off", label: "off" },
+              { id: "below", label: "below" },
               { id: "replace", label: "replace" },
             ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<EyeOff size={13} />}
+          title="hide extra letters"
+          description="Prevents wrong characters on spaces from showing extra typed glyphs."
+          visible={match("hide extra letters", "extra", "typo", "input")}
+        >
+          <ToggleButtons
+            value={prefs.hideExtraLetters}
+            onChange={(hideExtraLetters) => updatePrefs({ hideExtraLetters })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<FastForward size={13} />}
+          title="lazy mode"
+          description="Relax letter case matching when practicing casual coding speed."
+          visible={match("lazy mode", "case", "relaxed", "input")}
+        >
+          <ToggleButtons
+            value={prefs.lazyMode}
+            onChange={(lazyMode) => updatePrefs({ lazyMode })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Code2 size={13} />}
+          title="highlight bracket pairs"
+          description="Subtly underlines matching delimiters near your cursor in code snippets."
+          visible={match("highlight bracket pairs", "brackets", "pairs", "input")}
+        >
+          <ToggleButtons
+            value={prefs.highlightBracketPairs}
+            onChange={(highlightBracketPairs) => updatePrefs({ highlightBracketPairs })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Code2 size={13} />}
+          title="auto skip comments"
+          description="Automatically advance past leading comment lines when starting or pressing enter."
+          visible={match("auto skip comments", "comments", "skip", "input")}
+        >
+          <ToggleButtons
+            value={prefs.autoSkipComments}
+            onChange={(autoSkipComments) => updatePrefs({ autoSkipComments })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="symbol hints"
+          description="Show subtle keyboard tips for tricky shift/symbol pairs while practicing."
+          visible={match("symbol hints", "hints", "symbols", "input")}
+        >
+          <ToggleButtons
+            value={prefs.symbolHints}
+            onChange={(symbolHints) => updatePrefs({ symbolHints })}
           />
         </SettingRow>
 
@@ -1687,6 +1856,45 @@ function SettingsContent() {
               value={prefs.fontSize}
               ariaLabel="Font size"
               onChange={(fontSize) => updatePrefs({ fontSize })}
+              className="flex-1"
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          icon={<FastForward size={13} />}
+          title="tape mode"
+          description="Scroll code horizontally on a single line centered on the caret, just like Monkeytype tape mode."
+          visible={match("tape mode", "scroll", "single line", "letter", "word", "appearance")}
+        >
+          <SegmentedButtons<TapeMode>
+            value={prefs.tapeMode}
+            onChange={(tapeMode) => updatePrefs({ tapeMode })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "letter", label: "letter" },
+              { id: "word", label: "word" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<SlidersHorizontal size={13} />}
+          title="tape margin"
+          description={`Horizontal anchor position (${prefs.tapeMargin ?? 50}%) for tape mode scrolling.`}
+          visible={prefs.tapeMode !== "off" && match("tape margin", "tape", "margin", "appearance")}
+        >
+          <div className="flex items-center gap-4">
+            <span className="text-xs text-[var(--sub)] tabular-nums w-10">
+              {prefs.tapeMargin ?? 50}%
+            </span>
+            <CustomSlider
+              min={15}
+              max={85}
+              step={5}
+              value={prefs.tapeMargin ?? 50}
+              ariaLabel="Tape margin"
+              onChange={(tapeMargin) => updatePrefs({ tapeMargin })}
               className="flex-1"
             />
           </div>

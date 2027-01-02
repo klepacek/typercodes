@@ -34,6 +34,7 @@ const SIZE_MIGRATION_KEY = "typercodes:size_v5";
 const SCALE_MIGRATION_KEY = "typercodes:scale_v6";
 const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
 const THEME_V8_MIGRATION_KEY = "typercodes:typer_dark_v8";
+const PURPLE_SCALE_V9_KEY = "typercodes:scale_purple_v9";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -203,21 +204,22 @@ export function AppProvider({
 
   const notifyXpGain = useCallback((gain: XpGainPayload) => {
     setUserState((prev) => (prev ? { ...prev, xp: gain.nextXp } : prev));
-    if (!isResultScreenOpenRef.current || isTypingActiveRef.current) return;
+    // Never drop XP notifications on transient screen transitions — clear only when starting a new test
+    if (isTypingActiveRef.current) return;
     const seq = ++xpToastSeqRef.current;
     setXpGainToast({ ...gain, seq });
     if (xpToastTimerRef.current !== null) window.clearTimeout(xpToastTimerRef.current);
     xpToastTimerRef.current = window.setTimeout(() => {
       setXpGainToast(null);
       xpToastTimerRef.current = null;
-    }, 5200);
+    }, 6500);
   }, []);
 
   useEffect(() => {
-    if (!isResultScreenOpen || isTypingActive) {
+    if (isTypingActive) {
       clearXpGainToast();
     }
-  }, [clearXpGainToast, isResultScreenOpen, isTypingActive]);
+  }, [clearXpGainToast, isTypingActive]);
 
   // Hydrate local preferences & dismissed/read announcements once
   useEffect(() => {
@@ -227,6 +229,7 @@ export function AppProvider({
       const scaleMigrated = localStorage.getItem(SCALE_MIGRATION_KEY);
       const errSoundMigrated = localStorage.getItem(ERR_SOUND_MIGRATION_KEY);
       const themeV8Migrated = localStorage.getItem(THEME_V8_MIGRATION_KEY);
+      const purpleScaleV9 = localStorage.getItem(PURPLE_SCALE_V9_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
@@ -272,6 +275,22 @@ export function AppProvider({
           localStorage.setItem(THEME_V8_MIGRATION_KEY, "1");
           changed = true;
         }
+        if (!purpleScaleV9) {
+          if (!parsed.fontFamily || parsed.fontFamily === "roboto-mono") {
+            parsed.fontFamily = "jetbrains-mono";
+          }
+          if (!parsed.fontWeight || parsed.fontWeight === 500) {
+            parsed.fontWeight = 400;
+          }
+          if (!parsed.fontSize || parsed.fontSize >= 30 || parsed.fontSize <= 20) {
+            parsed.fontSize = 26;
+          }
+          if (parsed.customTheme && (parsed.customTheme.main === "#58c9a5" || parsed.customTheme.main === "#e87a48")) {
+            parsed.customTheme = { ...DEFAULT_CUSTOM_THEME };
+          }
+          localStorage.setItem(PURPLE_SCALE_V9_KEY, "1");
+          changed = true;
+        }
         if (changed) {
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
@@ -285,18 +304,12 @@ export function AppProvider({
           ...parsed,
           ...(initialUser?.preferences ?? {}),
           theme: resolvedTheme,
-          fontSize: !sizeMigrated
-            ? 32
-            : (parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 32),
-          fontFamily: !scaleMigrated
-            ? (parsed.fontFamily === "jetbrains-mono" || !parsed.fontFamily
-                ? "roboto-mono"
-                : parsed.fontFamily)
-            : (parsed.fontFamily ?? initialUser?.preferences?.fontFamily ?? "roboto-mono"),
+          fontSize: parsed.fontSize ?? initialUser?.preferences?.fontSize ?? 26,
+          fontFamily: parsed.fontFamily ?? initialUser?.preferences?.fontFamily ?? "jetbrains-mono",
           soundOnError: !errSoundMigrated
             ? "off"
             : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
-          fontWeight: parsed.fontWeight ?? initialUser?.preferences?.fontWeight ?? 500,
+          fontWeight: parsed.fontWeight ?? initialUser?.preferences?.fontWeight ?? 400,
         };
         setPrefs(merged);
         applyUserThemeToDom(

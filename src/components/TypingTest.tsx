@@ -45,6 +45,11 @@ import { DailyStatusBar } from "./typing/DailyStatusBar";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { computeAutoWriteStep } from "@/lib/autoWrite";
+import {
+  applyFunboxTransformsToCode,
+  isPracticeOnlyConfig,
+  resolveActiveFunboxes,
+} from "@/lib/funboxes";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
 import { getBrowserTzOffsetMinutes, localDayString } from "@/lib/timezone";
@@ -52,6 +57,7 @@ import type {
   BigramDnaEntry,
   CodeSource,
   HighlightMode,
+  IndicateTyposMode,
   LanguageId,
   SnippetResponse,
   SyntaxDnaEntry,
@@ -98,6 +104,7 @@ interface CodeLineProps {
   line: ParsedLine;
   typedSlice: string;
   readAheadCursor: number;
+  readAheadSpan: number;
   newlineTyped: string | undefined;
   isZen: boolean;
   isLastLine: boolean;
@@ -105,11 +112,15 @@ interface CodeLineProps {
   showWhitespaces: boolean;
   highlightMode: HighlightMode;
   blindMode: boolean;
-  indicateTypos: "off" | "replace";
+  indicateTypos: IndicateTyposMode;
+  hideExtraLetters?: boolean;
+  matchedBracketIndices?: Set<number>;
   typedEffect: TypedEffectMode;
   flipTestColors: boolean;
   colorfulMode: boolean;
   highContrast: boolean;
+  tapeMode: boolean;
+  blockCaretIndex?: number;
   registerCharRef: (idx: number, el: HTMLSpanElement | null) => void;
 }
 
@@ -117,6 +128,7 @@ const CodeLine = React.memo(function CodeLine({
   line,
   typedSlice,
   readAheadCursor,
+  readAheadSpan,
   newlineTyped,
   isZen,
   isLastLine,
@@ -125,15 +137,19 @@ const CodeLine = React.memo(function CodeLine({
   highlightMode,
   blindMode,
   indicateTypos,
+  hideExtraLetters = false,
+  matchedBracketIndices,
   typedEffect,
   flipTestColors,
   colorfulMode,
   highContrast,
+  tapeMode,
+  blockCaretIndex = -1,
   registerCharRef,
 }: CodeLineProps) {
   return (
-    <div className="flex items-start min-h-[1.6em]">
-      {lineNumbers && (
+    <div className={tapeMode ? "inline-flex items-baseline shrink-0" : "flex items-start min-h-[1.6em]"}>
+      {lineNumbers && !tapeMode && (
         <span
           className="inline-block w-8 pr-4 text-right text-[var(--sub)]/45 select-none shrink-0 text-[0.72em]"
           style={{ lineHeight: 2.2 }}
@@ -141,7 +157,10 @@ const CodeLine = React.memo(function CodeLine({
           {line.lineIdx + 1}
         </span>
       )}
-      <div className="flex-1 min-w-0 whitespace-pre-wrap" style={{ overflowWrap: "normal", wordBreak: "normal" }}>
+      <div
+        className={tapeMode ? "inline-flex items-baseline whitespace-pre" : "flex-1 min-w-0 whitespace-pre-wrap"}
+        style={{ overflowWrap: "normal", wordBreak: "normal" }}
+      >
         {line.segments.map((seg, segIdx) => {
           const renderChar = (localIdx: number) => {
             const ch = line.chars[localIdx]!;
@@ -171,8 +190,10 @@ const CodeLine = React.memo(function CodeLine({
               color = tokenColorVar(tok);
             }
 
+            const isBelowTypo = isError && indicateTypos === "below" && Boolean(typedChar);
+            const isMatchingBracket = Boolean(matchedBracketIndices?.has(absIdx));
             const displayChar =
-              isError && indicateTypos === "replace" && typedChar
+              isError && indicateTypos === "replace" && typedChar && !hideExtraLetters
                 ? typedChar
                 : isTyped && !isError && typedEffect === "dots"
                 ? ch === " "
@@ -180,7 +201,7 @@ const CodeLine = React.memo(function CodeLine({
                   : "•"
                 : ch === " " && showWhitespaces
                 ? "·"
-                : isError && ch === " "
+                : isError && ch === " " && !hideExtraLetters
                 ? typedChar
                 : ch;
 
@@ -192,8 +213,10 @@ const CodeLine = React.memo(function CodeLine({
                 : !isTyped &&
                   readAheadCursor >= 0 &&
                   absIdx >= readAheadCursor &&
-                  absIdx < readAheadCursor + 7
-                ? 0.14
+                  absIdx < readAheadCursor + readAheadSpan
+                ? readAheadSpan >= 14
+                  ? 0.03
+                  : 0.14
                 : !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
                 ? highContrast
                   ? 0.84
@@ -202,14 +225,23 @@ const CodeLine = React.memo(function CodeLine({
                   : 0.48
                 : 1;
 
+            const isBlockActive = blockCaretIndex === absIdx;
+            if (isBlockActive) {
+              color = "var(--bg)";
+            }
+
             return (
               <span
                 key={localIdx}
                 ref={(el) => registerCharRef(absIdx, el)}
+                className={`${isBlockActive ? "relative z-10 inline-block" : ""} ${
+                  isBelowTypo || isMatchingBracket ? "relative inline-block" : ""
+                }`.trim() || undefined}
                 style={{
                   color,
-                  opacity: charOpacity,
-                  textDecoration: isError && highContrast ? "underline" : undefined,
+                  opacity: isBlockActive ? 1 : charOpacity,
+                  textDecoration:
+                    (isError && highContrast) || isMatchingBracket ? "underline" : undefined,
                   backgroundColor:
                     isError && ch === " "
                       ? colorfulMode
@@ -220,6 +252,14 @@ const CodeLine = React.memo(function CodeLine({
                 }}
               >
                 {displayChar}
+                {isBelowTypo && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-[82%] text-[0.58em] leading-none text-[var(--error)] opacity-90"
+                  >
+                    {typedChar === " " ? "·" : typedChar}
+                  </span>
+                )}
               </span>
             );
           };
@@ -234,16 +274,17 @@ const CodeLine = React.memo(function CodeLine({
             </span>
           );
         })}
-        {/* Caret anchor at line end (shows red ↵ on genuine missed newline, muted dot/glyph in whitespace mode) */}
+        {/* Caret anchor at line end (shows red ↵ on genuine missed newline, muted dot/glyph in whitespace mode or tape mode) */}
         {(() => {
           const missedNewline =
             newlineTyped !== undefined && !isZen && !blindMode && newlineTyped !== "\n";
+          const showGlyph = missedNewline || ((showWhitespaces || tapeMode) && !isLastLine);
           return (
             <span
               ref={(el) => registerCharRef(line.newlineIdx, el)}
-              className="inline-block select-none"
+              className={`inline-block select-none ${tapeMode && !isLastLine ? "mx-1.5" : ""}`}
               style={{
-                width: missedNewline || showWhitespaces ? "0.65em" : "2px",
+                width: showGlyph ? "0.65em" : "2px",
                 color: missedNewline
                   ? colorfulMode
                     ? "var(--error-colorful, var(--error))"
@@ -255,10 +296,10 @@ const CodeLine = React.memo(function CodeLine({
                     : "var(--error-extra)"
                   : undefined,
                 borderRadius: missedNewline ? "2px" : undefined,
-                opacity: missedNewline ? 0.9 : showWhitespaces && !isLastLine ? 0.45 : 0,
+                opacity: missedNewline ? 0.9 : showGlyph ? 0.45 : 0,
               }}
             >
-              {missedNewline || (showWhitespaces && !isLastLine) ? "↵" : "\u200b"}
+              {showGlyph ? "↵" : "\u200b"}
             </span>
           );
         })()}
@@ -276,6 +317,7 @@ export function TypingTest() {
     refreshNotifications,
     notifyXpGain,
     setTypingActive,
+    setResultScreenOpen,
     openPalette,
     paletteOpen,
     drawerOpen,
@@ -319,6 +361,7 @@ export function TypingTest() {
   const [customCodeDraft, setCustomCodeDraft] = useState("");
   const [customUrlDraft, setCustomUrlDraft] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
+  const [customBusy, setCustomBusy] = useState(false);
   const [customAmountOpen, setCustomAmountOpen] = useState(false);
   const [customAmountDraft, setCustomAmountDraft] = useState("45");
   const [overrideTimeSec, setOverrideTimeSec] = useState<number | null>(null);
@@ -353,6 +396,7 @@ export function TypingTest() {
     width: 13,
   });
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [tapeOffsetPx, setTapeOffsetPx] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
   const [isKeying, setIsKeying] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -384,19 +428,25 @@ export function TypingTest() {
   const tabArmedRef = useRef<number>(0);
   const lastWarnedSecRef = useRef<number | null>(null);
   const usedAutoWriteRef = useRef(false);
+  const autoWriteFakeRemainingRef = useRef<number | null>(null);
   const autoWriteCodeRef = useRef(code);
   const autoWriteCfgRef = useRef(adminAutoWrite);
   const autoWriteHandlersRef = useRef<{
     processChar: (ch: string) => void;
     processEnter: (shiftKey?: boolean) => void;
     processBackspace: () => void;
+    triggerFakeAbort: () => void;
   }>({
     processChar: () => undefined,
     processEnter: () => undefined,
     processBackspace: () => undefined,
+    triggerFakeAbort: () => undefined,
   });
   autoWriteCodeRef.current = code;
   autoWriteCfgRef.current = adminAutoWrite;
+  if (!adminAutoWrite.enabled) {
+    autoWriteFakeRemainingRef.current = null;
+  }
   const hasLoadedInitialSnippetRef = useRef<boolean>(false);
   const lastKeyMsRef = useRef<number>(0);
   const keyingTimerRef = useRef<number | null>(null);
@@ -411,18 +461,27 @@ export function TypingTest() {
   const userPbsLoadedRef = useRef<boolean>(false);
   const replayLastPerfRef = useRef<number>(0);
   const replayFramesRef = useRef<ReplayFrame[]>([]);
+  const keyDownTsMapRef = useRef<Map<string, number>>(new Map());
   const telemetryRef = useRef<{
     untrustedEvents: number;
     pasteAttempts: number;
     maxBurstChars: number;
     lastKeyTs: number;
     intervals: number[];
+    dwells: number[];
+    imeComposed: boolean;
+    sawKeyboard: boolean;
+    sawTouch: boolean;
   }>({
     untrustedEvents: 0,
     pasteAttempts: 0,
     maxBurstChars: 0,
     lastKeyTs: 0,
     intervals: [],
+    dwells: [],
+    imeComposed: false,
+    sawKeyboard: false,
+    sawTouch: false,
   });
   const errorsInCurrentSecRef = useRef<number>(0);
   const appendingMoreRef = useRef<boolean>(false);
@@ -632,12 +691,17 @@ export function TypingTest() {
     bigramMapRef.current = new Map();
     autoCloseStackRef.current = [];
     timelineRef.current = [];
+    keyDownTsMapRef.current.clear();
     telemetryRef.current = {
       untrustedEvents: 0,
       pasteAttempts: 0,
       maxBurstChars: 0,
       lastKeyTs: 0,
       intervals: [],
+      dwells: [],
+      imeComposed: false,
+      sawKeyboard: false,
+      sawTouch: false,
     };
     errorsInCurrentSecRef.current = 0;
     appendingMoreRef.current = false;
@@ -699,22 +763,11 @@ export function TypingTest() {
       }
       persistRecentGen();
       let nextCode = data.code || "";
-      const activeFunbox = activeTroll?.forceFunbox || prefs.funbox;
-      if (activeFunbox === "all_caps") {
-        nextCode = nextCode.toUpperCase();
-      } else if (activeFunbox === "nospace") {
-        nextCode = nextCode
-          .replace(/ {2,}/g, " ")
-          .replace(/ (?=[=+\-*/:;,.()[\]{}])/g, "")
-          .replace(/(?<=[=+\-*/:;,.()[\]{}]) /g, "");
-      } else if (activeFunbox === "backwards") {
-        nextCode = nextCode
-          .split("\n")
-          .map((line) => line.split("").reverse().join(""))
-          .join("\n");
-      } else if (activeFunbox === "doubled") {
-        nextCode = nextCode.replace(/[a-zA-Z]/g, (m) => m + m);
+      const activeFbs = resolveActiveFunboxes(prefs);
+      if (activeTroll?.forceFunbox && !activeFbs.includes(activeTroll.forceFunbox)) {
+        activeFbs.push(activeTroll.forceFunbox);
       }
+      nextCode = applyFunboxTransformsToCode(nextCode, activeFbs, data.meta?.seed || 1337);
       setRepeatPaceWpm(null);
       resetSessionState();
       setCode(nextCode);
@@ -797,7 +850,7 @@ export function TypingTest() {
   }, []);
 
   const fetchSnippet = useCallback(
-    async (opts?: { weak?: string[]; customUrl?: string; modeOverride?: TestMode }) => {
+    async (opts?: { weak?: string[]; customUrl?: string; modeOverride?: TestMode }): Promise<{ ok: boolean; error?: string }> => {
       const mode = opts?.modeOverride ?? prefs.mode;
       if (mode === "zen") {
         setLoading(false);
@@ -806,12 +859,12 @@ export function TypingTest() {
         setMeta({ source: "procedural" });
         setLoadNotice(null);
         resetSessionState();
-        return;
+        return { ok: true };
       }
       if (mode === "custom" && !opts?.customUrl) {
         setLoading(false);
         if (!code) setCustomModalOpen(true);
-        return;
+        return { ok: true };
       }
 
       setLoadNotice(null);
@@ -827,6 +880,7 @@ export function TypingTest() {
         let data = generateProceduralSnippet({
           language: prefs.language,
           targetLines: targetLinesForMode,
+          strictLineCount: mode === "lines",
           includeComments: prefs.includeComments,
           includeTypes: prefs.includeTypes,
           symbolBoost: prefs.symbolBoost || prefs.funbox === "weakspot",
@@ -843,6 +897,7 @@ export function TypingTest() {
             data = generateProceduralSnippet({
               language: prefs.language,
               targetLines: targetLinesForMode,
+              strictLineCount: mode === "lines",
               includeComments: prefs.includeComments,
               includeTypes: prefs.includeTypes,
               symbolBoost: prefs.symbolBoost || prefs.funbox === "weakspot",
@@ -853,7 +908,7 @@ export function TypingTest() {
           }
         }
         applySnippetData(data);
-        return;
+        return { ok: true };
       }
 
       const ghUrl = opts?.customUrl
@@ -867,34 +922,51 @@ export function TypingTest() {
         githubPrefetchRef.current = null;
         applySnippetData(cached);
         prefetchGithub(ghKey, ghUrl);
-        return;
+        return { ok: true };
       }
 
       setLoading(true);
       try {
         const res = await fetch(ghUrl, { cache: "no-store" });
+        const payload = await safeJson<(SnippetResponse & { error?: string }) | { error?: string } | null>(res, null);
         if (!res.ok) {
-          setLoadNotice("could not load code snippet — try refreshing.");
-          return;
+          const errMsg =
+            (payload && "error" in payload && typeof payload.error === "string" && payload.error) ||
+            "could not load code snippet. try again or check the url.";
+          if (!opts?.customUrl) {
+            setLoadNotice(errMsg);
+          }
+          return { ok: false, error: errMsg };
         }
-        const data = await safeJson<SnippetResponse | null>(res, null);
-        if (!data) {
-          setLoadNotice("could not load code snippet — try refreshing.");
-          return;
+        if (!payload || !("code" in payload) || !payload.code) {
+          const errMsg =
+            (payload && "error" in payload && typeof payload.error === "string" && payload.error) ||
+            "could not load code snippet from github.";
+          if (!opts?.customUrl) {
+            setLoadNotice(errMsg);
+          }
+          return { ok: false, error: errMsg };
         }
-        applySnippetData(data);
+        applySnippetData(payload);
         if (!opts?.customUrl) {
           prefetchGithub(ghKey, ghUrl);
         }
+        return { ok: true };
       } catch {
-        setLoadNotice("could not load code snippet — try refreshing.");
+        const errMsg = "could not reach github. check your connection and try again.";
+        if (!opts?.customUrl) {
+          setLoadNotice(errMsg);
+        }
+        return { ok: false, error: errMsg };
       } finally {
         setLoading(false);
-        setFocused(true);
-        setRestartFocused(false);
-        requestAnimationFrame(() => {
-          inputRef.current?.focus();
-        });
+        if (!opts?.customUrl) {
+          setFocused(true);
+          setRestartFocused(false);
+          requestAnimationFrame(() => {
+            inputRef.current?.focus();
+          });
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1002,8 +1074,8 @@ export function TypingTest() {
           // AppContext handles Tab as command line when quickRestart === "esc"
           return;
         }
-        e.preventDefault();
         if (prefs.quickRestart === "tab") {
+          e.preventDefault();
           if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
             if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {
               setRepeatPaceWpm(lastRunWpmRef.current);
@@ -1015,9 +1087,13 @@ export function TypingTest() {
           }
           return;
         }
-        tabArmedRef.current = Date.now();
-        setRestartFocused(true);
-        restartBtnRef.current?.focus();
+        // Only jump to Restart on Tab when typing (input/body), so continuing Tab cycles naturally through footer and page controls
+        if (!e.shiftKey && (isTypingInput || activeEl === document.body || activeEl === document.documentElement)) {
+          e.preventDefault();
+          tabArmedRef.current = Date.now();
+          setRestartFocused(true);
+          restartBtnRef.current?.focus();
+        }
         return;
       }
 
@@ -1122,6 +1198,7 @@ export function TypingTest() {
       if (finished || resultsExitTimerRef.current !== null) return;
       const thisRunSeq = runSeqRef.current;
       setTypingActive(false);
+      setResultScreenOpen(true);
 
       const reducedMotion =
         typeof window !== "undefined" &&
@@ -1184,8 +1261,9 @@ export function TypingTest() {
           ? "custom"
           : prefs.mode;
 
+      const practiceOnlyRun = isPracticeOnlyConfig(prefs) || activeWeakDrill.length > 0;
       const source: CodeSource = isCustomSource ? "custom" : meta.source || "procedural";
-      const isRanked = isStandardLeaderboardRun(prefs.mode, subMode, source);
+      const isRanked = !practiceOnlyRun && isStandardLeaderboardRun(prefs.mode, subMode, source);
 
       const syntaxDna = Array.from(dnaMapRef.current.values());
       const bigrams = Array.from(bigramMapRef.current.values());
@@ -1212,6 +1290,15 @@ export function TypingTest() {
         intervalStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
         intervalMinMs = Math.round(Math.min(...samples));
       }
+      const dwellSamples = tel.dwells;
+      let dwellMeanMs: number | undefined;
+      let dwellStdDevMs: number | undefined;
+      if (dwellSamples.length > 0) {
+        const mean = dwellSamples.reduce((a, b) => a + b, 0) / dwellSamples.length;
+        const variance = dwellSamples.reduce((a, v) => a + (v - mean) ** 2, 0) / dwellSamples.length;
+        dwellMeanMs = Math.round(mean * 10) / 10;
+        dwellStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
+      }
       const telemetryPayload = {
         untrustedEvents: tel.untrustedEvents,
         pasteAttempts: tel.pasteAttempts,
@@ -1220,6 +1307,15 @@ export function TypingTest() {
         ...(intervalMeanMs !== undefined ? { intervalMeanMs } : {}),
         ...(intervalStdDevMs !== undefined ? { intervalStdDevMs } : {}),
         ...(intervalMinMs !== undefined ? { intervalMinMs } : {}),
+        ...(dwellMeanMs !== undefined ? { dwellMeanMs } : {}),
+        ...(dwellStdDevMs !== undefined ? { dwellStdDevMs } : {}),
+        imeComposed: tel.imeComposed,
+        inputDevice:
+          tel.sawTouch && tel.sawKeyboard
+            ? ("mixed" as const)
+            : tel.sawTouch
+            ? ("touch" as const)
+            : ("keyboard" as const),
       };
 
       const pbKey = `${prefs.language}:${prefs.mode}:${subMode}`;
@@ -1253,9 +1349,11 @@ export function TypingTest() {
             charsExtra: charStats.extra,
             charsMissed: charStats.missed,
             durationSec,
+            language: prefs.language,
             mode: prefs.mode,
             subMode,
             source,
+            practiceOnly: practiceOnlyRun,
             targetCode: code,
             timeline,
             telemetry: telemetryPayload,
@@ -1343,6 +1441,7 @@ export function TypingTest() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...payload,
+              practiceOnly: practiceOnlyRun,
               tzOffset: getBrowserTzOffsetMinutes(),
               dailyDate: prefs.mode === "daily" ? localDayString() : undefined,
               telemetry: telemetryPayload,
@@ -1437,7 +1536,7 @@ export function TypingTest() {
         }
       }
     },
-    [activeTimeLimit, code, computeCharStats, finished, meta.isCustom, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setTypingActive, startedAt, stopAdminAutoWrite, targetLinesForMode, user]
+    [activeTimeLimit, activeWeakDrill, code, computeCharStats, finished, meta.isCustom, meta.repo, meta.seed, meta.source, notifyXpGain, overrideLines, prefs, refreshAuth, refreshNotifications, setResultScreenOpen, setTypingActive, startedAt, stopAdminAutoWrite, targetLinesForMode, user]
   );
 
   // Clean 1-second timer tick (10x fewer re-renders than 100ms polling)
@@ -1794,8 +1893,8 @@ export function TypingTest() {
     }
 
     if (!code || currentTyped.length === 0) return;
-    if (prefs.confidenceMode === "max") return;
-    if (prefs.confidenceMode === "on") {
+    if (prefs.confidenceMode === "max" && !prefs.freedomMode) return;
+    if (prefs.confidenceMode === "on" && !prefs.freedomMode) {
       const prevChar = currentTyped[currentTyped.length - 1];
       if (prevChar === " " || prevChar === "\n") return;
     }
@@ -1939,6 +2038,37 @@ export function TypingTest() {
         cursor++;
       }
     }
+    if (isOk && prefs.autoSkipComments) {
+      let cursor = nextTyped.length;
+      while (cursor < code.length) {
+        const nlIdx = code.indexOf("\n", cursor);
+        if (nlIdx === -1) break;
+        const lineText = code.slice(cursor, nlIdx).trimStart();
+        if (
+          lineText.startsWith("//") ||
+          lineText.startsWith("# ") ||
+          lineText === "#" ||
+          lineText.startsWith("-- ") ||
+          lineText.startsWith("/*") ||
+          lineText.startsWith("* ")
+        ) {
+          for (let i = cursor; i <= nlIdx; i++) {
+            autoInsertedIndicesRef.current.add(i);
+          }
+          nextTyped += code.slice(cursor, nlIdx + 1);
+          cursor = nlIdx + 1;
+          if (prefs.autoIndent) {
+            while (cursor < code.length && code[cursor] === " ") {
+              autoInsertedIndicesRef.current.add(cursor);
+              nextTyped += " ";
+              cursor++;
+            }
+          }
+        } else {
+          break;
+        }
+      }
+    }
 
     recordReplayTransition(currentTyped, nextTyped);
     typedRef.current = nextTyped;
@@ -1953,7 +2083,7 @@ export function TypingTest() {
     if (!pageActiveRef.current || finished || loading) return;
     let ch = normalizeMobileChar(rawChar);
     if (!ch || ch.length !== 1) return;
-    if (activeTroll?.swapKeys && Math.random() < 0.6) {
+    if ((activeTroll?.swapKeys || prefs.chaosSettings?.swapKeys) && Math.random() < 0.6) {
       const swapMap: Record<string, string> = {
         a: "e", e: "a", A: "E", E: "A",
         i: "o", o: "i", I: "O", O: "I",
@@ -2013,7 +2143,11 @@ export function TypingTest() {
       return;
     }
     const prevExpected = workingTyped.length > 0 ? code[workingTyped.length - 1] : undefined;
-    const isOk = ch === expected;
+    const isOk =
+      ch === expected ||
+      (prefs.lazyMode &&
+        /[a-zA-Z]/.test(ch) &&
+        ch.toLowerCase() === expected.toLowerCase());
     totalKeystrokesRef.current += 1;
     recordSymbolEvent(expected, !isOk, prevExpected);
 
@@ -2127,8 +2261,12 @@ export function TypingTest() {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!pageActiveRef.current || finished || loading) return;
+    telemetryRef.current.sawKeyboard = true;
     if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
       telemetryRef.current.untrustedEvents += 1;
+    }
+    if (!e.repeat && e.key) {
+      keyDownTsMapRef.current.set(e.key, performance.now());
     }
 
     // Tab highlights the restart icon cleanly (or restarts immediately based on quickRestart)
@@ -2195,6 +2333,7 @@ export function TypingTest() {
       e.nativeEvent.isComposing ||
       e.keyCode === 229
     ) {
+      telemetryRef.current.imeComposed = true;
       return;
     }
 
@@ -2230,6 +2369,16 @@ export function TypingTest() {
       } else {
         processChar(key);
       }
+    }
+  };
+
+  const handleKeyUp = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const downTs = keyDownTsMapRef.current.get(e.key);
+    if (downTs === undefined) return;
+    keyDownTsMapRef.current.delete(e.key);
+    const dwell = performance.now() - downTs;
+    if (dwell >= 1 && dwell <= 1000 && telemetryRef.current.dwells.length < 400) {
+      telemetryRef.current.dwells.push(dwell);
     }
   };
 
@@ -2309,9 +2458,32 @@ export function TypingTest() {
       rawWidth = sRect.width;
     }
     const height = Math.max(18, rawHeight);
-    const width = Math.max(9, rawWidth > 4 ? rawWidth : effectiveFontSize * 0.6);
+    const width = rawWidth >= 4 ? rawWidth : Math.max(8, Math.round(effectiveFontSize * 0.62));
 
     setCaretPos({ left, top, height, width });
+
+    if (prefs.tapeMode && prefs.tapeMode !== "off") {
+      setScrollOffset(0);
+      if (prefs.tapeMode === "word") {
+        let wordStart = Math.max(0, typed.length);
+        while (wordStart > 0 && code[wordStart - 1] !== " " && code[wordStart - 1] !== "\n") {
+          wordStart -= 1;
+        }
+        const wordSpan = charRefs.current.get(wordStart);
+        if (wordSpan) {
+          const wordLeft =
+            wordSpan.offsetParent === container
+              ? wordSpan.offsetLeft
+              : wordSpan.getBoundingClientRect().left - container.getBoundingClientRect().left;
+          setTapeOffsetPx(wordLeft);
+        } else {
+          setTapeOffsetPx(left);
+        }
+      } else {
+        setTapeOffsetPx(left);
+      }
+      return;
+    }
 
     if (prefs.showAllLines) {
       setScrollOffset(0);
@@ -2322,7 +2494,7 @@ export function TypingTest() {
     const desiredTop = Math.max(0, top - lineHeight * 1.25);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -2373,8 +2545,18 @@ export function TypingTest() {
   const handleLoadCustom = async () => {
     setCustomError(null);
     if (customUrlDraft.trim()) {
+      setCustomBusy(true);
+      const res = await fetchSnippet({ customUrl: customUrlDraft.trim(), modeOverride: "custom" });
+      setCustomBusy(false);
+      if (!res.ok) {
+        setCustomError(res.error || "Could not load snippet from GitHub.");
+        return;
+      }
       setCustomModalOpen(false);
-      await fetchSnippet({ customUrl: customUrlDraft.trim(), modeOverride: "custom" });
+      setTimeout(() => {
+        inputRef.current?.focus();
+        setFocused(true);
+      }, 20);
       return;
     }
     const cleaned = customCodeDraft.replace(/\r\n/g, "\n").replace(/\t/g, "  ").trim();
@@ -2401,6 +2583,13 @@ export function TypingTest() {
     processChar,
     processEnter,
     processBackspace,
+    triggerFakeAbort: () => {
+      if (prefs.mode === "custom") {
+        resetSessionState();
+      } else {
+        void fetchSnippet({ weak: activeWeakDrill });
+      }
+    },
   };
 
   useEffect(() => {
@@ -2415,6 +2604,18 @@ export function TypingTest() {
     ) {
       return;
     }
+
+    const cfgInit = autoWriteCfgRef.current;
+    if (autoWriteFakeRemainingRef.current === null) {
+      autoWriteFakeRemainingRef.current = Math.max(0, Math.min(5, Math.round(cfgInit.fakeAttempts || 0)));
+    }
+    const abortTargetLen =
+      (autoWriteFakeRemainingRef.current ?? 0) > 0
+        ? Math.min(
+            Math.max(8, Math.floor(code.length * 0.25)),
+            8 + Math.floor(Math.random() * 18)
+          )
+        : null;
 
     usedAutoWriteRef.current = true;
     pageActiveRef.current = true;
@@ -2434,6 +2635,19 @@ export function TypingTest() {
       const cfg = autoWriteCfgRef.current;
       const target = autoWriteCodeRef.current;
       if (!cfg.enabled || !target) return;
+
+      if (
+        abortTargetLen !== null &&
+        autoWriteFakeRemainingRef.current !== null &&
+        autoWriteFakeRemainingRef.current > 0 &&
+        typedRef.current.length >= abortTargetLen
+      ) {
+        autoWriteFakeRemainingRef.current -= 1;
+        timerId = window.setTimeout(() => {
+          if (!cancelled) autoWriteHandlersRef.current.triggerFakeAbort();
+        }, 240);
+        return;
+      }
 
       if (queue.length > 0) {
         const nextAct = queue.shift()!;
@@ -2476,7 +2690,8 @@ export function TypingTest() {
       timerId = window.setTimeout(tick, step.delayMs);
     };
 
-    timerId = window.setTimeout(tick, 90);
+    const initialDelayMs = Math.max(90, Math.round(Math.max(0, Math.min(10, cfgInit.hiddenCountdownSec || 0)) * 1000));
+    timerId = window.setTimeout(tick, initialDelayMs);
     return () => {
       cancelled = true;
       if (timerId !== null) window.clearTimeout(timerId);
@@ -2567,25 +2782,28 @@ export function TypingTest() {
       ? 150
       : 100;
 
-  const effectiveFunbox = activeTroll?.forceFunbox || prefs.funbox;
+  const activeFunboxes = resolveActiveFunboxes(prefs);
+  if (activeTroll?.forceFunbox && !activeFunboxes.includes(activeTroll.forceFunbox)) {
+    activeFunboxes.push(activeTroll.forceFunbox);
+  }
+  const effectiveFunbox = activeTroll?.forceFunbox || activeFunboxes[0] || "none";
   const isTrollFunbox = Boolean(activeTroll?.forceFunbox);
   const funboxCanvasClass = [
-    effectiveFunbox === "crt"
-      ? "tc-funbox-crt"
-      : effectiveFunbox === "earthquake"
+    activeFunboxes.includes("crt") ? "tc-funbox-crt" : "",
+    activeFunboxes.includes("earthquake")
       ? isTrollFunbox
         ? "tc-troll-earthquake"
         : "tc-funbox-earthquake"
-      : effectiveFunbox === "nausea"
+      : "",
+    activeFunboxes.includes("nausea")
       ? isTrollFunbox
         ? "tc-troll-nausea"
         : "tc-funbox-nausea"
-      : effectiveFunbox === "mirror"
-      ? "tc-funbox-mirror"
-      : effectiveFunbox === "upside_down"
-      ? "tc-funbox-upside-down"
       : "",
-    activeTroll?.blurPulse ? "tc-troll-blur-pulse" : "",
+    activeFunboxes.includes("mirror") ? "tc-funbox-mirror" : "",
+    activeFunboxes.includes("upside_down") ? "tc-funbox-upside-down" : "",
+    activeTroll?.blurPulse || prefs.chaosSettings?.blurPulse ? "tc-troll-blur-pulse" : "",
+    activeTroll?.rainbowChaos || prefs.chaosSettings?.rainbowChaos ? "tc-troll-rainbow" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -2608,7 +2826,7 @@ export function TypingTest() {
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
         data-focus-hidden={startedAt ? "true" : "false"}
-        className={`mt-2 sm:mt-4 w-full max-w-full flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-[0.76rem] sm:text-[0.82rem] select-none tc-chrome-fade ${
+        className={`mt-2 sm:mt-4 w-full max-w-full flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[0.82rem] sm:text-[0.88rem] select-none tc-chrome-fade ${
           startedAt ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
         }`}
       >
@@ -3026,7 +3244,7 @@ export function TypingTest() {
             {activeWeakDrill.length > 0 && (
               <span className="inline-flex items-center gap-1.5 text-[0.76rem] text-[var(--main)] bg-[var(--bg-alt)] px-2 py-0.5 rounded">
                 <span className="font-mono-code">
-                  drill: {activeWeakDrill.slice(0, 6).map((s) => s.replace(/ /g, "·")).join(" ")}
+                  drill pairs: {activeWeakDrill.slice(0, 3).map((s) => s.replace(/ /g, "·")).join("  ")}
                 </span>
                 <button
                   type="button"
@@ -3121,6 +3339,7 @@ export function TypingTest() {
             enterKeyHint="enter"
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
+            onKeyUp={handleKeyUp}
             onFocus={(e) => {
               e.currentTarget.value = INPUT_SENTINEL;
               resumePausedSession();
@@ -3142,7 +3361,14 @@ export function TypingTest() {
             data-loading={loading ? "true" : "false"}
             data-blurred={showFocusOverlay && !loading ? "true" : "false"}
             style={
-              prefs.showAllLines
+              prefs.tapeMode !== "off"
+                ? {
+                    maskImage:
+                      "linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)",
+                  }
+                : prefs.showAllLines
                 ? undefined
                 : {
                     maskImage: "linear-gradient(to bottom, black 0%, black 85%, transparent 100%)",
@@ -3151,11 +3377,15 @@ export function TypingTest() {
                   }
             }
             className={`relative overflow-hidden tc-focus-canvas ${
-              prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
+              prefs.tapeMode !== "off"
+                ? "h-[140px] sm:h-[170px] flex items-center"
+                : prefs.showAllLines
+                ? "min-h-[260px] sm:min-h-[380px]"
+                : "h-[260px] sm:h-[380px]"
             } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
-              <div className="h-[260px] sm:h-[380px] flex items-center justify-center text-sm text-[var(--sub)]">
+              <div className="h-[260px] sm:h-[380px] flex items-center justify-center text-sm text-[var(--sub)] w-full">
                 generating {activeLang?.name || prefs.language}...
               </div>
             ) : (
@@ -3165,12 +3395,20 @@ export function TypingTest() {
                   fontSize: `${effectiveFontSize}px`,
                   lineHeight: 1.56,
                   letterSpacing: "0.01em",
-                  transform: `translate3d(0, -${scrollOffset}px, 0)`,
-                  transition: prefs.smoothLineScroll
-                    ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
-                    : "none",
+                  transform:
+                    prefs.tapeMode !== "off"
+                      ? `translate3d(calc(${prefs.tapeMargin ?? 50}% - ${tapeOffsetPx}px), 0, 0)`
+                      : `translate3d(0, -${scrollOffset}px, 0)`,
+                  transition:
+                    prefs.tapeMode !== "off"
+                      ? "transform 130ms cubic-bezier(0.22, 1, 0.36, 1)"
+                      : prefs.smoothLineScroll
+                      ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
+                      : "none",
                 }}
-                className="relative will-change-transform font-mono-code whitespace-pre pb-16"
+                className={`relative will-change-transform font-mono-code whitespace-pre ${
+                  prefs.tapeMode !== "off" ? "inline-flex items-baseline" : "pb-16"
+                }`}
               >
                 {/* Pace caret (ghost cursor) */}
                 {pacePos && !loading && prefs.paceCaretStyle !== "off" && (
@@ -3178,21 +3416,31 @@ export function TypingTest() {
                     aria-hidden="true"
                     className="pointer-events-none absolute top-0 left-0 z-[5] will-change-transform"
                     style={{
+                      boxSizing: "border-box",
                       transform: `translate3d(${pacePos.left - 1}px, ${
                         prefs.paceCaretStyle === "underline"
                           ? pacePos.top + pacePos.height - 3
-                          : pacePos.top + 2
+                          : prefs.paceCaretStyle === "line"
+                          ? pacePos.top + 2
+                          : pacePos.top
                       }px, 0)`,
                       transition: "transform 80ms linear",
                       width:
                         prefs.paceCaretStyle === "line" ? "2px" : `${caretPos.width}px`,
                       height:
-                        prefs.paceCaretStyle === "underline" ? "3px" : `${pacePos.height - 4}px`,
+                        prefs.paceCaretStyle === "underline"
+                          ? "3px"
+                          : prefs.paceCaretStyle === "line"
+                          ? `${Math.max(18, pacePos.height - 4)}px`
+                          : `${pacePos.height}px`,
                       backgroundColor:
                         prefs.paceCaretStyle === "outline" ? "transparent" : "var(--sub)",
                       border:
                         prefs.paceCaretStyle === "outline" ? "2px solid var(--sub)" : "none",
-                      borderRadius: "9999px",
+                      borderRadius:
+                        prefs.paceCaretStyle === "line" || prefs.paceCaretStyle === "underline"
+                          ? "9999px"
+                          : "4px",
                       opacity: prefs.paceCaretStyle === "block" ? 0.32 : 0.5,
                     }}
                   />
@@ -3203,16 +3451,21 @@ export function TypingTest() {
                   <span
                     data-tc-token="caret"
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-0 left-0 z-10 will-change-transform ${
+                    className={`pointer-events-none absolute top-0 left-0 will-change-transform ${
+                      prefs.caretStyle === "block" ? "z-0" : "z-10"
+                    } ${
                       !isKeying && prefs.caretStyle !== "outline" ? "tc-caret-blink" : ""
                     }`}
                     style={{
+                      boxSizing: "border-box",
                       transform: `translate3d(${
                         prefs.caretStyle === "line" ? caretPos.left - 1 : caretPos.left
                       }px, ${
                         prefs.caretStyle === "underline"
                           ? caretPos.top + caretPos.height - 3
-                          : caretPos.top + 2
+                          : prefs.caretStyle === "line"
+                          ? caretPos.top + 2
+                          : caretPos.top
                       }px, 0)`,
                       transition:
                         caretTransitionMs > 0
@@ -3221,13 +3474,20 @@ export function TypingTest() {
                       width:
                         prefs.caretStyle === "line" ? "0.1em" : `${caretPos.width}px`,
                       height:
-                        prefs.caretStyle === "underline" ? "3px" : `${caretPos.height - 4}px`,
+                        prefs.caretStyle === "underline"
+                          ? "3px"
+                          : prefs.caretStyle === "line"
+                          ? `${Math.max(18, caretPos.height - 4)}px`
+                          : `${caretPos.height}px`,
                       backgroundColor:
                         prefs.caretStyle === "outline" ? "transparent" : "var(--caret)",
                       border:
                         prefs.caretStyle === "outline" ? "2px solid var(--caret)" : "none",
-                      borderRadius: "9999px",
-                      opacity: prefs.caretStyle === "block" ? 0.4 : 1,
+                      borderRadius:
+                        prefs.caretStyle === "line" || prefs.caretStyle === "underline"
+                          ? "9999px"
+                          : "4px",
+                      opacity: 1,
                     }}
                   />
                 )}
@@ -3298,40 +3558,78 @@ export function TypingTest() {
                     </div>
                   </div>
                 ) : (
-                  <div key={snippetKey} className="tc-words-enter">
-                  {parsedLines.map((line) => {
-                    const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
-                    const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
-                    const newlineTyped =
-                      typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
-                    const readAheadCursor =
-                      effectiveFunbox === "read_ahead" &&
-                      typed.length >= line.start - 7 &&
-                      typed.length <= line.newlineIdx
+                  <div key={snippetKey} className={prefs.tapeMode !== "off" ? "inline-flex items-baseline tc-words-enter" : "tc-words-enter"}>
+                  {(() => {
+                    let matchedBracketIndices: Set<number> | undefined;
+                    if (prefs.highlightBracketPairs && focused && code.length > 0) {
+                      const PAIRS: Record<string, { close: string; dir: 1 | -1 }> = {
+                        "(": { close: ")", dir: 1 },
+                        "[": { close: "]", dir: 1 },
+                        "{": { close: "}", dir: 1 },
+                        ")": { close: "(", dir: -1 },
+                        "]": { close: "[", dir: -1 },
+                        "}": { close: "{", dir: -1 },
+                      };
+                      const probeIdx = PAIRS[code[typed.length] ?? ""]
                         ? typed.length
+                        : typed.length > 0 && PAIRS[code[typed.length - 1] ?? ""]
+                        ? typed.length - 1
                         : -1;
-                    return (
-                      <CodeLine
-                        key={line.lineIdx}
-                        line={line}
-                        typedSlice={typedSlice}
-                        readAheadCursor={readAheadCursor}
-                        newlineTyped={newlineTyped}
-                        isZen={prefs.mode === "zen"}
-                        isLastLine={line.lineIdx === parsedLines.length - 1}
-                        lineNumbers={prefs.lineNumbers}
-                        showWhitespaces={prefs.showWhitespaces}
-                        highlightMode={prefs.highlightMode}
-                        blindMode={prefs.blindMode}
-                        indicateTypos={prefs.indicateTypos}
-                        typedEffect={prefs.typedEffect}
-                        flipTestColors={prefs.flipTestColors}
-                        colorfulMode={prefs.colorfulMode}
-                        highContrast={prefs.highContrast}
-                        registerCharRef={registerCharRef}
-                      />
-                    );
-                  })}
+                      if (probeIdx >= 0) {
+                        const openCh = code[probeIdx]!;
+                        const pair = PAIRS[openCh]!;
+                        let depth = 0;
+                        for (let i = probeIdx; i >= 0 && i < code.length; i += pair.dir) {
+                          if (code[i] === openCh) depth += 1;
+                          else if (code[i] === pair.close) depth -= 1;
+                          if (depth === 0) {
+                            matchedBracketIndices = new Set([probeIdx, i]);
+                            break;
+                          }
+                        }
+                      }
+                    }
+                    return parsedLines.map((line) => {
+                      const sliceLen = Math.max(0, Math.min(line.chars.length, typed.length - line.start));
+                      const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
+                      const newlineTyped =
+                        typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
+                      const readAheadSpan = activeFunboxes.includes("read_ahead_hard") ? 14 : 7;
+                      const readAheadCursor =
+                        (activeFunboxes.includes("read_ahead") || activeFunboxes.includes("read_ahead_hard")) &&
+                        typed.length >= line.start - readAheadSpan &&
+                        typed.length <= line.newlineIdx
+                          ? typed.length
+                          : -1;
+                      const memoryFaded = activeFunboxes.includes("memory") && Boolean(startedAt);
+                      return (
+                        <CodeLine
+                          key={line.lineIdx}
+                          line={line}
+                          typedSlice={typedSlice}
+                          readAheadCursor={readAheadCursor}
+                          readAheadSpan={readAheadSpan}
+                          newlineTyped={newlineTyped}
+                          isZen={prefs.mode === "zen"}
+                          isLastLine={line.lineIdx === parsedLines.length - 1}
+                          lineNumbers={prefs.lineNumbers}
+                          showWhitespaces={prefs.showWhitespaces}
+                          highlightMode={prefs.highlightMode}
+                          blindMode={prefs.blindMode}
+                          indicateTypos={prefs.indicateTypos}
+                          hideExtraLetters={prefs.hideExtraLetters}
+                          typedEffect={memoryFaded ? "fade" : prefs.typedEffect}
+                          flipTestColors={prefs.flipTestColors}
+                          colorfulMode={prefs.colorfulMode}
+                          highContrast={prefs.highContrast}
+                          tapeMode={prefs.tapeMode !== "off"}
+                          blockCaretIndex={focused && prefs.caretStyle === "block" ? typed.length : -1}
+                          matchedBracketIndices={matchedBracketIndices}
+                          registerCharRef={registerCharRef}
+                        />
+                      );
+                    });
+                  })()}
                 </div>
                 )}
               </div>
@@ -3364,6 +3662,7 @@ export function TypingTest() {
           nextExpected={code.slice(typed.length, typed.length + 2)}
           disabled={loading || finished}
           onInsert={(sym) => {
+            telemetryRef.current.sawTouch = true;
             inputRef.current?.focus({ preventScroll: true });
             for (const ch of sym) {
               processChar(ch);
@@ -3380,23 +3679,6 @@ export function TypingTest() {
         {prefs.mode === "zen" && typed.length > 0 && (
           <div className="hidden sm:block text-center text-[0.72rem] text-[var(--sub)] select-none pt-1">
             <span className="tc-kbd">shift + enter</span> to finish
-          </div>
-        )}
-
-        {/* Hidden admin-only active auto-write status bar */}
-        {user?.role === "admin" && adminAutoWrite.enabled && (
-          <div className="flex items-center justify-center gap-3 text-[0.72rem] text-[var(--sub)] pt-1 select-none">
-            <span className="tabular-nums">
-              auto-write · {adminAutoWrite.wpm} wpm ·{" "}
-              {adminAutoWrite.countForStats ? "ranked" : "preview"}
-            </span>
-            <button
-              type="button"
-              onClick={stopAdminAutoWrite}
-              className="text-[var(--error)] hover:underline cursor-pointer"
-            >
-              stop
-            </button>
           </div>
         )}
 
@@ -3428,7 +3710,7 @@ export function TypingTest() {
               ref={restartBtnRef}
               type="button"
               onMouseEnter={() => {
-                if (!activeTroll?.runawayRestart) return;
+                if (!activeTroll?.runawayRestart && !prefs.chaosSettings?.runawayRestart) return;
                 const rx = (Math.random() > 0.5 ? 1 : -1) * (140 + Math.round(Math.random() * 110));
                 const ry = (Math.random() > 0.5 ? 1 : -1) * (45 + Math.round(Math.random() * 50));
                 setRunawayOffset({ x: rx, y: ry });
@@ -3451,7 +3733,8 @@ export function TypingTest() {
               }}
               aria-label="Restart test"
               style={
-                activeTroll?.runawayRestart && (runawayOffset.x !== 0 || runawayOffset.y !== 0)
+                (activeTroll?.runawayRestart || prefs.chaosSettings?.runawayRestart) &&
+                (runawayOffset.x !== 0 || runawayOffset.y !== 0)
                   ? {
                       transform: `translate3d(${runawayOffset.x}px, ${runawayOffset.y}px, 0)`,
                       transition: "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -3509,6 +3792,7 @@ export function TypingTest() {
         codeDraft={customCodeDraft}
         onCodeDraftChange={setCustomCodeDraft}
         error={customError}
+        busy={customBusy}
         onSubmit={() => void handleLoadCustom()}
         focusTarget={customModalFocus}
       />

@@ -35,6 +35,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useApp } from "./AppContext";
+import { UserAvatar } from "./UserAvatar";
 import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import {
@@ -57,12 +58,18 @@ import {
 import { previewKeySound } from "@/lib/sound";
 import { AUTO_WRITE_PRESETS } from "@/lib/autoWrite";
 import { CustomSlider } from "./ui/CustomSlider";
+import {
+  FUNBOX_DEFINITIONS,
+  getFunboxConflict,
+  resolveActiveFunboxes,
+  toggleFunboxWithRules,
+} from "@/lib/funboxes";
 import type {
   CaretStyle,
   DifficultyMode,
-  FunboxMode,
   HighlightMode,
   SoundPack,
+  TapeMode,
 } from "@/lib/types";
 
 type PaletteView =
@@ -118,6 +125,7 @@ interface PaletteItem {
   hint?: string;
   keywords?: string[];
   active?: boolean;
+  disabled?: boolean;
   recordRecent?: boolean;
   swatch?: [string, string, string];
   fontPreview?: string;
@@ -171,34 +179,20 @@ function HighlightedLabel({
 function PalettePlayerAvatar({
   avatarUrl,
   githubHandle,
+  username,
 }: {
   avatarUrl: string;
   githubHandle: string;
+  username?: string;
 }) {
-  const [imgErr, setImgErr] = useState(false);
-  const handle = githubHandle.replace(/^@/, "").trim();
-  const src =
-    avatarUrl || (handle ? `https://github.com/${encodeURIComponent(handle)}.png?size=48` : "");
-
-  useEffect(() => {
-    setImgErr(false);
-  }, [src]);
-
-  const showImg = Boolean(src) && !imgErr;
-
   return (
-    <span className="w-6 h-6 rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 bg-[var(--bg)] text-[var(--sub)] ring-1 ring-[var(--sub-alt)]/70">
-      {showImg ? (
-        <img
-          src={src}
-          alt=""
-          className="w-full h-full object-cover"
-          onError={() => setImgErr(true)}
-        />
-      ) : (
-        <User size={13} strokeWidth={1.75} />
-      )}
-    </span>
+    <UserAvatar
+      src={avatarUrl}
+      githubHandle={githubHandle}
+      username={username}
+      size={24}
+      className="ring-1 ring-[var(--sub-alt)]/70"
+    />
   );
 }
 
@@ -274,21 +268,6 @@ const SOUND_LABELS: Record<SoundPack, string> = {
   triangle: "triangle",
   mechanical: "mechanical",
 };
-
-const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [
-  { id: "none", label: "none", hint: "normal mode" },
-  { id: "all_caps", label: "all caps", hint: "uppercase code" },
-  { id: "nospace", label: "nospace", hint: "strip extra spaces" },
-  { id: "weakspot", label: "weakspot", hint: "extra tricky symbols" },
-  { id: "read_ahead", label: "read ahead", hint: "fade upcoming chars" },
-  { id: "backwards", label: "backwards", hint: "reverse each line" },
-  { id: "doubled", label: "doubled", hint: "double every letter" },
-  { id: "crt", label: "crt", hint: "retro scanlines" },
-  { id: "earthquake", label: "earthquake", hint: "gentle screen shake" },
-  { id: "nausea", label: "nausea", hint: "slow sway" },
-  { id: "mirror", label: "mirror", hint: "horizontally flipped" },
-  { id: "upside_down", label: "upside down", hint: "rotated 180 degrees" },
-];
 
 const ICON_PROPS = { size: 15, strokeWidth: 1.85 };
 
@@ -575,8 +554,8 @@ export function CommandPalette() {
       id: `lang-${lang.id}`,
       label: lang.name,
       group: "languages",
-      hint: `.${lang.short}`,
-      keywords: [lang.id, lang.name, lang.short, ...lang.extensions],
+      hint: lang.tier === "beta" ? `.${lang.short} · beta` : `.${lang.short}`,
+      keywords: [lang.id, lang.name, lang.short, lang.tier, ...lang.extensions],
       icon: <LanguageIcon language={lang.id} size={14} />,
       active: prefs.language === lang.id,
       action: () => {
@@ -1217,8 +1196,34 @@ export function CommandPalette() {
 
     addEnum("cfg-typoind", "Indicate typos", <Type {...ICON_PROPS} />, prefs.indicateTypos, [
       { val: "off", label: "off" },
+      { val: "below", label: "below" },
       { val: "replace", label: "replace" },
     ], (indicateTypos) => updatePrefs({ indicateTypos }));
+
+    if (prefs.confidenceMode === "on") {
+      addBool("cfg-freedom", "Freedom mode", <Shield {...ICON_PROPS} />, prefs.freedomMode, (freedomMode) => updatePrefs({ freedomMode }));
+    }
+    addBool("cfg-lazy", "Lazy mode", <Zap {...ICON_PROPS} />, prefs.lazyMode, (lazyMode) => updatePrefs({ lazyMode }));
+    addBool("cfg-hideextra", "Hide extra letters", <Eye {...ICON_PROPS} />, prefs.hideExtraLetters, (hideExtraLetters) => updatePrefs({ hideExtraLetters }));
+    addBool("cfg-autoskipc", "Auto skip comments", <Code2 {...ICON_PROPS} />, prefs.autoSkipComments, (autoSkipComments) => updatePrefs({ autoSkipComments }));
+    addBool("cfg-hlbrack", "Highlight bracket pairs", <Code2 {...ICON_PROPS} />, prefs.highlightBracketPairs, (highlightBracketPairs) => updatePrefs({ highlightBracketPairs }));
+    addBool("cfg-symhints", "Symbol hints", <Keyboard {...ICON_PROPS} />, prefs.symbolHints, (symbolHints) => updatePrefs({ symbolHints }));
+
+    addEnum<TapeMode>("cfg-tape", "Tape mode", <SlidersHorizontal {...ICON_PROPS} />, prefs.tapeMode, [
+      { val: "off", label: "off" },
+      { val: "letter", label: "letter" },
+      { val: "word", label: "word" },
+    ], (tapeMode) => updatePrefs({ tapeMode }), ["scroll", "single"]);
+
+    if (prefs.tapeMode !== "off") {
+      addEnum("cfg-tapemargin", "Tape margin", <SlidersHorizontal {...ICON_PROPS} />, prefs.tapeMargin ?? 50, [
+        { val: 20, label: "20%" },
+        { val: 35, label: "35%" },
+        { val: 50, label: "50%" },
+        { val: 65, label: "65%" },
+        { val: 80, label: "80%" },
+      ], (tapeMargin) => updatePrefs({ tapeMargin }), ["tape"]);
+    }
 
     // Caret + conditional smooth caret
     addEnum("cfg-caret", "Caret style", <SlidersHorizontal {...ICON_PROPS} />, prefs.caretStyle, [
@@ -1473,21 +1478,51 @@ export function CommandPalette() {
         closePalette();
       },
     }));
-    const funboxes: PaletteItem[] = FUNBOX_OPTIONS.map((f) => ({
-      id: `funbox-${f.id}`,
-      label: `funbox ${f.label}`,
-      parentLabel: "Funbox",
-      optionValue: f.label,
-      group: "funbox",
-      hint: f.hint,
-      keywords: ["funbox", f.id, f.label],
-      icon: <Gamepad2 {...ICON_PROPS} />,
-      active: prefs.funbox === f.id,
-      action: () => {
-        updatePrefs({ funbox: f.id });
-        closePalette();
+    const activeFbs = resolveActiveFunboxes(prefs);
+    const funboxes: PaletteItem[] = [
+      {
+        id: "funbox-none",
+        label: "funbox clear all",
+        parentLabel: "Funbox",
+        optionValue: "none",
+        group: "funbox",
+        hint: "turn off all practice funboxes",
+        keywords: ["funbox", "none", "clear", "reset"],
+        icon: <Gamepad2 {...ICON_PROPS} />,
+        active: activeFbs.length === 0,
+        action: () => {
+          updatePrefs({ funboxes: [], funbox: "none" });
+          closePalette();
+        },
       },
-    }));
+      ...FUNBOX_DEFINITIONS.map((f) => {
+        const isActive = activeFbs.includes(f.id);
+        const conflictId = isActive ? null : getFunboxConflict(f.id, activeFbs);
+        const conflictMeta = conflictId
+          ? FUNBOX_DEFINITIONS.find((x) => x.id === conflictId)
+          : null;
+        return {
+          id: `funbox-${f.id}`,
+          label: `funbox ${f.label}`,
+          parentLabel: "Funbox",
+          optionValue: f.label,
+          group: "funbox",
+          hint: conflictMeta
+            ? `conflicts with ${conflictMeta.label}`
+            : `unranked · ${f.description}`,
+          keywords: ["funbox", "practice", f.id, f.label],
+          icon: <Gamepad2 {...ICON_PROPS} />,
+          active: isActive,
+          disabled: Boolean(conflictId),
+          action: () => {
+            if (conflictId) return;
+            const next = toggleFunboxWithRules(activeFbs, f.id);
+            updatePrefs({ funboxes: next, funbox: next[0] ?? "none" });
+            closePalette();
+          },
+        };
+      }),
+    ];
     return [
       ...rootItems,
       ...settingOptionItems,
@@ -1549,16 +1584,41 @@ export function CommandPalette() {
     }
 
     if (effectiveView === "funbox") {
-      return FUNBOX_OPTIONS.map((f) => ({
-        id: `funbox-${f.id}`,
-        label: f.label,
-        hint: f.hint,
-        active: prefs.funbox === f.id,
-        action: () => {
-          updatePrefs({ funbox: f.id });
-          closePalette();
+      const activeFbs = resolveActiveFunboxes(prefs);
+      return [
+        {
+          id: "funbox-none",
+          label: "clear all funboxes",
+          hint: "normal ranked experience",
+          active: activeFbs.length === 0,
+          action: () => {
+            updatePrefs({ funboxes: [], funbox: "none" });
+            closePalette();
+          },
         },
-      }));
+        ...FUNBOX_DEFINITIONS.map((f) => {
+          const isActive = activeFbs.includes(f.id);
+          const conflictId = isActive ? null : getFunboxConflict(f.id, activeFbs);
+          const conflictMeta = conflictId
+            ? FUNBOX_DEFINITIONS.find((x) => x.id === conflictId)
+            : null;
+          return {
+            id: `funbox-${f.id}`,
+            label: f.label,
+            hint: conflictMeta
+              ? `conflicts with ${conflictMeta.label}`
+              : `unranked · ${f.description}`,
+            active: isActive,
+            disabled: Boolean(conflictId),
+            action: () => {
+              if (conflictId) return;
+              const next = toggleFunboxWithRules(activeFbs, f.id);
+              updatePrefs({ funboxes: next, funbox: next[0] ?? "none" });
+              closePalette();
+            },
+          };
+        }),
+      ];
     }
 
     if (effectiveView === "caret") {
@@ -2013,17 +2073,64 @@ export function CommandPalette() {
 
             <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-3.5">
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--text)]">Speed</span>
-                  <span className="font-mono text-[var(--main)] tabular-nums">{adminAutoWrite.wpm} wpm</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text)]">Speed (supports decimals)</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={20}
+                      max={450}
+                      step={0.01}
+                      aria-label="Auto-write exact decimal WPM"
+                      value={Number(adminAutoWrite.wpm.toFixed(2))}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        if (Number.isFinite(v)) {
+                          updateAdminAutoWrite({ wpm: Math.max(20, Math.min(450, Math.round(v * 100) / 100)) });
+                        }
+                      }}
+                      className="w-20 rounded bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-2 py-0.5 text-right font-mono text-[var(--main)] tabular-nums"
+                    />
+                    <span className="text-[var(--sub)]">wpm</span>
+                  </div>
                 </div>
                 <CustomSlider
                   ariaLabel="Auto-write speed in WPM"
                   min={20}
                   max={450}
-                  step={5}
+                  step={0.1}
                   value={adminAutoWrite.wpm}
-                  onChange={(wpm) => updateAdminAutoWrite({ wpm })}
+                  onChange={(wpm) => updateAdminAutoWrite({ wpm: Math.round(wpm * 100) / 100 })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Hidden countdown before start</span>
+                  <span className="font-mono text-[var(--text)] tabular-nums">{adminAutoWrite.hiddenCountdownSec ?? 0}s</span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Hidden countdown before start"
+                  min={0}
+                  max={15}
+                  step={1}
+                  value={adminAutoWrite.hiddenCountdownSec ?? 0}
+                  onChange={(hiddenCountdownSec) => updateAdminAutoWrite({ hiddenCountdownSec })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Simulated aborted runs (Tab + Enter)</span>
+                  <span className="font-mono text-[var(--text)] tabular-nums">{adminAutoWrite.fakeAttempts ?? 0}</span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Simulated failed attempts before target run"
+                  min={0}
+                  max={5}
+                  step={1}
+                  value={adminAutoWrite.fakeAttempts ?? 0}
+                  onChange={(fakeAttempts) => updateAdminAutoWrite({ fakeAttempts })}
                 />
               </div>
 
@@ -2185,17 +2292,24 @@ export function CommandPalette() {
                       rowRefs.current[idx] = el;
                     }}
                     type="button"
+                    disabled={item.disabled}
                     onMouseMove={() => {
+                      if (item.disabled) return;
                       if (selectedIndex !== idx) {
                         lastNavSourceRef.current = "mouse";
                         setSelectedIndex(idx);
                       }
                     }}
-                    onClick={() => runItem(item)}
-                    className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-[0.86rem] cursor-pointer transition-colors duration-75 ${
-                      selected
-                        ? "bg-[var(--text)] text-[var(--bg)] font-medium"
-                        : "text-[var(--text)]/85 hover:bg-[var(--bg-alt)]/55"
+                    onClick={() => {
+                      if (item.disabled) return;
+                      runItem(item);
+                    }}
+                    className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-[0.86rem] transition-colors duration-75 ${
+                      item.disabled
+                        ? "opacity-40 cursor-not-allowed text-[var(--sub)]"
+                        : selected
+                        ? "bg-[var(--text)] text-[var(--bg)] font-medium cursor-pointer"
+                        : "text-[var(--text)]/85 hover:bg-[var(--bg-alt)]/55 cursor-pointer"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -2203,6 +2317,7 @@ export function CommandPalette() {
                         <PalettePlayerAvatar
                           avatarUrl={item.player.avatarUrl}
                           githubHandle={item.player.githubHandle}
+                          username={item.player.username}
                         />
                       ) : (
                         <span

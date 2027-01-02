@@ -58,6 +58,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, count: res.changes });
   }
 
+  await db.run(`DELETE FROM result_replays WHERE result_id IN (${placeholders})`, ids).catch(() => undefined);
   const res = await db.run(`DELETE FROM test_results WHERE id IN (${placeholders})`, ids);
   invalidateChampionCache();
   await logAdminAction(auth.user.id, "result.bulk_delete", "test_result", null, {

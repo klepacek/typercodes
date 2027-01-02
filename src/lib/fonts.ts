@@ -325,7 +325,9 @@ export function loadLocalCustomFont(): StoredLocalFont | null {
     if (
       typeof parsed.name === "string" &&
       typeof parsed.dataUrl === "string" &&
-      parsed.dataUrl.startsWith("data:")
+      /^data:(font\/|application\/(font|x-font|vnd\.ms-fontobject|octet-stream))/i.test(
+        parsed.dataUrl
+      )
     ) {
       return { name: parsed.name, dataUrl: parsed.dataUrl };
     }
@@ -392,16 +394,27 @@ async function ensureLocalFontFace(dataUrl: string): Promise<void> {
   }
 }
 
+function sanitizeFontStylesheetUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 function ensureCustomFontStylesheet(url: string): void {
-  if (typeof document === "undefined" || !/^https:\/\//i.test(url)) return;
+  const safeUrl = sanitizeFontStylesheetUrl(url);
+  if (typeof document === "undefined" || !safeUrl) return;
   const existing = document.head.querySelector('link[data-tc-font="custom-url"]') as HTMLLinkElement | null;
   if (existing) {
-    if (existing.href !== url) existing.href = url;
+    if (existing.href !== safeUrl) existing.href = safeUrl;
     return;
   }
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = url;
+  link.href = safeUrl;
   link.dataset.tcFont = "custom-url";
   document.head.appendChild(link);
 }

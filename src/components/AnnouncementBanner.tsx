@@ -115,7 +115,7 @@ export function AnnouncementBanner() {
             isTypingActive ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
           }`}
         >
-          <div className="max-w-[1200px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+          <div className="max-w-[1380px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
             {hasMultiple && (
               <div className="inline-flex items-center gap-1 mr-1 shrink-0">
                 <button
