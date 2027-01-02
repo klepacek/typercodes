@@ -195,10 +195,11 @@ const CodeLine = React.memo(function CodeLine({
             }
 
             const isBelowTypo = isError && indicateTypos === "below" && Boolean(typedChar);
+            const safeTypedChar = typedChar === "\n" ? "↵" : typedChar;
             const isMatchingBracket = Boolean(matchedBracketIndices?.has(absIdx));
             const displayChar =
-              isError && indicateTypos === "replace" && typedChar && !hideExtraLetters
-                ? typedChar
+              isError && indicateTypos === "replace" && safeTypedChar && !hideExtraLetters
+                ? safeTypedChar
                 : isTyped && !isError && typedEffect === "dots"
                 ? ch === " "
                   ? "·"
@@ -206,7 +207,7 @@ const CodeLine = React.memo(function CodeLine({
                 : ch === " " && showWhitespaces
                 ? "·"
                 : isError && ch === " " && !hideExtraLetters
-                ? typedChar
+                ? safeTypedChar
                 : ch;
 
             const charOpacity =
@@ -261,7 +262,7 @@ const CodeLine = React.memo(function CodeLine({
                     aria-hidden="true"
                     className="pointer-events-none absolute left-0 top-[82%] text-[0.58em] leading-none text-[var(--error)] opacity-90"
                   >
-                    {typedChar === " " ? "·" : typedChar}
+                    {safeTypedChar === " " ? "·" : safeTypedChar}
                   </span>
                 )}
               </span>
@@ -2542,12 +2543,14 @@ export function TypingTest() {
         : lineEl.getBoundingClientRect().top - container.getBoundingClientRect().top
       : top;
     const isTape = Boolean(prefs.tapeMode && prefs.tapeMode !== "off");
+    const visualRowOffset = Math.max(0, Math.round((top - lineTop) / stableLineHeight));
+    const visualRowTop = lineTop + visualRowOffset * stableLineHeight;
     const height = isTape
       ? Math.max(18, rawHeight)
       : Math.max(18, Math.round(effectiveFontSize * 1.32));
     const caretTop = isTape
       ? top
-      : lineTop + Math.max(0, Math.round((stableLineHeight - height) / 2));
+      : visualRowTop + Math.max(0, Math.round((stableLineHeight - height) / 2));
     const width = rawWidth >= 4 ? rawWidth : Math.max(8, Math.round(effectiveFontSize * 0.62));
 
     setCaretPos((prev) =>
@@ -2673,7 +2676,7 @@ export function TypingTest() {
       return;
     }
     const wrapHeight = scrollWrapRef.current?.clientHeight || 260;
-    const desiredTop = Math.max(0, Math.round(lineTop - stableLineHeight * 1.15));
+    const desiredTop = Math.max(0, Math.round(visualRowTop - stableLineHeight * 1.15));
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + stableLineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
   }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode, prefs.tapeMargin, prefs.caretStyle, caretTransitionMs, focused, snippetKey, tapeResizeTick]);
