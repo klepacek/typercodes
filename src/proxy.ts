@@ -19,6 +19,12 @@ export function proxy(req: NextRequest) {
   }
 
   const isDev = process.env.NODE_ENV !== "production";
+  const isLocalHost =
+    host === "localhost" ||
+    host.startsWith("localhost:") ||
+    host === "127.0.0.1" ||
+    host.startsWith("127.0.0.1:") ||
+    host.startsWith("[::1]");
   const pathname = req.nextUrl.pathname;
   const nonce = generateNonce();
 
@@ -38,7 +44,7 @@ export function proxy(req: NextRequest) {
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+    ...(isDev || isLocalHost ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 
   const requestHeaders = new Headers(req.headers);
