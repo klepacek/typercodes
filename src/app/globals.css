@@ -1043,3 +1043,25 @@ html.tc-troll-rainbow body,
     cursor: not-allowed;
   }
 }
+
+html[data-tc-custom-bg="true"] header,
+html[data-tc-custom-bg="true"] main,
+html[data-tc-custom-bg="true"] footer {
+  text-shadow:
+    0 1px 3px color-mix(in srgb, var(--bg) 94%, transparent),
+    0 0 12px color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+html[data-tc-custom-bg="true"] footer {
+  color: color-mix(in srgb, var(--text) 78%, var(--sub));
+}
+
+html[data-tc-custom-bg="true"] footer .text-\[var\(--sub\)\] {
+  color: color-mix(in srgb, var(--text) 76%, var(--sub));
+}
+
+html[data-tc-custom-bg="true"] .tc-kbd {
+  background-color: color-mix(in srgb, var(--text) 82%, var(--sub));
+  color: var(--bg);
+  text-shadow: none;
+}

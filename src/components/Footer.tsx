@@ -15,11 +15,13 @@ import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
 import { DiscordIcon, InstagramIcon, TikTokIcon, XIcon } from "./SocialIcons";
 import { findThemeById } from "@/lib/themes";
+import { CODE_FONT_MAP } from "@/lib/fonts";
 import { APP_VERSION } from "@/lib/changelog";
 
 export function Footer() {
   const { prefs, openPalette, isTypingActive, user, setSupportOpen, setChangelogOpen, partnerThemeDefs } = useApp();
   const activeTheme = findThemeById(prefs.theme, partnerThemeDefs);
+  const fontScale = prefs.fontFamily !== "custom" ? CODE_FONT_MAP[prefs.fontFamily]?.scale ?? 1 : 1;
 
   return (
     <footer
@@ -31,7 +33,10 @@ export function Footer() {
     >
       {/* Centered shortcut legend (desktop only) */}
       {prefs.showKeyTips !== false && (
-        <div className="hidden sm:flex flex-col items-center gap-1.5 text-[0.76rem] text-[var(--sub)] select-none">
+        <div
+          style={{ fontSize: `${Math.max(0.58, 0.76 * fontScale).toFixed(3)}rem` }}
+          className="hidden sm:flex flex-col items-center gap-1.5 text-[var(--sub)] select-none"
+        >
           <div className="flex items-center gap-2">
             <span className="tc-kbd">tab + enter</span>
             <span>- restart test</span>
@@ -44,8 +49,11 @@ export function Footer() {
       )}
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-between gap-x-3.5 gap-y-2 text-[0.74rem] xl:text-[0.8rem] text-[var(--sub)]">
-        <div className="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-start gap-x-3 xl:gap-x-4 gap-y-2">
+      <div
+        style={{ fontSize: `${Math.max(0.56, 0.76 * fontScale).toFixed(3)}rem` }}
+        className="flex flex-wrap items-center justify-center lg:justify-between gap-x-3 gap-y-2 text-[var(--sub)]"
+      >
+        <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-2">
           <a
             href="mailto:contact@typer.codes"
             className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
