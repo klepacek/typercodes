@@ -19,3 +19,6 @@ next-env.d.ts
 npm-debug.log*
 .vinext/
 marketing/
+AI_HANDOVER.md
+handover.md
+handover-copilot.md
