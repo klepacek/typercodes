@@ -2492,8 +2492,8 @@ export function TypingTest() {
       : prefs.smoothCaretSpeed === "fast"
       ? 55
       : prefs.smoothCaretSpeed === "slow"
-      ? 110
-      : 75;
+      ? 135
+      : 90;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -2642,29 +2642,6 @@ export function TypingTest() {
       anim.rafId = 0;
     }
     anim.initialized = false;
-
-    // Synchronously keep caret transition responsive during rapid 160-250+ WPM typing
-    if (caretElRef.current) {
-      const cx = prefs.caretStyle === "line" ? left - 1 : left;
-      const cy =
-        prefs.caretStyle === "underline"
-          ? top + height - 3
-          : prefs.caretStyle === "line"
-          ? top + 2
-          : top;
-      const keyDelta = lastKeyMsRef.current > 0 ? performance.now() - lastKeyMsRef.current : 999;
-      const adaptiveMs =
-        caretTransitionMs === 0 || typed.length === 0
-          ? 0
-          : keyDelta < 95
-          ? Math.min(caretTransitionMs, Math.max(18, Math.round(keyDelta * 0.6)))
-          : caretTransitionMs;
-      caretElRef.current.style.transition =
-        adaptiveMs > 0
-          ? `transform ${adaptiveMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
-          : "opacity 125ms ease";
-      caretElRef.current.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
-    }
 
     if (prefs.showAllLines) {
       setScrollOffset(0);
@@ -3682,8 +3659,8 @@ export function TypingTest() {
                                 : caretPos.top
                             }px, 0)`,
                             transition:
-                              caretTransitionMs > 0
-                                ? `transform ${caretTransitionMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
+                              caretTransitionMs > 0 && typed.length > 0
+                                ? `transform ${caretTransitionMs}ms cubic-bezier(0.25, 1, 0.5, 1), width ${caretTransitionMs}ms cubic-bezier(0.25, 1, 0.5, 1), opacity 125ms ease`
                                 : "opacity 125ms ease",
                           }
                         : {
