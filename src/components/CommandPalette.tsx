@@ -34,7 +34,13 @@ import {
 import { useApp } from "./AppContext";
 import { UserTag } from "./UserTag";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
-import { CODE_FONTS, applyFontFamilyToDom, ensureFontLoaded } from "@/lib/fonts";
+import {
+  CODE_FONTS,
+  applyFontFamilyToDom,
+  ensureFontLoaded,
+  getCustomFontCssStack,
+  loadLocalCustomFont,
+} from "@/lib/fonts";
 import { resolveEffectiveSeason } from "@/lib/seasons";
 import { scorePaletteItem } from "@/lib/fuzzy";
 import { LANGUAGES } from "@/lib/languages";
@@ -277,7 +283,7 @@ const FUNBOX_OPTIONS: Array<{ id: FunboxMode; label: string; hint: string }> = [
   { id: "upside_down", label: "upside down", hint: "rotated 180 degrees" },
 ];
 
-const ICON_PROPS = { size: 15, strokeWidth: 1.75 };
+const ICON_PROPS = { size: 15, strokeWidth: 1.85 };
 
 function parsePrefix(raw: string): { scope: PaletteView | null; term: string } {
   const trimmed = raw.trimStart();
@@ -333,12 +339,14 @@ export function CommandPalette() {
       partnerThemeDefs
     );
     applyUserThemeToDom(resolvedTheme, prefs.themeMode, prefs.customTheme, partnerThemeDefs);
-    applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
+    applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures, prefs.customFont, prefs.fontWeight);
   }, [
     partnerThemeDefs,
     prefs.codeLigatures,
+    prefs.customFont,
     prefs.customTheme,
     prefs.fontFamily,
+    prefs.fontWeight,
     prefs.theme,
     prefs.themeMode,
     siteSettings.defaultTheme,
@@ -609,24 +617,45 @@ export function CommandPalette() {
     }));
   }, [closePalette, partnerThemeDefs, prefs.theme, siteSettings.seasonal, updatePrefs]);
 
-  const fontItems: PaletteItem[] = useMemo(
-    () =>
-      CODE_FONTS.map((f) => ({
-        id: `font-${f.id}`,
-        label: f.label.toLowerCase(),
+  const fontItems: PaletteItem[] = useMemo(() => {
+    const builtIn: PaletteItem[] = CODE_FONTS.map((f) => ({
+      id: `font-${f.id}`,
+      label: f.label.toLowerCase(),
+      group: "fonts",
+      hint: f.category,
+      keywords: [f.id, f.label, f.category, "font", "typeface", "mono"],
+      fontPreview: f.cssStack,
+      icon: <Type {...ICON_PROPS} />,
+      active: prefs.fontFamily === f.id,
+      action: () => {
+        ensureFontLoaded(f.id);
+        updatePrefs({ fontFamily: f.id });
+        closePalette();
+      },
+    }));
+
+    const localFont = typeof window !== "undefined" ? loadLocalCustomFont() : null;
+    const hasCustom =
+      prefs.customFont?.source !== "none" || Boolean(prefs.customFont?.name) || Boolean(localFont);
+    if (hasCustom) {
+      const customLabel = (prefs.customFont?.name || localFont?.name || "custom font").toLowerCase();
+      builtIn.unshift({
+        id: "font-custom",
+        label: customLabel,
         group: "fonts",
-        keywords: [f.id, f.label, "font", "typeface", "mono"],
-        fontPreview: f.cssStack,
+        hint: "custom",
+        keywords: ["custom", customLabel, "font", "uploaded", "imported"],
+        fontPreview: getCustomFontCssStack(prefs.customFont),
         icon: <Type {...ICON_PROPS} />,
-        active: prefs.fontFamily === f.id,
+        active: prefs.fontFamily === "custom",
         action: () => {
-          ensureFontLoaded(f.id);
-          updatePrefs({ fontFamily: f.id });
+          updatePrefs({ fontFamily: "custom" });
           closePalette();
         },
-      })),
-    [closePalette, prefs.fontFamily, updatePrefs]
-  );
+      });
+    }
+    return builtIn;
+  }, [closePalette, prefs.customFont, prefs.fontFamily, updatePrefs]);
 
   const rootItems: PaletteItem[] = useMemo(() => {
     const activeSeasonal =
@@ -703,8 +732,11 @@ export function CommandPalette() {
         id: "open-font",
         label: "font family...",
         group: "appearance",
-        hint: prefs.fontFamily.replace(/-/g, " "),
-        keywords: ["font", "typeface", "monospace", "jetbrains", "fira"],
+        hint:
+          prefs.fontFamily === "custom"
+            ? (prefs.customFont?.name || "custom").toLowerCase()
+            : prefs.fontFamily.replace(/-/g, " "),
+        keywords: ["font", "typeface", "monospace", "jetbrains", "fira", "custom"],
         icon: <Type {...ICON_PROPS} />,
         recordRecent: false,
         action: () => jumpToView("font"),
@@ -1384,9 +1416,19 @@ export function CommandPalette() {
 
     if (fontId && (effectiveView === "font" || effectiveQuery.trim().length > 0)) {
       ensureFontLoaded(fontId as typeof prefs.fontFamily);
-      applyFontFamilyToDom(fontId as typeof prefs.fontFamily, prefs.codeLigatures);
+      applyFontFamilyToDom(
+        fontId as typeof prefs.fontFamily,
+        prefs.codeLigatures,
+        prefs.customFont,
+        prefs.fontWeight
+      );
     } else {
-      applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
+      applyFontFamilyToDom(
+        prefs.fontFamily,
+        prefs.codeLigatures,
+        prefs.customFont,
+        prefs.fontWeight
+      );
     }
   }, [
     closing,
@@ -1395,8 +1437,10 @@ export function CommandPalette() {
     filtered,
     partnerThemeDefs,
     prefs.codeLigatures,
+    prefs.customFont,
     prefs.customTheme,
     prefs.fontFamily,
+    prefs.fontWeight,
     prefs.theme,
     prefs.themeMode,
     rendered,

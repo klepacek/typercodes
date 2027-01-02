@@ -113,7 +113,7 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
           detail={`Completed ranked typing tests ${entry.streakCurrent} days in a row`}
         >
           <span className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0 cursor-default">
-            <Flame size={10} strokeWidth={2.2} />
+            <Flame size={10} strokeWidth={1.85} />
             <span>{entry.streakCurrent}d</span>
           </span>
         </CustomTooltip>
@@ -350,7 +350,8 @@ export default function LeaderboardPage() {
     return (
       <tr
         key={forceHighlight ? `me-${entry.id}` : entry.id}
-        className={`transition-colors duration-100 ${
+        style={{ animationDelay: `${Math.min(idx, 12) * 18}ms` }}
+        className={`tc-row-reveal transition-colors duration-100 ${
           isSelf
             ? "bg-[var(--main)]/12"
             : isZebra
@@ -501,7 +502,7 @@ export default function LeaderboardPage() {
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
             }`}
           >
-            <Globe size={14} strokeWidth={2.2} />
+            <Globe size={14} strokeWidth={1.85} />
             <span>all-time</span>
           </button>
 
@@ -517,7 +518,7 @@ export default function LeaderboardPage() {
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
             }`}
           >
-            <Calendar size={14} strokeWidth={2.2} />
+            <Calendar size={14} strokeWidth={1.85} />
             <span>weekly xp</span>
           </button>
 
@@ -533,7 +534,7 @@ export default function LeaderboardPage() {
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
             }`}
           >
-            <Sun size={14} strokeWidth={2.2} />
+            <Sun size={14} strokeWidth={1.85} />
             <span>daily</span>
           </button>
         </div>
@@ -543,11 +544,11 @@ export default function LeaderboardPage() {
           <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row flex-wrap lg:flex-col gap-1">
             {(
               [
-                { id: "all", label: "all modes", icon: <Layers size={14} strokeWidth={2.2} /> },
-                { id: "15", label: "time 15", icon: <Clock size={14} strokeWidth={2.2} /> },
-                { id: "30", label: "time 30", icon: <Clock size={14} strokeWidth={2.2} /> },
-                { id: "60", label: "time 60", icon: <Clock size={14} strokeWidth={2.2} /> },
-                { id: "120", label: "time 120", icon: <Clock size={14} strokeWidth={2.2} /> },
+                { id: "all", label: "all modes", icon: <Layers size={14} strokeWidth={1.85} /> },
+                { id: "15", label: "time 15", icon: <Clock size={14} strokeWidth={1.85} /> },
+                { id: "30", label: "time 30", icon: <Clock size={14} strokeWidth={1.85} /> },
+                { id: "60", label: "time 60", icon: <Clock size={14} strokeWidth={1.85} /> },
+                { id: "120", label: "time 120", icon: <Clock size={14} strokeWidth={1.85} /> },
               ] as Array<{ id: SubModeFilter; label: string; icon: React.ReactNode }>
             ).map((opt) => (
               <button

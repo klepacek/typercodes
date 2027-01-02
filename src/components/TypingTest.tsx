@@ -43,7 +43,7 @@ import { CustomCodeModal } from "./typing/CustomCodeModal";
 import { CustomAmountModal } from "./typing/CustomAmountModal";
 import { DailyStatusBar } from "./typing/DailyStatusBar";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
-import { applyThemeToDom, getVisibleThemes } from "@/lib/themes";
+import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { computeAutoWriteStep } from "@/lib/autoWrite";
 import { safeJson } from "@/lib/http";
 import { trackAnalyticsEvent } from "@/lib/analyticsClient";
@@ -97,8 +97,7 @@ interface ParsedLine {
 interface CodeLineProps {
   line: ParsedLine;
   typedSlice: string;
-  typedLen: number;
-  readAhead: boolean;
+  readAheadCursor: number;
   newlineTyped: string | undefined;
   isZen: boolean;
   isLastLine: boolean;
@@ -117,8 +116,7 @@ interface CodeLineProps {
 const CodeLine = React.memo(function CodeLine({
   line,
   typedSlice,
-  typedLen,
-  readAhead,
+  readAheadCursor,
   newlineTyped,
   isZen,
   isLastLine,
@@ -160,7 +158,7 @@ const CodeLine = React.memo(function CodeLine({
               ? "color-mix(in srgb, var(--text) 72%, var(--sub))"
               : "var(--sub)";
             if (isError) {
-              color = "var(--error)";
+              color = colorfulMode ? "var(--error-colorful, var(--error))" : "var(--error)";
             } else if (isCorrect) {
               if (flipTestColors) {
                 color = highContrast
@@ -191,7 +189,10 @@ const CodeLine = React.memo(function CodeLine({
                 ? 0
                 : isTyped && !isError && typedEffect === "fade"
                 ? 0.35
-                : !isTyped && readAhead && absIdx >= typedLen && absIdx < typedLen + 7
+                : !isTyped &&
+                  readAheadCursor >= 0 &&
+                  absIdx >= readAheadCursor &&
+                  absIdx < readAheadCursor + 7
                 ? 0.14
                 : !isTyped && (highlightMode === "full" || colorfulMode) && !flipTestColors
                 ? highContrast
@@ -209,7 +210,12 @@ const CodeLine = React.memo(function CodeLine({
                   color,
                   opacity: charOpacity,
                   textDecoration: isError && highContrast ? "underline" : undefined,
-                  backgroundColor: isError && ch === " " ? "var(--error-extra)" : undefined,
+                  backgroundColor:
+                    isError && ch === " "
+                      ? colorfulMode
+                        ? "var(--error-extra-colorful, var(--error-extra))"
+                        : "var(--error-extra)"
+                      : undefined,
                   borderRadius: isError && ch === " " ? "2px" : undefined,
                 }}
               >
@@ -238,8 +244,16 @@ const CodeLine = React.memo(function CodeLine({
               className="inline-block select-none"
               style={{
                 width: missedNewline || showWhitespaces ? "0.65em" : "2px",
-                color: missedNewline ? "var(--error)" : "var(--sub)",
-                backgroundColor: missedNewline ? "var(--error-extra)" : undefined,
+                color: missedNewline
+                  ? colorfulMode
+                    ? "var(--error-colorful, var(--error))"
+                    : "var(--error)"
+                  : "var(--sub)",
+                backgroundColor: missedNewline
+                  ? colorfulMode
+                    ? "var(--error-extra-colorful, var(--error-extra))"
+                    : "var(--error-extra)"
+                  : undefined,
                 borderRadius: missedNewline ? "2px" : undefined,
                 opacity: missedNewline ? 0.9 : showWhitespaces && !isLastLine ? 0.45 : 0,
               }}
@@ -709,23 +723,34 @@ export function TypingTest() {
       );
       setSnippetKey((k) => k + 1);
       setMeta(data.meta || { source: "procedural" });
-      if (
-        hasLoadedInitialSnippetRef.current &&
-        prefs.randomTheme !== "off" &&
-        prefs.themeMode !== "custom"
-      ) {
-        const visibleThemes = getVisibleThemes(siteSettings.seasonal, partnerThemeDefs);
-        const pool =
-          prefs.randomTheme === "dark"
-            ? visibleThemes.filter((t) => !t.isLight)
-            : prefs.randomTheme === "light"
-            ? visibleThemes.filter((t) => Boolean(t.isLight))
-            : prefs.randomTheme === "favorite"
-            ? visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id))
-            : visibleThemes;
-        if (pool.length > 0) {
-          const picked = pool[Math.floor(Math.random() * pool.length)]!;
-          applyThemeToDom(picked.id, partnerThemeDefs);
+      if (hasLoadedInitialSnippetRef.current && prefs.randomTheme !== "off") {
+        if (prefs.randomTheme === "custom") {
+          const pool = prefs.savedCustomThemes ?? [];
+          if (pool.length > 0) {
+            const picked = pool[Math.floor(Math.random() * pool.length)]!;
+            applyCustomThemeToDom(picked.colors);
+          } else {
+            applyCustomThemeToDom(prefs.customTheme);
+          }
+        } else {
+          const visibleThemes = getVisibleThemes(siteSettings.seasonal, partnerThemeDefs);
+          const prefersLight =
+            typeof window !== "undefined" &&
+            Boolean(window.matchMedia?.("(prefers-color-scheme: light)").matches);
+          const pool =
+            prefs.randomTheme === "dark"
+              ? visibleThemes.filter((t) => !t.isLight)
+              : prefs.randomTheme === "light"
+              ? visibleThemes.filter((t) => Boolean(t.isLight))
+              : prefs.randomTheme === "auto"
+              ? visibleThemes.filter((t) => (prefersLight ? Boolean(t.isLight) : !t.isLight))
+              : prefs.randomTheme === "favorite"
+              ? visibleThemes.filter((t) => prefs.favoriteThemes.includes(t.id))
+              : visibleThemes;
+          if (pool.length > 0) {
+            const picked = pool[Math.floor(Math.random() * pool.length)]!;
+            applyThemeToDom(picked.id, partnerThemeDefs);
+          }
         }
       }
       hasLoadedInitialSnippetRef.current = true;
@@ -739,7 +764,17 @@ export function TypingTest() {
         inputRef.current?.focus();
       });
     },
-    [activeTroll?.forceFunbox, partnerThemeDefs, prefs.favoriteThemes, prefs.funbox, prefs.randomTheme, prefs.themeMode, resetSessionState, siteSettings.seasonal]
+    [
+      activeTroll?.forceFunbox,
+      partnerThemeDefs,
+      prefs.customTheme,
+      prefs.favoriteThemes,
+      prefs.funbox,
+      prefs.randomTheme,
+      prefs.savedCustomThemes,
+      resetSessionState,
+      siteSettings.seasonal,
+    ]
   );
 
   const prefetchGithub = useCallback((ghKey: string, url: string) => {
@@ -1622,13 +1657,21 @@ export function TypingTest() {
         const idx = Math.min(code.length - 1, Math.max(0, Math.floor(elapsed * charsPerSec)));
         const span = charRefs.current.get(idx);
         if (span) {
-          const cRect = container.getBoundingClientRect();
-          const sRect = span.getBoundingClientRect();
-          setPacePos({
-            left: sRect.left - cRect.left,
-            top: sRect.top - cRect.top,
-            height: Math.max(20, sRect.height),
-          });
+          if (span.offsetParent === container) {
+            setPacePos({
+              left: span.offsetLeft,
+              top: span.offsetTop,
+              height: Math.max(20, span.offsetHeight),
+            });
+          } else {
+            const cRect = container.getBoundingClientRect();
+            const sRect = span.getBoundingClientRect();
+            setPacePos({
+              left: sRect.left - cRect.left,
+              top: sRect.top - cRect.top,
+              height: Math.max(20, sRect.height),
+            });
+          }
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -2248,12 +2291,25 @@ export function TypingTest() {
     const targetSpan = charRefs.current.get(typed.length);
     if (!targetSpan) return;
 
-    const cRect = container.getBoundingClientRect();
-    const sRect = targetSpan.getBoundingClientRect();
-    const left = sRect.left - cRect.left;
-    const top = sRect.top - cRect.top;
-    const height = Math.max(18, sRect.height);
-    const width = Math.max(9, sRect.width > 4 ? sRect.width : effectiveFontSize * 0.6);
+    let left: number;
+    let top: number;
+    let rawHeight: number;
+    let rawWidth: number;
+    if (targetSpan.offsetParent === container) {
+      left = targetSpan.offsetLeft;
+      top = targetSpan.offsetTop;
+      rawHeight = targetSpan.offsetHeight;
+      rawWidth = targetSpan.offsetWidth;
+    } else {
+      const cRect = container.getBoundingClientRect();
+      const sRect = targetSpan.getBoundingClientRect();
+      left = sRect.left - cRect.left;
+      top = sRect.top - cRect.top;
+      rawHeight = sRect.height;
+      rawWidth = sRect.width;
+    }
+    const height = Math.max(18, rawHeight);
+    const width = Math.max(9, rawWidth > 4 ? rawWidth : effectiveFontSize * 0.6);
 
     setCaretPos({ left, top, height, width });
 
@@ -3248,13 +3304,18 @@ export function TypingTest() {
                     const typedSlice = sliceLen > 0 ? typed.slice(line.start, line.start + sliceLen) : "";
                     const newlineTyped =
                       typed.length > line.newlineIdx ? typed[line.newlineIdx] : undefined;
+                    const readAheadCursor =
+                      effectiveFunbox === "read_ahead" &&
+                      typed.length >= line.start - 7 &&
+                      typed.length <= line.newlineIdx
+                        ? typed.length
+                        : -1;
                     return (
                       <CodeLine
                         key={line.lineIdx}
                         line={line}
                         typedSlice={typedSlice}
-                        typedLen={typed.length}
-                        readAhead={effectiveFunbox === "read_ahead"}
+                        readAheadCursor={readAheadCursor}
                         newlineTyped={newlineTyped}
                         isZen={prefs.mode === "zen"}
                         isLastLine={line.lineIdx === parsedLines.length - 1}

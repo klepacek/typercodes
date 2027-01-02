@@ -47,8 +47,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#2b2c2f",
-          color: "#e2dfd7",
+          backgroundColor: "#24272b",
+          color: "#e6eaef",
           fontFamily: "system-ui, -apple-system, sans-serif",
           padding: "24px",
         }}
@@ -67,12 +67,12 @@ export default function GlobalError({
             style={{
               fontSize: "22px",
               fontWeight: 500,
-              color: isChunkErr ? "#e87a48" : "#e05a5a",
+              color: isChunkErr ? "#58c9a5" : "#e06370",
             }}
           >
             {isChunkErr ? "site updated — reloading..." : "something went wrong"}
           </div>
-          <p style={{ fontSize: "13px", color: "#9b9da3", margin: 0, lineHeight: 1.5 }}>
+          <p style={{ fontSize: "13px", color: "#8b95a2", margin: 0, lineHeight: 1.5 }}>
             {isChunkErr
               ? "A new version of typer.codes was deployed while this tab was open. Reload to continue."
               : error?.message || "An unexpected error occurred while rendering this page."}
@@ -82,8 +82,8 @@ export default function GlobalError({
               type="button"
               onClick={() => (isChunkErr ? window.location.reload() : reset())}
               style={{
-                backgroundColor: "#e87a48",
-                color: "#1e1f22",
+                backgroundColor: "#58c9a5",
+                color: "#1c1f23",
                 border: "none",
                 borderRadius: "8px",
                 padding: "9px 16px",
@@ -97,8 +97,8 @@ export default function GlobalError({
             <a
               href="/"
               style={{
-                backgroundColor: "#232427",
-                color: "#e2dfd7",
+                backgroundColor: "#1c1f23",
+                color: "#e6eaef",
                 textDecoration: "none",
                 borderRadius: "8px",
                 padding: "9px 16px",

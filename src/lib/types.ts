@@ -118,11 +118,37 @@ export type FontFamilyId =
   | "overpass-mono"
   | "chivo-mono"
   | "anonymous-pro"
-  | "system-mono";
+  | "victor-mono"
+  | "azeret-mono"
+  | "spline-sans-mono"
+  | "sono"
+  | "b612-mono"
+  | "share-tech-mono"
+  | "courier-prime"
+  | "cousine"
+  | "cutive-mono"
+  | "nova-mono"
+  | "oxygen-mono"
+  | "pt-mono"
+  | "syne-mono"
+  | "major-mono-display"
+  | "lexend-deca"
+  | "inter"
+  | "plus-jakarta-sans"
+  | "space-grotesk"
+  | "roboto-slab"
+  | "atkinson-hyperlegible"
+  | "vt323"
+  | "silkscreen"
+  | "press-start-2p"
+  | "system-mono"
+  | "custom";
+export type FontWeightSetting = 400 | 500 | 600;
 export type TypedEffectMode = "keep" | "fade" | "hide" | "dots";
 export type TypingSpeedUnit = "wpm" | "cpm" | "wps" | "cps";
 export type CanvasWidthMode = "compact" | "default" | "wide" | "full";
-export type RandomThemeMode = "off" | "on" | "dark" | "light" | "favorite";
+export type RandomThemeMode = "off" | "on" | "favorite" | "light" | "dark" | "custom" | "auto";
+export type CustomBackgroundFit = "cover" | "contain" | "max";
 export type TimeWarningSeconds = 0 | 1 | 3 | 5 | 10;
 
 export interface CustomThemeColors {
@@ -134,17 +160,42 @@ export interface CustomThemeColors {
   subAlt: string;
   text: string;
   error: string;
+  errorExtra?: string;
+  colorfulError?: string;
+  colorfulErrorExtra?: string;
+}
+
+export interface SavedCustomTheme {
+  id: string;
+  name: string;
+  colors: CustomThemeColors;
+}
+
+export interface CustomBackgroundConfig {
+  url: string;
+  fit: CustomBackgroundFit;
+  opacity: number;
+  blur: number;
+}
+
+export interface CustomFontConfig {
+  name: string;
+  source: "none" | "system" | "url" | "local";
+  url: string;
 }
 
 export const DEFAULT_CUSTOM_THEME: CustomThemeColors = {
-  bg: "#2b2c2f",
-  bgAlt: "#232427",
-  main: "#e87a48",
-  caret: "#e87a48",
-  sub: "#676970",
-  subAlt: "#383a3f",
-  text: "#e2dfd7",
-  error: "#e05a5a",
+  bg: "#24272b",
+  bgAlt: "#1c1f23",
+  main: "#58c9a5",
+  caret: "#58c9a5",
+  sub: "#66707c",
+  subAlt: "#31363c",
+  text: "#e6eaef",
+  error: "#e06370",
+  errorExtra: "#7a2934",
+  colorfulError: "#e06370",
+  colorfulErrorExtra: "#7a2934",
 };
 export type FunboxMode =
   | "none"
@@ -358,6 +409,11 @@ export interface UserPreferences {
   autoSwitchTheme: boolean;
   autoSwitchDarkTheme: string;
   autoSwitchLightTheme: string;
+  // v2.50 Theme, typography & custom background upgrades
+  fontWeight: FontWeightSetting;
+  customFont: CustomFontConfig;
+  savedCustomThemes: SavedCustomTheme[];
+  customBackground: CustomBackgroundConfig;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -447,6 +503,10 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoSwitchTheme: false,
   autoSwitchDarkTheme: "typer-dark",
   autoSwitchLightTheme: "paper-light",
+  fontWeight: 500,
+  customFont: { name: "", source: "none", url: "" },
+  savedCustomThemes: [],
+  customBackground: { url: "", fit: "cover", opacity: 0.25, blur: 0 },
 };
 
 export interface AnnouncementDTO {

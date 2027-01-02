@@ -1,26 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #2b2c2f;
-  --bg-alt: #232427;
-  --main: #e87a48;
-  --caret: #e87a48;
-  --sub: #676970;
-  --sub-alt: #383a3f;
-  --text: #e2dfd7;
-  --error: #e05a5a;
-  --error-extra: #7e2a33;
+  --bg: #24272b;
+  --bg-alt: #1c1f23;
+  --main: #58c9a5;
+  --caret: #58c9a5;
+  --sub: #66707c;
+  --sub-alt: #31363c;
+  --text: #e6eaef;
+  --error: #e06370;
+  --error-extra: #7a2934;
+  --error-colorful: #e06370;
+  --error-extra-colorful: #7a2934;
 
-  --syn-kw: #e87a48;
-  --syn-type: #78a9d6;
-  --syn-fn: #e2dfd7;
-  --syn-str: #9ab87c;
-  --syn-num: #e0b060;
-  --syn-cmt: #b5b2a8;
-  --syn-op: #c4c1b8;
+  --syn-kw: #58c9a5;
+  --syn-type: #7eb6e6;
+  --syn-fn: #e6eaef;
+  --syn-str: #a7cf8c;
+  --syn-num: #d9b56c;
+  --syn-cmt: #8b95a2;
+  --syn-op: #bcc5d0;
 
   --font-mono: var(--font-roboto-mono), "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-brand: var(--font-lexend-deca), "Lexend Deca", ui-sans-serif, system-ui, sans-serif;
+  --font-weight: 500;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
@@ -42,6 +45,7 @@
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--font-mono);
+    font-weight: var(--font-weight, 500);
     font-variant-ligatures: none;
     font-feature-settings: "liga" 0, "calt" 0;
     min-height: 100dvh;
@@ -69,6 +73,7 @@ html[data-tc-live-editing="true"] body {
 
 .font-mono-code {
   font-family: var(--font-mono);
+  font-weight: var(--font-weight, 500);
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "calt" 0;
 }
@@ -653,6 +658,52 @@ html.tc-troll-rainbow body {
   animation: tc-spin 0.8s linear infinite;
 }
 
+/* Standardized fluid micro-interactions */
+.tc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color 150ms var(--ease-out-smooth),
+    background-color 150ms var(--ease-out-smooth),
+    opacity 150ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.tc-icon-btn:active {
+  transform: scale(0.94);
+}
+
+@keyframes tc-tab-panel {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tc-tab-panel {
+  animation: tc-tab-panel 160ms var(--ease-out-expo) both;
+}
+
+@keyframes tc-row-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tc-row-reveal {
+  animation: tc-row-reveal 200ms var(--ease-out-expo) both;
+}
+
 /* #1 leaderboard champion RGB level tag */
 @keyframes tc-rgb-shift {
   0% {
@@ -758,7 +809,9 @@ html.tc-troll-rainbow body {
   .tc-troll-nausea,
   .tc-troll-blur-pulse,
   html.tc-troll-rainbow body,
-  .tc-rgb-tag {
+  .tc-rgb-tag,
+  .tc-tab-panel,
+  .tc-row-reveal {
     animation: none !important;
   }
   .tc-accordion-content,
@@ -768,7 +821,8 @@ html.tc-troll-rainbow body {
   .tc-chrome-fade,
   .tc-focus-canvas,
   .tc-focus-prompt,
-  .tc-stage-out {
+  .tc-stage-out,
+  .tc-icon-btn {
     transition: none !important;
   }
   *,

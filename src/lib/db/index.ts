@@ -643,31 +643,111 @@ export async function getDbDriver(): Promise<"d1" | "sqlite"> {
   return env.DB ? "d1" : "sqlite";
 }
 
+function sanitizeCustomColors(
+  rawCustom: Partial<UserPreferences["customTheme"]> | undefined
+): UserPreferences["customTheme"] {
+  const err = sanitizeHexColor(rawCustom?.error, DEFAULT_CUSTOM_THEME.error);
+  const errExtra = sanitizeHexColor(
+    rawCustom?.errorExtra,
+    DEFAULT_CUSTOM_THEME.errorExtra ?? "#7a2934"
+  );
+  return {
+    bg: sanitizeHexColor(rawCustom?.bg, DEFAULT_CUSTOM_THEME.bg),
+    bgAlt: sanitizeHexColor(rawCustom?.bgAlt, DEFAULT_CUSTOM_THEME.bgAlt),
+    main: sanitizeHexColor(rawCustom?.main, DEFAULT_CUSTOM_THEME.main),
+    caret: sanitizeHexColor(rawCustom?.caret, DEFAULT_CUSTOM_THEME.caret),
+    sub: sanitizeHexColor(rawCustom?.sub, DEFAULT_CUSTOM_THEME.sub),
+    subAlt: sanitizeHexColor(rawCustom?.subAlt, DEFAULT_CUSTOM_THEME.subAlt),
+    text: sanitizeHexColor(rawCustom?.text, DEFAULT_CUSTOM_THEME.text),
+    error: err,
+    errorExtra: errExtra,
+    colorfulError: sanitizeHexColor(rawCustom?.colorfulError, err),
+    colorfulErrorExtra: sanitizeHexColor(rawCustom?.colorfulErrorExtra, errExtra),
+  };
+}
+
 export function parsePreferences(raw: string | null | undefined): UserPreferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
   try {
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    const rawCustom = parsed.customTheme;
-    const customTheme = {
-      bg: sanitizeHexColor(rawCustom?.bg, DEFAULT_CUSTOM_THEME.bg),
-      bgAlt: sanitizeHexColor(rawCustom?.bgAlt, DEFAULT_CUSTOM_THEME.bgAlt),
-      main: sanitizeHexColor(rawCustom?.main, DEFAULT_CUSTOM_THEME.main),
-      caret: sanitizeHexColor(rawCustom?.caret, DEFAULT_CUSTOM_THEME.caret),
-      sub: sanitizeHexColor(rawCustom?.sub, DEFAULT_CUSTOM_THEME.sub),
-      subAlt: sanitizeHexColor(rawCustom?.subAlt, DEFAULT_CUSTOM_THEME.subAlt),
-      text: sanitizeHexColor(rawCustom?.text, DEFAULT_CUSTOM_THEME.text),
-      error: sanitizeHexColor(rawCustom?.error, DEFAULT_CUSTOM_THEME.error),
-    };
+    const customTheme = sanitizeCustomColors(parsed.customTheme);
     const favoriteThemes = Array.isArray(parsed.favoriteThemes)
       ? parsed.favoriteThemes
           .filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,56}$/.test(x))
           .slice(0, 30)
       : [];
+    const savedCustomThemes = Array.isArray(parsed.savedCustomThemes)
+      ? parsed.savedCustomThemes
+          .filter(
+            (item): item is NonNullable<UserPreferences["savedCustomThemes"]>[number] =>
+              Boolean(item) &&
+              typeof item === "object" &&
+              typeof item.name === "string" &&
+              item.name.trim().length > 0 &&
+              Boolean(item.colors)
+          )
+          .slice(0, 25)
+          .map((item, idx) => ({
+            id:
+              typeof item.id === "string" && /^[a-zA-Z0-9_-]{2,48}$/.test(item.id)
+                ? item.id
+                : `custom-${idx + 1}`,
+            name: item.name.trim().slice(0, 40),
+            colors: sanitizeCustomColors(item.colors),
+          }))
+      : [];
+    const rawBg = parsed.customBackground;
+    const rawBgUrl = typeof rawBg?.url === "string" ? rawBg.url.trim().slice(0, 500) : "";
+    const safeBgUrl = /^https?:\/\//i.test(rawBgUrl) ? rawBgUrl : "";
+    const rawBgFit = rawBg?.fit;
+    const safeBgFit =
+      rawBgFit === "contain" || rawBgFit === "max" || rawBgFit === "cover"
+        ? rawBgFit
+        : "cover";
+    const safeBgOpacity =
+      typeof rawBg?.opacity === "number" && Number.isFinite(rawBg.opacity)
+        ? Math.min(1, Math.max(0.05, Math.round(rawBg.opacity * 100) / 100))
+        : 0.25;
+    const safeBgBlur =
+      typeof rawBg?.blur === "number" && Number.isFinite(rawBg.blur)
+        ? Math.min(12, Math.max(0, Math.round(rawBg.blur)))
+        : 0;
+    const rawCf = parsed.customFont;
+    const safeCfName =
+      typeof rawCf?.name === "string"
+        ? rawCf.name.replace(/["'<>\\;{}]/g, "").trim().slice(0, 64)
+        : "";
+    const rawCfUrl = typeof rawCf?.url === "string" ? rawCf.url.trim().slice(0, 500) : "";
+    const safeCfUrl = /^https:\/\//i.test(rawCfUrl) ? rawCfUrl : "";
+    const safeCfSource =
+      rawCf?.source === "local" ||
+      rawCf?.source === "url" ||
+      rawCf?.source === "system" ||
+      rawCf?.source === "none"
+        ? rawCf.source
+        : "none";
+    const safeFontWeight =
+      parsed.fontWeight === 400 || parsed.fontWeight === 500 || parsed.fontWeight === 600
+        ? parsed.fontWeight
+        : 500;
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
       customTheme,
       favoriteThemes,
+      savedCustomThemes,
+      fontWeight: safeFontWeight,
+      customFont: {
+        name: safeCfName,
+        source: safeCfSource,
+        url: safeCfUrl,
+      },
+      customBackground: {
+        url: safeBgUrl,
+        fit: safeBgFit,
+        opacity: safeBgOpacity,
+        blur: safeBgBlur,
+      },
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };

@@ -119,7 +119,7 @@ export interface CompletedTestStats {
 }
 
 function renderMilestoneIcon(icon: AchievementIconKind | TypingTierIconKind) {
-  const props = { size: 15, strokeWidth: 2 };
+  const props = { size: 16, strokeWidth: 1.85 };
   switch (icon) {
     case "zap":
       return <Zap {...props} />;

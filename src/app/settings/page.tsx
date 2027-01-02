@@ -5,8 +5,10 @@ import Link from "next/link";
 import {
   Activity,
   AlignLeft,
+  Check,
   ChevronDown,
   Code2,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -17,15 +19,19 @@ import {
   Gamepad2,
   Gauge,
   Hash,
+  Image as ImageIcon,
   Indent,
   Keyboard,
+  Link2,
   List,
   MousePointer2,
   Paintbrush,
   Palette,
+  Plus,
   RotateCcw,
   RotateCw,
   Search,
+  Share2,
   Shield,
   Square,
   Star,
@@ -33,6 +39,7 @@ import {
   Trash2,
   TriangleAlert,
   Type,
+  Upload,
   User,
   Volume2,
   VolumeX,
@@ -46,6 +53,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomSlider } from "@/components/ui/CustomSlider";
 import {
   THEMES,
+  applyCustomThemeToDom,
   applyThemeToDom,
   applyUserThemeToDom,
   findThemeById,
@@ -54,7 +62,27 @@ import {
   sortThemesDarkThenLight,
 } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
-import { CODE_FONTS, ensureFontLoaded } from "@/lib/fonts";
+import {
+  CODE_FONTS,
+  clearLocalCustomFont,
+  ensureFontLoaded,
+  getCustomFontCssStack,
+  loadLocalCustomFont,
+  saveLocalCustomFont,
+  type FontCategory,
+} from "@/lib/fonts";
+import {
+  clearLocalBackgroundImage,
+  getLocalBackgroundImage,
+  readImageFileAsDataUrl,
+  setLocalBackgroundImage,
+} from "@/lib/customBackground";
+import {
+  decodeSettingsPresetCode,
+  decodeThemePresetCode,
+  encodeSettingsPresetCode,
+  encodeThemePresetCode,
+} from "@/lib/presetCodes";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { playTimeWarningTick, previewKeySound } from "@/lib/sound";
@@ -64,10 +92,12 @@ import {
   type CanvasWidthMode,
   type CaretStyle,
   type ConfidenceMode,
+  type CustomBackgroundFit,
   type CustomThemeColors,
   type DeleteOnErrorMode,
   type DifficultyMode,
   type FontFamilyId,
+  type FontWeightSetting,
   type FunboxMode,
   type HighlightMode,
   type IndicateTyposMode,
@@ -82,6 +112,7 @@ import {
   type QuickRestartMode,
   type RandomThemeMode,
   type RepeatQuotesMode,
+  type SavedCustomTheme,
   type ShowAverageMode,
   type SmoothCaretSpeed,
   type SoundOnErrorMode,
@@ -115,15 +146,20 @@ const GROUPS: Array<{ id: GroupId; label: string; icon: React.ComponentType<{ si
   { id: "danger", label: "danger zone", icon: TriangleAlert },
 ];
 
-const CUSTOM_THEME_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }> = [
+const CUSTOM_THEME_PRIMARY_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }> = [
   { key: "bg", label: "background" },
-  { key: "bgAlt", label: "surface" },
   { key: "main", label: "main" },
-  { key: "caret", label: "caret" },
   { key: "sub", label: "sub" },
-  { key: "subAlt", label: "sub alt" },
   { key: "text", label: "text" },
+  { key: "caret", label: "caret" },
+  { key: "subAlt", label: "sub alt" },
   { key: "error", label: "error" },
+  { key: "errorExtra", label: "extra error" },
+];
+
+const CUSTOM_THEME_COLORFUL_FIELDS: Array<{ key: keyof CustomThemeColors; label: string }> = [
+  { key: "colorfulError", label: "error" },
+  { key: "colorfulErrorExtra", label: "extra error" },
 ];
 
 const SOUND_PACKS: Array<{ id: SoundPack; label: string }> = [
@@ -352,6 +388,22 @@ function SettingsContent() {
 
   const [search, setSearch] = useState("");
   const [themeFilter, setThemeFilter] = useState<"all" | "dark" | "light" | "favorite">("all");
+  const [fontCategory, setFontCategory] = useState<"all" | FontCategory>("all");
+  const [customFontNameDraft, setCustomFontNameDraft] = useState(prefs.customFont?.name || "");
+  const [customFontUrlDraft, setCustomFontUrlDraft] = useState(prefs.customFont?.url || "");
+  const [customFontStatus, setCustomFontStatus] = useState<string | null>(null);
+  const [localFontName, setLocalFontName] = useState<string>("");
+
+  const [bgUrlDraft, setBgUrlDraft] = useState(prefs.customBackground?.url || "");
+  const [hasLocalBg, setHasLocalBg] = useState(false);
+  const [bgStatus, setBgStatus] = useState<string | null>(null);
+
+  const [saveThemeOpen, setSaveThemeOpen] = useState(false);
+  const [saveThemeName, setSaveThemeName] = useState("");
+  const [importThemeOpen, setImportThemeOpen] = useState(false);
+  const [importThemeDraft, setImportThemeDraft] = useState("");
+  const [customThemeStatus, setCustomThemeStatus] = useState<string | null>(null);
+
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importDraft, setImportDraft] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
@@ -374,6 +426,15 @@ function SettingsContent() {
     setCustomHexDraft(prefs.customTheme ?? DEFAULT_CUSTOM_THEME);
   }, [prefs.customTheme]);
 
+  useEffect(() => {
+    setCustomFontNameDraft(prefs.customFont?.name || "");
+    setCustomFontUrlDraft(prefs.customFont?.url || "");
+    const localFont = loadLocalCustomFont();
+    setLocalFontName(localFont?.name || "");
+    setHasLocalBg(Boolean(getLocalBackgroundImage()));
+    setBgUrlDraft(prefs.customBackground?.url || "");
+  }, [prefs.customBackground?.url, prefs.customFont?.name, prefs.customFont?.url]);
+
   // Preload preset fonts cleanly when browsing Settings
   useEffect(() => {
     for (const f of CODE_FONTS) {
@@ -392,10 +453,19 @@ function SettingsContent() {
   const updateCustomThemeColor = (key: keyof CustomThemeColors, value: string) => {
     setCustomHexDraft((prev) => ({ ...prev, [key]: value }));
     if (/^#[0-9a-fA-F]{6}$/.test(value.trim())) {
+      const sanitized = sanitizeHexColor(
+        value,
+        DEFAULT_CUSTOM_THEME[key] ?? DEFAULT_CUSTOM_THEME.error
+      );
       const next: CustomThemeColors = {
+        ...DEFAULT_CUSTOM_THEME,
         ...prefs.customTheme,
-        [key]: sanitizeHexColor(value, DEFAULT_CUSTOM_THEME[key]),
+        [key]: sanitized,
       };
+      if (key === "bg") {
+        // Keep secondary recessed surface harmonised with custom background unless explicitly customized elsewhere
+        next.bgAlt = sanitized;
+      }
       updatePrefs({ themeMode: "custom", customTheme: next });
     }
   };
@@ -411,9 +481,174 @@ function SettingsContent() {
       subAlt: preset.subAlt,
       text: preset.text,
       error: preset.error,
+      errorExtra: preset.errorExtra,
+      colorfulError: preset.error,
+      colorfulErrorExtra: preset.errorExtra,
     };
     setCustomHexDraft(next);
     updatePrefs({ themeMode: "custom", customTheme: next });
+    setCustomThemeStatus(`Loaded "${preset.name}" into custom palette.`);
+    window.setTimeout(() => setCustomThemeStatus(null), 2200);
+  };
+
+  const handleShareCustomTheme = async () => {
+    try {
+      const code = encodeThemePresetCode({
+        ...DEFAULT_CUSTOM_THEME,
+        ...prefs.customTheme,
+      });
+      await navigator.clipboard.writeText(code);
+      setCustomThemeStatus("Copied shareable custom theme code.");
+    } catch {
+      setCustomThemeStatus("Could not copy custom theme code.");
+    }
+    window.setTimeout(() => setCustomThemeStatus(null), 2400);
+  };
+
+  const handleSaveCustomTheme = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = saveThemeName.trim().slice(0, 40);
+    if (!trimmed) return;
+    const entry: SavedCustomTheme = {
+      id: `custom-${Date.now().toString(36)}`,
+      name: trimmed,
+      colors: {
+        ...DEFAULT_CUSTOM_THEME,
+        ...prefs.customTheme,
+      },
+    };
+    const nextSaved = [...(prefs.savedCustomThemes ?? []).slice(-23), entry];
+    updatePrefs({ savedCustomThemes: nextSaved });
+    setSaveThemeName("");
+    setSaveThemeOpen(false);
+    setCustomThemeStatus(`Saved "${trimmed}".`);
+    window.setTimeout(() => setCustomThemeStatus(null), 2200);
+  };
+
+  const handleImportCustomTheme = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = decodeThemePresetCode(importThemeDraft);
+    if (!res.ok) {
+      setCustomThemeStatus(res.error);
+      window.setTimeout(() => setCustomThemeStatus(null), 2800);
+      return;
+    }
+    setCustomHexDraft(res.colors);
+    updatePrefs({ themeMode: "custom", customTheme: res.colors });
+    setImportThemeDraft("");
+    setImportThemeOpen(false);
+    setCustomThemeStatus(res.name ? `Applied theme "${res.name}".` : "Applied custom theme code.");
+    window.setTimeout(() => setCustomThemeStatus(null), 2400);
+  };
+
+  const handleUploadCustomFontFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 2_500_000) {
+      setCustomFontStatus("Font file must be under 2.5 MB.");
+      window.setTimeout(() => setCustomFontStatus(null), 2600);
+      return;
+    }
+    const cleanName = file.name.replace(/\.(ttf|otf|woff2?)$/i, "").slice(0, 48) || "custom font";
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Failed to read font file."));
+        reader.readAsDataURL(file);
+      });
+      if (!saveLocalCustomFont(cleanName, dataUrl)) {
+        setCustomFontStatus("Browser storage is full for local fonts.");
+        window.setTimeout(() => setCustomFontStatus(null), 2600);
+        return;
+      }
+      setLocalFontName(cleanName);
+      setCustomFontNameDraft(cleanName);
+      updatePrefs({
+        fontFamily: "custom",
+        customFont: { name: cleanName, source: "local", url: "" },
+      });
+      setCustomFontStatus(`Loaded local font "${cleanName}".`);
+      window.setTimeout(() => setCustomFontStatus(null), 2400);
+    } catch {
+      setCustomFontStatus("Could not load font file.");
+      window.setTimeout(() => setCustomFontStatus(null), 2400);
+    }
+  };
+
+  const handleApplyCustomFont = () => {
+    const name = customFontNameDraft.replace(/["'<>\\;{}]/g, "").trim().slice(0, 64);
+    const url = customFontUrlDraft.trim().slice(0, 500);
+    if (!name && !url) {
+      setCustomFontStatus("Enter a font family name or stylesheet URL.");
+      window.setTimeout(() => setCustomFontStatus(null), 2400);
+      return;
+    }
+    if (url && !/^https:\/\//i.test(url)) {
+      setCustomFontStatus("Stylesheet URL must start with https://");
+      window.setTimeout(() => setCustomFontStatus(null), 2600);
+      return;
+    }
+    updatePrefs({
+      fontFamily: "custom",
+      customFont: {
+        name: name || "custom",
+        source: url ? "url" : "system",
+        url,
+      },
+    });
+    setCustomFontStatus(`Applied custom font "${name || "custom"}".`);
+    window.setTimeout(() => setCustomFontStatus(null), 2200);
+  };
+
+  const handleClearCustomFont = () => {
+    clearLocalCustomFont();
+    setLocalFontName("");
+    setCustomFontNameDraft("");
+    setCustomFontUrlDraft("");
+    updatePrefs({
+      fontFamily: prefs.fontFamily === "custom" ? "roboto-mono" : prefs.fontFamily,
+      customFont: { name: "", source: "none", url: "" },
+    });
+    setCustomFontStatus("Cleared custom font.");
+    window.setTimeout(() => setCustomFontStatus(null), 2000);
+  };
+
+  const handleUploadLocalBackground = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await readImageFileAsDataUrl(file);
+      if (!setLocalBackgroundImage(dataUrl)) {
+        setBgStatus("Image too large for browser local storage.");
+        window.setTimeout(() => setBgStatus(null), 2800);
+        return;
+      }
+      setHasLocalBg(true);
+      setBgStatus("Local background saved in this browser.");
+      window.setTimeout(() => setBgStatus(null), 2400);
+    } catch {
+      setBgStatus("Could not load image file.");
+      window.setTimeout(() => setBgStatus(null), 2400);
+    }
+  };
+
+  const handleSaveBgUrl = (rawUrl: string) => {
+    setBgUrlDraft(rawUrl);
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      updatePrefs({
+        customBackground: { ...prefs.customBackground, url: "" },
+      });
+      return;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      updatePrefs({
+        customBackground: { ...prefs.customBackground, url: trimmed.slice(0, 500) },
+      });
+    }
   };
 
   // Profile state
@@ -561,6 +796,17 @@ function SettingsContent() {
     }
   };
 
+  const handleExportConfigCode = async () => {
+    try {
+      const code = encodeSettingsPresetCode(prefs);
+      await navigator.clipboard.writeText(code);
+      setConfigStatus("Copied shareable settings preset code.");
+      window.setTimeout(() => setConfigStatus(null), 2400);
+    } catch {
+      setConfigStatus("Could not copy settings preset code.");
+    }
+  };
+
   const handleExportConfig = async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(prefs, null, 2));
@@ -578,20 +824,16 @@ function SettingsContent() {
 
   const handleConfirmImport = (e: React.FormEvent) => {
     e.preventDefault();
-    const raw = importDraft.trim();
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (parsed && typeof parsed === "object") {
-        updatePrefs(parsed as Partial<typeof prefs>);
-        setConfigStatus("Imported settings successfully.");
-        setImportModalOpen(false);
-        window.setTimeout(() => setConfigStatus(null), 2000);
-      }
-    } catch {
-      setConfigStatus("Invalid JSON format.");
-      window.setTimeout(() => setConfigStatus(null), 2500);
+    const res = decodeSettingsPresetCode(importDraft);
+    if (!res.ok) {
+      setConfigStatus(res.error);
+      window.setTimeout(() => setConfigStatus(null), 2800);
+      return;
     }
+    updatePrefs(res.prefs);
+    setConfigStatus("Imported settings preset successfully.");
+    setImportModalOpen(false);
+    window.setTimeout(() => setConfigStatus(null), 2400);
   };
 
   return (
@@ -1485,31 +1727,266 @@ function SettingsContent() {
 
         <SettingRow
           icon={<Type size={13} />}
-          title="font family"
-          description="Switch the coding typeface used across the typing canvas and interface."
-          stack
-          visible={match("font family", "font", "jetbrains", "fira", "ibm", "roboto", "source", "inconsolata", "space", "ubuntu", "appearance")}
+          title="font weight"
+          description="Adjust typing and interface font thickness so characters read clearly without looking thin."
+          visible={match("font weight", "weight", "bold", "thin", "appearance")}
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {CODE_FONTS.map((font) => {
-              const active = prefs.fontFamily === font.id;
-              return (
+          <SegmentedButtons<FontWeightSetting>
+            value={prefs.fontWeight ?? 500}
+            onChange={(fontWeight) => updatePrefs({ fontWeight })}
+            options={[
+              { id: 400, label: "regular 400" },
+              { id: 500, label: "medium 500" },
+              { id: 600, label: "semibold 600" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Type size={13} />}
+          title="font family"
+          description="Switch from over 40 coding typefaces or import your own local font file or stylesheet URL."
+          stack
+          visible={match("font family", "font", "jetbrains", "fira", "ibm", "roboto", "source", "inconsolata", "space", "ubuntu", "custom font", "appearance")}
+        >
+          <div className="flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: `all (${CODE_FONTS.length})` },
+                    { id: "monospace", label: "monospace" },
+                    { id: "ligatures", label: "ligatures" },
+                    { id: "sans", label: "sans" },
+                    { id: "slab", label: "slab" },
+                    { id: "retro", label: "retro" },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFontCategory(cat.id)}
+                    className={`${
+                      fontCategory === cat.id ? "tc-mt-btn-active" : "tc-mt-btn"
+                    } text-[0.72rem] py-1 px-2.5`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              {prefs.fontFamily === "custom" && (
+                <span className="text-[0.72rem] text-[var(--main)]">
+                  active custom: {prefs.customFont?.name || localFontName || "custom font"}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[340px] overflow-y-auto pr-1">
+              {(prefs.fontFamily === "custom" || Boolean(localFontName) || prefs.customFont?.source !== "none") && (
                 <button
-                  key={font.id}
                   type="button"
-                  onClick={() => updatePrefs({ fontFamily: font.id as FontFamilyId })}
+                  onClick={() => updatePrefs({ fontFamily: "custom" })}
                   className={`${
-                    active ? "tc-mt-btn-active" : "tc-mt-btn"
+                    prefs.fontFamily === "custom" ? "tc-mt-btn-active" : "tc-mt-btn"
                   } flex flex-col items-start justify-center gap-0.5 py-2.5 px-3.5 text-left`}
-                  style={{ fontFamily: font.cssStack }}
+                  style={{ fontFamily: getCustomFontCssStack(prefs.customFont) }}
                 >
-                  <span className="text-[0.82rem] leading-tight">{font.label}</span>
+                  <span className="text-[0.82rem] leading-tight truncate w-full">
+                    {prefs.customFont?.name || localFontName || "Custom Font"}
+                  </span>
                   <span className="text-[0.68rem] opacity-65 leading-tight">
                     const fn = () =&gt; 0 != 1
                   </span>
                 </button>
-              );
-            })}
+              )}
+              {CODE_FONTS.filter((f) => fontCategory === "all" || f.category === fontCategory).map((font) => {
+                const active = prefs.fontFamily === font.id;
+                return (
+                  <button
+                    key={font.id}
+                    type="button"
+                    onClick={() => updatePrefs({ fontFamily: font.id as FontFamilyId })}
+                    className={`${
+                      active ? "tc-mt-btn-active" : "tc-mt-btn"
+                    } flex flex-col items-start justify-center gap-0.5 py-2.5 px-3.5 text-left`}
+                    style={{ fontFamily: font.cssStack }}
+                  >
+                    <span className="text-[0.82rem] leading-tight truncate w-full">{font.label}</span>
+                    <span className="text-[0.68rem] opacity-65 leading-tight">
+                      const fn = () =&gt; 0 != 1
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Custom font import card */}
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs text-[var(--text)]">
+                  <Upload size={13} strokeWidth={1.85} className="text-[var(--main)]" />
+                  <span>import custom font</span>
+                </div>
+                {(localFontName || prefs.customFont?.source !== "none") && (
+                  <button
+                    type="button"
+                    onClick={handleClearCustomFont}
+                    className="text-[0.72rem] text-[var(--error)] hover:underline cursor-pointer"
+                  >
+                    clear custom font
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-[auto_1fr_1fr_auto] gap-2 items-center">
+                <label className="tc-mt-btn bg-[var(--bg)] text-xs py-2 px-3 cursor-pointer shrink-0">
+                  <Upload size={13} strokeWidth={1.85} />
+                  <span>{localFontName ? `uploaded: ${localFontName}` : "upload font file"}</span>
+                  <input
+                    type="file"
+                    accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
+                    onChange={handleUploadCustomFontFile}
+                    className="hidden"
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={customFontNameDraft}
+                  onChange={(e) => setCustomFontNameDraft(e.target.value)}
+                  placeholder="font family name (e.g. Cascadia Code)"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+                <input
+                  type="url"
+                  value={customFontUrlDraft}
+                  onChange={(e) => setCustomFontUrlDraft(e.target.value)}
+                  placeholder="https://fonts.googleapis.com/... (optional)"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCustomFont}
+                  className="tc-mt-btn bg-[var(--bg)] text-xs py-2 px-3.5 shrink-0"
+                >
+                  apply
+                </button>
+              </div>
+              <p className="text-[0.72rem] text-[var(--sub)]">
+                Local font files (.ttf, .otf, .woff, .woff2) stay in your browser local storage and are never uploaded.
+              </p>
+              {customFontStatus && (
+                <span className="text-xs text-[var(--main)]">{customFontStatus}</span>
+              )}
+            </div>
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          icon={<ImageIcon size={13} />}
+          title="custom background"
+          description="Set an image url or local image to use as a custom background image. Local image always takes priority over the image url and stays in your browser local storage without uploading."
+          visible={match("custom background", "background", "wallpaper", "image", "cover", "contain", "max", "appearance")}
+        >
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2">
+              <label className="tc-mt-btn flex-1 text-xs py-2 cursor-pointer">
+                <ImageIcon size={13} strokeWidth={1.85} />
+                <span>{hasLocalBg ? "change local image" : "use local image"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadLocalBackground}
+                  className="hidden"
+                />
+              </label>
+              {hasLocalBg && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearLocalBackgroundImage();
+                    setHasLocalBg(false);
+                    setBgStatus("Cleared local background image.");
+                    window.setTimeout(() => setBgStatus(null), 2000);
+                  }}
+                  className="tc-mt-btn text-xs py-2 px-3 text-[var(--error)]"
+                  title="Remove local image"
+                >
+                  clear
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-[0.7rem] text-[var(--sub)]">
+              <div className="h-px flex-1 bg-[var(--sub-alt)]" />
+              <span>or</span>
+              <div className="h-px flex-1 bg-[var(--sub-alt)]" />
+            </div>
+
+            <input
+              type="url"
+              value={bgUrlDraft}
+              onChange={(e) => handleSaveBgUrl(e.target.value)}
+              placeholder="image url"
+              className="tc-input text-xs py-2"
+            />
+
+            <SegmentedButtons<CustomBackgroundFit>
+              value={prefs.customBackground?.fit || "cover"}
+              onChange={(fit) =>
+                updatePrefs({
+                  customBackground: { ...prefs.customBackground, fit },
+                })
+              }
+              options={[
+                { id: "cover", label: "cover" },
+                { id: "contain", label: "contain" },
+                { id: "max", label: "max" },
+              ]}
+            />
+
+            {(hasLocalBg || Boolean(prefs.customBackground?.url)) && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[0.7rem] text-[var(--sub)]">
+                    <span>opacity</span>
+                    <span className="tabular-nums">
+                      {Math.round((prefs.customBackground?.opacity ?? 0.25) * 100)}%
+                    </span>
+                  </div>
+                  <CustomSlider
+                    min={0.05}
+                    max={0.85}
+                    step={0.05}
+                    value={prefs.customBackground?.opacity ?? 0.25}
+                    ariaLabel="Background opacity"
+                    onChange={(opacity) =>
+                      updatePrefs({
+                        customBackground: { ...prefs.customBackground, opacity },
+                      })
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-[0.7rem] text-[var(--sub)]">
+                    <span>blur</span>
+                    <span className="tabular-nums">{prefs.customBackground?.blur ?? 0}px</span>
+                  </div>
+                  <CustomSlider
+                    min={0}
+                    max={12}
+                    step={1}
+                    value={prefs.customBackground?.blur ?? 0}
+                    ariaLabel="Background blur"
+                    onChange={(blur) =>
+                      updatePrefs({
+                        customBackground: { ...prefs.customBackground, blur },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            {bgStatus && <span className="text-xs text-[var(--main)]">{bgStatus}</span>}
           </div>
         </SettingRow>
 
@@ -1637,16 +2114,22 @@ function SettingsContent() {
       >
         <SettingRow
           icon={<Palette size={13} />}
-          title="theme mode"
-          description="Choose from curated presets or build your own custom color palette."
-          visible={match("theme mode", "preset", "custom", "theme")}
+          title="random theme"
+          description="After completing or restarting a test, a random theme is applied temporarily without overwriting your saved default. Choose off, any preset, favorites, light, dark, saved custom themes, or auto system match."
+          stack
+          visible={match("random theme", "shuffle", "favorite", "dark", "light", "custom", "auto", "theme")}
         >
-          <SegmentedButtons<"preset" | "custom">
-            value={prefs.themeMode}
-            onChange={(themeMode) => updatePrefs({ themeMode })}
+          <SegmentedButtons<RandomThemeMode>
+            value={prefs.randomTheme}
+            onChange={(randomTheme) => updatePrefs({ randomTheme })}
             options={[
-              { id: "preset", label: "preset" },
+              { id: "off", label: "off" },
+              { id: "on", label: "on" },
+              { id: "favorite", label: "favorite" },
+              { id: "light", label: "light" },
+              { id: "dark", label: "dark" },
               { id: "custom", label: "custom" },
+              { id: "auto", label: "auto" },
             ]}
           />
         </SettingRow>
@@ -1693,56 +2176,27 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
-          icon={<Gamepad2 size={13} />}
-          title="random theme"
-          description="Automatically switch to a random preset theme on each new snippet or restart."
-          visible={match("random theme", "shuffle", "favorite", "dark", "light", "theme")}
+          icon={<Paintbrush size={13} />}
+          title="theme"
+          description="Completely change the look and feel of the website by picking one of the presets, or by creating your own custom color palette."
+          visible={match("theme mode", "preset", "custom", "theme")}
         >
-          <SegmentedButtons<RandomThemeMode>
-            value={prefs.randomTheme}
-            onChange={(randomTheme) => updatePrefs({ randomTheme })}
+          <SegmentedButtons<"preset" | "custom">
+            value={prefs.themeMode}
+            onChange={(themeMode) => updatePrefs({ themeMode })}
             options={[
-              { id: "off", label: "off" },
-              { id: "on", label: "on" },
-              { id: "dark", label: "dark" },
-              { id: "light", label: "light" },
-              { id: "favorite", label: "favorite" },
+              { id: "preset", label: "preset" },
+              { id: "custom", label: "custom" },
             ]}
           />
         </SettingRow>
 
         {prefs.themeMode === "custom" ? (
-          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-[var(--sub)]">
-                Custom palette colors (saved automatically in your browser and account).
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={loadPresetIntoCustom}
-                  className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
-                >
-                  load from preset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomHexDraft(DEFAULT_CUSTOM_THEME);
-                    updatePrefs({ customTheme: DEFAULT_CUSTOM_THEME });
-                  }}
-                  className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
-                >
-                  reset colors
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {CUSTOM_THEME_FIELDS.map((field) => {
-                const hexVal = sanitizeHexColor(
-                  prefs.customTheme?.[field.key],
-                  DEFAULT_CUSTOM_THEME[field.key]
-                );
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-5 tc-tab-panel">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+              {CUSTOM_THEME_PRIMARY_FIELDS.map((field) => {
+                const fallbackHex = DEFAULT_CUSTOM_THEME[field.key] ?? DEFAULT_CUSTOM_THEME.error;
+                const hexVal = sanitizeHexColor(prefs.customTheme?.[field.key], fallbackHex);
                 return (
                   <CustomColorPicker
                     key={field.key}
@@ -1754,6 +2208,157 @@ function SettingsContent() {
                 );
               })}
             </div>
+
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--bg)]">
+              <span className="text-xs text-[var(--sub)]">when colorful mode is enabled:</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                {CUSTOM_THEME_COLORFUL_FIELDS.map((field) => {
+                  const fallbackHex =
+                    DEFAULT_CUSTOM_THEME[field.key] ?? DEFAULT_CUSTOM_THEME.error;
+                  const hexVal = sanitizeHexColor(prefs.customTheme?.[field.key], fallbackHex);
+                  return (
+                    <CustomColorPicker
+                      key={field.key}
+                      label={field.label}
+                      value={hexVal}
+                      draftValue={customHexDraft[field.key] ?? hexVal}
+                      onChange={(hex) => updateCustomThemeColor(field.key, hex)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={loadPresetIntoCustom}
+                className="tc-mt-btn bg-[var(--bg)] text-xs py-2"
+              >
+                load from preset
+              </button>
+              <button
+                type="button"
+                onClick={handleShareCustomTheme}
+                className="tc-mt-btn bg-[var(--bg)] text-xs py-2"
+              >
+                <Share2 size={13} strokeWidth={1.85} />
+                <span>share</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportThemeOpen((v) => !v);
+                  setSaveThemeOpen(false);
+                }}
+                className="tc-mt-btn bg-[var(--bg)] text-xs py-2"
+              >
+                <Link2 size={13} strokeWidth={1.85} />
+                <span>import code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveThemeOpen((v) => !v);
+                  setImportThemeOpen(false);
+                }}
+                className="tc-mt-btn bg-[var(--bg)] text-xs py-2"
+              >
+                <Plus size={13} strokeWidth={1.85} />
+                <span>save as new</span>
+              </button>
+            </div>
+
+            {saveThemeOpen && (
+              <form onSubmit={handleSaveCustomTheme} className="flex flex-wrap gap-2 items-center tc-tab-panel">
+                <input
+                  type="text"
+                  value={saveThemeName}
+                  onChange={(e) => setSaveThemeName(e.target.value)}
+                  placeholder="name your custom theme..."
+                  maxLength={40}
+                  autoFocus
+                  className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[180px]"
+                />
+                <button type="submit" className="tc-btn-primary text-xs py-2 px-4">
+                  save theme
+                </button>
+              </form>
+            )}
+
+            {importThemeOpen && (
+              <form onSubmit={handleImportCustomTheme} className="flex flex-wrap gap-2 items-center tc-tab-panel">
+                <input
+                  type="text"
+                  value={importThemeDraft}
+                  onChange={(e) => setImportThemeDraft(e.target.value)}
+                  placeholder="paste tc-theme:... preset code or JSON..."
+                  autoFocus
+                  className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[200px] font-mono-code"
+                />
+                <button type="submit" className="tc-btn-primary text-xs py-2 px-4">
+                  apply code
+                </button>
+              </form>
+            )}
+
+            {customThemeStatus && (
+              <span className="text-xs text-[var(--main)]">{customThemeStatus}</span>
+            )}
+
+            {(prefs.savedCustomThemes?.length ?? 0) > 0 && (
+              <div className="flex flex-col gap-2 pt-2 border-t border-[var(--bg)]">
+                <div className="text-xs text-[var(--sub)]">
+                  saved custom themes ({prefs.savedCustomThemes.length})
+                </div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+                  onMouseLeave={() =>
+                    applyUserThemeToDom(prefs.theme, prefs.themeMode, prefs.customTheme, partnerThemeDefs)
+                  }
+                >
+                  {prefs.savedCustomThemes.map((saved) => (
+                    <div
+                      key={saved.id}
+                      onMouseEnter={() => applyCustomThemeToDom(saved.colors)}
+                      className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs hover:ring-1 hover:ring-[var(--sub)] transition-colors duration-125"
+                      style={{ backgroundColor: saved.colors.bgAlt || saved.colors.bg, color: saved.colors.text }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomHexDraft(saved.colors);
+                          updatePrefs({ themeMode: "custom", customTheme: saved.colors });
+                          setCustomThemeStatus(`Applied "${saved.name}".`);
+                          window.setTimeout(() => setCustomThemeStatus(null), 2000);
+                        }}
+                        className="flex-1 flex items-center justify-between gap-2 min-w-0 cursor-pointer text-left"
+                      >
+                        <span className="truncate">{saved.name}</span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span style={{ backgroundColor: saved.colors.main }} className="w-2.5 h-2.5 rounded-full" />
+                          <span style={{ backgroundColor: saved.colors.sub }} className="w-2.5 h-2.5 rounded-full" />
+                          <span style={{ backgroundColor: saved.colors.text }} className="w-2.5 h-2.5 rounded-full" />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updatePrefs({
+                            savedCustomThemes: prefs.savedCustomThemes.filter((x) => x.id !== saved.id),
+                          });
+                        }}
+                        aria-label={`Delete ${saved.name}`}
+                        className="shrink-0 opacity-65 hover:opacity-100 cursor-pointer"
+                        style={{ color: saved.colors.error }}
+                      >
+                        <Trash2 size={12} strokeWidth={1.85} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -2214,18 +2819,26 @@ function SettingsContent() {
       >
         <SettingRow
           icon={<Database size={13} />}
-          title="export / import config"
-          description="Copy your typer.codes settings as JSON or paste a saved configuration."
-          visible={match("export", "import", "config", "json", "account")}
+          title="shareable preset / config"
+          description="Copy a compact preset code or raw JSON for your entire typer.codes settings, or paste one to apply instantly."
+          visible={match("export", "import", "config", "preset", "code", "json", "account")}
         >
           <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleExportConfigCode}
+                className="tc-mt-btn flex-1 py-2 text-xs"
+              >
+                <Copy size={13} strokeWidth={1.85} />
+                <span>copy preset code</span>
+              </button>
               <button
                 type="button"
                 onClick={handleExportConfig}
-                className="tc-mt-btn flex-1 py-2 text-xs"
+                className="tc-mt-btn py-2 px-3 text-xs"
               >
-                export
+                json
               </button>
               <button
                 type="button"
@@ -2503,15 +3116,15 @@ function SettingsContent() {
             className="w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-4 tc-modal-panel"
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <h3 className="text-sm font-medium text-[var(--text)]">import settings</h3>
+            <h3 className="text-sm font-medium text-[var(--text)]">import settings preset</h3>
             <p className="text-xs text-[var(--sub)]">
-              Paste your exported typer.codes settings JSON below.
+              Paste a shareable typer.codes preset code (<code className="text-[var(--text)]">tc-cfg:...</code>) or exported settings JSON below.
             </p>
             <textarea
-              rows={6}
+              rows={5}
               value={importDraft}
               onChange={(e) => setImportDraft(e.target.value)}
-              placeholder='{"theme": "typer-dark", ...}'
+              placeholder='tc-cfg:... or {"theme": "typer-dark", ...}'
               className="tc-input bg-[var(--bg-alt)] text-xs font-mono-code resize-y"
               autoFocus
             />

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" fill="none">
+  <rect width="600" height="180" rx="20" fill="#eef2f5" />
+  <g transform="translate(46, 52) scale(1.81)">
+    <rect x="2.5" y="2.5" width="59" height="37" rx="10" stroke="#1f9d76" stroke-width="3.6" fill="none" />
+    <path d="M15.8 9.2H14.5Q12.2 9.2 12.2 11.6V15.4Q12.2 17.5 10.2 17.8Q12.2 18.1 12.2 20.2V24.0Q12.2 26.4 14.5 26.4H15.8" stroke="#1f9d76" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M22.2 10.4V22.4Q22.2 25.0 24.8 25.0H25.8" stroke="#1f9d76" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M19.0 14.8H25.6" stroke="#1f9d76" stroke-width="3.1" stroke-linecap="round" fill="none" />
+    <circle cx="30.8" cy="23.6" r="1.9" fill="#1f9d76" />
+    <path d="M44.6 16.4A5.1 5.1 0 1 0 44.6 23.0" stroke="#1f9d76" stroke-width="3.3" stroke-linecap="round" fill="none" />
+    <path d="M48.2 9.2H49.5Q51.8 9.2 51.8 11.6V15.4Q51.8 17.5 53.8 17.8Q51.8 18.1 51.8 20.2V24.0Q51.8 26.4 49.5 26.4H48.2" stroke="#1f9d76" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M10.4 32.2H14.0" stroke="#1f9d76" stroke-width="3.0" stroke-linecap="round" fill="none" />
+    <path d="M19.0 32.2H29.4" stroke="#1f9d76" stroke-width="3.0" stroke-linecap="round" fill="none" />
+    <path d="M34.6 32.2H45.0" stroke="#1f9d76" stroke-width="3.0" stroke-linecap="round" fill="none" />
+    <circle cx="51.8" cy="32.2" r="1.8" fill="#1f9d76" />
+  </g>
+  <text x="184" y="109" fill="#1c1f23" font-family="'Lexend Deca', 'Inter', system-ui, -apple-system, sans-serif" font-weight="600" font-size="60" letter-spacing="-1.6">typer.codes</text>
+</svg>

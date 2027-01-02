@@ -13,8 +13,8 @@ import type {
   UserPreferences,
   XpGainPayload,
 } from "@/lib/types";
-import { DEFAULT_PREFERENCES } from "@/lib/types";
-import { applyFontFamilyToDom } from "@/lib/fonts";
+import { DEFAULT_CUSTOM_THEME, DEFAULT_PREFERENCES } from "@/lib/types";
+import { CUSTOM_FONT_CHANGE_EVENT, applyFontFamilyToDom } from "@/lib/fonts";
 import { preloadSoundPack } from "@/lib/sound";
 import { partnerThemeToDefinition } from "@/lib/partnerThemes";
 import { DEFAULT_ADMIN_AUTO_WRITE, type AdminAutoWriteConfig } from "@/lib/autoWrite";
@@ -33,6 +33,7 @@ const SERIKA_MIGRATION_KEY = "typercodes:typer_dark_v7";
 const SIZE_MIGRATION_KEY = "typercodes:size_v5";
 const SCALE_MIGRATION_KEY = "typercodes:scale_v6";
 const ERR_SOUND_MIGRATION_KEY = "typercodes:err_sound_off_v6";
+const THEME_V8_MIGRATION_KEY = "typercodes:typer_dark_v8";
 const DISMISSED_KEY = "typercodes:dismissed_announcements";
 const READ_KEY = "typercodes:read_announcements";
 
@@ -225,6 +226,7 @@ export function AppProvider({
       const sizeMigrated = localStorage.getItem(SIZE_MIGRATION_KEY);
       const scaleMigrated = localStorage.getItem(SCALE_MIGRATION_KEY);
       const errSoundMigrated = localStorage.getItem(ERR_SOUND_MIGRATION_KEY);
+      const themeV8Migrated = localStorage.getItem(THEME_V8_MIGRATION_KEY);
       const savedPrefs = localStorage.getItem(PREFS_STORAGE_KEY);
       if (savedPrefs) {
         const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
@@ -260,6 +262,16 @@ export function AppProvider({
           localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
           changed = true;
         }
+        if (!themeV8Migrated) {
+          if (!parsed.fontWeight) {
+            parsed.fontWeight = 500;
+          }
+          if (parsed.customTheme && parsed.customTheme.main === "#e87a48" && parsed.customTheme.bg === "#2b2c2f") {
+            parsed.customTheme = { ...DEFAULT_CUSTOM_THEME };
+          }
+          localStorage.setItem(THEME_V8_MIGRATION_KEY, "1");
+          changed = true;
+        }
         if (changed) {
           localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(parsed));
         }
@@ -284,6 +296,7 @@ export function AppProvider({
           soundOnError: !errSoundMigrated
             ? "off"
             : (parsed.soundOnError ?? initialUser?.preferences?.soundOnError ?? "off"),
+          fontWeight: parsed.fontWeight ?? initialUser?.preferences?.fontWeight ?? 500,
         };
         setPrefs(merged);
         applyUserThemeToDom(
@@ -292,12 +305,13 @@ export function AppProvider({
           merged.customTheme,
           partnerThemeDefs
         );
-        applyFontFamilyToDom(merged.fontFamily, merged.codeLigatures);
+        applyFontFamilyToDom(merged.fontFamily, merged.codeLigatures, merged.customFont, merged.fontWeight);
       } else {
         if (!serikaMigrated) localStorage.setItem(SERIKA_MIGRATION_KEY, "1");
         if (!sizeMigrated) localStorage.setItem(SIZE_MIGRATION_KEY, "1");
         if (!scaleMigrated) localStorage.setItem(SCALE_MIGRATION_KEY, "1");
         if (!errSoundMigrated) localStorage.setItem(ERR_SOUND_MIGRATION_KEY, "1");
+        if (!themeV8Migrated) localStorage.setItem(THEME_V8_MIGRATION_KEY, "1");
         const fallbackTheme =
           !serikaMigrated
             ? "typer-dark"
@@ -310,7 +324,9 @@ export function AppProvider({
         );
         applyFontFamilyToDom(
           initialUser?.preferences?.fontFamily ?? DEFAULT_PREFERENCES.fontFamily,
-          initialUser?.preferences?.codeLigatures ?? DEFAULT_PREFERENCES.codeLigatures
+          initialUser?.preferences?.codeLigatures ?? DEFAULT_PREFERENCES.codeLigatures,
+          initialUser?.preferences?.customFont ?? DEFAULT_PREFERENCES.customFont,
+          initialUser?.preferences?.fontWeight ?? DEFAULT_PREFERENCES.fontWeight
         );
       }
 
@@ -449,8 +465,18 @@ export function AppProvider({
   ]);
 
   useEffect(() => {
-    applyFontFamilyToDom(prefs.fontFamily, prefs.codeLigatures);
-  }, [prefs.fontFamily, prefs.codeLigatures]);
+    const syncFont = () => {
+      applyFontFamilyToDom(
+        prefs.fontFamily,
+        prefs.codeLigatures,
+        prefs.customFont,
+        prefs.fontWeight
+      );
+    };
+    syncFont();
+    window.addEventListener(CUSTOM_FONT_CHANGE_EVENT, syncFont);
+    return () => window.removeEventListener(CUSTOM_FONT_CHANGE_EVENT, syncFont);
+  }, [prefs.fontFamily, prefs.codeLigatures, prefs.customFont, prefs.fontWeight]);
 
   useEffect(() => {
     preloadSoundPack(prefs.soundPack, prefs.soundOnError);

@@ -48,24 +48,24 @@ export function Footer() {
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
           <a
             href="mailto:contact@typer.codes"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
-            <Mail size={14} />
+            <Mail size={14} strokeWidth={1.85} />
             <span>contact</span>
           </a>
           <button
             type="button"
             onClick={() => setSupportOpen(true)}
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] cursor-pointer"
           >
-            <LifeBuoy size={14} />
+            <LifeBuoy size={14} strokeWidth={1.85} />
             <span>support</span>
           </button>
           <a
             href="https://github.com/typercodes/typercodes"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
             <GithubIcon size={14} />
             <span>github</span>
@@ -74,7 +74,7 @@ export function Footer() {
             href="https://discord.gg/tvscv9AXXz"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
             <DiscordIcon size={14} />
             <span>discord</span>
@@ -83,7 +83,7 @@ export function Footer() {
             href="https://www.tiktok.com/@typer.codes"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
             <TikTokIcon size={14} />
             <span>tiktok</span>
@@ -92,7 +92,7 @@ export function Footer() {
             href="https://www.instagram.com/typer.codes/"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
             <InstagramIcon size={14} />
             <span>instagram</span>
@@ -101,38 +101,38 @@ export function Footer() {
             href="https://x.com/typercodes"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
             <XIcon size={13} />
             <span>x</span>
           </a>
           <Link
             href="/terms"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
-            <FileText size={14} />
+            <FileText size={14} strokeWidth={1.85} />
             <span>terms</span>
           </Link>
           <Link
             href="/security"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
-            <ShieldCheck size={14} />
+            <ShieldCheck size={14} strokeWidth={1.85} />
             <span>security</span>
           </Link>
           <Link
             href="/privacy"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
           >
-            <Lock size={14} />
+            <Lock size={14} strokeWidth={1.85} />
             <span>privacy</span>
           </Link>
           {user?.role === "admin" && (
             <Link
               href="/admin"
-              className="flex items-center gap-1.5 hover:text-[var(--main)] transition-colors duration-150"
+              className="tc-icon-btn gap-1.5 hover:text-[var(--main)]"
             >
-              <Shield size={14} />
+              <Shield size={14} strokeWidth={1.85} />
               <span>admin</span>
             </Link>
           )}
@@ -142,18 +142,18 @@ export function Footer() {
           <button
             type="button"
             onClick={() => openPalette("theme")}
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] cursor-pointer"
           >
-            <Palette size={14} />
+            <Palette size={14} strokeWidth={1.85} />
             <span>{prefs.themeMode === "custom" ? "custom" : (activeTheme?.name || "typer dark")}</span>
           </button>
           <button
             type="button"
             onClick={() => setChangelogOpen(true)}
             title="changelog"
-            className="flex items-center gap-1.5 hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] cursor-pointer"
           >
-            <GitBranch size={13} />
+            <GitBranch size={14} strokeWidth={1.85} />
             <span>{APP_VERSION}</span>
           </button>
         </div>

@@ -254,22 +254,20 @@ export function Header() {
   };
 
   const navIconCls = (active: boolean) =>
-    `p-1.5 sm:p-1 transition-colors duration-150 ${
+    `tc-icon-btn p-1.5 sm:p-1 ${
       active
         ? "text-[var(--main)]"
         : "text-[var(--sub)] hover:text-[var(--text)]"
     }`;
 
   return (
-    <header
-      aria-hidden={isTypingActive}
-      data-focus-hidden={isTypingActive ? "true" : "false"}
-      className={`relative z-30 pt-5 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5 tc-chrome-fade ${
-        isTypingActive ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
-      }`}
-    >
-      {/* Left: Brand mark + wordmark */}
-      <div className="order-1 relative flex items-center gap-2 sm:gap-2.5 shrink-0">
+    <header className="relative z-30 pt-5 sm:pt-8 pb-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-2.5">
+      {/* Left: Brand mark + wordmark (dims cleanly during active typing instead of vanishing) */}
+      <div
+        className={`order-1 relative flex items-center gap-2 sm:gap-2.5 shrink-0 transition-opacity duration-200 ${
+          isTypingActive ? "opacity-30 grayscale-[35%] pointer-events-none" : "opacity-100"
+        }`}
+      >
         <div className="relative inline-flex shrink-0">
           <Link
             href="/"
@@ -313,7 +311,11 @@ export function Header() {
       {/* Main nav: full-width compact pill bar on mobile, inline beside brand on desktop */}
       <nav
         aria-label="Main navigation"
-        className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-3 sm:gap-6 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6"
+        aria-hidden={isTypingActive}
+        data-focus-hidden={isTypingActive ? "true" : "false"}
+        className={`order-3 sm:order-2 w-full sm:w-auto flex items-center justify-around sm:justify-start gap-3 sm:gap-6 bg-[var(--bg-alt)]/70 sm:bg-transparent rounded-lg px-2 py-1.5 sm:p-0 sm:ml-6 tc-chrome-fade ${
+          isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
+        }`}
       >
         <Link
           href="/"
@@ -323,7 +325,7 @@ export function Header() {
           title="test"
           aria-label="test"
         >
-          <Keyboard size={20} strokeWidth={2.1} />
+          <Keyboard size={19} strokeWidth={1.85} />
         </Link>
         <Link
           href="/leaderboard"
@@ -332,7 +334,7 @@ export function Header() {
           title="leaderboard"
           aria-label="leaderboard"
         >
-          <Crown size={20} strokeWidth={2.1} />
+          <Crown size={19} strokeWidth={1.85} />
         </Link>
         <Link
           href="/race"
@@ -341,7 +343,7 @@ export function Header() {
           title="live race"
           aria-label="live race"
         >
-          <Swords size={19} strokeWidth={2.1} />
+          <Swords size={19} strokeWidth={1.85} />
         </Link>
         <Link
           href="/about"
@@ -350,7 +352,7 @@ export function Header() {
           title="about"
           aria-label="about"
         >
-          <Info size={20} strokeWidth={2.1} />
+          <Info size={19} strokeWidth={1.85} />
         </Link>
         <Link
           href="/settings"
@@ -359,20 +361,26 @@ export function Header() {
           title="settings"
           aria-label="settings"
         >
-          <Settings size={20} strokeWidth={2.1} />
+          <Settings size={19} strokeWidth={1.85} />
         </Link>
       </nav>
 
       {/* Right: Search + Bell + optional Admin + User */}
-      <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-2 sm:gap-5 shrink-0">
+      <div
+        aria-hidden={isTypingActive}
+        data-focus-hidden={isTypingActive ? "true" : "false"}
+        className={`order-2 sm:order-3 sm:ml-auto flex items-center gap-2 sm:gap-5 shrink-0 tc-chrome-fade ${
+          isTypingActive ? "opacity-0 -translate-y-1 pointer-events-none" : "opacity-100 translate-y-0"
+        }`}
+      >
         <button
           type="button"
           onClick={() => openPalette("players")}
           title="find player"
           aria-label="find player"
-          className="p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+          className="tc-icon-btn p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
         >
-          <Search size={19} strokeWidth={2.1} />
+          <Search size={19} strokeWidth={1.85} />
         </button>
         <button
           ref={bellButtonRef}
@@ -380,9 +388,9 @@ export function Header() {
           onClick={handleOpenUpdates}
           title="updates"
           aria-label="updates"
-          className="relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+          className="tc-icon-btn relative p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
         >
-          <Bell size={19} strokeWidth={2.1} />
+          <Bell size={19} strokeWidth={1.85} />
           {unreadCount > 0 && (
             <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--main)]" />
           )}
@@ -395,7 +403,7 @@ export function Header() {
             aria-label="theme studio"
             className={navIconCls(pathname.startsWith("/theme-studio"))}
           >
-            <Palette size={17} strokeWidth={2.1} />
+            <Palette size={19} strokeWidth={1.85} />
           </Link>
         )}
 
@@ -406,7 +414,7 @@ export function Header() {
             aria-label="admin panel"
             className={navIconCls(pathname.startsWith("/admin"))}
           >
-            <Shield size={18} strokeWidth={2.1} />
+            <Shield size={19} strokeWidth={1.85} />
           </Link>
         )}
 
@@ -456,7 +464,7 @@ export function Header() {
                   className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--sub-alt)]"
                 />
               ) : (
-                <User size={18} strokeWidth={2.1} />
+                <User size={19} strokeWidth={1.85} />
               )}
               <span className="hidden sm:inline">{user.username}</span>
               <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.7rem] font-medium leading-none tabular-nums">
@@ -468,9 +476,9 @@ export function Header() {
               onClick={handleLogout}
               title="sign out"
               aria-label="sign out"
-              className="p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--error)] transition-colors duration-150 cursor-pointer"
+              className="tc-icon-btn p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
             >
-              <LogOut size={16} strokeWidth={2.1} />
+              <LogOut size={18} strokeWidth={1.85} />
             </button>
 
             {xpGainToast && isResultScreenOpen && !isTypingActive && (() => {
