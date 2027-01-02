@@ -396,7 +396,8 @@ export function TypingTest() {
     width: 13,
   });
   const [scrollOffset, setScrollOffset] = useState(0);
-  const [tapeOffsetPx, setTapeOffsetPx] = useState(0);
+  const [tapeTranslatePx, setTapeTranslatePx] = useState(0);
+  const [tapeResizeTick, setTapeResizeTick] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
   const [isKeying, setIsKeying] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -2430,6 +2431,13 @@ export function TypingTest() {
     ? 64
     : baseFontSize;
 
+  useEffect(() => {
+    if (!prefs.tapeMode || prefs.tapeMode === "off") return;
+    const onResize = () => setTapeResizeTick((n) => n + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [prefs.tapeMode]);
+
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
     if (scrollWrapRef.current && scrollWrapRef.current.scrollTop !== 0) {
@@ -2464,6 +2472,10 @@ export function TypingTest() {
 
     if (prefs.tapeMode && prefs.tapeMode !== "off") {
       setScrollOffset(0);
+      const wrapWidth = scrollWrapRef.current?.clientWidth || 0;
+      const marginPct = Math.max(10, Math.min(90, prefs.tapeMargin ?? 50));
+      const anchorPx = (wrapWidth * marginPct) / 100;
+      let targetOffset = left;
       if (prefs.tapeMode === "word") {
         let wordStart = Math.max(0, typed.length);
         while (wordStart > 0 && code[wordStart - 1] !== " " && code[wordStart - 1] !== "\n") {
@@ -2471,17 +2483,13 @@ export function TypingTest() {
         }
         const wordSpan = charRefs.current.get(wordStart);
         if (wordSpan) {
-          const wordLeft =
+          targetOffset =
             wordSpan.offsetParent === container
               ? wordSpan.offsetLeft
               : wordSpan.getBoundingClientRect().left - container.getBoundingClientRect().left;
-          setTapeOffsetPx(wordLeft);
-        } else {
-          setTapeOffsetPx(left);
         }
-      } else {
-        setTapeOffsetPx(left);
       }
+      setTapeTranslatePx(Math.round(anchorPx - targetOffset));
       return;
     }
 
@@ -2494,7 +2502,7 @@ export function TypingTest() {
     const desiredTop = Math.max(0, top - lineHeight * 1.25);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode, prefs.tapeMargin, tapeResizeTick]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -3322,7 +3330,11 @@ export function TypingTest() {
             setFocused(true);
           }}
           className={`relative w-full ${
-            prefs.showAllLines ? "min-h-[260px] sm:min-h-[380px]" : "h-[260px] sm:h-[380px]"
+            prefs.tapeMode !== "off"
+              ? "h-[140px] sm:h-[170px]"
+              : prefs.showAllLines
+              ? "min-h-[260px] sm:min-h-[380px]"
+              : "h-[260px] sm:h-[380px]"
           } cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
@@ -3397,7 +3409,7 @@ export function TypingTest() {
                   letterSpacing: "0.01em",
                   transform:
                     prefs.tapeMode !== "off"
-                      ? `translate3d(calc(${prefs.tapeMargin ?? 50}% - ${tapeOffsetPx}px), 0, 0)`
+                      ? `translate3d(${tapeTranslatePx}px, 0, 0)`
                       : `translate3d(0, -${scrollOffset}px, 0)`,
                   transition:
                     prefs.tapeMode !== "off"
@@ -3407,7 +3419,7 @@ export function TypingTest() {
                       : "none",
                 }}
                 className={`relative will-change-transform font-mono-code whitespace-pre ${
-                  prefs.tapeMode !== "off" ? "inline-flex items-baseline" : "pb-16"
+                  prefs.tapeMode !== "off" ? "inline-flex items-baseline shrink-0" : "pb-16"
                 }`}
               >
                 {/* Pace caret (ghost cursor) */}

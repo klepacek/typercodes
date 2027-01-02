@@ -78,6 +78,7 @@ type PaletteView =
   | "language"
   | "theme"
   | "font"
+  | "tape"
   | "caret"
   | "pace"
   | "sound"
@@ -89,19 +90,8 @@ type PaletteView =
   | "players"
   | "auto-write";
 
-type FilterTab = "all" | "modes" | "languages" | "themes" | "fonts" | "players";
-
-const FILTER_TABS: Array<{ id: FilterTab; label: string; view: PaletteView }> = [
-  { id: "all", label: "all", view: "root" },
-  { id: "modes", label: "modes", view: "mode" },
-  { id: "languages", label: "languages", view: "language" },
-  { id: "themes", label: "themes", view: "theme" },
-  { id: "fonts", label: "fonts", view: "font" },
-  { id: "players", label: "players", view: "players" },
-];
-
 const RECENT_STORAGE_KEY = "typercodes:palette_recent";
-const MAX_RECENT = 4;
+const MAX_RECENT = 3;
 
 interface PlayerSearchHit {
   username: string;
@@ -644,28 +634,12 @@ export function CommandPalette() {
   }, [closePalette, prefs.customFont, prefs.fontFamily, updatePrefs]);
 
   const rootItems: PaletteItem[] = useMemo(() => {
-    const activeSeasonal =
-      resolveEffectiveSeason(siteSettings.seasonal) !== "none" &&
-      Boolean(siteSettings.seasonal?.ambientEffects);
-
     const base: PaletteItem[] = [
-      // Test & modes
-      {
-        id: "action-restart",
-        label: "restart test",
-        group: "test & modes",
-        hint: "tab + enter",
-        keywords: ["restart", "reset", "new test", "retry"],
-        icon: <RotateCw {...ICON_PROPS} />,
-        action: () => {
-          closePalette();
-          goToTypingAndReset();
-        },
-      },
+      // Configure
       {
         id: "open-mode",
         label: "test mode...",
-        group: "test & modes",
+        group: "configure",
         hint: `${prefs.mode}`,
         keywords: ["mode", "time", "lines", "snippet", "github", "daily", "zen", "custom"],
         icon: <Clock {...ICON_PROPS} />,
@@ -675,7 +649,7 @@ export function CommandPalette() {
       {
         id: "open-lang",
         label: "language...",
-        group: "test & modes",
+        group: "configure",
         hint: prefs.language,
         keywords: ["lang", "language", "programming", "code"],
         icon: <LanguageIcon language={prefs.language} size={14} />,
@@ -683,31 +657,9 @@ export function CommandPalette() {
         action: () => jumpToView("language"),
       },
       {
-        id: "open-difficulty",
-        label: "difficulty...",
-        group: "test & modes",
-        hint: prefs.difficulty,
-        keywords: ["difficulty", "normal", "expert", "master"],
-        icon: <Flame {...ICON_PROPS} />,
-        recordRecent: false,
-        action: () => jumpToView("difficulty"),
-      },
-      {
-        id: "open-funbox",
-        label: "funbox...",
-        group: "test & modes",
-        hint: prefs.funbox,
-        keywords: ["funbox", "crt", "mirror", "earthquake", "caps"],
-        icon: <Gamepad2 {...ICON_PROPS} />,
-        recordRecent: false,
-        action: () => jumpToView("funbox"),
-      },
-
-      // Appearance
-      {
         id: "open-theme",
         label: "theme...",
-        group: "appearance",
+        group: "configure",
         hint: prefs.theme.replace(/-/g, " "),
         keywords: ["theme", "color", "palette", "dark", "light"],
         icon: <Palette {...ICON_PROPS} />,
@@ -717,7 +669,7 @@ export function CommandPalette() {
       {
         id: "open-font",
         label: "font family...",
-        group: "appearance",
+        group: "configure",
         hint:
           prefs.fontFamily === "custom"
             ? (prefs.customFont?.name || "custom").toLowerCase()
@@ -728,19 +680,19 @@ export function CommandPalette() {
         action: () => jumpToView("font"),
       },
       {
-        id: "open-highlight",
-        label: "syntax highlighting...",
-        group: "appearance",
-        hint: prefs.highlightMode,
-        keywords: ["syntax", "highlight", "mono", "color"],
-        icon: <Code2 {...ICON_PROPS} />,
+        id: "open-tape",
+        label: "tape mode...",
+        group: "configure",
+        hint: prefs.tapeMode,
+        keywords: ["tape", "scroll", "single line", "margin"],
+        icon: <SlidersHorizontal {...ICON_PROPS} />,
         recordRecent: false,
-        action: () => jumpToView("highlight"),
+        action: () => jumpToView("tape"),
       },
       {
         id: "open-caret",
         label: "caret style...",
-        group: "appearance",
+        group: "configure",
         hint: prefs.caretStyle,
         keywords: ["caret", "cursor", "block", "line", "underline"],
         icon: <SlidersHorizontal {...ICON_PROPS} />,
@@ -748,19 +700,29 @@ export function CommandPalette() {
         action: () => jumpToView("caret"),
       },
       {
-        id: "open-pace",
-        label: "pace caret...",
-        group: "appearance",
-        hint: prefs.paceCaret,
-        keywords: ["pace", "ghost", "pb"],
-        icon: <Zap {...ICON_PROPS} />,
+        id: "open-funbox",
+        label: "funbox...",
+        group: "configure",
+        hint: prefs.funbox,
+        keywords: ["funbox", "crt", "mirror", "earthquake", "caps"],
+        icon: <Gamepad2 {...ICON_PROPS} />,
         recordRecent: false,
-        action: () => jumpToView("pace"),
+        action: () => jumpToView("funbox"),
+      },
+      {
+        id: "open-difficulty",
+        label: "difficulty...",
+        group: "configure",
+        hint: prefs.difficulty,
+        keywords: ["difficulty", "normal", "expert", "master"],
+        icon: <Flame {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("difficulty"),
       },
       {
         id: "open-sound",
         label: "play sound on click...",
-        group: "appearance",
+        group: "configure",
         hint: SOUND_LABELS[prefs.soundPack],
         keywords: ["sound", "audio", "click", "mechanical", "cherry", "typewriter"],
         icon: <Volume2 {...ICON_PROPS} />,
@@ -770,7 +732,7 @@ export function CommandPalette() {
       {
         id: "open-keymap",
         label: "keymap...",
-        group: "appearance",
+        group: "configure",
         hint: prefs.keymapMode,
         keywords: ["keymap", "keyboard", "layout", "staggered", "matrix", "split"],
         icon: <Keyboard {...ICON_PROPS} />,
@@ -779,208 +741,52 @@ export function CommandPalette() {
       },
       {
         id: "open-live",
-        label: "live metrics & progress...",
-        group: "appearance",
+        label: "live metrics...",
+        group: "configure",
         hint: prefs.liveProgressStyle,
         keywords: ["live", "progress", "wpm", "acc", "burst", "opacity", "color"],
         icon: <Gauge {...ICON_PROPS} />,
         recordRecent: false,
         action: () => jumpToView("live"),
       },
+      {
+        id: "open-highlight",
+        label: "syntax highlighting...",
+        group: "configure",
+        hint: prefs.highlightMode,
+        keywords: ["syntax", "highlight", "mono", "color"],
+        icon: <Code2 {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("highlight"),
+      },
+      {
+        id: "open-pace",
+        label: "pace caret...",
+        group: "configure",
+        hint: prefs.paceCaret,
+        keywords: ["pace", "ghost", "pb"],
+        icon: <Zap {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("pace"),
+      },
 
-      // Toggles
+      // Actions
       {
-        id: "toggle-keymap",
-        label: `keymap mode: ${prefs.keymapMode}`,
-        group: "toggles",
-        keywords: ["keymap", "keyboard", "visual", "keys", "toggle"],
-        active: prefs.keymapMode !== "off",
+        id: "action-restart",
+        label: "restart test",
+        group: "actions",
+        hint: "tab + enter",
+        keywords: ["restart", "reset", "new test", "retry"],
+        icon: <RotateCw {...ICON_PROPS} />,
         action: () => {
-          const order = ["off", "static", "react", "live", "next"] as const;
-          const next = order[(order.indexOf(prefs.keymapMode) + 1) % order.length]!;
-          updatePrefs({ keymapMode: next });
           closePalette();
+          goToTypingAndReset();
         },
       },
-      {
-        id: "toggle-delete-on-error",
-        label: `delete on error: ${prefs.deleteOnError}`,
-        group: "toggles",
-        keywords: ["delete", "error", "mistake", "backspace", "toggle"],
-        active: prefs.deleteOnError !== "off",
-        action: () => {
-          const order = ["off", "letter", "word"] as const;
-          const next = order[(order.indexOf(prefs.deleteOnError) + 1) % order.length]!;
-          updatePrefs({ deleteOnError: next });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-comments",
-        label: `comments in code: ${prefs.includeComments ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["comments", "@", "toggle"],
-        active: prefs.includeComments,
-        action: () => {
-          updatePrefs({ includeComments: !prefs.includeComments });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-types",
-        label: `types in code: ${prefs.includeTypes ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["types", "annotations", "#", "toggle"],
-        active: prefs.includeTypes,
-        action: () => {
-          updatePrefs({ includeTypes: !prefs.includeTypes });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-symbols",
-        label: `symbol boost: ${prefs.symbolBoost ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["symbols", "brackets", "{}", "toggle"],
-        active: prefs.symbolBoost,
-        action: () => {
-          updatePrefs({ symbolBoost: !prefs.symbolBoost });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-autoclose",
-        label: `auto-close pairs: ${prefs.autoClosePairs ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["auto close", "pairs", "brackets", "quotes"],
-        active: prefs.autoClosePairs,
-        action: () => {
-          updatePrefs({ autoClosePairs: !prefs.autoClosePairs });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-indent",
-        label: `auto indent: ${prefs.autoIndent ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["indent", "whitespace", "tabs"],
-        active: prefs.autoIndent,
-        action: () => {
-          updatePrefs({ autoIndent: !prefs.autoIndent });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-line-numbers",
-        label: `line numbers: ${prefs.lineNumbers ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["line numbers", "gutter"],
-        active: prefs.lineNumbers,
-        action: () => {
-          updatePrefs({ lineNumbers: !prefs.lineNumbers });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-live-wpm",
-        label: `live wpm: ${prefs.showLiveWpm ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["live", "wpm", "speed", "hud"],
-        active: prefs.showLiveWpm,
-        action: () => {
-          updatePrefs({ showLiveWpm: !prefs.showLiveWpm });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-live-acc",
-        label: `live accuracy: ${prefs.showLiveAcc ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["live", "acc", "accuracy", "hud"],
-        active: prefs.showLiveAcc,
-        action: () => {
-          updatePrefs({ showLiveAcc: !prefs.showLiveAcc });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-smooth-caret",
-        label: `smooth caret: ${prefs.smoothCaret ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["smooth", "caret", "cursor"],
-        active: prefs.smoothCaret,
-        action: () => {
-          updatePrefs({ smoothCaret: !prefs.smoothCaret });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-blind",
-        label: `blind mode: ${prefs.blindMode ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["blind", "hide errors"],
-        active: prefs.blindMode,
-        action: () => {
-          updatePrefs({ blindMode: !prefs.blindMode });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-high-contrast",
-        label: `high contrast: ${prefs.highContrast ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["contrast", "accessibility", "readable"],
-        active: prefs.highContrast,
-        action: () => {
-          updatePrefs({ highContrast: !prefs.highContrast });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-flip",
-        label: `flip test colors: ${prefs.flipTestColors ? "on" : "off"}`,
-        group: "toggles",
-        keywords: ["flip", "invert", "colors"],
-        active: prefs.flipTestColors,
-        action: () => {
-          updatePrefs({ flipTestColors: !prefs.flipTestColors });
-          closePalette();
-        },
-      },
-      {
-        id: "toggle-syntax-dna",
-        label: `show syntax dna: ${prefs.showSyntaxDna !== false ? "on" : "off"}`,
-        group: "toggles",
-        icon: <Eye {...ICON_PROPS} />,
-        keywords: ["syntax dna", "dna", "results", "slowest"],
-        active: prefs.showSyntaxDna !== false,
-        action: () => {
-          updatePrefs({ showSyntaxDna: prefs.showSyntaxDna === false });
-          closePalette();
-        },
-      },
-      ...(activeSeasonal
-        ? [
-            {
-              id: "toggle-seasonal-effects",
-              label: `seasonal effects: ${prefs.seasonalEffects !== false ? "on" : "off"}`,
-              group: "toggles",
-              icon: <Sparkles {...ICON_PROPS} />,
-              keywords: ["seasonal", "effects", "snow", "fireworks", "halloween", "particles"],
-              active: prefs.seasonalEffects !== false,
-              action: () => {
-                updatePrefs({ seasonalEffects: prefs.seasonalEffects === false });
-                closePalette();
-              },
-            },
-          ]
-        : []),
-
-      // Navigate
       {
         id: "view-players",
-        label: "find player",
-        group: "navigate",
+        label: "find player...",
+        group: "actions",
         hint: "or type @name",
         keywords: ["player", "user", "profile", "search", "@"],
         icon: <Search {...ICON_PROPS} />,
@@ -989,8 +795,8 @@ export function CommandPalette() {
       },
       {
         id: "nav-leaderboard",
-        label: "go to leaderboard",
-        group: "navigate",
+        label: "leaderboard",
+        group: "actions",
         keywords: ["leaderboard", "rank", "top", "scores"],
         icon: <Crown {...ICON_PROPS} />,
         action: () => {
@@ -1000,9 +806,9 @@ export function CommandPalette() {
       },
       {
         id: "nav-race",
-        label: "go to live race",
-        group: "navigate",
-        hint: "1v1 multiplayer",
+        label: "live race",
+        group: "actions",
+        hint: "1v1",
         keywords: ["race", "1v1", "duel", "multiplayer"],
         icon: <Swords {...ICON_PROPS} />,
         action: () => {
@@ -1012,8 +818,8 @@ export function CommandPalette() {
       },
       {
         id: "nav-settings",
-        label: "go to settings",
-        group: "navigate",
+        label: "settings",
+        group: "actions",
         keywords: ["settings", "preferences", "config"],
         icon: <Settings {...ICON_PROPS} />,
         action: () => {
@@ -1022,31 +828,9 @@ export function CommandPalette() {
         },
       },
       {
-        id: "nav-about",
-        label: "go to about",
-        group: "navigate",
-        keywords: ["about", "credits", "supporters", "stats"],
-        icon: <Info {...ICON_PROPS} />,
-        action: () => {
-          closePalette();
-          router.push("/about");
-        },
-      },
-      {
-        id: "nav-changelog",
-        label: "open changelog",
-        group: "navigate",
-        keywords: ["changelog", "updates", "releases", "version"],
-        icon: <GitBranch {...ICON_PROPS} />,
-        action: () => {
-          closePalette();
-          router.push("/changelog");
-        },
-      },
-      {
         id: "nav-profile",
-        label: user ? `go to profile (${user.username})` : "sign in / register",
-        group: "navigate",
+        label: user ? `profile (${user.username})` : "sign in / register",
+        group: "actions",
         keywords: ["profile", "account", "login", "sign in", "register"],
         icon: <User {...ICON_PROPS} />,
         action: () => {
@@ -1056,8 +840,8 @@ export function CommandPalette() {
       },
       {
         id: "nav-friends",
-        label: "go to friends",
-        group: "navigate",
+        label: "friends",
+        group: "actions",
         keywords: ["friends", "social", "requests"],
         icon: <Users {...ICON_PROPS} />,
         action: () => {
@@ -1071,10 +855,10 @@ export function CommandPalette() {
       base.push({
         id: "open-admin-autowrite",
         label: adminAutoWrite.enabled ? "auto-write: active (configure)" : "auto-write mode...",
-        group: "admin",
+        group: "actions",
         hint: adminAutoWrite.enabled
           ? `${adminAutoWrite.wpm} wpm · ${adminAutoWrite.countForStats ? "ranked" : "preview"}`
-          : "hidden tool",
+          : "admin",
         keywords: ["auto", "autowrite", "auto-write", "bot", "humanizer", "demo", "admin"],
         icon: <Zap {...ICON_PROPS} />,
         active: adminAutoWrite.enabled,
@@ -1083,8 +867,8 @@ export function CommandPalette() {
       });
       base.push({
         id: "nav-admin",
-        label: "open admin panel",
-        group: "navigate",
+        label: "admin panel",
+        group: "actions",
         keywords: ["admin", "moderation", "dashboard"],
         icon: <Shield {...ICON_PROPS} />,
         action: () => {
@@ -1102,10 +886,21 @@ export function CommandPalette() {
     closePalette,
     goToTypingAndReset,
     jumpToView,
-    prefs,
+    prefs.caretStyle,
+    prefs.difficulty,
+    prefs.fontFamily,
+    prefs.funbox,
+    prefs.highlightMode,
+    prefs.keymapMode,
+    prefs.language,
+    prefs.liveProgressStyle,
+    prefs.mode,
+    prefs.paceCaret,
+    prefs.soundPack,
+    prefs.tapeMode,
+    prefs.theme,
+    prefs.customFont?.name,
     router,
-    siteSettings.seasonal,
-    updatePrefs,
     user,
   ]);
 
@@ -1523,8 +1318,11 @@ export function CommandPalette() {
         };
       }),
     ];
+    const leafActions = rootItems.filter(
+      (it) => !it.id.startsWith("open-") || it.id === "open-admin-autowrite"
+    );
     return [
-      ...rootItems,
+      ...leafActions,
       ...settingOptionItems,
       ...modeItems,
       ...langs,
@@ -1619,6 +1417,12 @@ export function CommandPalette() {
           };
         }),
       ];
+    }
+
+    if (effectiveView === "tape") {
+      return settingOptionItems.filter(
+        (it) => it.id.startsWith("cfg-tape-") || it.id.startsWith("cfg-tapemargin-")
+      );
     }
 
     if (effectiveView === "caret") {
@@ -1799,9 +1603,10 @@ export function CommandPalette() {
     const pool = effectiveView === "root" ? flatSearchItems : viewItems;
     const scored: Array<{ item: PaletteItem; score: number }> = [];
 
+    const minScore = q.length <= 1 ? 400 : 220;
     for (const item of pool) {
       const res = scorePaletteItem(q, item);
-      if (res) {
+      if (res && res.score >= minScore) {
         scored.push({
           item: { ...item, labelIndices: res.labelIndices },
           score: res.score + (item.active ? 8 : 0),
@@ -1810,7 +1615,7 @@ export function CommandPalette() {
     }
 
     scored.sort((a, b) => b.score - a.score);
-    const results = scored.map((s) => s.item);
+    const results = scored.slice(0, 24).map((s) => s.item);
 
     if (effectiveView === "root" && playerHits.length > 0 && !raw.startsWith(">")) {
       const matchedPlayers: PaletteItem[] = playerHits.map((p) => ({
@@ -1920,7 +1725,6 @@ export function CommandPalette() {
   if (!rendered) return null;
 
   const isAutoWriteView = effectiveView === "auto-write" && user?.role === "admin";
-  const isTopFilterView = !isAutoWriteView && FILTER_TABS.some((t) => t.view === effectiveView);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const count = Math.max(1, filtered.length);
@@ -1948,11 +1752,6 @@ export function CommandPalette() {
       e.preventDefault();
       lastNavSourceRef.current = "keyboard";
       setSelectedIndex((prev) => Math.max(0, prev - 6));
-    } else if (e.key === "Tab" && query === "" && isTopFilterView) {
-      e.preventDefault();
-      const idx = FILTER_TABS.findIndex((t) => t.view === effectiveView);
-      const nextIdx = (idx + (e.shiftKey ? -1 : 1) + FILTER_TABS.length) % FILTER_TABS.length;
-      jumpToView(FILTER_TABS[nextIdx]!.view);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = filtered[selectedIndex];
@@ -1964,12 +1763,12 @@ export function CommandPalette() {
 
   const placeholderText =
     isAutoWriteView
-      ? "auto-write controls (admin only)"
+      ? "Auto-write controls (admin only)"
       : effectiveView === "players"
-      ? "search username..."
+      ? "Search username..."
       : effectiveView === "root"
-      ? "search commands, @player, l:lang, t:theme, m:mode..."
-      : `search ${effectiveView}...`;
+      ? "Type to search"
+      : `Search ${effectiveView}...`;
 
   let lastGroup: string | undefined;
 
@@ -2028,29 +1827,6 @@ export function CommandPalette() {
             </button>
           )}
         </div>
-
-        {/* Filter tabs */}
-        {isTopFilterView && (
-          <div className="flex items-center gap-1 px-3 py-2 border-b border-[var(--sub-alt)]/40 overflow-x-auto tc-no-scrollbar">
-            {FILTER_TABS.map((tab) => {
-              const active = effectiveView === tab.view;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => jumpToView(tab.view)}
-                  className={`px-2 py-1 rounded-md text-[0.72rem] whitespace-nowrap cursor-pointer transition-colors ${
-                    active
-                      ? "bg-[var(--bg-alt)] text-[var(--main)] font-medium"
-                      : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)]/50"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {/* Results list or hidden admin auto-write controls */}
         {isAutoWriteView ? (
@@ -2268,10 +2044,7 @@ export function CommandPalette() {
         <div className="max-h-[min(380px,54dvh)] overflow-y-auto py-1.5">
           {filtered.length === 0 ? (
             <div className="px-5 py-10 text-center text-xs text-[var(--sub)] flex flex-col items-center gap-1.5">
-              <span>nothing matched &quot;{effectiveQuery.trim()}&quot;</span>
-              <span className="text-[0.68rem] opacity-75">
-                try @username, l:python, t:tokyo, m:30, or f:fira
-              </span>
+              <span>No matching commands or settings for &quot;{effectiveQuery.trim()}&quot;</span>
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -2417,10 +2190,6 @@ export function CommandPalette() {
             <span className="inline-flex items-center gap-1">
               <span className="tc-kbd">↵</span>
               <span>select</span>
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1">
-              <span className="tc-kbd">tab</span>
-              <span>category</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="tc-kbd">esc</span>

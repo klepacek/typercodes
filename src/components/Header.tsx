@@ -7,7 +7,6 @@ import {
   Bell,
   Crown,
   Flame,
-  Globe,
   Info,
   Keyboard,
   LogOut,
@@ -16,7 +15,6 @@ import {
   Settings,
   Shield,
   Swords,
-  TrendingUp,
   User,
   Users,
 } from "lucide-react";
@@ -540,8 +538,8 @@ export function Header() {
                     onMouseEnter={() => router.prefetch("/profile")}
                     className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
                   >
-                    <TrendingUp size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
-                    <span>User stats</span>
+                    <User size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>Profile</span>
                   </Link>
                   <Link
                     role="menuitem"
@@ -552,15 +550,6 @@ export function Header() {
                   >
                     <Users size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
                     <span>Friends</span>
-                  </Link>
-                  <Link
-                    role="menuitem"
-                    href={`/u/${encodeURIComponent(user.username)}`}
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
-                  >
-                    <Globe size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
-                    <span>Public profile</span>
                   </Link>
                   <Link
                     role="menuitem"
