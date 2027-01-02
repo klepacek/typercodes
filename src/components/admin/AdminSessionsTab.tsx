@@ -156,21 +156,21 @@ export function AdminSessionsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Open summary KPI strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pb-5 border-b border-[var(--bg-alt)] text-xs">
-        <div>
+      {/* Summary KPI cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4">
           <div className="text-[var(--sub)]">active sessions</div>
           <div className="text-2xl text-[var(--main)] tabular-nums mt-1">{sessionsList.length}</div>
         </div>
-        <div>
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4">
           <div className="text-[var(--sub)]">signed-in users</div>
           <div className="text-2xl text-[var(--text)] tabular-nums mt-1">{uniqueUserIds.size}</div>
         </div>
-        <div>
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4">
           <div className="text-[var(--sub)]">admin sessions</div>
           <div className="text-2xl text-[var(--text)] tabular-nums mt-1">{adminSessionCount}</div>
         </div>
-        <div>
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4">
           <div className="text-[var(--sub)]">desktop / mobile</div>
           <div className="text-2xl text-[var(--text)] tabular-nums mt-1">
             {desktopSessionCount} / {mobileSessionCount}
@@ -179,7 +179,7 @@ export function AdminSessionsTab({
       </div>
 
       {/* Filter & action toolbar */}
-      <div className="pb-3 border-b border-[var(--bg-alt)] flex flex-wrap items-center gap-2.5 text-xs">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
         <div className="relative flex-1 min-w-[180px]">
           <Search
             size={12}
@@ -190,7 +190,7 @@ export function AdminSessionsTab({
             value={sessionSearch}
             onChange={(e) => onSessionSearchChange(e.target.value)}
             placeholder="search user, browser, os..."
-            className="tc-input text-xs py-1.5 pl-8 pr-3"
+            className="tc-input bg-[var(--bg)] text-xs py-1.5 pl-8 pr-3"
           />
         </div>
 

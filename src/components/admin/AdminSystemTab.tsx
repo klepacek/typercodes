@@ -83,9 +83,9 @@ export function AdminSystemTab({
   askConfirm,
 }: AdminSystemTabProps) {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pb-5 border-b border-[var(--bg-alt)]">
-        <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
           <div className="text-[0.68rem] text-[var(--sub)]">version</div>
           <div className="text-2xl font-medium text-[var(--main)] tabular-nums">
             {systemInfo?.version || appVersion}
@@ -94,14 +94,14 @@ export function AdminSystemTab({
             {systemInfo?.driver === "d1" ? "Cloudflare D1" : systemInfo?.driver || "checking..."}
           </div>
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
           <div className="text-[0.68rem] text-[var(--sub)]">db latency</div>
           <div className="text-2xl font-medium text-[var(--main)] tabular-nums">
             {systemInfo ? `${systemInfo.dbPingMs}ms` : "—"}
           </div>
           <div className="text-[0.64rem] text-[var(--sub)]">SELECT 1 ping</div>
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
           <div className="text-[0.68rem] text-[var(--sub)]">active sessions</div>
           <div className="text-2xl font-medium text-[var(--text)] tabular-nums">
             {systemInfo?.counts.activeSessions ?? "—"}
@@ -110,7 +110,7 @@ export function AdminSystemTab({
             {systemInfo?.counts.expiredSessions ?? 0} expired
           </div>
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-0.5">
           <div className="text-[0.68rem] text-[var(--sub)]">verify codes</div>
           <div className="text-2xl font-medium text-[var(--text)] tabular-nums">
             {systemInfo?.counts.emailVerificationCodes ?? "—"}
@@ -120,7 +120,7 @@ export function AdminSystemTab({
       </div>
 
       {/* Table row counts */}
-      <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-3">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
         <div className="flex items-center justify-between text-xs">
           <span className="text-[var(--sub)]">database table counts</span>
           <button
@@ -161,7 +161,7 @@ export function AdminSystemTab({
       </div>
 
       {/* Cleanup & Cache Actions */}
-      <div className="flex flex-col gap-4">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-xs text-[var(--sub)]">maintenance &amp; cleanup</h2>

@@ -208,7 +208,7 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
         <div className="flex flex-col gap-6">
           <form
             onSubmit={onSaveAnnouncement}
-            className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-4"
+            className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-[var(--text)]">
@@ -387,20 +387,20 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
             </div>
           </form>
 
-          <div className="divide-y divide-[var(--bg-alt)] border-t border-[var(--bg-alt)]">
+          <div className="flex flex-col gap-3">
             {announcements.map((a) => (
               <div
                 key={a.id}
-                className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-sm font-medium text-[var(--text)]">{a.title}</span>
-                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--sub)]">
+                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
                       {a.category || "announcement"}
                     </span>
                     {a.tag && (
-                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--main)]">
+                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)]">
                         {a.tag}
                       </span>
                     )}
@@ -485,7 +485,7 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
               }
               void onSendDirectMessage(dmUserId, { category: dmCategory });
             }}
-            className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-4"
+            className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4"
           >
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Direct message / broadcast</h2>

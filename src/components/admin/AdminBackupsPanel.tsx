@@ -27,11 +27,11 @@ const EXPORT_SCOPES = [
 
 export function AdminBackupsPanel() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {EXPORT_SCOPES.map((item) => (
         <div
           key={item.scope}
-          className="border-t border-[var(--bg-alt)] pt-5 flex flex-col justify-between gap-4"
+          className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-4"
         >
           <div className="flex flex-col gap-1">
             <h3 className="text-sm font-medium text-[var(--text)]">{item.title}</h3>

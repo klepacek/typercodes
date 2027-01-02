@@ -93,7 +93,7 @@ export function MaintenanceGate({
             href="https://discord.gg/tvscv9AXXz"
             target="_blank"
             rel="noreferrer"
-            className="tc-btn-subtle bg-[var(--bg)] hover:bg-[var(--sub-alt)]/60 text-xs px-4 py-2.5 w-full"
+            className="tc-btn-subtle bg-[var(--bg-alt)] hover:bg-[var(--sub-alt)]/60 text-xs px-4 py-2.5 w-full"
           >
             <DiscordIcon size={13} />
             <span>discord</span>

@@ -504,7 +504,7 @@ export function LoginForm({
     }
   };
 
-  const cardCls = "flex flex-col gap-3.5";
+  const cardCls = "rounded-xl bg-[var(--bg-alt)] p-6 sm:p-7 flex flex-col gap-3.5";
 
   return (
     <div className="w-full max-w-[440px] mx-auto py-8 sm:py-12 flex flex-col gap-6">

@@ -214,7 +214,7 @@ export function AdminSettingsTab({
 
       {/* GENERAL */}
       {subTab === "general" && (
-        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-6">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               {
@@ -336,7 +336,7 @@ export function AdminSettingsTab({
 
       {/* SEASONAL */}
       {subTab === "seasonal" && (
-        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-5">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -650,7 +650,7 @@ export function AdminSettingsTab({
 
       {/* LANGUAGES */}
       {subTab === "languages" && (
-        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Enabled languages</h2>
@@ -700,7 +700,7 @@ export function AdminSettingsTab({
 
       {/* SUPPORTERS */}
       {subTab === "supporters" && (
-        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Supporters</h2>
@@ -746,7 +746,7 @@ export function AdminSettingsTab({
               {(settings.supporters ?? []).map((name, idx, list) => (
                 <div
                   key={`${name}-${idx}`}
-                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg-alt)] text-xs text-[var(--text)]"
+                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg)] text-xs text-[var(--text)]"
                 >
                   <span>{name}</span>
                   <button

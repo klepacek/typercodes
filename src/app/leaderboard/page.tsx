@@ -549,7 +549,7 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Everyone / Friends only scope picker */}
-        <div className="border-t border-[var(--bg-alt)] pt-3 flex flex-row lg:flex-col gap-1">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row lg:flex-col gap-1">
           <button
             type="button"
             onClick={() => {
@@ -584,7 +584,7 @@ export default function LeaderboardPage() {
 
         {/* Sub-mode picker (hidden for weekly XP) */}
         {!isWeekly && (
-          <div className="border-t border-[var(--bg-alt)] pt-3 flex flex-row flex-wrap lg:flex-col gap-1">
+          <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row flex-wrap lg:flex-col gap-1">
             {(
               [
                 { id: "all", label: "all modes", icon: <Layers size={14} strokeWidth={1.85} /> },
@@ -615,7 +615,7 @@ export default function LeaderboardPage() {
         )}
 
         {/* Language selector */}
-        <div className="border-t border-[var(--bg-alt)] pt-3">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2.5">
           <CustomSelect
             ariaLabel="Filter by language"
             value={lang}
@@ -652,7 +652,7 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Find player search */}
-        <div className="flex flex-col gap-2">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2.5 flex flex-col gap-2">
           <div className="relative">
             <Search
               size={13}
@@ -740,7 +740,7 @@ export default function LeaderboardPage() {
 
       {/* Right main leaderboard panel */}
       <section className="flex flex-col gap-4 min-w-0">
-        <div className="pb-4 border-b border-[var(--bg-alt)] flex flex-col gap-1.5">
+        <div className="pb-3 flex flex-col gap-1.5">
           <h1 className="text-[1.75rem] sm:text-[2.1rem] font-normal tracking-tight text-[var(--text)]">
             {titleText}
           </h1>
@@ -753,7 +753,7 @@ export default function LeaderboardPage() {
 
         {/* 10-minute leaderboard eligibility notice */}
         {!loading && eligibility && !eligibility.eligible && (
-          <div className="rounded-lg bg-[var(--bg-alt)]/65 px-5 py-3.5 text-center text-sm text-[var(--sub)]">
+          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3.5 text-center text-sm text-[var(--sub)]">
             Your account must have 10 minutes typed to be placed on the leaderboard{" "}
             <span className="text-[var(--text)] tabular-nums">
               ({formatMinutesLabel(eligibility.totalTimeSec)} / 10m 00s)
@@ -761,7 +761,7 @@ export default function LeaderboardPage() {
           </div>
         )}
         {!loading && !user && (
-          <div className="rounded-lg bg-[var(--bg-alt)]/65 px-5 py-3 text-center text-xs text-[var(--sub)]">
+          <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3 text-center text-xs text-[var(--sub)]">
             Sign in and log at least 10 minutes typed to qualify for the global leaderboard.
           </div>
         )}
@@ -856,7 +856,7 @@ export default function LeaderboardPage() {
                 <tr>
                   <td
                     colSpan={7}
-                    className="py-14 text-center text-xs text-[var(--sub)] bg-[var(--bg-alt)]/60 rounded-lg"
+                    className="py-14 text-center text-xs text-[var(--sub)] bg-[var(--bg-alt)] rounded-xl"
                   >
                     {scope === "friends" && !user
                       ? "sign in to view your friends leaderboard."

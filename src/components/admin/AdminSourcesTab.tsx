@@ -57,7 +57,7 @@ export function AdminSourcesTab({
 }: AdminSourcesTabProps) {
   return (
     <div className="flex flex-col gap-6">
-      <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-4">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium text-[var(--text)]">Add open-source repository</h2>
@@ -125,7 +125,7 @@ export function AdminSourcesTab({
       </div>
 
       {testPreview && (
-        <div className="border-l-2 border-[var(--main)] pl-4 py-1 flex flex-col gap-2">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--main)] truncate">
               Preview: {testPreview.repo} / {testPreview.filePath}
@@ -138,13 +138,13 @@ export function AdminSourcesTab({
               Close
             </button>
           </div>
-          <pre className="p-3 rounded-lg bg-[var(--bg-alt)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
+          <pre className="p-3 rounded-lg bg-[var(--bg)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
             {testPreview.code}
           </pre>
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="text-[var(--sub)] border-b border-[var(--bg)]">

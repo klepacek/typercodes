@@ -1606,20 +1606,20 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     {
       title: "Monitor",
       items: [
-        { id: "overview", label: "Overview", icon: <Activity size={15} strokeWidth={1.75} /> },
-        { id: "insights", label: "Insights", icon: <BarChart3 size={15} strokeWidth={1.75} /> },
-        { id: "results", label: "Results explorer", icon: <Search size={15} strokeWidth={1.75} /> },
+        { id: "overview", label: "Overview", icon: <Activity size={14} strokeWidth={1.75} /> },
+        { id: "insights", label: "Insights", icon: <BarChart3 size={14} strokeWidth={1.75} /> },
+        { id: "results", label: "Results", icon: <Search size={14} strokeWidth={1.75} /> },
       ],
     },
     {
       title: "People",
       items: [
-        { id: "users", label: "Users", icon: <Users size={15} strokeWidth={1.75} /> },
-        { id: "sessions", label: "Sessions", icon: <LogOut size={15} strokeWidth={1.75} /> },
+        { id: "users", label: "Users", icon: <Users size={14} strokeWidth={1.75} /> },
+        { id: "sessions", label: "Sessions", icon: <LogOut size={14} strokeWidth={1.75} /> },
         {
           id: "announcements",
-          label: "Messages & banners",
-          icon: <Megaphone size={15} strokeWidth={1.75} />,
+          label: "Comms",
+          icon: <Megaphone size={14} strokeWidth={1.75} />,
         },
       ],
     },
@@ -1628,22 +1628,22 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       items: [
         {
           id: "moderation",
-          label: "Flagged & audit",
-          icon: <Shield size={15} strokeWidth={1.75} />,
+          label: "Flagged",
+          icon: <Shield size={14} strokeWidth={1.75} />,
           badge: overview?.metrics.flaggedCount || undefined,
           warn: true,
         },
         {
           id: "reports",
-          label: "User reports",
-          icon: <Flag size={15} strokeWidth={1.75} />,
+          label: "Reports",
+          icon: <Flag size={14} strokeWidth={1.75} />,
           badge: overview?.metrics.openReportsCount || undefined,
           warn: true,
         },
         {
           id: "troll",
-          label: "Pranks & effects",
-          icon: <Smile size={15} strokeWidth={1.75} />,
+          label: "Pranks",
+          icon: <Smile size={14} strokeWidth={1.75} />,
           badge: activeTrollCount || undefined,
         },
       ],
@@ -1653,13 +1653,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       items: [
         {
           id: "partner-themes",
-          label: "Partner themes",
-          icon: <Palette size={15} strokeWidth={1.75} />,
+          label: "Themes",
+          icon: <Palette size={14} strokeWidth={1.75} />,
           badge: partnerPendingCount,
         },
-        { id: "settings", label: "Site settings", icon: <Settings size={15} strokeWidth={1.75} /> },
-        { id: "sources", label: "GitHub sources", icon: <GitBranch size={15} strokeWidth={1.75} /> },
-        { id: "system", label: "System & backups", icon: <Wrench size={15} strokeWidth={1.75} /> },
+        { id: "settings", label: "Settings", icon: <Settings size={14} strokeWidth={1.75} /> },
+        { id: "sources", label: "Sources", icon: <GitBranch size={14} strokeWidth={1.75} /> },
+        { id: "system", label: "System", icon: <Wrench size={14} strokeWidth={1.75} /> },
       ],
     },
   ];
@@ -1723,7 +1723,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
   return (
     <div className="w-full max-w-[1440px] mx-auto py-8 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Shield size={20} className="text-[var(--main)]" />
           <h1 className="text-xl font-medium text-[var(--text)]">admin panel</h1>
@@ -1736,38 +1736,54 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3 text-[0.72rem] text-[var(--sub)] tabular-nums">
-          {settings?.maintenanceMode && (
-            <span className="text-[var(--error)] font-medium">maintenance active</span>
-          )}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {tab === "overview" && tzLabel && (
-            <span suppressHydrationWarning>{tzLabel}</span>
+            <span suppressHydrationWarning className="text-[var(--sub)] tabular-nums mr-1">
+              {tzLabel}
+            </span>
           )}
-          {tab === "moderation" && overview && overview.metrics.flaggedCount > 0 && (
-            <span className="text-[var(--error)]">{overview.metrics.flaggedCount} flagged</span>
+          {settings && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleSaveSettings({ maintenanceMode: !settings.maintenanceMode })}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                  settings.maintenanceMode
+                    ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                    : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+              >
+                maintenance: {settings.maintenanceMode ? "on" : "off"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveSettings({ registrationOpen: !settings.registrationOpen })}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] text-[var(--text)] hover:text-[var(--main)] cursor-pointer transition-colors"
+              >
+                signups:{" "}
+                <span className={settings.registrationOpen ? "text-[var(--main)]" : "text-[var(--error)]"}>
+                  {settings.registrationOpen ? "open" : "closed"}
+                </span>
+              </button>
+            </>
+          )}
+          {activeTrollCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleClearTroll({ scope: "all" })}
+              className="px-3 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] hover:opacity-85 cursor-pointer transition-opacity tabular-nums"
+            >
+              clear trolls ({activeTrollCount})
+            </button>
           )}
         </div>
       </div>
 
-      {/* Top-ribbon borderless admin navigation */}
+      {/* Wrapped top-ribbon borderless admin navigation */}
       <AdminSidebar
         groups={navGroups}
         activeTab={tab}
         onSelectTab={selectTab}
-        maintenanceMode={settings?.maintenanceMode}
-        registrationOpen={settings?.registrationOpen}
-        onToggleMaintenance={
-          settings
-            ? () => void handleSaveSettings({ maintenanceMode: !settings.maintenanceMode })
-            : undefined
-        }
-        onToggleRegistration={
-          settings
-            ? () => void handleSaveSettings({ registrationOpen: !settings.registrationOpen })
-            : undefined
-        }
-        activeTrollCount={activeTrollCount}
-        onClearAllTrolls={() => void handleClearTroll({ scope: "all" })}
       />
 
       <div className="min-w-0 flex flex-col gap-6">
@@ -1867,10 +1883,10 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
         return (
           <div className="flex flex-col gap-7">
-            {/* Open borderless filter toolbar */}
-            <div className="pb-4 border-b border-[var(--bg-alt)] flex flex-col gap-3">
+            {/* Filter toolbar */}
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1 bg-[var(--bg)] p-1 rounded-lg">
                   {(["24h", "7d", "14d", "30d", "all"] as AnalyticsRange[]).map((opt) => (
                     <button
                       key={opt}
@@ -2005,8 +2021,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               </div>
             </div>
 
-            {/* Open editorial KPI strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 pb-6 border-b border-[var(--bg-alt)]">
+            {/* Cohesive flat KPI cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 {
                   label: "Unique visitors",
@@ -2029,7 +2045,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   sub: `${m.avgAccuracy}% avg accuracy`,
                 },
               ].map((card) => (
-                <div key={card.label} className="flex flex-col gap-1">
+                <div key={card.label} className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
                   <div className="text-xs text-[var(--sub)]">{card.label}</div>
                   <div className="text-3xl font-medium text-[var(--main)] tabular-nums leading-tight">
                     {card.value}
@@ -2040,7 +2056,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             </div>
 
             {/* Compact secondary metrics */}
-            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pb-5 border-b border-[var(--bg-alt)] text-xs">
+            <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-xs">
               {[
                 { label: "Sessions", value: m.sessions },
                 { label: "Page views", value: m.pageViews },
@@ -2102,7 +2118,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
 
             {/* Trend chart (hourly for 24h, daily otherwise) */}
             {trend.length > 0 && (
-              <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-3">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[var(--sub)]">
@@ -2172,8 +2188,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             )}
 
             {/* Traffic breakdown: top pages, referrers, countries, devices & browsers */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-6 border-b border-[var(--bg-alt)]">
-              <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">top pages (views)</h2>
                 {overview.topPages.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">no page views yet.</p>
@@ -2207,7 +2223,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 )}
               </div>
 
-              <div className="flex flex-col gap-3">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">top referrers (views)</h2>
                 {overview.topReferrers.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">waiting for page views...</p>
@@ -2239,7 +2255,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 )}
               </div>
 
-              <div className="flex flex-col gap-3">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">top countries (views)</h2>
                 {overview.topCountries.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">waiting for edge traffic...</p>
@@ -2274,7 +2290,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 )}
               </div>
 
-              <div className="flex flex-col gap-3">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">devices &amp; browsers</h2>
                 {overview.byDevice.length === 0 && overview.byBrowser.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">waiting for visits...</p>
@@ -2367,7 +2383,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 )}
               </div>
 
-              <div className="flex flex-col gap-4">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
                   <h2 className="text-xs text-[var(--sub)]">modes</h2>
                   <div className="flex flex-wrap gap-2 text-xs">
@@ -2407,8 +2423,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             </div>
 
             {/* Recent completed runs + recent admin actions */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 flex flex-col gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3">
                 <h2 className="text-xs text-[var(--sub)]">recent completed runs (users + guests)</h2>
                 {!overview.recentTests || overview.recentTests.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">no completed runs yet.</p>
@@ -2528,7 +2544,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       {/* TROLLING & FUN TAB */}
       {tab === "troll" && (
         <div className="flex flex-col gap-6">
-          <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-4">
+          <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-medium text-[var(--text)]">trolling &amp; pranks</h2>
@@ -2623,7 +2639,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                     key={preset.label}
                     type="button"
                     onClick={() => void handleApplyTroll(preset.cfg)}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-[var(--text)] hover:text-[var(--main)] border border-[var(--sub-alt)]/50 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg)] text-[var(--text)] hover:text-[var(--main)] cursor-pointer transition-colors"
                   >
                     {preset.label}
                   </button>
@@ -2867,13 +2883,13 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           {/* SUB-TAB 2: RESULTS EXPLORER */}
           {tab === "results" && (
             <div className="flex flex-col gap-5">
-              <div className="pb-3 border-b border-[var(--bg-alt)] flex flex-wrap items-center gap-2 text-xs">
+              <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center gap-2 text-xs">
                 <input
                   type="text"
                   value={expSearch}
                   onChange={(e) => setExpSearch(e.target.value)}
                   placeholder="search player..."
-                  className="tc-input text-xs py-1.5 px-3 w-40"
+                  className="tc-input bg-[var(--bg)] text-xs py-1.5 px-3 w-40"
                 />
                 <CustomSelect
                   ariaLabel="Filter results by language"
@@ -2932,7 +2948,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   value={expMinWpm}
                   onChange={(e) => setExpMinWpm(e.target.value.replace(/\D/g, ""))}
                   placeholder="min wpm"
-                  className="tc-input text-xs py-1.5 px-2.5 w-24 tabular-nums"
+                  className="tc-input bg-[var(--bg)] text-xs py-1.5 px-2.5 w-24 tabular-nums"
                 />
                 <button
                   type="button"
@@ -2952,7 +2968,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="text-[var(--sub)] border-b border-[var(--bg)]">
@@ -3490,7 +3506,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
             </div>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="text-[var(--sub)] border-b border-[var(--bg)]">

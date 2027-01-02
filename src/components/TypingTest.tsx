@@ -386,7 +386,29 @@ export function TypingTest() {
   }, []);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
+  const caretElRef = useRef<HTMLSpanElement>(null);
   const charRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
+  const tapeAnimRef = useRef<{
+    currentStrip: number;
+    targetStrip: number;
+    currentCaretX: number;
+    targetCaretX: number;
+    caretY: number;
+    initialized: boolean;
+    rafId: number;
+    lastTs: number;
+    lastConfigKey: string;
+  }>({
+    currentStrip: 0,
+    targetStrip: 0,
+    currentCaretX: 0,
+    targetCaretX: 0,
+    caretY: 0,
+    initialized: false,
+    rafId: 0,
+    lastTs: 0,
+    lastConfigKey: "",
+  });
   const [restartFocused, setRestartFocused] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [caretPos, setCaretPos] = useState<{ left: number; top: number; height: number; width: number }>({
@@ -396,7 +418,6 @@ export function TypingTest() {
     width: 13,
   });
   const [scrollOffset, setScrollOffset] = useState(0);
-  const [tapeTranslatePx, setTapeTranslatePx] = useState(0);
   const [tapeResizeTick, setTapeResizeTick] = useState(0);
   const [errorPulse, setErrorPulse] = useState(0);
   const [isKeying, setIsKeying] = useState(false);
@@ -2432,11 +2453,30 @@ export function TypingTest() {
     : baseFontSize;
 
   useEffect(() => {
+    const anim = tapeAnimRef.current;
+    return () => {
+      if (anim.rafId) {
+        window.cancelAnimationFrame(anim.rafId);
+        anim.rafId = 0;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!prefs.tapeMode || prefs.tapeMode === "off") return;
     const onResize = () => setTapeResizeTick((n) => n + 1);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [prefs.tapeMode]);
+
+  const caretTransitionMs =
+    !prefs.smoothCaret || prefs.smoothCaretSpeed === "off"
+      ? 0
+      : prefs.smoothCaretSpeed === "fast"
+      ? 85
+      : prefs.smoothCaretSpeed === "slow"
+      ? 150
+      : 100;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -2444,7 +2484,14 @@ export function TypingTest() {
       scrollWrapRef.current.scrollTop = 0;
     }
     const container = codeContainerRef.current;
-    if (!container || finished) return;
+    const anim = tapeAnimRef.current;
+    if (!container || finished) {
+      if (anim.rafId) {
+        window.cancelAnimationFrame(anim.rafId);
+        anim.rafId = 0;
+      }
+      return;
+    }
     const targetSpan = charRefs.current.get(typed.length);
     if (!targetSpan) return;
 
@@ -2489,9 +2536,95 @@ export function TypingTest() {
               : wordSpan.getBoundingClientRect().left - container.getBoundingClientRect().left;
         }
       }
-      setTapeTranslatePx(Math.round(anchorPx - targetOffset));
+
+      const nextTapeX = anchorPx - targetOffset;
+      const caretX = prefs.caretStyle === "line" ? left - 1 : left;
+      const caretY =
+        prefs.caretStyle === "underline"
+          ? top + height - 3
+          : prefs.caretStyle === "line"
+          ? top + 2
+          : top;
+      const nextConfigKey = `${snippetKey}:${prefs.tapeMode}:${prefs.tapeMargin}:${tapeResizeTick}:${effectiveFontSize}`;
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+      anim.targetStrip = nextTapeX;
+      anim.targetCaretX = caretX;
+      anim.caretY = caretY;
+
+      const applyTransforms = () => {
+        if (codeContainerRef.current) {
+          codeContainerRef.current.style.transform = `translate3d(${anim.currentStrip.toFixed(2)}px, 0, 0)`;
+        }
+        if (caretElRef.current) {
+          caretElRef.current.style.transform = `translate3d(${anim.currentCaretX.toFixed(2)}px, ${anim.caretY.toFixed(2)}px, 0)`;
+        }
+      };
+
+      if (
+        !anim.initialized ||
+        typed.length === 0 ||
+        reducedMotion ||
+        anim.lastConfigKey !== nextConfigKey
+      ) {
+        if (anim.rafId) {
+          window.cancelAnimationFrame(anim.rafId);
+          anim.rafId = 0;
+        }
+        anim.currentStrip = nextTapeX;
+        anim.currentCaretX = caretX;
+        anim.initialized = true;
+        anim.lastConfigKey = nextConfigKey;
+        applyTransforms();
+        return;
+      }
+
+      // Apply current frame immediately so any re-render never flickers to stale state
+      applyTransforms();
+
+      if (!anim.rafId) {
+        anim.lastTs = performance.now();
+        const stripTau = prefs.tapeMode === "word" ? 115 : 82;
+        const wordCaretTau = caretTransitionMs > 0 ? Math.max(38, caretTransitionMs * 0.6) : 1;
+        const tick = (now: number) => {
+          const dt = Math.min(48, Math.max(1, now - anim.lastTs));
+          anim.lastTs = now;
+          const alphaStrip = 1 - Math.exp(-dt / stripTau);
+          // Match caret easing identically in letter mode so strip + caret remain anchor-locked
+          const alphaCaret =
+            prefs.tapeMode === "letter"
+              ? alphaStrip
+              : caretTransitionMs > 0
+              ? 1 - Math.exp(-dt / wordCaretTau)
+              : 1;
+
+          anim.currentStrip += (anim.targetStrip - anim.currentStrip) * alphaStrip;
+          anim.currentCaretX += (anim.targetCaretX - anim.currentCaretX) * alphaCaret;
+
+          const doneStrip = Math.abs(anim.targetStrip - anim.currentStrip) < 0.08;
+          const doneCaret = Math.abs(anim.targetCaretX - anim.currentCaretX) < 0.08;
+          if (doneStrip && doneCaret) {
+            anim.currentStrip = anim.targetStrip;
+            anim.currentCaretX = anim.targetCaretX;
+            applyTransforms();
+            anim.rafId = 0;
+            return;
+          }
+          applyTransforms();
+          anim.rafId = window.requestAnimationFrame(tick);
+        };
+        anim.rafId = window.requestAnimationFrame(tick);
+      }
       return;
     }
+
+    if (anim.rafId) {
+      window.cancelAnimationFrame(anim.rafId);
+      anim.rafId = 0;
+    }
+    anim.initialized = false;
 
     if (prefs.showAllLines) {
       setScrollOffset(0);
@@ -2502,7 +2635,7 @@ export function TypingTest() {
     const desiredTop = Math.max(0, top - lineHeight * 1.25);
     const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
-  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode, prefs.tapeMargin, tapeResizeTick]);
+  }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode, prefs.tapeMargin, prefs.caretStyle, caretTransitionMs, focused, snippetKey, tapeResizeTick]);
 
   const timeLeft = Math.max(0, activeTimeLimit - elapsedWholeSec);
   const currentLineNum = typed.split("\n").length;
@@ -2780,15 +2913,6 @@ export function TypingTest() {
         totalKeystrokesRef.current || 1
       )
     : 100;
-
-  const caretTransitionMs =
-    !prefs.smoothCaret || prefs.smoothCaretSpeed === "off"
-      ? 0
-      : prefs.smoothCaretSpeed === "fast"
-      ? 85
-      : prefs.smoothCaretSpeed === "slow"
-      ? 150
-      : 100;
 
   const activeFunboxes = resolveActiveFunboxes(prefs);
   if (activeTroll?.forceFunbox && !activeFunboxes.includes(activeTroll.forceFunbox)) {
@@ -3407,16 +3531,16 @@ export function TypingTest() {
                   fontSize: `${effectiveFontSize}px`,
                   lineHeight: 1.56,
                   letterSpacing: "0.01em",
-                  transform:
-                    prefs.tapeMode !== "off"
-                      ? `translate3d(${tapeTranslatePx}px, 0, 0)`
-                      : `translate3d(0, -${scrollOffset}px, 0)`,
-                  transition:
-                    prefs.tapeMode !== "off"
-                      ? "transform 130ms cubic-bezier(0.22, 1, 0.36, 1)"
-                      : prefs.smoothLineScroll
-                      ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
-                      : "none",
+                  ...(prefs.tapeMode === "off"
+                    ? {
+                        transform: `translate3d(0, -${scrollOffset}px, 0)`,
+                        transition: prefs.smoothLineScroll
+                          ? "transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1)"
+                          : "none",
+                      }
+                    : {
+                        transition: "none",
+                      }),
                 }}
                 className={`relative will-change-transform font-mono-code whitespace-pre ${
                   prefs.tapeMode !== "off" ? "inline-flex items-baseline shrink-0" : "pb-16"
@@ -3461,6 +3585,7 @@ export function TypingTest() {
                 {/* Liquid GPU-composited caret */}
                 {focused && !loading && prefs.caretStyle !== "off" && (
                   <span
+                    ref={caretElRef}
                     data-tc-token="caret"
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-0 left-0 will-change-transform ${
@@ -3470,19 +3595,25 @@ export function TypingTest() {
                     }`}
                     style={{
                       boxSizing: "border-box",
-                      transform: `translate3d(${
-                        prefs.caretStyle === "line" ? caretPos.left - 1 : caretPos.left
-                      }px, ${
-                        prefs.caretStyle === "underline"
-                          ? caretPos.top + caretPos.height - 3
-                          : prefs.caretStyle === "line"
-                          ? caretPos.top + 2
-                          : caretPos.top
-                      }px, 0)`,
-                      transition:
-                        caretTransitionMs > 0
-                          ? `transform ${caretTransitionMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
-                          : "opacity 125ms ease",
+                      ...(prefs.tapeMode === "off"
+                        ? {
+                            transform: `translate3d(${
+                              prefs.caretStyle === "line" ? caretPos.left - 1 : caretPos.left
+                            }px, ${
+                              prefs.caretStyle === "underline"
+                                ? caretPos.top + caretPos.height - 3
+                                : prefs.caretStyle === "line"
+                                ? caretPos.top + 2
+                                : caretPos.top
+                            }px, 0)`,
+                            transition:
+                              caretTransitionMs > 0
+                                ? `transform ${caretTransitionMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
+                                : "opacity 125ms ease",
+                          }
+                        : {
+                            transition: "opacity 125ms ease",
+                          }),
                       width:
                         prefs.caretStyle === "line" ? "0.1em" : `${caretPos.width}px`,
                       height:

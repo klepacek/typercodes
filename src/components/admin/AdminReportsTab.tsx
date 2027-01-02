@@ -87,7 +87,7 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--bg-alt)]">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(["open", "resolved", "dismissed", "all"] as const).map((st) => {
             const countLabel =
@@ -141,21 +141,21 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
       )}
 
       {loading ? (
-        <div className="py-8 text-xs text-[var(--sub)]">Loading reports...</div>
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 text-xs text-[var(--sub)]">Loading reports...</div>
       ) : reports.length === 0 ? (
-        <div className="py-8 text-xs text-[var(--sub)]">
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 text-xs text-[var(--sub)]">
           No reports matching this filter.
         </div>
       ) : (
-        <div className="divide-y divide-[var(--bg-alt)]">
+        <div className="flex flex-col gap-3">
           {reports.map((r) => {
             const snippetPreview =
               typeof r.metadata?.snippetPreview === "string" ? r.metadata.snippetPreview : "";
             return (
-              <div key={r.id} className="py-4 flex flex-col gap-3">
+              <div key={r.id} className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--main)] font-medium">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] font-medium">
                       {r.targetType}
                     </span>
                     <span className="text-[var(--text)] font-medium">
@@ -175,7 +175,7 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
                 )}
 
                 {snippetPreview && (
-                  <pre className="rounded-lg bg-[var(--bg-alt)] p-3 text-[0.72rem] text-[var(--sub)] overflow-x-auto font-mono-code">
+                  <pre className="rounded-lg bg-[var(--bg)] p-3 text-[0.72rem] text-[var(--sub)] overflow-x-auto font-mono-code">
                     {snippetPreview}
                   </pre>
                 )}
@@ -186,7 +186,7 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
                     value={notes[r.id] ?? r.resolutionNote}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [r.id]: e.target.value }))}
                     placeholder="Optional admin resolution note..."
-                    className="tc-input flex-1 min-w-[200px] text-xs py-1.5"
+                    className="tc-input bg-[var(--bg)] flex-1 min-w-[200px] text-xs py-1.5"
                   />
                   {r.status !== "resolved" && (
                     <button

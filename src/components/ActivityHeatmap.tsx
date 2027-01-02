@@ -124,7 +124,7 @@ export function ActivityHeatmap({ heatmap, accent, totalTests }: ActivityHeatmap
   const numWeeks = weeks.length;
 
   return (
-    <div className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-3 overflow-hidden">
+    <div className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-3 overflow-hidden">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sub)]">
         <div className="flex items-center gap-3 min-w-0">

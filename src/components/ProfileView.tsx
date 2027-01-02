@@ -885,9 +885,9 @@ export function ProfileView({
         </div>
       )}
       {/* Monkeytype-style Hero Profile Section */}
-      <section className="overflow-hidden flex flex-col">
+      <section className="rounded-xl bg-[var(--bg-alt)] overflow-hidden flex flex-col">
         {data.profile.bannerUrl && (
-          <div className="w-full aspect-[5/1] rounded-xl relative mb-5 group overflow-hidden">
+          <div className="w-full aspect-[5/1] relative group overflow-hidden">
             <img
               src={data.profile.bannerUrl}
               alt={`${data.profile.username} banner`}
@@ -970,7 +970,7 @@ export function ProfileView({
                       <UserTag icon={tier.icon} label={tier.label} size="sm" />
                     ) : null}
                     {data.profile.customTag && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[0.68rem] text-[var(--sub)] leading-none">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-[var(--bg)] text-[0.68rem] text-[var(--sub)] leading-none">
                         {data.profile.customTag}
                       </span>
                     )}
@@ -1275,7 +1275,7 @@ export function ProfileView({
 
       {/* Leaderboard Ranks Bar */}
       {vis.showStats && data.leaderboardRanks && (
-        <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-wrap items-center justify-between gap-4">
+        <section className="rounded-xl bg-[var(--bg-alt)] px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[var(--sub)]">
             <Crown size={14} strokeWidth={1.85} className="text-[var(--main)]" />
             <span>All-Time Code Leaderboards</span>
@@ -1311,14 +1311,14 @@ export function ProfileView({
 
       {/* 2-Column Mode Personal Bests Grid */}
       {vis.showStats && data.modePbs && (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-[var(--bg-alt)] pt-6">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {[
             { title: "seconds", slots: timeSlots, map: data.modePbs.time },
             { title: "lines", slots: linesSlots, map: data.modePbs.lines },
           ].map((group) => (
             <div
               key={group.title}
-              className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center"
+              className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center"
             >
               {group.slots.map((slot) => {
                 const pb = group.map[slot];
@@ -1366,7 +1366,7 @@ export function ProfileView({
         const currentStreak = data.streak.current;
 
         return (
-          <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-wrap items-center justify-between gap-4">
+          <section className="rounded-xl bg-[var(--bg-alt)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4">
               <span
                 className={`inline-flex items-center gap-1.5 text-base font-medium tabular-nums ${
@@ -1411,12 +1411,12 @@ export function ProfileView({
                     detail={day.active ? "Active typing day" : day.isToday ? "Today" : "No activity"}
                   >
                     <span
-                      className={`w-6 h-6 rounded-md text-[0.66rem] font-medium flex items-center justify-center border cursor-default ${
+                      className={`w-6 h-6 rounded-md text-[0.66rem] font-medium flex items-center justify-center cursor-default ${
                         day.active
-                          ? "bg-[var(--main)]/15 border-[var(--main)]/45 text-[var(--main)]"
+                          ? "bg-[var(--main)]/18 text-[var(--main)]"
                           : day.isToday
-                          ? "bg-[var(--bg)] border-[var(--sub)]/60 text-[var(--text)]"
-                          : "bg-[var(--bg)] border-[var(--sub-alt)]/40 text-[var(--sub)]"
+                          ? "bg-[var(--bg)] text-[var(--text)] ring-1 ring-[var(--main)]/40"
+                          : "bg-[var(--bg)] text-[var(--sub)]"
                       }`}
                     >
                       {day.label}
@@ -1469,7 +1469,7 @@ export function ProfileView({
       )}
 
       {vis.showStats && (
-      <section className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
+      <section className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
           <div className="flex items-center gap-3 text-xs text-[var(--sub)]">
@@ -1495,7 +1495,7 @@ export function ProfileView({
             {sortedBests.map((pb, idx) => (
               <div
                 key={pb.language}
-                className="py-2 flex items-center justify-between gap-4 text-sm border-b border-[var(--bg)]/80"
+                className="py-2 flex items-center justify-between gap-4 text-sm border-b border-[var(--bg)]/60"
               >
                 <span className="inline-flex items-center gap-2 text-[var(--text)] min-w-0 truncate">
                   <LanguageIcon
@@ -1526,7 +1526,7 @@ export function ProfileView({
 
       {/* Achievements */}
       {vis.showAchievements && (
-      <section className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
+      <section className="rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-3">
             <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
@@ -1571,7 +1571,7 @@ export function ProfileView({
               return (
                 <div
                   key={ach.id}
-                  className={`rounded-lg bg-[var(--bg-alt)]/65 p-4 flex items-start gap-3 transition-opacity duration-150 ${
+                  className={`rounded-lg bg-[var(--bg)]/65 p-4 flex items-start gap-3 transition-opacity duration-150 ${
                     ach.unlocked ? "opacity-100" : "opacity-50"
                   }`}
                 >
@@ -1626,8 +1626,8 @@ export function ProfileView({
 
       {/* Recent runs */}
       {vis.showActivity && (
-      <section className="border-t border-[var(--bg-alt)] pt-6 overflow-x-auto">
-        <div className="pb-3 flex items-baseline justify-between gap-4">
+      <section className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+        <div className="px-6 pt-5 pb-3 flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Recent runs</h2>
           <div className="flex items-center gap-3">
             {isAdminViewer && (

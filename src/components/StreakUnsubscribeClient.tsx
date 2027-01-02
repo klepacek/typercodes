@@ -95,7 +95,7 @@ export function StreakUnsubscribeClient() {
 
   return (
     <div className="w-full max-w-md mx-auto py-16 px-4">
-      <div className="flex flex-col gap-5">
+      <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-5">
         <div className="flex items-center gap-2.5">
           {state.kind === "done" || state.kind === "already" ? (
             <Check size={18} className="text-[var(--main)] shrink-0" />

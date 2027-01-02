@@ -156,27 +156,27 @@ export function AdminModerationTab({
 
       {subTab === "queue" ? (
         <div className="flex flex-col gap-5">
-          {/* Open queue summary KPI strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pb-5 border-b border-[var(--bg-alt)]">
-            <div className="flex flex-col gap-1">
+          {/* Queue summary KPI cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
               <span className="text-xs text-[var(--sub)]">Flagged queue</span>
               <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
                 {parsedFlagged.length}
               </span>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
               <span className="text-xs text-[var(--sub)]">High risk</span>
               <span className="text-2xl font-medium text-[var(--error)] tabular-nums leading-none">
                 {highCount}
               </span>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
               <span className="text-xs text-[var(--sub)]">Medium risk</span>
               <span className="text-2xl font-medium text-[var(--main)] tabular-nums leading-none">
                 {medCount}
               </span>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-1">
               <span className="text-xs text-[var(--sub)]">Users / guests</span>
               <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
                 {userFlaggedCount} / {guestFlaggedIds.length}
@@ -185,7 +185,7 @@ export function AdminModerationTab({
           </div>
 
           {/* Filter bar */}
-          <div className="pb-3 border-b border-[var(--bg-alt)] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-xl bg-[var(--bg-alt)] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="text"
@@ -247,8 +247,8 @@ export function AdminModerationTab({
             )}
           </div>
 
-          <div className="overflow-x-auto">
-            <div className="pt-2 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+            <div className="px-5 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[var(--sub)] tabular-nums">
                 Flagged results ({filteredFlagged.length})
               </span>
@@ -439,8 +439,8 @@ export function AdminModerationTab({
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <div className="pt-2 pb-2 flex items-center justify-between text-xs">
+        <div className="rounded-xl bg-[var(--bg-alt)] overflow-x-auto">
+          <div className="px-5 pt-4 pb-2 flex items-center justify-between text-xs">
             <span className="text-[var(--sub)]">Admin audit log</span>
             <button
               type="button"
