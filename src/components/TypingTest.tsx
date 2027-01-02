@@ -149,7 +149,10 @@ const CodeLine = React.memo(function CodeLine({
   registerCharRef,
 }: CodeLineProps) {
   return (
-    <div className={tapeMode ? "inline-flex items-baseline shrink-0" : "flex items-start min-h-[1.6em]"}>
+    <div
+      data-tc-line={line.lineIdx}
+      className={tapeMode ? "inline-flex items-baseline shrink-0" : "flex items-start min-h-[1.6em]"}
+    >
       {lineNumbers && !tapeMode && (
         <span
           className="inline-block w-8 pr-4 text-right text-[var(--sub)]/45 select-none shrink-0 text-[0.72em]"
@@ -235,9 +238,9 @@ const CodeLine = React.memo(function CodeLine({
               <span
                 key={localIdx}
                 ref={(el) => registerCharRef(absIdx, el)}
-                className={`${isBlockActive ? "relative z-10 inline-block" : ""} ${
+                className={`tc-char ${isBlockActive ? "relative z-10 inline-block" : ""} ${
                   isBelowTypo || isMatchingBracket ? "relative inline-block" : ""
-                }`.trim() || undefined}
+                }`.trim()}
                 style={{
                   color,
                   opacity: isBlockActive ? 1 : charOpacity,
@@ -700,6 +703,7 @@ export function TypingTest() {
     }
     setTyped("");
     typedRef.current = "";
+    tabArmedRef.current = 0;
     setStartedAt(null);
     pauseStartedAtRef.current = null;
     pausedByEscRef.current = false;
@@ -843,7 +847,7 @@ export function TypingTest() {
       setFocused(true);
       setRestartFocused(false);
       requestAnimationFrame(() => {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       });
     },
     [
@@ -993,7 +997,7 @@ export function TypingTest() {
           setFocused(true);
           setRestartFocused(false);
           requestAnimationFrame(() => {
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
           });
         }
       }
@@ -1071,7 +1075,7 @@ export function TypingTest() {
         setActiveWeakDrill([]);
         void fetchSnippet();
       } else {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
         setFocused(true);
       }
     };
@@ -1110,7 +1114,7 @@ export function TypingTest() {
               setRepeatPaceWpm(lastRunWpmRef.current);
             }
             resetSessionState();
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
           } else {
             void fetchSnippet({ weak: activeWeakDrill });
           }
@@ -1121,7 +1125,7 @@ export function TypingTest() {
           e.preventDefault();
           tabArmedRef.current = Date.now();
           setRestartFocused(true);
-          restartBtnRef.current?.focus();
+          restartBtnRef.current?.focus({ preventScroll: true });
         }
         return;
       }
@@ -1134,7 +1138,7 @@ export function TypingTest() {
               setRepeatPaceWpm(lastRunWpmRef.current);
             }
             resetSessionState();
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
           } else {
             void fetchSnippet({ weak: activeWeakDrill });
           }
@@ -1164,9 +1168,10 @@ export function TypingTest() {
       }
 
       if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace") {
+        tabArmedRef.current = 0;
         resumePausedSession();
         setRestartFocused(false);
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
         setFocused(true);
       }
     };
@@ -2315,7 +2320,7 @@ export function TypingTest() {
             setRepeatPaceWpm(lastRunWpmRef.current);
           }
           resetSessionState();
-          inputRef.current?.focus();
+          inputRef.current?.focus({ preventScroll: true });
         } else {
           void fetchSnippet({ weak: activeWeakDrill });
         }
@@ -2323,7 +2328,7 @@ export function TypingTest() {
       }
       tabArmedRef.current = Date.now();
       setRestartFocused(true);
-      restartBtnRef.current?.focus();
+      restartBtnRef.current?.focus({ preventScroll: true });
       return;
     }
 
@@ -2335,7 +2340,7 @@ export function TypingTest() {
           setRepeatPaceWpm(lastRunWpmRef.current);
         }
         resetSessionState();
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       } else {
         void fetchSnippet({ weak: activeWeakDrill });
       }
@@ -2490,10 +2495,10 @@ export function TypingTest() {
     !prefs.smoothCaret || prefs.smoothCaretSpeed === "off"
       ? 0
       : prefs.smoothCaretSpeed === "fast"
-      ? 55
+      ? 65
       : prefs.smoothCaretSpeed === "slow"
-      ? 135
-      : 90;
+      ? 155
+      : 105;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -2529,10 +2534,30 @@ export function TypingTest() {
       rawHeight = sRect.height;
       rawWidth = sRect.width;
     }
-    const height = Math.max(18, rawHeight);
+    const lineEl = targetSpan.closest("[data-tc-line]") as HTMLElement | null;
+    const stableLineHeight = Math.round(effectiveFontSize * 1.56);
+    const lineTop = lineEl
+      ? lineEl.offsetParent === container
+        ? lineEl.offsetTop
+        : lineEl.getBoundingClientRect().top - container.getBoundingClientRect().top
+      : top;
+    const isTape = Boolean(prefs.tapeMode && prefs.tapeMode !== "off");
+    const height = isTape
+      ? Math.max(18, rawHeight)
+      : Math.max(18, Math.round(effectiveFontSize * 1.32));
+    const caretTop = isTape
+      ? top
+      : lineTop + Math.max(0, Math.round((stableLineHeight - height) / 2));
     const width = rawWidth >= 4 ? rawWidth : Math.max(8, Math.round(effectiveFontSize * 0.62));
 
-    setCaretPos({ left, top, height, width });
+    setCaretPos((prev) =>
+      prev.left === left &&
+      prev.top === caretTop &&
+      prev.height === height &&
+      prev.width === width
+        ? prev
+        : { left, top: caretTop, height, width }
+    );
 
     if (prefs.tapeMode && prefs.tapeMode !== "off") {
       setScrollOffset(0);
@@ -2647,10 +2672,9 @@ export function TypingTest() {
       setScrollOffset(0);
       return;
     }
-    const lineHeight = height * 1.45;
     const wrapHeight = scrollWrapRef.current?.clientHeight || 260;
-    const desiredTop = Math.max(0, top - lineHeight * 1.25);
-    const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + lineHeight);
+    const desiredTop = Math.max(0, Math.round(lineTop - stableLineHeight * 1.15));
+    const maxScroll = Math.max(0, container.scrollHeight - wrapHeight + stableLineHeight);
     setScrollOffset(Math.min(maxScroll, desiredTop));
   }, [typed.length, code, finished, effectiveFontSize, prefs.lineNumbers, prefs.showAllLines, prefs.tapeMode, prefs.tapeMargin, prefs.caretStyle, caretTransitionMs, focused, snippetKey, tapeResizeTick]);
 
@@ -2712,7 +2736,7 @@ export function TypingTest() {
       }
       setCustomModalOpen(false);
       setTimeout(() => {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
         setFocused(true);
       }, 20);
       return;
@@ -2731,7 +2755,7 @@ export function TypingTest() {
     setCustomModalOpen(false);
     resetSessionState();
     setTimeout(() => {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
       setFocused(true);
     }, 20);
   };
@@ -2743,7 +2767,7 @@ export function TypingTest() {
     processBackspace,
     focusRestart: () => {
       setRestartFocused(true);
-      restartBtnRef.current?.focus();
+      restartBtnRef.current?.focus({ preventScroll: true });
     },
     triggerFakeAbort: () => {
       setRestartFocused(false);
@@ -2912,7 +2936,7 @@ export function TypingTest() {
           }
           resetSessionState();
           setTimeout(() => {
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
             setFocused(true);
           }, 20);
         }}
@@ -3348,7 +3372,7 @@ export function TypingTest() {
           </div>
         )}
 
-        <div className="relative min-h-[42px] flex items-end justify-between">
+        <div className="relative h-[44px] flex items-end justify-between">
           {/* Bare timer (and optional live metrics only if user enabled them in Settings) */}
           <div
             style={{
@@ -3502,7 +3526,7 @@ export function TypingTest() {
             setRestartFocused(false);
             if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = 0;
             resumePausedSession();
-            inputRef.current?.focus();
+            inputRef.current?.focus({ preventScroll: true });
             setFocused(true);
           }}
           className={`relative w-full ${
@@ -3660,7 +3684,7 @@ export function TypingTest() {
                             }px, 0)`,
                             transition:
                               caretTransitionMs > 0 && typed.length > 0
-                                ? `transform ${caretTransitionMs}ms cubic-bezier(0.25, 1, 0.5, 1), width ${caretTransitionMs}ms cubic-bezier(0.25, 1, 0.5, 1), opacity 125ms ease`
+                                ? `transform ${caretTransitionMs}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), width ${caretTransitionMs}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 125ms ease`
                                 : "opacity 125ms ease",
                           }
                         : {
@@ -3911,11 +3935,15 @@ export function TypingTest() {
                 setRunawayOffset({ x: rx, y: ry });
               }}
               onFocus={() => setRestartFocused(true)}
-              onBlur={() => setRestartFocused(false)}
+              onBlur={() => {
+                tabArmedRef.current = 0;
+                setRestartFocused(false);
+              }}
               onClick={() => {
+                tabArmedRef.current = 0;
                 setRunawayOffset({ x: 0, y: 0 });
                 setRestartFocused(false);
-                inputRef.current?.focus();
+                inputRef.current?.focus({ preventScroll: true });
                 setFocused(true);
                 if (prefs.mode === "custom" || (prefs.repeatQuotes === "typing" && startedAt && !finished)) {
                   if (prefs.repeatedPace && lastRunWpmRef.current && prefs.paceCaret === "off") {

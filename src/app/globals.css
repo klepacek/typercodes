@@ -38,6 +38,7 @@
   html {
     height: 100%;
     font-size: 16px;
+    scrollbar-gutter: stable;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
@@ -666,6 +667,10 @@ html.tc-troll-rainbow body,
   animation: caretFlashSmooth 1s infinite;
 }
 
+.tc-char {
+  transition: color 75ms ease-out;
+}
+
 /* Subtle spinner */
 @keyframes tc-spin {
   to {
@@ -841,7 +846,8 @@ html.tc-troll-rainbow body,
   .tc-focus-canvas,
   .tc-focus-prompt,
   .tc-stage-out,
-  .tc-icon-btn {
+  .tc-icon-btn,
+  .tc-char {
     transition: none !important;
   }
   *,

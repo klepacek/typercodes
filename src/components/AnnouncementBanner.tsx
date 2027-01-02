@@ -96,7 +96,7 @@ export function AnnouncementBanner() {
     <div
       className="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] tc-banner-in"
       style={{
-        gridTemplateRows: collapsing || isTypingActive ? "0fr" : "1fr",
+        gridTemplateRows: collapsing ? "0fr" : "1fr",
         opacity: collapsing || isTypingActive ? 0 : 1,
         pointerEvents: collapsing || isTypingActive ? "none" : undefined,
       }}
