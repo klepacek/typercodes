@@ -9,7 +9,7 @@
 
 **A minimalist, high-speed typing arena built specifically for programmers.**
 
-[![Version](https://img.shields.io/badge/version-2.50.1-a78bfa?style=flat-square)](https://typer.codes)
+[![Version](https://img.shields.io/badge/version-2.50.2-a78bfa?style=flat-square)](https://typer.codes)
 [![Languages](https://img.shields.io/badge/languages-40+-a78bfa?style=flat-square)](https://typer.codes)
 [![Themes](https://img.shields.io/badge/themes-102-a78bfa?style=flat-square)](https://typer.codes)
 [![License](https://img.shields.io/badge/license-MIT-a78bfa?style=flat-square)](LICENSE)

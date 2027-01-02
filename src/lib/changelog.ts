@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.50.2",
+    date: "Jan 2, 2027",
+    title: "Smooth caret glide, Tab + Enter fix & typing canvas stability",
+    ping: false,
+    changes: [
+      { kind: "fix", prefix: "fix(typing)", text: "restored silky-smooth GPU caret gliding with ease-out transitions and subtle typed character color fades", commit: "a11fa13" },
+      { kind: "fix", prefix: "fix(typing)", text: "fixed Tab + Enter double-resetting when pressing Enter again, eliminated ~5px vertical canvas jumps during fast typing, prevented announcement banner height collapse while typing, and stabilized route scrollbar gutters", commit: "03fc197" },
+      { kind: "fix", prefix: "fix(typing)", text: "prevented mistyped Enter keys from wrapping code lines into vertical columns and tracked wrapped visual rows so the caret never gets stuck on row one", commit: "df51195" },
+    ],
+  },
+  {
     version: "v2.50.1",
     date: "Jan 2, 2027",
     title: "Account Settings page, live audio preview, contrast guard & UI polish",
