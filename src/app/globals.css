@@ -921,7 +921,8 @@ html.tc-troll-rainbow body,
       transform 120ms var(--ease-out-expo);
   }
 
-  .tc-mt-btn:hover {
+  .tc-mt-btn:hover,
+  .tc-mt-btn.tc-mt-btn:not([class*="hover:bg-"]):hover {
     background-color: var(--text);
     color: var(--bg);
   }

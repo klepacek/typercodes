@@ -50,6 +50,7 @@ interface LeaderboardEntry {
   username: string;
   role: "user" | "admin";
   isOg?: boolean;
+  isPartner?: boolean;
   githubHandle: string;
   avatarUrl?: string;
   customTag?: string;
@@ -91,25 +92,22 @@ function formatCountdown(nextUpdateAt: string | null): string {
 
 function UserBadge({ entry }: { entry: LeaderboardEntry }) {
   const isCreator = isCreatorUsername(entry.username);
-  const tier = resolveTypingTier(entry.bestWpm ?? entry.wpm, entry.levelOverride);
-  const isChampion = Boolean(entry.isChampion);
+  const hasAny =
+    isCreator ||
+    entry.role === "admin" ||
+    Boolean(entry.isOg) ||
+    Boolean(entry.isPartner) ||
+    Boolean(entry.customTag);
+  if (!hasAny) return null;
   return (
     <span className="inline-flex items-center gap-1.5 shrink-0">
       {isCreator ? (
         <UserTag icon="crown" label="Creator" size="sm" />
       ) : entry.role === "admin" ? (
         <UserTag icon="shield" label="Admin" size="sm" />
-      ) : isChampion ? (
-        <UserTag
-          icon={tier.icon}
-          label={tier.label}
-          size="sm"
-          rgb
-          title={`#1 on leaderboard · ${tier.label}`}
-        />
-      ) : (
-        <UserTag icon={tier.icon} label={tier.label} size="sm" />
-      )}
+      ) : null}
+      {entry.isOg && <UserTag icon="award" label="OG" size="sm" />}
+      {entry.isPartner && <UserTag icon="sparkles" label="Partner" size="sm" />}
       {entry.customTag && (
         <UserTag
           icon={inferCustomTagIcon(entry.customTag)}
@@ -456,7 +454,7 @@ export default function LeaderboardPage() {
                     type="button"
                     onClick={() => setActiveReplayId(entry.id)}
                     aria-label={`Watch ${entry.username}'s replay`}
-                    className="inline-flex items-center justify-center rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer p-1.5"
+                    className="inline-flex items-center justify-center rounded-md bg-[var(--text)]/[0.07] text-[var(--sub)] hover:bg-[var(--text)]/[0.15] hover:text-[var(--main)] transition-colors cursor-pointer p-1.5"
                   >
                     <Play size={11} />
                   </button>
@@ -468,25 +466,27 @@ export default function LeaderboardPage() {
                   <Link
                     href={`/race/ghost/${encodeURIComponent(entry.id)}`}
                     aria-label={`Race ${entry.username}'s ghost`}
-                    className="inline-flex items-center justify-center rounded-md bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--main)] transition-colors p-1.5"
+                    className="inline-flex items-center justify-center rounded-md bg-[var(--text)]/[0.07] text-[var(--sub)] hover:bg-[var(--text)]/[0.15] hover:text-[var(--main)] transition-colors p-1.5"
                   >
                     <Swords size={11} />
                   </Link>
                 </CustomTooltip>
               </span>
             )}
-            {!isSelf && (
-              <CustomTooltip heading="report score" detail={`Report ${entry.username}'s run for admin review`}>
-                <button
-                  type="button"
-                  onClick={() => setReportTarget(entry)}
-                  aria-label={`Report ${entry.username}'s run`}
-                  className="inline-flex items-center justify-center rounded-md text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer p-1"
-                >
-                  <Flag size={11} />
-                </button>
-              </CustomTooltip>
-            )}
+            <span className="inline-flex items-center justify-center w-6 shrink-0">
+              {!isSelf && (
+                <CustomTooltip heading="report score" detail={`Report ${entry.username}'s run for admin review`}>
+                  <button
+                    type="button"
+                    onClick={() => setReportTarget(entry)}
+                    aria-label={`Report ${entry.username}'s run`}
+                    className="inline-flex items-center justify-center rounded-md text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer p-1"
+                  >
+                    <Flag size={11} />
+                  </button>
+                </CustomTooltip>
+              )}
+            </span>
             <span className="text-[0.76rem] text-[var(--sub)] whitespace-nowrap">{dateLabel}</span>
           </div>
         </td>

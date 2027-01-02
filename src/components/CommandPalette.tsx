@@ -1912,6 +1912,28 @@ export function CommandPalette() {
 
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
+                  <span className="text-[var(--text)]">Auto-stop after runs (0 = continuous)</span>
+                  <span className="font-mono text-[var(--text)] tabular-nums">
+                    {(adminAutoWrite.stopAfterRuns ?? 0) === 0 ? "off" : adminAutoWrite.stopAfterRuns}
+                  </span>
+                </div>
+                <CustomSlider
+                  ariaLabel="Auto-stop after completed runs"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={adminAutoWrite.stopAfterRuns ?? 0}
+                  onChange={(stopAfterRuns) => updateAdminAutoWrite({ stopAfterRuns })}
+                />
+              </div>
+
+              <div className="text-[0.7rem] text-[var(--sub)] flex items-center justify-between">
+                <span>Emergency stop shortcut</span>
+                <span className="tc-kbd">Cmd+B / Ctrl+B</span>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
                   <span className="text-[var(--text)]">Consistency</span>
                   <span className="font-mono text-[var(--text)] tabular-nums">{adminAutoWrite.consistency}%</span>
                 </div>
@@ -1963,6 +1985,20 @@ export function CommandPalette() {
                     label: "Symbol & line pauses",
                     hint: "Slightly slower on shifted brackets, symbols, and Enter",
                     value: adminAutoWrite.pauseOnSymbols,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "warmupRamp" as const,
+                    label: "Warmup ramp",
+                    hint: "Start slightly slower on the opening 14 chars before hitting target WPM",
+                    value: adminAutoWrite.warmupRamp !== false,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "burstVariance" as const,
+                    label: "Word burst rhythm",
+                    hint: "Accelerate smoothly on consecutive letters and ease on spaces",
+                    value: adminAutoWrite.burstVariance !== false,
                     disabled: !adminAutoWrite.humanizer,
                   },
                   {

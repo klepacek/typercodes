@@ -9,6 +9,9 @@ export interface AdminAutoWriteConfig {
   countForStats: boolean;
   hiddenCountdownSec: number;
   fakeAttempts: number;
+  warmupRamp: boolean;
+  burstVariance: boolean;
+  stopAfterRuns: number;
 }
 
 export const DEFAULT_ADMIN_AUTO_WRITE: AdminAutoWriteConfig = {
@@ -22,6 +25,9 @@ export const DEFAULT_ADMIN_AUTO_WRITE: AdminAutoWriteConfig = {
   countForStats: false,
   hiddenCountdownSec: 0,
   fakeAttempts: 0,
+  warmupRamp: true,
+  burstVariance: true,
+  stopAfterRuns: 0,
 };
 
 export interface AutoWritePreset {
@@ -137,6 +143,7 @@ export interface AutoWriteStepResult {
 export function computeAutoWriteStep(params: {
   targetChar: string;
   prevChar?: string;
+  charIndex?: number;
   config: AdminAutoWriteConfig;
   wavePhase: number;
   rng?: () => number;
@@ -165,6 +172,19 @@ export function computeAutoWriteStep(params: {
 
   const ch = params.targetChar;
   const prev = params.prevChar ?? "";
+
+  if (params.config.warmupRamp !== false && typeof params.charIndex === "number" && params.charIndex < 14) {
+    const warmupProgress = Math.max(0, Math.min(1, params.charIndex / 14));
+    multiplier *= 1.16 - warmupProgress * 0.16;
+  }
+
+  if (params.config.burstVariance !== false) {
+    if (/[a-zA-Z]/.test(ch) && /[a-zA-Z]/.test(prev)) {
+      multiplier *= 0.88 + rng() * 0.08;
+    } else if (ch === " ") {
+      multiplier *= 0.94 + rng() * 0.18;
+    }
+  }
 
   if (params.config.pauseOnSymbols) {
     if (ch === "\n") {

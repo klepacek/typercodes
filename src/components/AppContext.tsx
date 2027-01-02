@@ -433,6 +433,19 @@ export function AppProvider({
     }
   }, [user]);
 
+  // Global emergency stop shortcut for admin auto-write (Cmd+B on macOS, Ctrl+B on Windows/Linux)
+  useEffect(() => {
+    if (!user || user.role !== "admin" || !adminAutoWrite.enabled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        stopAdminAutoWrite();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [user, adminAutoWrite.enabled, stopAdminAutoWrite]);
+
   // Keep DOM theme variables & font family in sync whenever preferences, active season, or system scheme change
   useEffect(() => {
     if (partnerLiveEditor?.active) {

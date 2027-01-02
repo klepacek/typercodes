@@ -142,8 +142,8 @@ export function NotificationDrawer() {
                 markNotificationRead(item.id);
               }
             }}
-            className={`tc-stagger-1 group py-3.5 border-b border-[var(--bg-alt)] transition-colors ${
-              item.unread ? "pl-3 border-l-2 border-l-[var(--main)]" : ""
+            className={`tc-stagger-1 group rounded-lg bg-[var(--bg-alt)]/75 p-3.5 transition-colors ${
+              item.unread ? "border-l-2 border-l-[var(--main)]" : ""
             }`}
           >
             <div className="flex items-start justify-between gap-3 mb-1.5">
@@ -221,9 +221,9 @@ export function NotificationDrawer() {
         {rightMeta}
       </div>
       {items.length === 0 ? (
-        <div className="py-7 text-center text-xs text-[var(--text)]/80">Nothing to show</div>
+        <div className="rounded-lg bg-[var(--bg-alt)]/45 py-6 text-center text-xs text-[var(--sub)]">Nothing to show</div>
       ) : (
-        <div className="flex flex-col">{items.map((item, idx) => renderCard(item, idx))}</div>
+        <div className="flex flex-col gap-1">{items.map((item, idx) => renderCard(item, idx))}</div>
       )}
     </section>
   );
@@ -306,7 +306,7 @@ export function NotificationDrawer() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-6">
           {(filter === "all" || filter === "inbox") &&
             renderSection(
               "Inbox",
@@ -316,14 +316,12 @@ export function NotificationDrawer() {
                 {inboxUnread} unread
               </span>
             )}
-          {filter === "all" && <hr className="border-0 border-t border-[var(--sub-alt)]" />}
           {(filter === "all" || filter === "updates") &&
             renderSection(
               "Announcements",
               <Megaphone size={16} strokeWidth={1.85} />,
               announcementItems
             )}
-          {filter === "all" && <hr className="border-0 border-t border-[var(--sub-alt)]" />}
           {(filter === "all" || filter === "updates") &&
             renderSection(
               "Activity",

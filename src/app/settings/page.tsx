@@ -93,7 +93,7 @@ import {
 } from "@/lib/presetCodes";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
-import { playTimeWarningTick, previewKeySound } from "@/lib/sound";
+import { playKeySound, playTimeWarningTick, preloadSoundPack, previewKeySound } from "@/lib/sound";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import {
   DEFAULT_CUSTOM_THEME,
@@ -256,11 +256,13 @@ function SegmentedButtons<T extends string | number>({
   options,
   value,
   onChange,
+  onHoverChange,
   columns,
 }: {
   options: Array<{ id: T; label: string; style?: React.CSSProperties }>;
   value: T;
   onChange: (next: T) => void;
+  onHoverChange?: (hovered: T | null) => void;
   columns?: number;
 }) {
   const responsiveColClass =
@@ -285,6 +287,8 @@ function SegmentedButtons<T extends string | number>({
             key={String(opt.id)}
             type="button"
             onClick={() => onChange(opt.id)}
+            onMouseEnter={() => onHoverChange?.(opt.id)}
+            onMouseLeave={() => onHoverChange?.(null)}
             className={`${active ? "tc-mt-btn-active" : "tc-mt-btn"} ${
               columns ? "w-full" : "flex-1"
             } text-[0.82rem] py-2.5 px-3.5 whitespace-nowrap`}
@@ -400,6 +404,48 @@ function SettingsContent() {
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importDraft, setImportDraft] = useState("");
+  const [hoveredClickSound, setHoveredClickSound] = useState<SoundPack | null>(null);
+  const [hoveredErrorSound, setHoveredErrorSound] = useState<SoundOnErrorMode | null>(null);
+
+  useEffect(() => {
+    if (!hoveredClickSound && !hoveredErrorSound) return;
+    if (hoveredClickSound && hoveredClickSound !== "off") {
+      preloadSoundPack(hoveredClickSound, "off");
+    }
+    if (hoveredErrorSound && hoveredErrorSound !== "off") {
+      preloadSoundPack(prefs.soundPack, hoveredErrorSound);
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (hoveredClickSound && hoveredClickSound !== "off") {
+        const kind =
+          e.key === "Backspace"
+            ? "backspace"
+            : e.key === "Enter"
+            ? "enter"
+            : e.key === " "
+            ? "space"
+            : "ok";
+        playKeySound(hoveredClickSound, kind, prefs.soundVolume, "off");
+        return;
+      }
+      if (hoveredErrorSound && hoveredErrorSound !== "off") {
+        playKeySound(prefs.soundPack, "err", prefs.soundVolume, hoveredErrorSound);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hoveredClickSound, hoveredErrorSound, prefs.soundPack, prefs.soundVolume]);
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
     behavior: true,
     input: true,
@@ -1428,7 +1474,7 @@ function SettingsContent() {
         <SettingRow
           icon={<Volume2 size={13} />}
           title="play sound on click"
-          description="Plays a real recorded mechanical switch or synth sound when you press a key. Click any option to preview."
+          description="Plays a real recorded mechanical switch or synth sound when you press a key. Hover any option and press keys on your keyboard to test it live."
           stack
           visible={match("play sound on click", "click", "sound", "mechanical", "typewriter", "cherry", "osu", "razer", "trust", "wholetone", "fist")}
         >
@@ -1438,6 +1484,7 @@ function SettingsContent() {
               updatePrefs({ soundPack });
               previewKeySound(soundPack, prefs.soundVolume);
             }}
+            onHoverChange={setHoveredClickSound}
             columns={4}
             options={SOUND_PACKS}
           />
@@ -1446,7 +1493,7 @@ function SettingsContent() {
         <SettingRow
           icon={<VolumeX size={13} />}
           title="play sound on error"
-          description="Plays a short audio cue when you press an incorrect key."
+          description="Plays a short audio cue alongside your click sound when you press an incorrect key. Hover any option and press keys to test."
           visible={match("play sound on error", "damage", "beep", "triangle", "square", "missed punch", "sound")}
         >
           <SegmentedButtons<SoundOnErrorMode>
@@ -1454,11 +1501,10 @@ function SettingsContent() {
             onChange={(soundOnError) => {
               updatePrefs({ soundOnError });
               if (soundOnError !== "off") {
-                void import("@/lib/sound").then((m) =>
-                  m.playKeySound(prefs.soundPack, "err", prefs.soundVolume, soundOnError)
-                );
+                playKeySound(prefs.soundPack, "err", prefs.soundVolume, soundOnError);
               }
             }}
+            onHoverChange={setHoveredErrorSound}
             options={[
               { id: "off", label: "off" },
               { id: "damage", label: "damage" },

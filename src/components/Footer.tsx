@@ -44,11 +44,11 @@ export function Footer() {
       )}
 
       {/* Bottom icon + label row */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-2.5 sm:gap-5 text-[0.78rem] sm:text-[0.86rem] text-[var(--sub)]">
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-5">
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-between gap-x-3.5 gap-y-2 text-[0.74rem] xl:text-[0.8rem] text-[var(--sub)]">
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-start gap-x-3 xl:gap-x-4 gap-y-2">
           <a
             href="mailto:contact@typer.codes"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <Mail size={14} strokeWidth={1.85} />
             <span>contact</span>
@@ -56,7 +56,7 @@ export function Footer() {
           <button
             type="button"
             onClick={() => setSupportOpen(true)}
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] cursor-pointer"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] cursor-pointer whitespace-nowrap"
           >
             <LifeBuoy size={14} strokeWidth={1.85} />
             <span>support</span>
@@ -65,7 +65,7 @@ export function Footer() {
             href="https://github.com/typercodes/typercodes"
             target="_blank"
             rel="noreferrer"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <GithubIcon size={14} />
             <span>github</span>
@@ -74,7 +74,7 @@ export function Footer() {
             href="https://discord.gg/tvscv9AXXz"
             target="_blank"
             rel="noreferrer"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <DiscordIcon size={14} />
             <span>discord</span>
@@ -83,7 +83,7 @@ export function Footer() {
             href="https://www.tiktok.com/@typer.codes"
             target="_blank"
             rel="noreferrer"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <TikTokIcon size={14} />
             <span>tiktok</span>
@@ -92,7 +92,7 @@ export function Footer() {
             href="https://www.instagram.com/typer.codes/"
             target="_blank"
             rel="noreferrer"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <InstagramIcon size={14} />
             <span>instagram</span>
@@ -101,28 +101,28 @@ export function Footer() {
             href="https://x.com/typercodes"
             target="_blank"
             rel="noreferrer"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <XIcon size={13} />
             <span>x</span>
           </a>
           <Link
             href="/terms"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <FileText size={14} strokeWidth={1.85} />
             <span>terms</span>
           </Link>
           <Link
             href="/security"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <ShieldCheck size={14} strokeWidth={1.85} />
             <span>security</span>
           </Link>
           <Link
             href="/privacy"
-            className="tc-icon-btn gap-1.5 hover:text-[var(--text)]"
+            className="tc-icon-btn gap-1.5 hover:text-[var(--text)] whitespace-nowrap"
           >
             <Lock size={14} strokeWidth={1.85} />
             <span>privacy</span>
@@ -130,7 +130,7 @@ export function Footer() {
           {user?.role === "admin" && (
             <Link
               href="/admin"
-              className="tc-icon-btn gap-1.5 hover:text-[var(--main)]"
+              className="tc-icon-btn gap-1.5 hover:text-[var(--main)] whitespace-nowrap"
             >
               <Shield size={14} strokeWidth={1.85} />
               <span>admin</span>
@@ -138,7 +138,7 @@ export function Footer() {
           )}
         </div>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4 shrink-0 whitespace-nowrap">
           <button
             type="button"
             onClick={() => openPalette("theme")}

@@ -44,7 +44,8 @@ import { CustomAmountModal } from "./typing/CustomAmountModal";
 import { DailyStatusBar } from "./typing/DailyStatusBar";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
-import { computeAutoWriteStep } from "@/lib/autoWrite";
+import { CODE_FONT_MAP } from "@/lib/fonts";
+import { computeAutoWriteStep, pickNearbyTypo } from "@/lib/autoWrite";
 import {
   applyFunboxTransformsToCode,
   isPracticeOnlyConfig,
@@ -451,23 +452,29 @@ export function TypingTest() {
   const lastWarnedSecRef = useRef<number | null>(null);
   const usedAutoWriteRef = useRef(false);
   const autoWriteFakeRemainingRef = useRef<number | null>(null);
+  const autoWriteInitialCountdownDoneRef = useRef(false);
+  const autoWriteCompletedRunsRef = useRef(0);
   const autoWriteCodeRef = useRef(code);
   const autoWriteCfgRef = useRef(adminAutoWrite);
   const autoWriteHandlersRef = useRef<{
     processChar: (ch: string) => void;
     processEnter: (shiftKey?: boolean) => void;
     processBackspace: () => void;
+    focusRestart: () => void;
     triggerFakeAbort: () => void;
   }>({
     processChar: () => undefined,
     processEnter: () => undefined,
     processBackspace: () => undefined,
+    focusRestart: () => undefined,
     triggerFakeAbort: () => undefined,
   });
   autoWriteCodeRef.current = code;
   autoWriteCfgRef.current = adminAutoWrite;
   if (!adminAutoWrite.enabled) {
     autoWriteFakeRemainingRef.current = null;
+    autoWriteInitialCountdownDoneRef.current = false;
+    autoWriteCompletedRunsRef.current = 0;
   }
   const hasLoadedInitialSnippetRef = useRef<boolean>(false);
   const lastKeyMsRef = useRef<number>(0);
@@ -1393,7 +1400,13 @@ export function TypingTest() {
       const wasAdminAutoWrite = Boolean(user?.role === "admin" && usedAutoWriteRef.current);
       const skipAutoWriteSave = wasAdminAutoWrite && !autoWriteCfgRef.current.countForStats;
       if (wasAdminAutoWrite) {
-        stopAdminAutoWrite();
+        autoWriteCompletedRunsRef.current += 1;
+        const limit = autoWriteCfgRef.current.stopAfterRuns ?? 0;
+        if (limit > 0 && autoWriteCompletedRunsRef.current >= limit) {
+          stopAdminAutoWrite();
+        } else if (limit === 0) {
+          // Continuous when 0, unless user stops with Cmd+B / Ctrl+B
+        }
       }
 
       const payload: CompletedTestStats = {
@@ -2445,7 +2458,11 @@ export function TypingTest() {
     }
   };
 
-  const baseFontSize = isCompactViewport ? Math.min(prefs.fontSize, 15) : prefs.fontSize;
+  const fontScale =
+    prefs.fontFamily !== "custom" ? CODE_FONT_MAP[prefs.fontFamily]?.scale ?? 1 : 1;
+  const baseFontSize = Math.round(
+    (isCompactViewport ? Math.min(prefs.fontSize, 15) : prefs.fontSize) * fontScale
+  );
   const effectiveFontSize = activeTroll?.tinyText
     ? 9
     : activeTroll?.giantText
@@ -2473,10 +2490,10 @@ export function TypingTest() {
     !prefs.smoothCaret || prefs.smoothCaretSpeed === "off"
       ? 0
       : prefs.smoothCaretSpeed === "fast"
-      ? 85
+      ? 55
       : prefs.smoothCaretSpeed === "slow"
-      ? 150
-      : 100;
+      ? 110
+      : 75;
 
   // Synchronous pre-paint GPU caret tracking — zero lag, zero native scroll drift
   useLayoutEffect(() => {
@@ -2586,8 +2603,8 @@ export function TypingTest() {
 
       if (!anim.rafId) {
         anim.lastTs = performance.now();
-        const stripTau = prefs.tapeMode === "word" ? 115 : 82;
-        const wordCaretTau = caretTransitionMs > 0 ? Math.max(38, caretTransitionMs * 0.6) : 1;
+        const stripTau = prefs.tapeMode === "word" ? 92 : 62;
+        const wordCaretTau = caretTransitionMs > 0 ? Math.max(28, caretTransitionMs * 0.55) : 1;
         const tick = (now: number) => {
           const dt = Math.min(48, Math.max(1, now - anim.lastTs));
           anim.lastTs = now;
@@ -2625,6 +2642,29 @@ export function TypingTest() {
       anim.rafId = 0;
     }
     anim.initialized = false;
+
+    // Synchronously keep caret transition responsive during rapid 160-250+ WPM typing
+    if (caretElRef.current) {
+      const cx = prefs.caretStyle === "line" ? left - 1 : left;
+      const cy =
+        prefs.caretStyle === "underline"
+          ? top + height - 3
+          : prefs.caretStyle === "line"
+          ? top + 2
+          : top;
+      const keyDelta = lastKeyMsRef.current > 0 ? performance.now() - lastKeyMsRef.current : 999;
+      const adaptiveMs =
+        caretTransitionMs === 0 || typed.length === 0
+          ? 0
+          : keyDelta < 95
+          ? Math.min(caretTransitionMs, Math.max(18, Math.round(keyDelta * 0.6)))
+          : caretTransitionMs;
+      caretElRef.current.style.transition =
+        adaptiveMs > 0
+          ? `transform ${adaptiveMs}ms cubic-bezier(0.32, 0.08, 0.24, 1), opacity 125ms ease`
+          : "opacity 125ms ease";
+      caretElRef.current.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+    }
 
     if (prefs.showAllLines) {
       setScrollOffset(0);
@@ -2724,7 +2764,12 @@ export function TypingTest() {
     processChar,
     processEnter,
     processBackspace,
+    focusRestart: () => {
+      setRestartFocused(true);
+      restartBtnRef.current?.focus();
+    },
     triggerFakeAbort: () => {
+      setRestartFocused(false);
       if (prefs.mode === "custom") {
         resetSessionState();
       } else {
@@ -2753,7 +2798,7 @@ export function TypingTest() {
     const abortTargetLen =
       (autoWriteFakeRemainingRef.current ?? 0) > 0
         ? Math.min(
-            Math.max(8, Math.floor(code.length * 0.25)),
+            Math.max(8, Math.floor(code.length * 0.28)),
             8 + Math.floor(Math.random() * 18)
           )
         : null;
@@ -2766,6 +2811,7 @@ export function TypingTest() {
     let cancelled = false;
     let timerId: number | null = null;
     let wavePhase = Math.random() * Math.PI * 2;
+    let abortPhase: "typing" | "fumbled" | "tabbed" = "typing";
     const queue: Array<
       | { kind: "backspace"; delayMs: number }
       | { kind: "char"; ch: string; delayMs: number }
@@ -2783,10 +2829,34 @@ export function TypingTest() {
         autoWriteFakeRemainingRef.current > 0 &&
         typedRef.current.length >= abortTargetLen
       ) {
+        if (abortPhase === "typing") {
+          // Simulate a realistic fumble (1-2 wrong keys) before bailing out
+          const idxNow = typedRef.current.length;
+          const expected = target[idxNow] || "a";
+          autoWriteHandlersRef.current.processChar(pickNearbyTypo(expected));
+          if (Math.random() < 0.65 && idxNow + 1 < target.length) {
+            window.setTimeout(() => {
+              if (!cancelled) {
+                autoWriteHandlersRef.current.processChar(
+                  pickNearbyTypo(target[idxNow + 1] || "s")
+                );
+              }
+            }, 65);
+          }
+          abortPhase = "fumbled";
+          timerId = window.setTimeout(tick, 320 + Math.round(Math.random() * 200));
+          return;
+        }
+        if (abortPhase === "fumbled") {
+          // Real Tab focus onto restart button
+          autoWriteHandlersRef.current.focusRestart();
+          abortPhase = "tabbed";
+          timerId = window.setTimeout(tick, 140 + Math.round(Math.random() * 100));
+          return;
+        }
+        // Real Enter to restart
         autoWriteFakeRemainingRef.current -= 1;
-        timerId = window.setTimeout(() => {
-          if (!cancelled) autoWriteHandlersRef.current.triggerFakeAbort();
-        }, 240);
+        autoWriteHandlersRef.current.triggerFakeAbort();
         return;
       }
 
@@ -2812,6 +2882,7 @@ export function TypingTest() {
       const step = computeAutoWriteStep({
         targetChar,
         prevChar,
+        charIndex: idx,
         config: cfg,
         wavePhase,
       });
@@ -2831,7 +2902,11 @@ export function TypingTest() {
       timerId = window.setTimeout(tick, step.delayMs);
     };
 
-    const initialDelayMs = Math.max(90, Math.round(Math.max(0, Math.min(10, cfgInit.hiddenCountdownSec || 0)) * 1000));
+    // Only wait the full hidden countdown on the very first attempt, not after simulated aborts
+    const initialDelayMs = !autoWriteInitialCountdownDoneRef.current
+      ? Math.max(90, Math.round(Math.max(0, Math.min(15, cfgInit.hiddenCountdownSec || 0)) * 1000))
+      : 360 + Math.round(Math.random() * 240);
+    autoWriteInitialCountdownDoneRef.current = true;
     timerId = window.setTimeout(tick, initialDelayMs);
     return () => {
       cancelled = true;
@@ -3296,7 +3371,7 @@ export function TypingTest() {
           </div>
         )}
 
-        <div className="relative h-[38px] flex items-end justify-between">
+        <div className="relative min-h-[42px] flex items-end justify-between">
           {/* Bare timer (and optional live metrics only if user enabled them in Settings) */}
           <div
             style={{

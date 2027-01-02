@@ -8,6 +8,7 @@ export interface FontOption {
   category: FontCategory;
   cssStack: string;
   googleUrl: string | null;
+  scale?: number;
 }
 
 export const CUSTOM_FONT_LOCAL_KEY = "typercodes:custom_font_local";
@@ -228,13 +229,7 @@ export const CODE_FONTS: FontOption[] = [
     category: "retro",
     cssStack: '"Syne Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
     googleUrl: "https://fonts.googleapis.com/css2?family=Syne+Mono&display=swap",
-  },
-  {
-    id: "major-mono-display",
-    label: "Major Mono Display",
-    category: "retro",
-    cssStack: '"Major Mono Display", ui-monospace, SFMono-Regular, Menlo, monospace',
-    googleUrl: "https://fonts.googleapis.com/css2?family=Major+Mono+Display&display=swap",
+    scale: 0.92,
   },
   {
     id: "roboto-slab",
@@ -287,6 +282,7 @@ export const CODE_FONTS: FontOption[] = [
     category: "retro",
     cssStack: '"VT323", ui-monospace, SFMono-Regular, Menlo, monospace',
     googleUrl: "https://fonts.googleapis.com/css2?family=VT323&display=swap",
+    scale: 1.12,
   },
   {
     id: "silkscreen",
@@ -294,6 +290,7 @@ export const CODE_FONTS: FontOption[] = [
     category: "retro",
     cssStack: '"Silkscreen", ui-monospace, SFMono-Regular, Menlo, monospace',
     googleUrl: "https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap",
+    scale: 0.8,
   },
   {
     id: "press-start-2p",
@@ -301,6 +298,7 @@ export const CODE_FONTS: FontOption[] = [
     category: "retro",
     cssStack: '"Press Start 2P", ui-monospace, SFMono-Regular, Menlo, monospace',
     googleUrl: "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap",
+    scale: 0.72,
   },
   {
     id: "system-mono",
@@ -458,6 +456,7 @@ export function applyFontFamilyToDom(
       void ensureLocalFontFace(local.dataUrl);
     }
     root.style.setProperty("--font-mono", getCustomFontCssStack(customFont));
+    root.style.setProperty("--tc-font-scale", "1");
     root.classList.toggle("tc-ligatures", Boolean(ligatures));
     return;
   }
@@ -465,5 +464,6 @@ export function applyFontFamilyToDom(
   const font = CODE_FONT_MAP[fontId] ?? CODE_FONTS[0]!;
   ensureFontLoaded(font.id);
   root.style.setProperty("--font-mono", font.cssStack);
+  root.style.setProperty("--tc-font-scale", String(font.scale ?? 1));
   root.classList.toggle("tc-ligatures", Boolean(ligatures));
 }

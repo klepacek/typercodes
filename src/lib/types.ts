@@ -132,7 +132,6 @@ export type FontFamilyId =
   | "oxygen-mono"
   | "pt-mono"
   | "syne-mono"
-  | "major-mono-display"
   | "lexend-deca"
   | "inter"
   | "plus-jakarta-sans"

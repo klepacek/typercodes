@@ -115,15 +115,23 @@ export async function GET(
     const isLeaderboardChampion =
       visibility.showStats && Boolean(championUserId && championUserId === userId);
 
-    const results = await db.all<Record<string, unknown>>(
-      `SELECT id, language, mode, sub_mode, source, wpm, raw_wpm, accuracy,
-              consistency, duration_sec, is_flagged, flag_reason, created_at
-       FROM test_results
-       WHERE user_id = ?
-       ORDER BY created_at DESC
-       LIMIT 300`,
-      [userId]
-    );
+    const [results, timeRow] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        `SELECT id, language, mode, sub_mode, source, wpm, raw_wpm, accuracy,
+                consistency, duration_sec, is_flagged, flag_reason, created_at
+         FROM test_results
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 300`,
+        [userId]
+      ),
+      db.first<{ total_sec: number }>(
+        `SELECT COALESCE(SUM(duration_sec), 0) AS total_sec
+         FROM test_results
+         WHERE user_id = ? AND is_flagged = 0`,
+        [userId]
+      ),
+    ]);
 
     const validResults = results.filter(
       (r) =>
@@ -132,7 +140,7 @@ export async function GET(
     );
     const totalTests = validResults.length;
     const testsStarted = results.length;
-    const totalTimeSec = validResults.reduce((acc, r) => acc + Number(r.duration_sec || 0), 0);
+    const totalTimeSec = Number(timeRow?.total_sec ?? 0);
     const avgWpm =
       totalTests > 0 ? round1(validResults.reduce((a, r) => a + Number(r.wpm), 0) / totalTests) : 0;
     const avgAcc =

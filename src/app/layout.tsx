@@ -16,6 +16,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { DeferredModals } from "@/components/DeferredModals";
 import { CookieNotice } from "@/components/CookieNotice";
+import { ContrastSafetyBar } from "@/components/ContrastSafetyBar";
 import { MaintenanceGate } from "@/components/MaintenanceGate";
 import { PageTransition } from "@/components/PageTransition";
 
@@ -241,6 +242,7 @@ export default async function RootLayout({
                 </div>
                 <DeferredModals />
                 <CookieNotice />
+                <ContrastSafetyBar />
               </>
             }
           />

@@ -500,13 +500,14 @@ export function Header() {
               onMouseEnter={openProfileMenu}
               onMouseLeave={scheduleCloseProfileMenu}
             >
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((v) => !v)}
+              <Link
+                href="/profile"
+                onClick={() => setProfileMenuOpen(false)}
+                onMouseEnter={() => router.prefetch("/profile")}
                 aria-haspopup="menu"
                 aria-expanded={profileMenuOpen}
                 className={`tc-icon-btn gap-2 text-xs sm:text-[0.84rem] px-2 py-1.5 rounded-lg cursor-pointer ${
-                  pathname === "/profile" || pathname.startsWith("/u/") || pathname === "/friends" || profileMenuOpen
+                  pathname === "/profile" || pathname.startsWith("/u/") || pathname === "/friends" || pathname === "/account-settings" || profileMenuOpen
                     ? "text-[var(--main)] bg-[var(--bg-alt)]/80"
                     : "text-[var(--sub)] hover:text-[var(--text)]"
                 }`}
@@ -523,7 +524,7 @@ export function Header() {
                 <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.72rem] font-medium leading-none tabular-nums">
                   {getLevelProgress(user.xp ?? 0).level}
                 </span>
-              </button>
+              </Link>
 
               {profileMenuOpen && (
                 <div
@@ -553,8 +554,9 @@ export function Header() {
                   </Link>
                   <Link
                     role="menuitem"
-                    href="/settings#account"
+                    href="/account-settings"
                     onClick={() => setProfileMenuOpen(false)}
+                    onMouseEnter={() => router.prefetch("/account-settings")}
                     className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
                   >
                     <Settings size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
