@@ -58,7 +58,7 @@ export function CustomCodeModal({
         aria-modal="true"
         aria-label="Custom code snippet"
         data-state={closing ? "closed" : "open"}
-        className="tc-modal-panel w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-4"
+        className="tc-modal-panel w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] p-4 sm:p-6 flex flex-col gap-4"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

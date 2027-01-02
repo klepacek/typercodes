@@ -372,9 +372,9 @@ export function AdminPartnerThemesTab({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)] gap-8 items-start">
             {/* Theme list */}
-            <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-2 flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1 border-r border-[var(--bg-alt)] pr-3">
               {loading && <div className="p-3 text-xs text-[var(--sub)]">Loading...</div>}
               {!loading && themes.length === 0 && (
                 <div className="p-4 text-xs text-[var(--sub)] text-center">
@@ -392,10 +392,10 @@ export function AdminPartnerThemesTab({
                       setSelectedId(t.id);
                       setEditMode(false);
                     }}
-                    className={`w-full text-left p-3 rounded-lg cursor-pointer transition-colors flex flex-col gap-1.5 border ${
+                    className={`w-full text-left p-3 rounded-lg cursor-pointer transition-colors flex flex-col gap-1.5 ${
                       active
-                        ? "bg-[var(--bg)] border-[var(--main)]"
-                        : "bg-transparent border-transparent hover:bg-[var(--bg)]/50"
+                        ? "bg-[var(--bg-alt)] text-[var(--main)]"
+                        : "bg-transparent hover:bg-[var(--bg-alt)]/55"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -432,7 +432,7 @@ export function AdminPartnerThemesTab({
 
             {/* Detail pane */}
             {selectedTheme ? (
-              <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-5 min-w-0">
+              <div className="flex flex-col gap-5 min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex flex-col gap-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -668,7 +668,7 @@ export function AdminPartnerThemesTab({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-10 text-center flex flex-col items-center gap-2 text-xs text-[var(--sub)]">
+              <div className="py-12 text-center flex flex-col items-center gap-2 text-xs text-[var(--sub)]">
                 <Palette size={22} />
                 <span>Select a partner theme to preview, flag color tokens, or publish.</span>
               </div>
@@ -677,8 +677,8 @@ export function AdminPartnerThemesTab({
         </div>
       ) : (
         /* Partner Access management */
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-          <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <div className="flex flex-col gap-4">
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Grant partner access</h2>
               <p className="text-xs text-[var(--sub)] mt-0.5">
@@ -691,15 +691,15 @@ export function AdminPartnerThemesTab({
                 value={userQuery}
                 onChange={(e) => void handleSearchUsers(e.target.value)}
                 placeholder="Search username or email..."
-                className="w-full h-9 rounded-lg bg-[var(--bg)] pl-9 pr-3 text-xs text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--main)]"
+                className="w-full h-9 rounded-lg bg-[var(--bg-alt)] pl-9 pr-3 text-xs text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--main)]"
               />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col divide-y divide-[var(--bg-alt)]">
               {searchingUsers && <span className="text-xs text-[var(--sub)]">Searching...</span>}
               {userResults.map((u) => (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--bg)] text-xs"
+                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-medium text-[var(--text)] truncate">{u.username}</div>
@@ -723,18 +723,18 @@ export function AdminPartnerThemesTab({
             </div>
           </div>
 
-          <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <h2 className="text-sm font-medium text-[var(--text)]">
               Active partners ({partners.length})
             </h2>
             {partners.length === 0 ? (
               <p className="text-xs text-[var(--sub)]">No partner accounts granted yet.</p>
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col divide-y divide-[var(--bg-alt)]">
                 {partners.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--bg)] text-xs"
+                    className="flex items-center justify-between gap-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
                       <Link

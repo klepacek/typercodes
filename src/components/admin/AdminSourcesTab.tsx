@@ -56,8 +56,8 @@ export function AdminSourcesTab({
   askConfirm,
 }: AdminSourcesTabProps) {
   return (
-    <div className="flex flex-col gap-5">
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
+      <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium text-[var(--text)]">Add open-source repository</h2>
@@ -76,7 +76,7 @@ export function AdminSourcesTab({
                 onConfirm: onClearCache,
               })
             }
-            className="tc-btn-subtle bg-[var(--bg)] text-xs py-1.5 px-3"
+            className="tc-btn-subtle text-xs py-1.5 px-3"
           >
             <RefreshCw size={14} strokeWidth={1.75} />
             <span className="tabular-nums">Clear cache ({cacheCount})</span>
@@ -101,21 +101,21 @@ export function AdminSourcesTab({
             value={srcRepo}
             onChange={(e) => onSrcRepoChange(e.target.value)}
             required
-            className="tc-input bg-[var(--bg)] text-xs"
+            className="tc-input text-xs"
           />
           <input
             type="text"
             placeholder="Branch"
             value={srcBranch}
             onChange={(e) => onSrcBranchChange(e.target.value)}
-            className="tc-input bg-[var(--bg)] text-xs"
+            className="tc-input text-xs"
           />
           <input
             type="text"
             placeholder="Path prefix (optional)"
             value={srcPrefix}
             onChange={(e) => onSrcPrefixChange(e.target.value)}
-            className="tc-input bg-[var(--bg)] text-xs"
+            className="tc-input text-xs"
           />
           <button type="submit" className="tc-btn-primary text-xs py-2 px-3.5">
             <Plus size={14} strokeWidth={1.75} />
@@ -125,7 +125,7 @@ export function AdminSourcesTab({
       </div>
 
       {testPreview && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--main)]/40 p-4 flex flex-col gap-2">
+        <div className="border-l-2 border-[var(--main)] pl-4 py-1 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-[var(--main)] truncate">
               Preview: {testPreview.repo} / {testPreview.filePath}
@@ -138,13 +138,13 @@ export function AdminSourcesTab({
               Close
             </button>
           </div>
-          <pre className="p-3 rounded-lg bg-[var(--bg)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
+          <pre className="p-3 rounded-lg bg-[var(--bg-alt)] text-[0.75rem] text-[var(--text)] overflow-x-auto leading-relaxed">
             {testPreview.code}
           </pre>
         </div>
       )}
 
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 overflow-x-auto">
+      <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="text-[var(--sub)] border-b border-[var(--bg)]">

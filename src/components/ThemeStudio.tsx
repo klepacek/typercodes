@@ -1080,7 +1080,7 @@ export function ThemeStudio() {
       </div>
 
       {importOpen && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 flex flex-col gap-3">
+        <div className="border-t border-[var(--bg-alt)] pt-4 flex flex-col gap-3">
           <div className="text-xs font-medium text-[var(--text)]">Import theme JSON</div>
           <textarea
             value={importDraft}
@@ -1110,7 +1110,7 @@ export function ThemeStudio() {
 
       {/* Admin feedback banner when changes requested */}
       {selectedTheme && !isCreating && (selectedTheme.status === "changes_requested" || selectedTheme.requestedTokens.length > 0) && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--error)]/40 p-4 flex flex-col gap-2.5">
+        <div className="border-l-2 border-[var(--error)] pl-4 py-1 flex flex-col gap-2.5">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--error)]">
             <AlertTriangle size={14} />
             <span>Changes requested by reviewer</span>
@@ -1143,8 +1143,8 @@ export function ThemeStudio() {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_440px] gap-6 items-start">
         {/* Left: Metadata, actions, contrast audit, color tokens */}
         <div className="flex flex-col gap-6 min-w-0">
-          {/* Identity & Workflow Card */}
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4">
+          {/* Identity & Workflow */}
+          <section className="flex flex-col gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs text-[var(--sub)]">Theme name</span>
@@ -1298,7 +1298,7 @@ export function ThemeStudio() {
           </section>
 
           {/* Contrast Audit */}
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-3">
+          <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-medium text-[var(--text)]">Readability & contrast check</h2>
               <span
@@ -1342,7 +1342,7 @@ export function ThemeStudio() {
           </section>
 
           {/* 16 Color Token Pickers */}
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-6">
+          <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-6">
             {TOKEN_GROUPS.map((group) => {
               const tokens = THEME_COLOR_TOKENS.filter((t) => t.group === group.id);
               return (
@@ -1400,7 +1400,7 @@ export function ThemeStudio() {
           />
 
           {/* Selected Element & Smart Suggestions */}
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+          <section className="border-t border-[var(--bg-alt)] pt-4 flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -1471,7 +1471,7 @@ export function ThemeStudio() {
           </section>
 
           {selectedTheme?.status === "published" && (
-            <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--main)]/35 p-4 flex items-center justify-between gap-3 text-xs">
+            <div className="border-t border-[var(--bg-alt)] pt-4 flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-[var(--main)]">
                 <Check size={14} />
                 <span>Live in Settings & Command Palette</span>
@@ -1487,7 +1487,7 @@ export function ThemeStudio() {
           )}
 
           {selectedTheme && !isCreating && (
-            <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+            <section className="border-t border-[var(--bg-alt)] pt-4 flex flex-col gap-3">
               <div className="flex items-center gap-2 text-xs font-medium text-[var(--text)]">
                 <MessageSquare size={14} className="text-[var(--sub)]" />
                 <span>Review history</span>

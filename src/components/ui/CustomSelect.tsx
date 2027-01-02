@@ -179,9 +179,9 @@ export function CustomSelect({
         onClick={() => setOpen((v) => !v)}
         onKeyDown={handleKeyNav}
         className={`w-full flex items-center justify-between gap-2 rounded-lg ${
-          surface === "alt" ? "bg-[var(--bg-alt)]" : "bg-[var(--bg)]"
-        } text-[var(--text)] px-3 py-2 text-xs border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-          open ? "border-[var(--main)]" : "border-[var(--sub-alt)]/55 hover:border-[var(--sub)]"
+          surface === "alt" ? "bg-[var(--bg-alt)]" : "bg-[var(--bg-alt)]/70"
+        } text-[var(--text)] px-3 py-2 text-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+          open ? "text-[var(--main)]" : ""
         } ${buttonClassName}`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
@@ -228,12 +228,12 @@ export function CustomSelect({
                 ? { bottom: `${window.innerHeight - activeCoords.top}px` }
                 : { top: `${activeCoords.top}px` }),
             }}
-            className={`z-[90] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-[0_18px_48px_rgba(0,0,0,0.52)] overflow-hidden ${
+            className={`z-[90] rounded-lg bg-[var(--bg-alt)] overflow-hidden ${
               activeCoords.openUp ? "origin-bottom" : "origin-top"
             } ${menuClosing ? "tc-popover-out pointer-events-none" : "tc-popover-in"}`}
           >
             {searchable && (
-              <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--sub-alt)]/60">
+              <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--bg)]">
                 <Search size={12} className="text-[var(--sub)] shrink-0" />
                 <input
                   ref={searchRef}
@@ -268,8 +268,8 @@ export function CustomSelect({
                       onClick={() => handleSelect(opt.value)}
                       className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs cursor-pointer transition-colors ${
                         isHighlighted
-                          ? "bg-[var(--bg-alt)] text-[var(--text)]"
-                          : "text-[var(--text)]/88 hover:bg-[var(--bg-alt)]"
+                          ? "bg-[var(--bg)] text-[var(--text)]"
+                          : "text-[var(--text)]/88 hover:bg-[var(--bg)]/70"
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0 truncate">

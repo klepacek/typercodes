@@ -77,7 +77,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-label={view.title}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`w-full max-w-[420px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-5 flex flex-col gap-4 ${
+        className={`w-full max-w-[420px] rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4 ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
       >

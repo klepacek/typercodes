@@ -195,16 +195,16 @@ export function AdminSettingsTab({
   return (
     <div className="flex flex-col gap-5">
       {/* Sub-tab bar */}
-      <div className="flex items-center gap-1 bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-1 rounded-lg w-fit max-w-full overflow-x-auto tc-no-scrollbar text-xs">
+      <div className="flex items-center gap-1 w-fit max-w-full overflow-x-auto tc-no-scrollbar text-xs">
         {subTabs.map((st) => (
           <button
             key={st.id}
             type="button"
             onClick={() => setSubTab(st.id)}
-            className={`px-3 h-7 rounded-md cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+            className={`px-3 h-8 rounded-lg cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
               subTab === st.id
-                ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-                : "text-[var(--sub)] hover:text-[var(--text)]"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
             }`}
           >
             {st.label}
@@ -214,7 +214,7 @@ export function AdminSettingsTab({
 
       {/* GENERAL */}
       {subTab === "general" && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 sm:p-6 flex flex-col gap-6">
+        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
               {
@@ -336,7 +336,7 @@ export function AdminSettingsTab({
 
       {/* SEASONAL */}
       {subTab === "seasonal" && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 sm:p-6 flex flex-col gap-5">
+        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -650,7 +650,7 @@ export function AdminSettingsTab({
 
       {/* LANGUAGES */}
       {subTab === "languages" && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 sm:p-6 flex flex-col gap-4">
+        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Enabled languages</h2>
@@ -700,7 +700,7 @@ export function AdminSettingsTab({
 
       {/* SUPPORTERS */}
       {subTab === "supporters" && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 sm:p-6 flex flex-col gap-4">
+        <div className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Supporters</h2>
@@ -746,7 +746,7 @@ export function AdminSettingsTab({
               {(settings.supporters ?? []).map((name, idx, list) => (
                 <div
                   key={`${name}-${idx}`}
-                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 text-xs text-[var(--text)]"
+                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg bg-[var(--bg-alt)] text-xs text-[var(--text)]"
                 >
                   <span>{name}</span>
                   <button
@@ -795,7 +795,7 @@ export function AdminSettingsTab({
 
       {/* SECURITY & 2FA */}
       {subTab === "security" && (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 sm:p-6">
+        <div className="border-t border-[var(--bg-alt)] pt-6">
           <AdminMfaCard />
         </div>
       )}

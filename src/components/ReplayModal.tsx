@@ -99,7 +99,7 @@ export function ReplayModal({
         aria-modal="true"
         aria-label="Keystroke replay"
         onMouseDown={(e) => e.stopPropagation()}
-        className={`w-full max-w-[780px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-5 sm:p-6 flex flex-col gap-4 ${
+        className={`w-full max-w-[780px] rounded-xl bg-[var(--bg-alt)] p-5 sm:p-6 flex flex-col gap-4 ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
       >

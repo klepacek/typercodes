@@ -142,8 +142,8 @@ export function NotificationDrawer() {
                 markNotificationRead(item.id);
               }
             }}
-            className={`tc-stagger-1 group p-4 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/55 hover:border-[var(--sub)]/70 transition-colors ${
-              item.unread ? "border-l-2 border-l-[var(--main)]" : ""
+            className={`tc-stagger-1 group py-3.5 border-b border-[var(--bg-alt)] transition-colors ${
+              item.unread ? "pl-3 border-l-2 border-l-[var(--main)]" : ""
             }`}
           >
             <div className="flex items-start justify-between gap-3 mb-1.5">
@@ -238,11 +238,11 @@ export function NotificationDrawer() {
       />
       <aside
         aria-label="Updates"
-        className={`relative w-full max-w-sm h-full bg-[var(--bg)] border-l border-[var(--sub-alt)] flex flex-col ${
+        className={`relative w-full max-w-sm h-full bg-[var(--bg)] flex flex-col ${
           closing ? "tc-drawer-panel-out" : "tc-drawer-panel"
         }`}
       >
-        <div className="px-5 pt-4 pb-3 border-b border-[var(--sub-alt)] flex flex-col gap-3">
+        <div className="px-5 pt-4 pb-3 border-b border-[var(--bg-alt)] flex flex-col gap-3">
           <div className="flex items-center justify-between text-xs">
             <span className="text-sm font-medium text-[var(--text)]">notifications</span>
             <div className="flex items-center gap-3.5">

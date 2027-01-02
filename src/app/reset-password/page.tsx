@@ -76,7 +76,7 @@ function ResetPasswordInner() {
   if (!token && !done) {
     return (
       <div className="w-full max-w-[420px] mx-auto py-12">
-        <div className="rounded-2xl bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-4 tc-auth-step">
+        <div className="flex flex-col gap-4 tc-auth-step">
           <div className="flex items-center gap-2 text-sm text-[var(--error)]">
             <KeyRound size={16} />
             <h1 className="text-base font-medium">invalid reset link</h1>
@@ -95,7 +95,7 @@ function ResetPasswordInner() {
 
   return (
     <div className="w-full max-w-[420px] mx-auto py-12">
-      <div className="rounded-2xl bg-[var(--bg-alt)]/55 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-5 tc-auth-step">
+      <div className="flex flex-col gap-5 tc-auth-step">
         <div className="flex items-center gap-2 text-sm text-[var(--text)]">
           <KeyRound size={16} className="text-[var(--main)]" />
           <h1 className="text-base font-medium">reset password</h1>

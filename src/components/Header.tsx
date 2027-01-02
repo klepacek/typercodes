@@ -529,7 +529,7 @@ export function Header() {
                 <div
                   role="menu"
                   aria-label="Account menu"
-                  className="absolute right-0 top-[calc(100%+6px)] min-w-[210px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] py-1.5 z-50 tc-popover-in"
+                  className="absolute right-0 top-[calc(100%+6px)] min-w-[210px] rounded-lg bg-[var(--bg-alt)] py-1.5 z-50 tc-popover-in"
                 >
                   <Link
                     role="menuitem"
@@ -587,7 +587,7 @@ export function Header() {
                 <div
                   key={xpGainToast.seq}
                   aria-live="polite"
-                  className="flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-50 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-3 py-2 tc-popover-in"
+                  className="flex flex-col gap-2 absolute right-0 top-[calc(100%+10px)] w-52 pointer-events-none z-50 rounded-lg bg-[var(--bg-alt)] px-3 py-2 tc-popover-in"
                 >
                   <div className="h-[3px] w-full rounded-full bg-[var(--sub-alt)] overflow-hidden">
                     <div

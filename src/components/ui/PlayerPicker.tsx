@@ -160,8 +160,8 @@ export function PlayerPicker({
         aria-expanded={open}
         aria-label="Troll target"
         onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center justify-between gap-2 rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 text-xs border transition-colors cursor-pointer ${
-          open ? "border-[var(--main)]" : "border-transparent hover:border-[var(--sub-alt)]"
+        className={`w-full flex items-center justify-between gap-2 rounded-lg bg-[var(--bg)] text-[var(--text)] px-3 py-2 text-xs transition-colors cursor-pointer ${
+          open ? "text-[var(--main)]" : ""
         }`}
       >
         <span className="flex items-center gap-2 min-w-0">
@@ -217,9 +217,9 @@ export function PlayerPicker({
                 ? { bottom: `${window.innerHeight - coords.top}px` }
                 : { top: `${coords.top}px` }),
             }}
-            className="z-[90] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] shadow-[0_18px_48px_rgba(0,0,0,0.52)] overflow-hidden tc-modal-panel"
+            className="z-[90] rounded-lg bg-[var(--bg-alt)] overflow-hidden tc-modal-panel"
           >
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--sub-alt)]/60">
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--bg)]">
               <Search size={12} className="text-[var(--sub)] shrink-0" />
               <input
                 ref={searchRef}
@@ -257,7 +257,7 @@ export function PlayerPicker({
                     {value === "global" && <Check size={12} className="text-[var(--main)] shrink-0" />}
                   </button>
 
-                  <div className="my-1 border-t border-[var(--sub-alt)]/45" />
+                  <div className="my-1 border-t border-[var(--bg)]" />
                 </>
               )}
 

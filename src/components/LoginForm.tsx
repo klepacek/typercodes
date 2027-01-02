@@ -504,8 +504,7 @@ export function LoginForm({
     }
   };
 
-  const cardCls =
-    "rounded-2xl bg-[var(--bg-alt)]/75 border border-[var(--sub-alt)]/60 p-6 sm:p-7 flex flex-col gap-3.5";
+  const cardCls = "flex flex-col gap-3.5";
 
   return (
     <div className="w-full max-w-[440px] mx-auto py-8 sm:py-12 flex flex-col gap-6">
@@ -524,7 +523,7 @@ export function LoginForm({
       <div
         role="tablist"
         aria-label="Account access"
-        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 text-xs"
+        className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--bg-alt)] text-xs"
       >
         <button
           type="button"

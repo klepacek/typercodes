@@ -424,7 +424,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
 
       {/* Typing surface (frameless) OR Head-to-head result */}
       {result ? (
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-6">
+        <section className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Trophy
@@ -442,8 +442,8 @@ export function ChallengeClient({ slug }: { slug: string }) {
             {submitting && <span className="text-xs text-[var(--sub)]">saving attempt...</span>}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-2 border border-[var(--main)]/40">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+            <div className="border-l-2 border-[var(--main)] pl-4 py-1 flex flex-col gap-2">
               <div className="text-[var(--sub)]">{user ? user.username : guestName || "You"}</div>
               <div className="text-3xl font-medium text-[var(--main)] tabular-nums">
                 {Math.round(result.wpm)} <span className="text-sm text-[var(--sub)]">wpm</span>
@@ -453,7 +453,7 @@ export function ChallengeClient({ slug }: { slug: string }) {
                 <span>{result.durationSec.toFixed(1)}s</span>
               </div>
             </div>
-            <div className="rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-2 border border-[var(--sub-alt)]/50">
+            <div className="border-l-2 border-[var(--sub-alt)] pl-4 py-1 flex flex-col gap-2">
               <div className="text-[var(--sub)]">{challenge.creatorName}</div>
               <div className="text-3xl font-medium text-[var(--text)] tabular-nums">
                 {Math.round(challenge.creatorWpm)}{" "}

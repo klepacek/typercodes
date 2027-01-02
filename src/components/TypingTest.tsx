@@ -3012,7 +3012,7 @@ export function TypingTest() {
               ref={moreModesMenuRef}
               role="menu"
               style={{ left: moreModesPos.left, top: moreModesPos.top }}
-              className="fixed z-40 w-36 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.3)] flex flex-col gap-0.5 tc-modal-panel"
+              className="fixed z-40 w-36 rounded-lg bg-[var(--bg-alt)] p-1.5 flex flex-col gap-0.5 tc-modal-panel"
             >
               <CustomTooltip
                 className="flex w-full"
@@ -3765,9 +3765,9 @@ export function TypingTest() {
             {restartFocused && (
               <div
                 role="tooltip"
-                className="tc-tooltip-in pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-[var(--text)] text-[0.76rem] font-medium z-20"
+                className="tc-tooltip-in pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded bg-[var(--bg-alt)] text-[var(--text)] text-[0.74rem] font-medium z-20"
               >
-                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[var(--bg-alt)] border-l border-t border-[var(--sub-alt)]/70" />
+                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[var(--bg-alt)]" />
                 Restart Test
               </div>
             )}

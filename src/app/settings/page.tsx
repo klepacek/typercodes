@@ -3076,7 +3076,7 @@ function SettingsContent() {
         </SettingRow>
 
         {!user ? (
-          <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[var(--bg-alt)] pt-5">
             <div>
               <div className="text-sm text-[var(--text)]">sign in to sync settings &amp; manage account</div>
               <p className="text-xs text-[var(--sub)] mt-0.5">
@@ -3092,7 +3092,7 @@ function SettingsContent() {
             {/* Public Profile */}
             <form
               onSubmit={handleSaveProfile}
-              className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4"
+              className="flex flex-col gap-4 border-t border-[var(--bg-alt)] pt-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm text-[var(--text)]">
@@ -3112,14 +3112,14 @@ function SettingsContent() {
                   type="text"
                   value={user.username}
                   disabled
-                  className="tc-input bg-[var(--bg)] opacity-60 cursor-not-allowed text-xs"
+                  className="tc-input opacity-60 cursor-not-allowed text-xs"
                 />
                 <input
                   type="text"
                   value={githubHandle}
                   onChange={(e) => setGithubHandle(e.target.value.replace(/^@/, ""))}
                   placeholder="github handle (without @)"
-                  className="tc-input bg-[var(--bg)] text-xs"
+                  className="tc-input text-xs"
                 />
               </div>
               <textarea
@@ -3127,7 +3127,7 @@ function SettingsContent() {
                 onChange={(e) => setBio(e.target.value.slice(0, 220))}
                 rows={2}
                 placeholder="Short bio..."
-                className="tc-input bg-[var(--bg)] text-xs resize-y"
+                className="tc-input text-xs resize-y"
               />
               <div className="flex items-center justify-between gap-3">
                 <span
@@ -3146,7 +3146,7 @@ function SettingsContent() {
             {/* Password */}
             <form
               onSubmit={handleUpdatePassword}
-              className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3.5"
+              className="flex flex-col gap-3.5 border-t border-[var(--bg-alt)] pt-5"
             >
               <div className="flex items-center gap-2 text-sm text-[var(--text)]">
                 <Shield size={14} className="text-[var(--main)]" />
@@ -3160,7 +3160,7 @@ function SettingsContent() {
                   placeholder="current password"
                   required
                   autoComplete="current-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
+                  className="tc-input text-xs"
                 />
                 <input
                   type="password"
@@ -3170,7 +3170,7 @@ function SettingsContent() {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
+                  className="tc-input text-xs"
                 />
                 <input
                   type="password"
@@ -3180,7 +3180,7 @@ function SettingsContent() {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
+                  className="tc-input text-xs"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3198,8 +3198,8 @@ function SettingsContent() {
             </form>
 
             {/* Sessions & History Export */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-t border-[var(--bg-alt)] pt-5">
+              <div className="flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-sm text-[var(--text)]">active sessions</div>
                   <p className="text-xs text-[var(--sub)] mt-0.5">
@@ -3221,13 +3221,13 @@ function SettingsContent() {
                       onConfirm: handleRevokeOtherSessions,
                     })
                   }
-                  className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2 w-fit"
+                  className="tc-mt-btn text-xs py-2 w-fit"
                 >
                   sign out other devices
                 </button>
               </div>
 
-              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-3">
+              <div className="flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-sm text-[var(--text)]">export history</div>
                   <p className="text-xs text-[var(--sub)] mt-0.5">
@@ -3235,11 +3235,11 @@ function SettingsContent() {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <a href="/api/account?export=json" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
+                  <a href="/api/account?export=json" className="tc-mt-btn text-xs py-2">
                     <Download size={13} />
                     <span>json</span>
                   </a>
-                  <a href="/api/account?export=csv" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
+                  <a href="/api/account?export=csv" className="tc-mt-btn text-xs py-2">
                     <Download size={13} />
                     <span>csv</span>
                   </a>
@@ -3336,7 +3336,7 @@ function SettingsContent() {
             role="dialog"
             aria-modal="true"
             aria-label="Import settings JSON"
-            className="w-full max-w-md rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-4 tc-modal-panel"
+            className="w-full max-w-md rounded-xl bg-[var(--bg)] p-6 flex flex-col gap-4 tc-modal-panel"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-medium text-[var(--text)]">import settings preset</h3>

@@ -132,7 +132,7 @@ export function NotificationPopover({
       role="status"
       aria-live="polite"
       style={{ top: activePos.top, left: activePos.left, width: activePos.width }}
-      className={`fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-4 flex flex-col gap-3 origin-top-right ${
+      className={`fixed z-40 rounded-lg bg-[var(--bg-alt)] p-4 flex flex-col gap-3 origin-top-right ${
         closing ? "tc-popover-out pointer-events-none" : "tc-popover-in"
       }`}
     >
@@ -154,7 +154,7 @@ export function NotificationPopover({
         </button>
       </div>
 
-      <div className="rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/70 border-l-2 border-l-[var(--main)] p-3.5 flex flex-col gap-2">
+      <div className="rounded-lg bg-[var(--bg)]/65 border-l-2 border-l-[var(--main)] p-3 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-md bg-[var(--bg-alt)] flex items-center justify-center shrink-0 text-[var(--main)]">

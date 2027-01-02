@@ -116,7 +116,7 @@ export function ReportModal({
         aria-modal="true"
         aria-label={title || `Report ${targetType}`}
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-5 flex flex-col gap-4 tc-modal-panel"
+        className="w-full max-w-[440px] rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4 tc-modal-panel"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
@@ -147,10 +147,10 @@ export function ReportModal({
                     key={opt}
                     type="button"
                     onClick={() => setReason(opt)}
-                    className={`w-full text-left px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                       reason === opt
-                        ? "bg-[var(--main)]/15 border-[var(--main)] text-[var(--text)] font-medium"
-                        : "bg-[var(--bg)] border-[var(--sub-alt)]/55 text-[var(--sub)] hover:text-[var(--text)]"
+                        ? "bg-[var(--main)]/15 text-[var(--main)] font-medium"
+                        : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
                     }`}
                   >
                     {opt}
@@ -167,7 +167,7 @@ export function ReportModal({
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="What looked wrong or broken?"
-                className="w-full rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--sub)]/70 resize-none"
+                className="w-full rounded-lg bg-[var(--bg)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--sub)]/70 resize-none focus:outline-none"
               />
             </div>
 

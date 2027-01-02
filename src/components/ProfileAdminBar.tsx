@@ -391,11 +391,11 @@ export function ProfileAdminBar({
                 ? { bottom: `${window.innerHeight - activeMenuPos.top}px` }
                 : { top: `${activeMenuPos.top}px` }),
             }}
-            className={`z-[55] w-52 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] shadow-[0_14px_36px_rgba(0,0,0,0.42)] p-1.5 flex flex-col gap-0.5 ${
+            className={`z-[55] w-52 rounded-lg bg-[var(--bg-alt)] p-1.5 flex flex-col gap-0.5 ${
               activeMenuPos.openUp ? "origin-bottom-left" : "origin-top-left"
             } ${menuClosing ? "tc-popover-out pointer-events-none" : "tc-popover-in"}`}
           >
-            <div className="px-3 py-1.5 text-[0.68rem] text-[var(--sub)] tabular-nums border-b border-[var(--sub-alt)]/50 mb-0.5">
+            <div className="px-3 py-1.5 text-[0.68rem] text-[var(--sub)] tabular-nums border-b border-[var(--bg)] mb-0.5">
               {adminMeta.activeSessions} sessions · {adminMeta.messageCount} msgs
             </div>
             <button
@@ -496,7 +496,7 @@ export function ProfileAdminBar({
               role="dialog"
               aria-modal="true"
               aria-label={`Message ${username}`}
-              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-5 ${
+              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] p-4 sm:p-6 flex flex-col gap-5 ${
                 dmClosing ? "tc-modal-panel-out" : "tc-modal-panel"
               }`}
               onMouseDown={(e) => e.stopPropagation()}
@@ -698,7 +698,7 @@ export function ProfileAdminBar({
               role="dialog"
               aria-modal="true"
               aria-label={`Manage ${username}`}
-              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-6 flex flex-col gap-4 ${
+              className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] p-4 sm:p-6 flex flex-col gap-4 ${
                 manageClosing ? "tc-modal-panel-out" : "tc-modal-panel"
               }`}
               onMouseDown={(e) => e.stopPropagation()}

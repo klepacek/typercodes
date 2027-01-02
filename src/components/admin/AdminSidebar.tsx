@@ -54,16 +54,20 @@ export function AdminSidebar({
   onClearAllTrolls,
 }: AdminSidebarProps) {
   return (
-    <aside className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-3 flex flex-col gap-4 lg:sticky lg:top-6">
+    <div className="flex flex-col gap-3">
+      {/* Top-ribbon borderless horizontal navigation bar */}
       <nav
         aria-label="Admin sections"
-        className="flex flex-row lg:flex-col gap-2 lg:gap-5 overflow-x-auto tc-no-scrollbar pb-1 lg:pb-0"
+        className="flex items-center gap-1 overflow-x-auto tc-no-scrollbar border-b border-[var(--bg-alt)]"
       >
-        {groups.map((group) => (
-          <div key={group.title} className="flex flex-row lg:flex-col gap-1 shrink-0">
-            <div className="hidden lg:block px-2.5 pb-1 text-[0.7rem] text-[var(--sub)]">
-              {group.title}
-            </div>
+        {groups.map((group, gIdx) => (
+          <div key={group.title} className="flex items-center gap-1 shrink-0">
+            {gIdx > 0 && (
+              <span
+                aria-hidden="true"
+                className="mx-2 h-4 w-px bg-[var(--bg-alt)] shrink-0"
+              />
+            )}
             {group.items.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -71,21 +75,17 @@ export function AdminSidebar({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center justify-between gap-2 px-2.5 h-8 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`relative flex items-center gap-2 px-3 py-2.5 text-xs whitespace-nowrap cursor-pointer transition-colors border-b-2 -mb-[1px] ${
                     active
-                      ? "bg-[var(--bg)] text-[var(--main)] font-medium border border-[var(--sub-alt)]/55"
-                      : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45 border border-transparent"
+                      ? "border-[var(--main)] text-[var(--main)] font-medium"
+                      : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-4 h-4 flex items-center justify-center shrink-0 opacity-90">
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </span>
+                  <span className="opacity-85 shrink-0">{item.icon}</span>
+                  <span>{item.label}</span>
                   {item.badge && item.badge > 0 ? (
                     <span
-                      className={`text-[0.68rem] tabular-nums shrink-0 ${
+                      className={`text-[0.68rem] tabular-nums ${
                         item.warn ? "text-[var(--error)] font-medium" : "text-[var(--main)]"
                       }`}
                     >
@@ -99,31 +99,29 @@ export function AdminSidebar({
         ))}
       </nav>
 
-      {/* Quick operational controls */}
+      {/* Inline operational controls strip */}
       {(onToggleMaintenance || onToggleRegistration || activeTrollCount > 0) && (
-        <div className="hidden lg:flex flex-col gap-1.5 pt-3 border-t border-[var(--bg)] text-[0.72rem]">
-          <div className="px-2.5 pb-0.5 text-[0.7rem] text-[var(--sub)]">
-            Quick controls
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
           {onToggleMaintenance && (
             <button
               type="button"
               onClick={onToggleMaintenance}
-              className="flex items-center justify-between px-2.5 h-8 rounded-lg bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer transition-colors"
+              className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                maintenanceMode
+                  ? "bg-[var(--error)]/15 text-[var(--error)] font-medium"
+                  : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
             >
-              <span>Maintenance</span>
-              <span className={maintenanceMode ? "text-[var(--error)] font-medium" : "text-[var(--sub)]"}>
-                {maintenanceMode ? "on" : "off"}
-              </span>
+              maintenance: {maintenanceMode ? "on" : "off"}
             </button>
           )}
           {onToggleRegistration && (
             <button
               type="button"
               onClick={onToggleRegistration}
-              className="flex items-center justify-between px-2.5 h-8 rounded-lg bg-[var(--bg)]/70 hover:bg-[var(--bg)] text-[var(--text)] cursor-pointer transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] text-[var(--text)] hover:text-[var(--main)] cursor-pointer transition-colors"
             >
-              <span>Signups</span>
+              signups:{" "}
               <span className={registrationOpen ? "text-[var(--main)]" : "text-[var(--error)]"}>
                 {registrationOpen ? "open" : "closed"}
               </span>
@@ -133,13 +131,13 @@ export function AdminSidebar({
             <button
               type="button"
               onClick={onClearAllTrolls}
-              className="flex items-center justify-center px-2.5 h-8 rounded-lg bg-[var(--error)]/15 text-[var(--error)] hover:opacity-85 cursor-pointer transition-opacity tabular-nums"
+              className="px-3 py-1.5 rounded-lg bg-[var(--error)]/15 text-[var(--error)] hover:opacity-85 cursor-pointer transition-opacity tabular-nums"
             >
-              Clear trolls ({activeTrollCount})
+              clear trolls ({activeTrollCount})
             </button>
           )}
         </div>
       )}
-    </aside>
+    </div>
   );
 }

@@ -86,8 +86,8 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--bg-alt)]">
         <div className="flex flex-wrap items-center gap-1.5">
           {(["open", "resolved", "dismissed", "all"] as const).map((st) => {
             const countLabel =
@@ -104,10 +104,10 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 h-8 rounded-lg text-xs cursor-pointer transition-colors border ${
+                className={`px-3 h-8 rounded-lg text-xs cursor-pointer transition-colors ${
                   active
-                    ? "bg-[var(--bg)] text-[var(--main)] border-[var(--main)]/60 font-medium"
-                    : "text-[var(--sub)] hover:text-[var(--text)] border-[var(--sub-alt)]/40"
+                    ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                    : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
                 }`}
               >
                 {st} ({countLabel})
@@ -116,16 +116,16 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {(["all", "user", "result", "snippet"] as const).map((tp) => (
             <button
               key={tp}
               type="button"
               onClick={() => setTypeFilter(tp)}
-              className={`px-2.5 h-8 rounded-lg text-xs cursor-pointer transition-colors border ${
+              className={`px-2.5 h-8 rounded-lg text-xs cursor-pointer transition-colors ${
                 typeFilter === tp
-                  ? "bg-[var(--bg)] text-[var(--text)] border-[var(--sub-alt)]"
-                  : "text-[var(--sub)] hover:text-[var(--text)] border-transparent"
+                  ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
+                  : "text-[var(--sub)] hover:text-[var(--text)]"
               }`}
             >
               {tp}
@@ -135,32 +135,27 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
       </div>
 
       {msg && (
-        <div className="text-xs text-[var(--main)] bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 rounded-lg px-3 py-2">
+        <div className="text-xs text-[var(--main)]">
           {msg}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-6 text-xs text-[var(--sub)]">
-          Loading reports...
-        </div>
+        <div className="py-8 text-xs text-[var(--sub)]">Loading reports...</div>
       ) : reports.length === 0 ? (
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-6 text-xs text-[var(--sub)]">
+        <div className="py-8 text-xs text-[var(--sub)]">
           No reports matching this filter.
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="divide-y divide-[var(--bg-alt)]">
           {reports.map((r) => {
             const snippetPreview =
               typeof r.metadata?.snippetPreview === "string" ? r.metadata.snippetPreview : "";
             return (
-              <div
-                key={r.id}
-                className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3"
-              >
+              <div key={r.id} className="py-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--sub-alt)]/60 text-[var(--main)] font-medium">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--main)] font-medium">
                       {r.targetType}
                     </span>
                     <span className="text-[var(--text)] font-medium">
@@ -180,7 +175,7 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
                 )}
 
                 {snippetPreview && (
-                  <pre className="rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 p-2.5 text-[0.72rem] text-[var(--sub)] overflow-x-auto font-mono-code">
+                  <pre className="rounded-lg bg-[var(--bg-alt)] p-3 text-[0.72rem] text-[var(--sub)] overflow-x-auto font-mono-code">
                     {snippetPreview}
                   </pre>
                 )}

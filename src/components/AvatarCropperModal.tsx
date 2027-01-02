@@ -212,7 +212,7 @@ export function AvatarCropperModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="tc-modal-panel w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-6 flex flex-col gap-5"
+        className="tc-modal-panel w-full max-w-md rounded-xl bg-[var(--bg)] p-6 flex flex-col gap-5"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

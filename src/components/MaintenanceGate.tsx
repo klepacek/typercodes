@@ -26,7 +26,7 @@ export function MaintenanceGate({
       <>
         <div
           role="status"
-          className="w-full bg-[var(--bg-alt)] border-b border-[var(--sub-alt)] px-4 py-1.5 text-center text-xs text-[var(--sub)]"
+          className="w-full bg-[var(--bg-alt)] px-4 py-1.5 text-center text-xs text-[var(--sub)]"
         >
           <span>maintenance mode is active. public visitors see the maintenance screen.</span>
           <Link href="/admin" className="ml-2 text-[var(--main)] hover:underline">
@@ -59,7 +59,7 @@ export function MaintenanceGate({
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center min-h-dvh px-4 py-14">
-      <div className="max-w-md w-full rounded-2xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 p-7 sm:p-8 flex flex-col items-center text-center gap-5">
+      <div className="max-w-md w-full flex flex-col items-center text-center gap-5">
         <div className="flex items-center gap-2.5">
           <BrandLogo width={38} height={25} className="shrink-0" />
           <span className="font-brand text-xl font-medium tracking-[-0.03em] leading-none text-[var(--text)]">
@@ -67,7 +67,7 @@ export function MaintenanceGate({
           </span>
         </div>
 
-        <div className="w-12 h-12 rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/50 flex items-center justify-center text-[var(--main)]">
+        <div className="w-12 h-12 rounded-xl bg-[var(--bg-alt)] flex items-center justify-center text-[var(--main)]">
           <Wrench size={22} />
         </div>
 
@@ -100,7 +100,7 @@ export function MaintenanceGate({
           </a>
         </div>
 
-        <div className="w-full pt-4 border-t border-[var(--sub-alt)]/40">
+        <div className="w-full pt-4 border-t border-[var(--bg-alt)]">
           <Link
             href="/login?next=/admin"
             className="text-xs text-[var(--sub)] hover:text-[var(--text)] transition-colors"

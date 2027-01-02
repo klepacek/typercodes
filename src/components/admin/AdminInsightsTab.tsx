@@ -37,7 +37,7 @@ export function AdminInsightsTab({
 }: AdminInsightsTabProps) {
   if (!insights) {
     return (
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-6 text-sm text-[var(--sub)]">
+      <div className="py-8 text-sm text-[var(--sub)]">
         No insights loaded yet.
       </div>
     );
@@ -71,9 +71,9 @@ export function AdminInsightsTab({
     : [];
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* KPI row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    <div className="flex flex-col gap-8">
+      {/* Open editorial KPI strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 pb-6 border-b border-[var(--bg-alt)]">
         {[
           { label: "DAU (24h)", value: insights.dau.toLocaleString() },
           { label: "WAU (7d)", value: insights.wau.toLocaleString() },
@@ -81,12 +81,9 @@ export function AdminInsightsTab({
           { label: "Stickiness (DAU/MAU)", value: `${insights.dauMauRatio.toFixed(1)}%` },
           { label: "Signup conversion", value: `${insights.signupConversionPct.toFixed(1)}%` },
         ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-1"
-          >
-            <span className="text-[0.72rem] text-[var(--sub)]">{kpi.label}</span>
-            <span className="text-xl font-semibold text-[var(--text)] tabular-nums">
+          <div key={kpi.label} className="flex flex-col gap-1">
+            <span className="text-xs text-[var(--sub)]">{kpi.label}</span>
+            <span className="text-2xl font-semibold text-[var(--text)] tabular-nums">
               {kpi.value}
             </span>
           </div>
@@ -94,13 +91,13 @@ export function AdminInsightsTab({
       </div>
 
       {/* Funnel + Retention Cohorts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-6 border-b border-[var(--bg-alt)]">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text)]">Conversion funnel</h3>
-            <span className="text-[0.72rem] text-[var(--sub)]">visitors to completion</span>
+            <span className="text-xs text-[var(--sub)]">visitors to completion</span>
           </div>
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-3">
             {funnelRows.map((row) => (
               <div key={row.label} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between text-xs">
@@ -109,7 +106,7 @@ export function AdminInsightsTab({
                     {row.count.toLocaleString()} ({row.pct}%)
                   </span>
                 </div>
-                <div className="h-2 rounded bg-[var(--bg)] overflow-hidden">
+                <div className="h-1.5 rounded bg-[var(--bg-alt)] overflow-hidden">
                   <div
                     className="h-full rounded bg-[var(--main)] transition-opacity duration-150"
                     style={{ width: `${Math.max(2, row.pct)}%` }}
@@ -120,19 +117,19 @@ export function AdminInsightsTab({
           </div>
         </div>
 
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text)]">Retention cohorts</h3>
-            <span className="text-[0.72rem] text-[var(--sub)]">signups still active</span>
+            <span className="text-xs text-[var(--sub)]">signups still active</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[var(--sub)] border-b border-[var(--sub-alt)]/40">
-                  <th className="py-1.5 font-normal">Cohort</th>
-                  <th className="py-1.5 font-normal text-right">Signups</th>
-                  <th className="py-1.5 font-normal text-right">D1 retained</th>
-                  <th className="py-1.5 font-normal text-right">D7 retained</th>
+                <tr className="text-left text-[var(--sub)] border-b border-[var(--bg-alt)]">
+                  <th className="py-2 font-normal">Cohort</th>
+                  <th className="py-2 font-normal text-right">Signups</th>
+                  <th className="py-2 font-normal text-right">D1 retained</th>
+                  <th className="py-2 font-normal text-right">D7 retained</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,15 +137,15 @@ export function AdminInsightsTab({
                   const d1Pct = c.signups > 0 ? Math.round((c.retainedD1 / c.signups) * 100) : 0;
                   const d7Pct = c.signups > 0 ? Math.round((c.retainedD7 / c.signups) * 100) : 0;
                   return (
-                    <tr key={c.label} className="border-b border-[var(--sub-alt)]/25 last:border-b-0">
-                      <td className="py-2 text-[var(--text)]">{c.label}</td>
-                      <td className="py-2 text-right tabular-nums text-[var(--sub)]">
+                    <tr key={c.label} className="border-b border-[var(--bg-alt)]/60 last:border-b-0">
+                      <td className="py-2.5 text-[var(--text)]">{c.label}</td>
+                      <td className="py-2.5 text-right tabular-nums text-[var(--sub)]">
                         {c.signups}
                       </td>
-                      <td className="py-2 text-right tabular-nums text-[var(--text)]">
+                      <td className="py-2.5 text-right tabular-nums text-[var(--text)]">
                         {c.retainedD1} ({d1Pct}%)
                       </td>
-                      <td className="py-2 text-right tabular-nums text-[var(--main)]">
+                      <td className="py-2.5 text-right tabular-nums text-[var(--main)]">
                         {c.retainedD7} ({d7Pct}%)
                       </td>
                     </tr>
@@ -161,17 +158,17 @@ export function AdminInsightsTab({
       </div>
 
       {/* WPM & Accuracy distributions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-6 border-b border-[var(--bg-alt)]">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text)]">WPM distribution</h3>
-            <span className="text-[0.72rem] text-[var(--sub)]">clean tests</span>
+            <span className="text-xs text-[var(--sub)]">clean tests</span>
           </div>
           <div className="flex flex-col gap-2">
             {insights.wpmBuckets.map((b) => (
               <div key={b.label} className="flex items-center gap-3 text-xs">
                 <span className="w-16 text-[var(--sub)] tabular-nums shrink-0">{b.label}</span>
-                <div className="flex-1 h-2 rounded bg-[var(--bg)] overflow-hidden">
+                <div className="flex-1 h-2 rounded bg-[var(--bg-alt)] overflow-hidden">
                   <div
                     className="h-full rounded bg-[var(--main)]"
                     style={{ width: `${Math.round((b.count / maxWpmBucket) * 100)}%` }}
@@ -185,16 +182,16 @@ export function AdminInsightsTab({
           </div>
         </div>
 
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text)]">Accuracy distribution</h3>
-            <span className="text-[0.72rem] text-[var(--sub)]">clean tests</span>
+            <span className="text-xs text-[var(--sub)]">clean tests</span>
           </div>
           <div className="flex flex-col gap-2">
             {insights.accBuckets.map((b) => (
               <div key={b.label} className="flex items-center gap-3 text-xs">
                 <span className="w-16 text-[var(--sub)] tabular-nums shrink-0">{b.label}</span>
-                <div className="flex-1 h-2 rounded bg-[var(--bg)] overflow-hidden">
+                <div className="flex-1 h-2 rounded bg-[var(--bg-alt)] overflow-hidden">
                   <div
                     className="h-full rounded bg-[var(--main)]"
                     style={{ width: `${Math.round((b.count / maxAccBucket) * 100)}%` }}
@@ -210,10 +207,10 @@ export function AdminInsightsTab({
       </div>
 
       {/* Peak Hours */}
-      <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-3">
+      <div className="pb-6 border-b border-[var(--bg-alt)] flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-medium text-[var(--text)]">Peak traffic hours (local time)</h3>
-          <span className="text-[0.72rem] text-[var(--sub)]">00:00 to 23:00</span>
+          <span className="text-xs text-[var(--sub)]">00:00 to 23:00</span>
         </div>
         <div className="flex items-end gap-1 h-24 pt-2 overflow-x-auto">
           {insights.peakHours.map((h) => {
@@ -238,13 +235,13 @@ export function AdminInsightsTab({
       </div>
 
       {/* Top Languages & Modes */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="flex flex-col gap-2.5">
           <h3 className="text-sm font-medium text-[var(--text)]">Most played languages</h3>
           {byLanguage.slice(0, 8).map((l) => (
             <div key={l.language} className="flex items-center gap-3 text-xs">
               <span className="w-24 truncate text-[var(--text)] shrink-0">{l.language}</span>
-              <div className="flex-1 h-2 rounded bg-[var(--bg)] overflow-hidden">
+              <div className="flex-1 h-2 rounded bg-[var(--bg-alt)] overflow-hidden">
                 <div
                   className="h-full rounded bg-[var(--main)]"
                   style={{ width: `${Math.round((l.count / maxLangCount) * 100)}%` }}
@@ -257,12 +254,12 @@ export function AdminInsightsTab({
           ))}
         </div>
 
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5">
           <h3 className="text-sm font-medium text-[var(--text)]">Most played modes</h3>
           {byMode.map((m) => (
             <div key={m.mode} className="flex items-center gap-3 text-xs">
               <span className="w-24 truncate text-[var(--text)] shrink-0">{m.mode}</span>
-              <div className="flex-1 h-2 rounded bg-[var(--bg)] overflow-hidden">
+              <div className="flex-1 h-2 rounded bg-[var(--bg-alt)] overflow-hidden">
                 <div
                   className="h-full rounded bg-[var(--main)]"
                   style={{ width: `${Math.round((m.count / maxModeCount) * 100)}%` }}

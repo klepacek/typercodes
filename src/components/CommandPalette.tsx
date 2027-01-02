@@ -1783,13 +1783,13 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command menu"
-        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 overflow-hidden ${
+        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg-alt)] overflow-hidden ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Search input bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--sub-alt)]/55">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--bg)]">
           {view !== "root" ? (
             <button
               type="button"
@@ -1839,7 +1839,7 @@ export function CommandPalette() {
                     key={preset.id}
                     type="button"
                     onClick={() => updateAdminAutoWrite(preset.patch)}
-                    className="px-2.5 py-1 rounded-md bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 text-[var(--text)] hover:border-[var(--main)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[var(--bg)] text-[var(--text)] hover:text-[var(--main)] transition-colors cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -1847,7 +1847,7 @@ export function CommandPalette() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-3.5">
+            <div className="flex flex-col gap-3 border-t border-[var(--bg)] pt-3">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[var(--text)]">Speed (supports decimals)</span>
@@ -1865,7 +1865,7 @@ export function CommandPalette() {
                           updateAdminAutoWrite({ wpm: Math.max(20, Math.min(450, Math.round(v * 100) / 100)) });
                         }
                       }}
-                      className="w-20 rounded bg-[var(--bg)] border border-[var(--sub-alt)]/60 px-2 py-0.5 text-right font-mono text-[var(--main)] tabular-nums"
+                      className="w-20 rounded bg-[var(--bg)] px-2 py-0.5 text-right font-mono text-[var(--main)] tabular-nums"
                     />
                     <span className="text-[var(--sub)]">wpm</span>
                   </div>
@@ -2181,7 +2181,7 @@ export function CommandPalette() {
         )}
 
         {/* Footer keyboard hints */}
-        <div className="border-t border-[var(--sub-alt)]/50 px-4 py-2 flex items-center justify-between gap-3 text-[0.68rem] text-[var(--sub)] select-none">
+        <div className="border-t border-[var(--bg)] px-4 py-2 flex items-center justify-between gap-3 text-[0.68rem] text-[var(--sub)] select-none">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <span className="tc-kbd">↑↓</span>

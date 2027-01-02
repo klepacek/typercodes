@@ -203,7 +203,7 @@ export function BannerCropperModal({
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="w-full max-w-[660px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-6 flex flex-col gap-5 tc-modal-panel">
+      <div className="w-full max-w-[660px] rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-5 tc-modal-panel">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-medium text-[var(--text)]">Custom banner</h2>

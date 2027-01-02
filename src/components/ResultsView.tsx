@@ -1303,7 +1303,7 @@ export function ResultsView({
 
           {activePoint && hoverIdx !== null && (
             <div
-              className="pointer-events-none absolute top-2 px-2.5 py-1.5 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)] text-[0.72rem] text-[var(--text)]"
+              className="pointer-events-none absolute top-2 px-2.5 py-1.5 rounded-md bg-[var(--bg-alt)] text-[0.72rem] text-[var(--text)]"
               style={{
                 left: `min(calc(100% - 140px), max(40px, ${(chart.x(hoverIdx) / chart.W) * 100}%))`,
               }}
@@ -1814,7 +1814,7 @@ export function ResultsView({
         </div>
       )}
       {stats.isFlagged && (
-        <div className="rounded-lg bg-[var(--error)]/14 border border-[var(--error)]/30 px-4 py-2.5 text-xs text-[var(--error)] text-center">
+        <div className="rounded-lg bg-[var(--error)]/14 px-4 py-2.5 text-xs text-[var(--error)] text-center">
           flagged for review ({parseFlagReason(stats.flagReason).summary}) — excluded from public leaderboards.
         </div>
       )}
@@ -1837,7 +1837,7 @@ export function ResultsView({
             ref={shareMenuRef}
             role="menu"
             style={{ left: sharePos.left, bottom: sharePos.bottom, width: sharePos.width }}
-            className="fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-0.5 tc-modal-panel"
+            className="fixed z-40 rounded-lg bg-[var(--bg-alt)] p-1.5 flex flex-col gap-0.5 tc-modal-panel"
           >
             {stats.resultId && !stats.isFlagged && (
               <CustomTooltip

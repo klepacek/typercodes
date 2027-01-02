@@ -798,8 +798,8 @@ export function ProfileView({
   if (data.privateProfile) {
     return (
       <div className="w-full max-w-[680px] mx-auto py-12">
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-10 flex flex-col items-center text-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-[var(--bg)] border border-[var(--sub-alt)]/70 flex items-center justify-center overflow-hidden">
+        <section className="py-10 flex flex-col items-center text-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-[var(--bg-alt)] flex items-center justify-center overflow-hidden">
             {data.profile.avatarUrl ? (
               <img src={data.profile.avatarUrl} alt="" className="w-full h-full object-cover" />
             ) : (
@@ -872,7 +872,7 @@ export function ProfileView({
       style={{ ["--profile-accent" as string]: accent }}
     >
       {isAccountOwner && viewMode === "public" && (
-        <div className="rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="bg-[var(--bg-alt)]/65 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-[var(--sub)]">
             Viewing your public profile as other visitors see it
           </span>
@@ -884,10 +884,10 @@ export function ProfileView({
           </Link>
         </div>
       )}
-      {/* Monkeytype-style Hero Profile Card */}
-      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
+      {/* Monkeytype-style Hero Profile Section */}
+      <section className="overflow-hidden flex flex-col">
         {data.profile.bannerUrl && (
-          <div className="w-full aspect-[5/1] relative border-b border-[var(--bg)]/70 group overflow-hidden">
+          <div className="w-full aspect-[5/1] rounded-xl relative mb-5 group overflow-hidden">
             <img
               src={data.profile.bannerUrl}
               alt={`${data.profile.username} banner`}
@@ -1273,9 +1273,9 @@ export function ProfileView({
         </div>
       </section>
 
-      {/* Leaderboard Ranks Banner */}
+      {/* Leaderboard Ranks Bar */}
       {vis.showStats && data.leaderboardRanks && (
-        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-[var(--sub)]">
             <Crown size={14} strokeWidth={1.85} className="text-[var(--main)]" />
             <span>All-Time Code Leaderboards</span>
@@ -1311,14 +1311,14 @@ export function ProfileView({
 
       {/* 2-Column Mode Personal Bests Grid */}
       {vis.showStats && data.modePbs && (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 border-t border-[var(--bg-alt)] pt-6">
           {[
             { title: "seconds", slots: timeSlots, map: data.modePbs.time },
             { title: "lines", slots: linesSlots, map: data.modePbs.lines },
           ].map((group) => (
             <div
               key={group.title}
-              className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:px-6 sm:py-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center"
             >
               {group.slots.map((slot) => {
                 const pb = group.map[slot];
@@ -1366,7 +1366,7 @@ export function ProfileView({
         const currentStreak = data.streak.current;
 
         return (
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+          <section className="border-t border-[var(--bg-alt)] pt-5 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4">
               <span
                 className={`inline-flex items-center gap-1.5 text-base font-medium tabular-nums ${
@@ -1469,7 +1469,7 @@ export function ProfileView({
       )}
 
       {vis.showStats && (
-      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
+      <section className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Personal bests</h2>
           <div className="flex items-center gap-3 text-xs text-[var(--sub)]">
@@ -1526,7 +1526,7 @@ export function ProfileView({
 
       {/* Achievements */}
       {vis.showAchievements && (
-      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-6 flex flex-col gap-4">
+      <section className="border-t border-[var(--bg-alt)] pt-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-3">
             <h2 className="text-sm font-medium text-[var(--text)]">Achievements</h2>
@@ -1571,12 +1571,8 @@ export function ProfileView({
               return (
                 <div
                   key={ach.id}
-                  className={`rounded-lg bg-[var(--bg)] p-4 flex items-start gap-3 border transition-opacity duration-150 ${
-                    ach.unlocked
-                      ? isCreatorBadge
-                        ? "border-[var(--main)]/40 opacity-100"
-                        : "border-[var(--sub-alt)]/70 opacity-100"
-                      : "border-transparent opacity-60"
+                  className={`rounded-lg bg-[var(--bg-alt)]/65 p-4 flex items-start gap-3 transition-opacity duration-150 ${
+                    ach.unlocked ? "opacity-100" : "opacity-50"
                   }`}
                 >
                   <div
@@ -1630,8 +1626,8 @@ export function ProfileView({
 
       {/* Recent runs */}
       {vis.showActivity && (
-      <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-x-auto">
-        <div className="px-6 pt-5 pb-3 flex items-baseline justify-between gap-4">
+      <section className="border-t border-[var(--bg-alt)] pt-6 overflow-x-auto">
+        <div className="pb-3 flex items-baseline justify-between gap-4">
           <h2 className="text-sm font-medium text-[var(--text)]">Recent runs</h2>
           <div className="flex items-center gap-3">
             {isAdminViewer && (
@@ -1882,10 +1878,10 @@ export function ProfileView({
             role="dialog"
             aria-modal="true"
             aria-label="Edit Profile"
-            className="w-full max-w-[480px] max-h-[86vh] rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] flex flex-col overflow-hidden tc-modal-panel"
+            className="w-full max-w-[480px] max-h-[86vh] rounded-xl bg-[var(--bg)] flex flex-col overflow-hidden tc-modal-panel"
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-[var(--sub-alt)]/60 flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[var(--bg-alt)] flex items-center justify-between gap-3">
               <h2 className="text-lg font-medium text-[var(--text)]">Edit Profile</h2>
               <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-alt)] p-0.5 text-[0.7rem]">
                 {(
@@ -2174,10 +2170,10 @@ export function ProfileView({
                             onClick={() =>
                               setStyleDraft((s) => ({ ...s, accentColor: sw.hex }))
                             }
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-alt)] border cursor-pointer transition-colors ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors ${
                               active
-                                ? "border-[var(--text)] text-[var(--text)]"
-                                : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                                ? "bg-[var(--bg-alt)] text-[var(--text)] ring-1 ring-[var(--text)]"
+                                : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
                             }`}
                           >
                             <span
@@ -2201,10 +2197,10 @@ export function ProfileView({
                           onClick={() =>
                             setStyleDraft((s) => ({ ...s, avatarRing: opt.id }))
                           }
-                          className={`px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] border cursor-pointer transition-colors ${
+                          className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
                             styleDraft.avatarRing === opt.id
-                              ? "border-[var(--main)] text-[var(--text)]"
-                              : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                              ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                              : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
                           }`}
                         >
                           {opt.label}
@@ -2242,10 +2238,10 @@ export function ProfileView({
                         type="button"
                         disabled={privacySaving}
                         onClick={() => void handleTogglePrivacy(item.key)}
-                        className={`rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-3 border cursor-pointer transition-colors ${
+                        className={`rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                           active
-                            ? "bg-[var(--bg-alt)] border-[var(--main)]/45 text-[var(--text)]"
-                            : "bg-[var(--bg-alt)] border-transparent text-[var(--sub)]"
+                            ? "bg-[var(--bg-alt)] text-[var(--text)]"
+                            : "bg-[var(--bg-alt)]/55 text-[var(--sub)]"
                         }`}
                       >
                         <div className="flex flex-col gap-0.5 min-w-0">
@@ -2438,7 +2434,7 @@ export function ProfileView({
               role="dialog"
               aria-modal="true"
               aria-label="Flag run"
-              className="w-full max-w-md rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-5 flex flex-col gap-3 tc-modal-panel"
+              className="w-full max-w-md rounded-xl bg-[var(--bg)] p-5 flex flex-col gap-3 tc-modal-panel"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">

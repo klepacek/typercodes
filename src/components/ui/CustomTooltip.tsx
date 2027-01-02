@@ -98,13 +98,13 @@ export function CustomTooltip({
               zIndex: 90,
             }}
             data-placement={pos.placement}
-            className="tc-tooltip-in pointer-events-none max-w-[260px] rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/70 px-3 py-2 text-left shadow-md"
+            className="tc-tooltip-in pointer-events-none max-w-[220px] rounded-md bg-[var(--bg-alt)] px-2.5 py-1.5 text-left"
           >
-            <div className="text-[0.74rem] font-medium text-[var(--main)] leading-snug">
+            <div className="text-[0.72rem] font-medium text-[var(--main)] leading-snug">
               {heading}
             </div>
             {detail && (
-              <div className="text-[0.7rem] text-[var(--text)]/90 leading-snug mt-0.5">
+              <div className="text-[0.68rem] text-[var(--sub)] leading-snug mt-0.5">
                 {detail}
               </div>
             )}

@@ -713,7 +713,7 @@ export function RaceRoom({ code }: { code: string }) {
         {countdownLeft > 0 ? countdownLeft : "go"}
       </div>
     ) : room.status === "waiting" ? (
-      <div className="pointer-events-auto rounded-xl bg-[var(--bg-alt)]/95 border border-[var(--sub-alt)]/70 px-6 py-5 flex flex-col items-center gap-4 max-w-md w-full mx-4">
+      <div className="pointer-events-auto rounded-lg bg-[var(--bg-alt)]/95 px-6 py-5 flex flex-col items-center gap-4 max-w-md w-full mx-4">
         <div className="text-xs text-[var(--sub)]">
           {room.participants.length < 2
             ? "ready up or start solo when ready"
@@ -723,10 +723,10 @@ export function RaceRoom({ code }: { code: string }) {
           {room.participants.map((p) => (
             <span
               key={p.id}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${
                 p.ready
-                  ? "bg-[var(--main)]/15 border-[var(--main)]/50 text-[var(--main)]"
-                  : "bg-[var(--bg)] border-[var(--sub-alt)]/60 text-[var(--sub)]"
+                  ? "bg-[var(--main)]/15 text-[var(--main)] font-medium"
+                  : "bg-[var(--bg)] text-[var(--sub)]"
               }`}
             >
               {p.ready && <Check size={11} strokeWidth={2.5} />}

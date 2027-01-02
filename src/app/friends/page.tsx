@@ -85,7 +85,7 @@ export default function FriendsPage() {
   if (clientHydrated && !user) {
     return (
       <div className="w-full max-w-[640px] mx-auto py-16">
-        <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 p-8 flex flex-col items-center text-center gap-4">
+        <div className="py-8 flex flex-col items-center text-center gap-4">
           <Users size={28} strokeWidth={1.85} className="text-[var(--main)]" />
           <h1 className="text-xl font-medium text-[var(--text)]">friends</h1>
           <p className="text-sm text-[var(--sub)]">
@@ -132,7 +132,7 @@ export default function FriendsPage() {
           e.preventDefault();
           if (usernameInput.trim()) void sendAction("request", usernameInput.trim());
         }}
-        className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 flex flex-col gap-2.5"
+        className="flex flex-col gap-2.5"
       >
         <div className="flex flex-col sm:flex-row gap-2.5">
           <input
@@ -140,7 +140,7 @@ export default function FriendsPage() {
             value={usernameInput}
             onChange={(e) => setUsernameInput(e.target.value)}
             placeholder="enter username to add friend..."
-            className="tc-input bg-[var(--bg)] text-sm flex-1"
+            className="tc-input text-sm flex-1"
           />
           <button
             type="submit"
@@ -167,11 +167,11 @@ export default function FriendsPage() {
               <h2 className="text-xs text-[var(--sub)]">
                 incoming requests ({data.incoming.length})
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="divide-y divide-[var(--bg-alt)]">
                 {data.incoming.map((f) => (
                   <div
                     key={f.userId}
-                    className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 flex items-center justify-between gap-3"
+                    className="py-3 flex items-center justify-between gap-3"
                   >
                     <Link
                       href={`/u/${encodeURIComponent(f.username)}`}
@@ -218,15 +218,15 @@ export default function FriendsPage() {
               friends ({data.friends.length})
             </h2>
             {data.friends.length === 0 ? (
-              <div className="rounded-xl bg-[var(--bg-alt)]/60 border border-[var(--sub-alt)]/40 p-8 text-center text-xs text-[var(--sub)]">
+              <div className="py-8 text-center text-xs text-[var(--sub)]">
                 no friends yet. add someone above or visit any player profile.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="divide-y divide-[var(--bg-alt)]">
                 {data.friends.map((f) => (
                   <div
                     key={f.userId}
-                    className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-4 flex items-center justify-between gap-3"
+                    className="py-3 flex items-center justify-between gap-3"
                   >
                     <Link
                       href={`/u/${encodeURIComponent(f.username)}`}
@@ -274,11 +274,11 @@ export default function FriendsPage() {
               <h2 className="text-xs text-[var(--sub)]">
                 sent requests ({data.outgoing.length})
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="divide-y divide-[var(--bg-alt)]">
                 {data.outgoing.map((f) => (
                   <div
                     key={f.userId}
-                    className="rounded-xl bg-[var(--bg-alt)]/70 border border-[var(--sub-alt)]/40 p-3.5 flex items-center justify-between gap-3"
+                    className="py-2.5 flex items-center justify-between gap-3"
                   >
                     <Link
                       href={`/u/${encodeURIComponent(f.username)}`}

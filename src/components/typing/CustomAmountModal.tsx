@@ -47,7 +47,7 @@ export function CustomAmountModal({
         aria-modal="true"
         aria-label={isTime ? "Custom duration" : "Custom line count"}
         data-state={closing ? "closed" : "open"}
-        className="tc-modal-panel w-full max-w-xs max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] border border-[var(--sub-alt)] p-4 sm:p-5 flex flex-col gap-4"
+        className="tc-modal-panel w-full max-w-xs max-h-[90dvh] overflow-y-auto rounded-xl bg-[var(--bg)] p-4 sm:p-5 flex flex-col gap-4"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="text-sm font-medium text-[var(--text)]">

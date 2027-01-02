@@ -16,7 +16,7 @@ export function CookieNotice() {
   return (
     <aside
       aria-label="Cookie notice"
-      className="tc-page-enter fixed bottom-14 right-5 z-40 w-[300px] max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 p-4 shadow-md"
+      className="tc-page-enter fixed bottom-14 right-5 z-40 w-[300px] max-w-[calc(100vw-2rem)] rounded-lg bg-[var(--bg-alt)] p-4"
     >
       <div className="text-sm font-medium text-[var(--text)] mb-1.5">
         cookies &amp; storage

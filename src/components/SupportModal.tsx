@@ -39,7 +39,7 @@ export function SupportModal() {
         role="dialog"
         aria-modal="true"
         aria-label="Support typer.codes"
-        className={`w-full max-w-[780px] rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)]/70 p-7 sm:p-8 flex flex-col gap-6 ${
+        className={`w-full max-w-[780px] rounded-xl bg-[var(--bg)] p-7 sm:p-8 flex flex-col gap-6 ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}

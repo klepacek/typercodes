@@ -66,7 +66,7 @@ export function CustomNumberInput({
 
   return (
     <div
-      className={`flex items-center rounded-lg ${bgClass} border border-[var(--sub-alt)]/70 focus-within:border-[var(--main)] focus-within:ring-1 focus-within:ring-[var(--main)]/35 transition-colors duration-150 overflow-hidden ${className}`}
+      className={`flex items-center rounded-lg ${bgClass} focus-within:ring-1 focus-within:ring-[var(--main)]/40 transition-colors duration-150 overflow-hidden ${className}`}
     >
       <input
         type="text"
@@ -107,7 +107,7 @@ export function CustomNumberInput({
           {suffix}
         </span>
       )}
-      <div className="flex items-center border-l border-[var(--sub-alt)]/60 shrink-0">
+      <div className="flex items-center border-l border-[var(--bg)] shrink-0">
         <button
           type="button"
           onClick={() => nudge(-step)}
@@ -122,7 +122,7 @@ export function CustomNumberInput({
           onClick={() => nudge(step)}
           disabled={atMax}
           aria-label={`Increase ${ariaLabel}`}
-          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 border-l border-[var(--sub-alt)]/60 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer no-focus-ring"
+          className="px-2 py-2 text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--sub-alt)]/40 border-l border-[var(--bg)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer no-focus-ring"
         >
           <Plus size={12} strokeWidth={2.5} />
         </button>

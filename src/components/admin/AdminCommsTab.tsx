@@ -179,14 +179,14 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
   return (
     <div className="flex flex-col gap-5">
       {/* Sub-tab selector */}
-      <div className="flex items-center gap-1 bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-1 rounded-lg w-fit text-xs">
+      <div className="flex items-center gap-1 w-fit text-xs">
         <button
           type="button"
           onClick={() => setSubTab("banners")}
-          className={`px-3 h-7 rounded-md cursor-pointer transition-colors tabular-nums ${
+          className={`px-3 h-8 rounded-lg cursor-pointer transition-colors tabular-nums ${
             subTab === "banners"
-              ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-              : "text-[var(--sub)] hover:text-[var(--text)]"
+              ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+              : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
           }`}
         >
           Announcements ({announcements.length})
@@ -194,10 +194,10 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
         <button
           type="button"
           onClick={() => setSubTab("direct")}
-          className={`px-3 h-7 rounded-md cursor-pointer transition-colors tabular-nums ${
+          className={`px-3 h-8 rounded-lg cursor-pointer transition-colors tabular-nums ${
             subTab === "direct"
-              ? "bg-[var(--bg)] text-[var(--main)] font-medium"
-              : "text-[var(--sub)] hover:text-[var(--text)]"
+              ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+              : "bg-[var(--bg-alt)] text-[var(--sub)] hover:text-[var(--text)]"
           }`}
         >
           Direct &amp; broadcast ({adminMessages.length})
@@ -205,10 +205,10 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
       </div>
 
       {subTab === "banners" ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <form
             onSubmit={onSaveAnnouncement}
-            className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4"
+            className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-[var(--text)]">
@@ -387,20 +387,20 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
             </div>
           </form>
 
-          <div className="space-y-2.5">
+          <div className="divide-y divide-[var(--bg-alt)] border-t border-[var(--bg-alt)]">
             {announcements.map((a) => (
               <div
                 key={a.id}
-                className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-sm font-medium text-[var(--text)]">{a.title}</span>
-                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--sub)]">
+                    <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--sub)]">
                       {a.category || "announcement"}
                     </span>
                     {a.tag && (
-                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] border border-[var(--sub-alt)]/60">
+                      <span className="text-[0.65rem] px-2 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--main)]">
                         {a.tag}
                       </span>
                     )}
@@ -485,7 +485,7 @@ export function AdminCommsTab(props: AdminCommsTabProps) {
               }
               void onSendDirectMessage(dmUserId, { category: dmCategory });
             }}
-            className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/40 p-5 flex flex-col gap-4"
+            className="border-t border-[var(--bg-alt)] pt-5 flex flex-col gap-4"
           >
             <div>
               <h2 className="text-sm font-medium text-[var(--text)]">Direct message / broadcast</h2>
