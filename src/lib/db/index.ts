@@ -613,6 +613,13 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
        AND r.user_id IS NOT NULL
        AND u.is_banned = 0
        AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+       AND r.user_id IN (
+         SELECT er.user_id
+         FROM test_results er
+         WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+         GROUP BY er.user_id
+         HAVING SUM(er.duration_sec) >= 600
+       )
      ORDER BY r.wpm DESC, r.accuracy DESC, r.created_at ASC
      LIMIT 1`
   );

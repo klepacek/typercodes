@@ -20,6 +20,7 @@ import {
   GitBranch,
   Globe,
   Keyboard,
+  Link2,
   Lock,
   Palette,
   Pencil,
@@ -33,12 +34,16 @@ import {
   Trophy,
   Upload,
   User,
+  UserCheck,
+  UserMinus,
+  UserPlus,
   X,
   Zap,
 } from "lucide-react";
 import { LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { CustomCheckbox } from "./ui/CustomCheckbox";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { FloatingToast } from "./ui/FloatingToast";
 import { formatLastActive, isUserRecentlyActive } from "@/lib/activity";
@@ -49,7 +54,7 @@ import {
   isStreakUrgent,
 } from "@/lib/streaks";
 import { getBrowserTzOffsetMinutes } from "@/lib/timezone";
-import { getLevelProgress } from "@/lib/xp";
+import { formatClockDuration, formatOrdinalRank, getLevelProgress } from "@/lib/xp";
 import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
 import { ProfileAdminBar, type ProfileAdminMeta } from "./ProfileAdminBar";
 import { ActivityHeatmap } from "./ActivityHeatmap";
@@ -77,10 +82,20 @@ import {
   type PublicUser,
 } from "@/lib/types";
 
+interface ModePbSlot {
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  consistency: number;
+  language: string;
+  createdAt: string;
+}
+
 interface ProfilePayload {
   privateProfile?: boolean;
   isLeaderboardChampion?: boolean;
   adminMeta?: ProfileAdminMeta;
+  friendship?: "self" | "friends" | "outgoing" | "incoming" | "none";
   visibility?: {
     showStats: boolean;
     showActivity: boolean;
@@ -117,6 +132,8 @@ interface ProfilePayload {
     createdAt: string;
   };
   stats: {
+    testsStarted?: number;
+    testsCompleted?: number;
     totalTests: number;
     totalTimeSec: number;
     avgWpm: number;
@@ -129,6 +146,17 @@ interface ProfilePayload {
     maxConsistency?: number;
     dailyTests?: number;
   };
+  modePbs?: {
+    time: Record<string, ModePbSlot | null>;
+    lines: Record<string, ModePbSlot | null>;
+  };
+  leaderboardRanks?: {
+    eligible: boolean;
+    totalTimeSec: number;
+    time15: number | null;
+    time30: number | null;
+    time60: number | null;
+  } | null;
   personalBests: Array<{
     language: LanguageId;
     wpm: number;
@@ -261,6 +289,7 @@ export function ProfileView({ username }: { username: string }) {
   const [shared, setShared] = useState(false);
   const [reminderSaving, setReminderSaving] = useState(false);
   const [discordBusy, setDiscordBusy] = useState(false);
+  const [friendBusy, setFriendBusy] = useState(false);
   const [scoreModalMode, setScoreModalMode] = useState<"create" | "edit" | null>(null);
   const [scoreModalInitial, setScoreModalInitial] = useState<AdminScoreInitial | null>(null);
   const [flagTargetId, setFlagTargetId] = useState<string | null>(null);
@@ -376,6 +405,49 @@ export function ProfileView({ username }: { username: string }) {
       setTimeout(() => setShared(false), 1800);
     } catch {
       // ignore clipboard errors
+    }
+  };
+
+  const handleFriendAction = async (
+    action: "request" | "accept" | "decline" | "remove"
+  ) => {
+    if (!data) return;
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/u/${data.profile.username}`)}`);
+      return;
+    }
+    setFriendBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, username: data.profile.username }),
+      });
+      const j = await safeJson<{ status?: ProfilePayload["friendship"]; message?: string; error?: string }>(res, {});
+      if (!res.ok) {
+        setMsg({ kind: "err", text: j.error || "Could not update friendship" });
+        return;
+      }
+      const nextStatus: ProfilePayload["friendship"] =
+        action === "accept"
+          ? "friends"
+          : action === "request"
+          ? (j.status === "friends" ? "friends" : "outgoing")
+          : "none";
+      setData((prev) => (prev ? { ...prev, friendship: nextStatus } : prev));
+      setMsg({
+        kind: "ok",
+        text:
+          j.message ||
+          (nextStatus === "friends"
+            ? `You are now friends with ${data.profile.username}`
+            : nextStatus === "outgoing"
+            ? `Friend request sent to ${data.profile.username}`
+            : "Friend updated"),
+      });
+    } finally {
+      setFriendBusy(false);
     }
   };
 
@@ -535,6 +607,7 @@ export function ProfileView({ username }: { username: string }) {
         body: JSON.stringify({
           bio: bioDraft,
           githubHandle: ghDraft,
+          privacy: privacyDraft,
           profileStyle: {
             keyboard: styleDraft.keyboard,
             website: styleDraft.website,
@@ -551,6 +624,7 @@ export function ProfileView({ username }: { username: string }) {
       }
       setUser(j.user);
       setStyleDraft(j.user.profileStyle);
+      setPrivacyDraft(j.user.privacy);
       setData((prev) =>
         prev
           ? {
@@ -561,9 +635,18 @@ export function ProfileView({ username }: { username: string }) {
                 githubHandle: j.user!.githubHandle,
               },
               customization: j.user!.profileStyle,
+              privacy: j.user!.privacy,
+              visibility: prev.visibility
+                ? {
+                    ...prev.visibility,
+                    showActivity: j.user!.privacy.showActivity,
+                    showOgTag: j.user!.privacy.showOgTag,
+                  }
+                : undefined,
             }
           : prev
       );
+      setManageOpen(false);
       setMsg({ kind: "ok", text: "Profile updated" });
     } finally {
       setStyleSaving(false);
@@ -766,12 +849,19 @@ export function ProfileView({ username }: { username: string }) {
     }
   })();
 
+  const xpProg = getLevelProgress(data.profile.xp ?? 0);
+  const testsStartedVal = data.stats.testsStarted ?? data.stats.totalTests;
+  const testsCompletedVal = data.stats.testsCompleted ?? data.stats.totalTests;
+  const timeTypingStr = formatClockDuration(data.stats.totalTimeSec);
+  const timeSlots = ["15", "30", "60", "120"] as const;
+  const linesSlots = ["6", "12", "24", "40"] as const;
+
   return (
     <div
-      className="w-full max-w-[1360px] mx-auto py-8 flex flex-col gap-6"
+      className="w-full max-w-[1160px] mx-auto py-8 flex flex-col gap-5"
       style={{ ["--profile-accent" as string]: accent }}
     >
-      {/* Header panel */}
+      {/* Monkeytype-style Hero Profile Card */}
       <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden flex flex-col">
         {data.profile.bannerUrl && (
           <div className="w-full aspect-[5/1] relative border-b border-[var(--bg)]/70 group overflow-hidden">
@@ -790,18 +880,18 @@ export function ProfileView({ username }: { username: string }) {
                 onClick={() => setBannerOpen(true)}
                 className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/65 text-xs text-[var(--text)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
               >
-                <Camera size={12} />
+                <Camera size={12} strokeWidth={1.85} />
                 <span>Change banner</span>
               </button>
             )}
           </div>
         )}
 
-        <div className="p-6">
-          <div className="flex flex-col gap-5">
-            {/* Row 1: Identity + Top-right action bar */}
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-5">
-              <div className="flex items-start gap-5 min-w-0">
+        <div className="p-5 sm:p-6 flex flex-col gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_auto] gap-6 items-center">
+            {/* Left: Avatar, identity, XP bar & metadata */}
+            <div className="flex flex-col gap-3.5 min-w-0">
+              <div className="flex items-center gap-4 min-w-0">
                 <div className="relative shrink-0 group">
                   <div
                     className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-[var(--bg)] ${
@@ -816,7 +906,7 @@ export function ProfileView({ username }: { username: string }) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <User size={24} strokeWidth={1.5} className="text-[var(--sub)]" />
+                      <User size={28} strokeWidth={1.75} className="text-[var(--sub)]" />
                     )}
                   </div>
 
@@ -828,1034 +918,506 @@ export function ProfileView({ username }: { username: string }) {
                       title="Upload and crop avatar"
                       className="absolute inset-0 rounded-full bg-black/65 opacity-0 group-hover:opacity-100 focus:opacity-100 flex flex-col items-center justify-center gap-1 text-xs text-[var(--text)] transition-opacity duration-150 cursor-pointer"
                     >
-                      <Camera size={16} strokeWidth={1.5} />
+                      <Camera size={16} strokeWidth={1.75} />
                       <span>Edit</span>
                     </button>
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2 min-w-0">
+                <div className="flex flex-col gap-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-medium text-[var(--text)] tracking-[-0.01em] truncate">
                       {data.profile.username}
                     </h1>
-
                     {isCreator ? (
-                      <UserTag icon="crown" label="Creator" size="md" />
+                      <UserTag icon="crown" label="Creator" size="sm" />
                     ) : data.profile.role === "admin" ? (
-                      <UserTag icon="shield" label="Admin" size="md" />
+                      <UserTag icon="shield" label="Admin" size="sm" />
                     ) : null}
-
                     {data.profile.isOg && vis.showOgTag !== false && (
-                      <UserTag icon="award" label="OG" size="md" />
+                      <UserTag icon="award" label="OG" size="sm" />
                     )}
-
                     {isChampion ? (
                       <UserTag
                         icon={tier.icon}
                         label={tier.label}
-                        size="md"
+                        size="sm"
                         rgb
                         title={`#1 on leaderboard · ${tier.label}`}
                       />
                     ) : !hasRoleTag ? (
-                      <UserTag icon={tier.icon} label={tier.label} size="md" />
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--text)] leading-none">
-                        {tier.label}
-                      </span>
-                    )}
-
+                      <UserTag icon={tier.icon} label={tier.label} size="sm" />
+                    ) : null}
                     {data.profile.customTag && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-xs text-[var(--sub)] leading-none">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[0.68rem] text-[var(--sub)] leading-none">
                         {data.profile.customTag}
                       </span>
                     )}
                   </div>
 
+                  <div className="text-xs text-[var(--sub)]">Joined {joined}</div>
+
+                  {vis.showStats && (
+                    <CustomTooltip
+                      className="block w-full max-w-[260px]"
+                      heading={`Level ${xpProg.level}`}
+                      detail={`${xpProg.totalXp.toLocaleString()} total XP · ${xpProg.xpForNext - xpProg.xpIntoLevel} XP to level ${xpProg.level + 1}`}
+                    >
+                      <div className="flex items-center gap-2.5 text-xs tabular-nums pt-0.5">
+                        <span className="text-[var(--text)] font-medium shrink-0">
+                          {xpProg.level}
+                        </span>
+                        <div className="flex-1 h-2 rounded-full bg-[var(--bg)] overflow-hidden">
+                          <div
+                            className="h-full w-full origin-left rounded-full transition-transform duration-500 ease-[var(--ease-out-expo)]"
+                            style={{
+                              backgroundColor: accent,
+                              transform: `scaleX(${Math.max(0.02, xpProg.progressRatio)})`,
+                            }}
+                          />
+                        </div>
+                        <span className="text-[0.7rem] text-[var(--sub)] shrink-0">
+                          {xpProg.xpIntoLevel}/{xpProg.xpForNext}
+                        </span>
+                      </div>
+                    </CustomTooltip>
+                  )}
+                </div>
+              </div>
+
+              {(data.profile.bio || isCreator || custom.pinnedQuote) && (
+                <div className="flex flex-col gap-1">
                   {data.profile.bio ? (
-                    <p className="text-sm text-[var(--text)]/85 max-w-xl leading-relaxed">
+                    <p className="text-xs text-[var(--text)]/85 max-w-xl leading-relaxed">
                       {data.profile.bio}
                     </p>
                   ) : isCreator ? (
-                    <p className="text-sm text-[var(--sub)] max-w-xl leading-relaxed">
+                    <p className="text-xs text-[var(--sub)] max-w-xl leading-relaxed">
                       Founder of typer.codes
                     </p>
                   ) : null}
-
                   {custom.pinnedQuote && (
                     <p className="text-xs italic text-[var(--sub)] flex items-center gap-1.5 max-w-xl">
                       <Quote size={11} className="shrink-0 opacity-75 not-italic" />
                       <span className="truncate">{custom.pinnedQuote}</span>
                     </p>
                   )}
-
-                  {isAdminViewer && data.adminMeta && (() => {
-                    const online = isUserRecentlyActive(data.adminMeta.lastActiveAt);
-                    const rel = formatLastActive(data.adminMeta.lastActiveAt);
-                    const exact = data.adminMeta.lastActiveAt
-                      ? `Last seen ${new Date(data.adminMeta.lastActiveAt).toLocaleString()}`
-                      : "No recorded activity yet.";
-                    return (
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                        <CustomTooltip
-                          heading="user activity (admin only)"
-                          detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
-                        >
-                          <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
-                            {online ? "active now" : `last active ${rel}`}
-                          </span>
-                        </CustomTooltip>
-                        {data.adminMeta.isBanned && (
-                          <span className="text-[var(--error)]">
-                            banned account{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
-                          </span>
-                        )}
-                        {data.adminMeta.isPrivate && (
-                          <span className="text-[var(--sub)]">
-                            private profile (visible to admins)
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
                 </div>
-              </div>
+              )}
 
-              <div className="flex flex-wrap items-center gap-2 text-xs md:self-start shrink-0">
-                <button
-                  type="button"
-                  onClick={handleShareProfile}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
-                >
-                  {shared ? <Check size={12} className="text-[var(--main)]" /> : <Share2 size={12} />}
-                  <span>{shared ? "Copied" : "Share"}</span>
-                </button>
-                <a
-                  href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=7`}
-                  download={`typercodes-${data.profile.username}.png`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)]/85 hover:border-[var(--sub)] hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap"
-                >
-                  <Download size={12} />
-                  <span>Card PNG</span>
-                </a>
-                {isOwner && (
-                  <button
-                    type="button"
-                    aria-expanded={manageOpen}
-                    onClick={() => {
-                      setManageOpen((v) => !v);
-                      setMsg(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[var(--bg)] border border-[var(--sub-alt)]/70 text-[var(--text)] hover:border-[var(--sub)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
-                    style={manageOpen ? { borderColor: accent, color: accent } : undefined}
-                  >
-                    {manageOpen ? <X size={12} /> : <Pencil size={12} />}
-                    <span className="inline-grid">
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "invisible" : ""}`}
-                        aria-hidden={manageOpen}
-                      >
-                        Edit profile
-                      </span>
-                      <span
-                        className={`col-start-1 row-start-1 text-left ${manageOpen ? "" : "invisible"}`}
-                        aria-hidden={!manageOpen}
-                      >
-                        Close editor
-                      </span>
-                    </span>
-                  </button>
-                )}
-                {isAdminViewer && data.adminMeta && user && (
-                  <ProfileAdminBar
-                    adminMeta={data.adminMeta}
-                    currentAdminId={user.id}
-                    username={data.profile.username}
-                    isOg={Boolean(data.profile.isOg)}
-                    bio={data.profile.bio}
-                    githubHandle={data.profile.githubHandle}
-                    customTag={data.profile.customTag}
-                    levelOverride={data.profile.levelOverride ?? ""}
-                    streakCurrent={data.streak?.current ?? 0}
-                    streakLongest={data.streak?.longest ?? 0}
-                    discordLinked={Boolean(data.profile.discordLinked)}
-                    privacy={data.privacy}
-                    onAddScore={() => {
-                      setScoreModalInitial(null);
-                      setScoreModalMode("create");
-                    }}
-                    onRefresh={reloadProfile}
-                    onNotice={(kind, text) => setMsg({ kind, text })}
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Row 2: Labeled Metadata & Social Links */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--sub)]">
-              <span>
-                Joined <span className="text-[var(--text)]/85">{joined}</span>
-              </span>
-              {custom.keyboard && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Keyboard size={12} className="shrink-0" />
-                  <span>
-                    Keyboard: <span className="text-[var(--text)]/85">{custom.keyboard}</span>
-                  </span>
-                </span>
-              )}
-              {custom.favoriteLang && (
-                <span className="inline-flex items-center gap-1.5">
-                  <LanguageIcon
-                    language={custom.favoriteLang}
-                    size={13}
-                    style={{ color: accent }}
-                  />
-                  <span>
-                    Favorite:{" "}
-                    <span className="text-[var(--text)]/85">
-                      {LANGUAGE_MAP[custom.favoriteLang]?.name || custom.favoriteLang}
-                    </span>
-                  </span>
-                </span>
-              )}
-              {data.profile.githubHandle && (
-                <a
-                  href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                >
-                  <GithubIcon size={12} className="shrink-0" />
-                  <span>github.com/{data.profile.githubHandle}</span>
-                </a>
-              )}
-              {data.profile.discordUsername && (
-                <a
-                  href="https://discord.gg/tvscv9AXXz"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                  title="Linked Discord account"
-                >
-                  <DiscordIcon size={12} className="shrink-0" />
-                  <span>@{data.profile.discordUsername}</span>
-                </a>
-              )}
-              {custom.twitterHandle && (
-                <a
-                  href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                >
-                  <span>@{custom.twitterHandle}</span>
-                </a>
-              )}
-              {custom.website && (
-                <a
-                  href={custom.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[var(--text)]/85 underline decoration-[var(--sub-alt)] underline-offset-4 hover:text-[var(--text)] hover:decoration-[var(--main)] transition-colors duration-150"
-                >
-                  <Globe size={12} />
-                  <span>{cleanWebsiteHost}</span>
-                </a>
-              )}
-            </div>
-
-            {/* Row 3: 4-Stat Summary Strip */}
-            {vis.showStats && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-5 border-t border-[var(--bg)]">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Best speed</span>
-                  <div className="flex items-baseline gap-1.5">
-                    <span
-                      className="text-2xl font-medium tabular-nums leading-none"
-                      style={{ color: accent }}
-                    >
-                      {Math.round(data.stats.bestWpm)}
-                    </span>
-                    <span className="text-xs text-[var(--sub)]">wpm</span>
-                  </div>
-                  {topBestLang && (
-                    <span className="text-[0.68rem] text-[var(--sub)] truncate">
-                      {LANGUAGE_MAP[topBestLang]?.name || topBestLang}
+              {(custom.keyboard ||
+                custom.favoriteLang ||
+                data.profile.githubHandle ||
+                data.profile.discordUsername ||
+                custom.twitterHandle ||
+                custom.website) && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--sub)]">
+                  {custom.keyboard && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Keyboard size={12} strokeWidth={1.85} className="shrink-0" />
+                      <span className="text-[var(--text)]/85">{custom.keyboard}</span>
                     </span>
                   )}
+                  {custom.favoriteLang && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <LanguageIcon
+                        language={custom.favoriteLang}
+                        size={12}
+                        style={{ color: accent }}
+                      />
+                      <span className="text-[var(--text)]/85">
+                        {LANGUAGE_MAP[custom.favoriteLang]?.name || custom.favoriteLang}
+                      </span>
+                    </span>
+                  )}
+                  {data.profile.githubHandle && (
+                    <a
+                      href={`https://github.com/${encodeURIComponent(data.profile.githubHandle)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[var(--text)]/85 hover:text-[var(--main)] transition-colors"
+                    >
+                      <GithubIcon size={12} className="shrink-0" />
+                      <span>{data.profile.githubHandle}</span>
+                    </a>
+                  )}
+                  {data.profile.discordUsername && (
+                    <span className="inline-flex items-center gap-1.5 text-[var(--text)]/85">
+                      <DiscordIcon size={12} className="shrink-0" />
+                      <span>@{data.profile.discordUsername}</span>
+                    </span>
+                  )}
+                  {custom.twitterHandle && (
+                    <a
+                      href={`https://x.com/${encodeURIComponent(custom.twitterHandle)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[var(--text)]/85 hover:text-[var(--main)] transition-colors"
+                    >
+                      <span>x/{custom.twitterHandle}</span>
+                    </a>
+                  )}
+                  {custom.website && (
+                    <a
+                      href={custom.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[var(--text)]/85 hover:text-[var(--main)] transition-colors"
+                    >
+                      <Globe size={12} strokeWidth={1.85} />
+                      <span>{cleanWebsiteHost}</span>
+                    </a>
+                  )}
                 </div>
+              )}
+
+              {isAdminViewer && data.adminMeta && (() => {
+                const online = isUserRecentlyActive(data.adminMeta.lastActiveAt);
+                const rel = formatLastActive(data.adminMeta.lastActiveAt);
+                const exact = data.adminMeta.lastActiveAt
+                  ? `Last seen ${new Date(data.adminMeta.lastActiveAt).toLocaleString()}`
+                  : "No recorded activity yet.";
+                return (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                    <CustomTooltip
+                      heading="user activity (admin only)"
+                      detail={online ? `Online within the last 5 minutes. ${exact}` : exact}
+                    >
+                      <span className={online ? "text-[#56f09f]" : "text-[var(--sub)]"}>
+                        {online ? "active now" : `last active ${rel}`}
+                      </span>
+                    </CustomTooltip>
+                    {data.adminMeta.isBanned && (
+                      <span className="text-[var(--error)]">
+                        banned{data.adminMeta.banReason ? `: ${data.adminMeta.banReason}` : ""}
+                      </span>
+                    )}
+                    {data.adminMeta.isPrivate && (
+                      <span className="text-[var(--sub)]">private profile</span>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Middle: Monkeytype 3-metric block */}
+            {vis.showStats && (
+              <div className="grid grid-cols-3 gap-6 sm:gap-10 lg:border-l lg:border-[var(--bg)] lg:pl-8 py-1">
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Ranked tests</span>
-                  <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                    {data.stats.totalTests}
+                  <span className="text-xs text-[var(--sub)]">tests started</span>
+                  <span className="text-2xl sm:text-[1.75rem] font-medium text-[var(--text)] tabular-nums leading-none">
+                    {testsStartedVal}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Avg accuracy</span>
-                  <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                    {data.stats.avgAcc.toFixed(1)}%
+                  <span className="text-xs text-[var(--sub)]">tests completed</span>
+                  <span className="text-2xl sm:text-[1.75rem] font-medium text-[var(--text)] tabular-nums leading-none">
+                    {testsCompletedVal}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-[var(--sub)]">Time typing</span>
-                  <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-none">
-                    {formatDuration(data.stats.totalTimeSec)}
+                  <span className="text-xs text-[var(--sub)]">time typing</span>
+                  <span className="text-2xl sm:text-[1.75rem] font-medium text-[var(--text)] tabular-nums leading-none">
+                    {timeTypingStr}
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Row 4: Side-by-side XP Level & Typing Rank progress bars */}
-            {vis.showStats && (() => {
-              const xpProg = getLevelProgress(data.profile.xp ?? 0);
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-5 border-t border-[var(--bg)]">
-                  <CustomTooltip
-                    className="block w-full"
-                    heading={`Level ${xpProg.level}`}
-                    detail={`${xpProg.totalXp.toLocaleString()} total XP · ${xpProg.xpForNext - xpProg.xpIntoLevel} XP to level ${xpProg.level + 1}`}
-                  >
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between text-xs text-[var(--sub)] tabular-nums">
-                        <span>
-                          XP Level:{" "}
-                          <span className="text-[var(--text)] font-medium">
-                            Level {xpProg.level}
-                          </span>
-                        </span>
-                        <span>
-                          {xpProg.xpIntoLevel} / {xpProg.xpForNext} XP
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                        <div
-                          className="h-full w-full origin-left rounded-full transition-transform duration-500 ease-[var(--ease-out-expo)]"
-                          style={{
-                            backgroundColor: accent,
-                            transform: `scaleX(${Math.max(0.015, xpProg.progressRatio)})`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </CustomTooltip>
-
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-xs text-[var(--sub)] tabular-nums">
-                      <span>
-                        Rank: <span className="text-[var(--text)] font-medium">{tier.label}</span>
-                        {isChampion && <span className="ml-2 text-[var(--text)]">· #1 overall</span>}
-                        {data.profile.levelOverride && <span className="ml-2">(assigned)</span>}
-                      </span>
-                      <span>
-                        {tier.nextWpm && !data.profile.levelOverride
-                          ? `${Math.round(data.stats.bestWpm)} / ${tier.nextWpm} wpm`
-                          : tier.nextWpm
-                          ? `${tier.minWpm} wpm tier`
-                          : "Max rank"}
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                      <div
-                        className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                        style={{
-                          backgroundColor: accent,
-                          transform: `scaleX(${data.profile.levelOverride ? 1 : nextTierRatio})`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* Account self-service panel (4 clean tabs) */}
-          {isOwner && (
-            <div
-              className="tc-accordion-content"
-              data-open={manageOpen ? "true" : "false"}
-              aria-hidden={!manageOpen}
-            >
-              <div className="tc-accordion-inner">
-                <div className="mt-6 pt-5 border-t border-[var(--bg)] flex flex-col gap-5 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[var(--bg)] p-1 w-fit">
-                {(
-                  [
-                    { id: "profile", label: "Profile & Links", icon: <User size={13} /> },
-                    { id: "appearance", label: "Appearance", icon: <Palette size={13} /> },
-                    { id: "privacy", label: "Privacy", icon: <Lock size={13} /> },
-                    { id: "security", label: "Security", icon: <Shield size={13} /> },
-                  ] as Array<{ id: EditTab; label: string; icon: React.ReactNode }>
-                ).map((t) => (
+            {/* Right: Minimal icon rail matching Monkeytype */}
+            <div className="flex flex-row lg:flex-col items-center justify-end gap-2 lg:border-l lg:border-[var(--bg)] lg:pl-5 shrink-0">
+              {isOwner ? (
+                <CustomTooltip heading="edit profile" detail="Edit bio, keyboard, links, badge, and visibility.">
                   <button
-                    key={t.id}
                     type="button"
+                    aria-label="Edit profile"
                     onClick={() => {
-                      setEditTab(t.id);
+                      setEditTab("profile");
+                      setManageOpen(true);
                       setMsg(null);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] transition-colors duration-150 cursor-pointer ${
-                      editTab === t.id
-                        ? "bg-[var(--bg-alt)] text-[var(--text)] font-medium"
-                        : "text-[var(--sub)] hover:text-[var(--text)]"
+                    className="tc-icon-btn p-2 rounded-lg text-[var(--sub)] hover:text-[var(--main)] hover:bg-[var(--bg)] cursor-pointer"
+                  >
+                    <Pencil size={16} strokeWidth={1.85} />
+                  </button>
+                </CustomTooltip>
+              ) : (
+                <CustomTooltip
+                  heading={
+                    data.friendship === "friends"
+                      ? "remove friend"
+                      : data.friendship === "outgoing"
+                      ? "cancel request"
+                      : data.friendship === "incoming"
+                      ? "accept friend request"
+                      : "add friend"
+                  }
+                  detail="Connect on friends list and friends leaderboard."
+                >
+                  <button
+                    type="button"
+                    disabled={friendBusy}
+                    aria-label="Friend action"
+                    onClick={() =>
+                      void handleFriendAction(
+                        data.friendship === "friends" || data.friendship === "outgoing"
+                          ? "remove"
+                          : data.friendship === "incoming"
+                          ? "accept"
+                          : "request"
+                      )
+                    }
+                    className={`tc-icon-btn p-2 rounded-lg hover:bg-[var(--bg)] cursor-pointer ${
+                      data.friendship === "friends"
+                        ? "text-[var(--main)] hover:text-[var(--error)]"
+                        : "text-[var(--sub)] hover:text-[var(--main)]"
                     }`}
                   >
-                    {t.icon}
-                    <span>{t.label}</span>
+                    {data.friendship === "friends" ? (
+                      <UserCheck size={16} strokeWidth={1.85} />
+                    ) : data.friendship === "outgoing" ? (
+                      <UserMinus size={16} strokeWidth={1.85} />
+                    ) : (
+                      <UserPlus size={16} strokeWidth={1.85} />
+                    )}
                   </button>
-                ))}
-              </div>
-
-              {editTab === "profile" && (
-                <form onSubmit={handleSaveProfile} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Dedicated full-width Avatar row matching Discord role sync bar */}
-                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/55 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-10 h-10 rounded-full bg-[var(--bg-alt)] border border-[var(--sub-alt)]/60 overflow-hidden inline-flex items-center justify-center shrink-0 text-[var(--sub)]">
-                        {avatarSrc ? (
-                          <img src={avatarSrc} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <User size={16} />
-                        )}
-                      </span>
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="text-[var(--text)] font-medium">Profile avatar</span>
-                        <span className="text-[0.68rem] text-[var(--sub)]">
-                          PNG, JPEG, or WebP cropped to 1:1
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 hover:bg-[var(--text)] hover:text-[var(--bg)] px-3.5 py-2 text-xs text-[var(--text)] transition-colors duration-150 cursor-pointer shrink-0"
-                    >
-                      <Camera size={14} strokeWidth={1.6} />
-                      <span>Upload &amp; crop</span>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">Bio</span>
-                      <textarea
-                        value={bioDraft}
-                        onChange={(e) => setBioDraft(e.target.value)}
-                        rows={3}
-                        maxLength={220}
-                        placeholder="Short bio"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">Pinned status / quote</span>
-                      <input
-                        type="text"
-                        value={styleDraft.pinnedQuote}
-                        maxLength={80}
-                        onChange={(e) =>
-                          setStyleDraft((s) => ({ ...s, pinnedQuote: e.target.value }))
-                        }
-                        placeholder="e.g. shipping clean Rust nightly"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">Keyboard setup</span>
-                      <input
-                        type="text"
-                        value={styleDraft.keyboard}
-                        maxLength={60}
-                        onChange={(e) =>
-                          setStyleDraft((s) => ({ ...s, keyboard: e.target.value }))
-                        }
-                        placeholder="e.g. HHKB Hybrid, 45g Topre"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">GitHub username</span>
-                      <input
-                        type="text"
-                        value={ghDraft}
-                        onChange={(e) => setGhDraft(e.target.value)}
-                        placeholder="octocat"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">Website</span>
-                      <input
-                        type="url"
-                        value={styleDraft.website}
-                        maxLength={120}
-                        onChange={(e) =>
-                          setStyleDraft((s) => ({ ...s, website: e.target.value }))
-                        }
-                        placeholder="https://example.com"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[var(--sub)]">X / Twitter handle</span>
-                      <input
-                        type="text"
-                        value={styleDraft.twitterHandle}
-                        maxLength={32}
-                        onChange={(e) =>
-                          setStyleDraft((s) => ({ ...s, twitterHandle: e.target.value }))
-                        }
-                        placeholder="@handle"
-                        className="tc-input bg-[var(--bg)] border border-[var(--sub-alt)]/55 text-xs py-2"
-                      />
-                    </label>
-                    <div className={`grid grid-cols-1 ${data.profile.isOg ? "sm:grid-cols-2" : ""} gap-3`}>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[var(--sub)]">Favorite language</span>
-                        <CustomSelect
-                          ariaLabel="Favorite language"
-                          value={styleDraft.favoriteLang}
-                          searchable
-                          searchPlaceholder="search language..."
-                          onChange={(val) =>
-                            setStyleDraft((s) => ({
-                              ...s,
-                              favoriteLang: val as LanguageId | "",
-                            }))
-                          }
-                          options={[
-                            { value: "", label: "None" },
-                            ...LANGUAGES.map((l) => ({
-                              value: l.id,
-                              label: l.name,
-                              hint: `.${l.short}`,
-                              icon: <LanguageIcon language={l.id} size={13} />,
-                            })),
-                          ]}
-                        />
-                      </div>
-                      {data.profile.isOg && (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-[var(--sub)]">OG tag</span>
-                          <button
-                            type="button"
-                            disabled={privacySaving}
-                            onClick={() => void handleTogglePrivacy("showOgTag")}
-                            className={`rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 border cursor-pointer transition-colors ${
-                              privacyDraft.showOgTag
-                                ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
-                                : "bg-[var(--bg)] border-[var(--sub-alt)]/55 text-[var(--sub)]"
-                            }`}
-                          >
-                            <span className="text-xs truncate">
-                              {privacyDraft.showOgTag ? "Visible on profile" : "Hidden from profile"}
-                            </span>
-                            <span
-                              className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
-                                privacyDraft.showOgTag
-                                  ? "bg-[var(--main)] text-[var(--bg)]"
-                                  : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                              }`}
-                            >
-                              {privacyDraft.showOgTag ? "on" : "off"}
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-2 rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/55 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="inline-flex items-center gap-1.5 text-[var(--text)] font-medium">
-                        <DiscordIcon size={14} className="shrink-0" />
-                        <span>Discord role sync</span>
-                      </span>
-                      <span className="text-[0.68rem] text-[var(--sub)]">
-                        {data.profile.discordLinked && data.profile.discordUsername
-                          ? `Linked as @${data.profile.discordUsername} — auto-syncs in background`
-                          : "Auto-sync your WPM tier, #1 Champion, and Supporter roles on the typer.codes Discord."}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {data.profile.discordLinked ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={discordBusy}
-                            onClick={handleDiscordSync}
-                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
-                          >
-                            {discordBusy ? "Syncing..." : "Sync roles"}
-                          </button>
-                          <a
-                            href="https://discord.gg/tvscv9AXXz"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="tc-mt-btn bg-[var(--bg-alt)] border border-[var(--sub-alt)]/70 text-xs py-1.5 px-3"
-                          >
-                            Join server
-                          </a>
-                          <button
-                            type="button"
-                            disabled={discordBusy}
-                            onClick={() =>
-                              setConfirmState({
-                                title: "disconnect discord?",
-                                description:
-                                  "Your Discord account will be unlinked and automatic role syncing will stop until you reconnect.",
-                                confirmLabel: "disconnect",
-                                danger: true,
-                                onConfirm: handleDiscordDisconnect,
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-md border border-[var(--error)]/40 text-[var(--error)] hover:bg-[var(--error)]/10 text-xs transition-colors duration-150 cursor-pointer"
-                          >
-                            Disconnect
-                          </button>
-                        </>
-                      ) : (
-                        <a
-                          href="/api/auth/discord/connect"
-                          className="tc-btn-primary text-xs py-1.5 px-3.5 inline-flex items-center gap-1.5"
-                        >
-                          <DiscordIcon size={13} />
-                          <span>Connect Discord</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-2 flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={styleSaving}
-                      className="tc-btn-primary text-xs py-2 px-5"
-                    >
-                      {styleSaving ? "Saving..." : "Save profile"}
-                    </button>
-                  </div>
-                </form>
+                </CustomTooltip>
               )}
 
-              {editTab === "appearance" && (
-                <form onSubmit={handleSaveAppearance} className="flex flex-col gap-5">
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[var(--sub)]">Custom banner image</span>
-                      <span className="text-[0.68rem] text-[var(--sub)]">
-                        Cropped to 1500×300 (5:1) · sharp WebP under ~225 KB
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setBannerOpen(true)}
-                        className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] border border-[var(--sub-alt)]/60 text-xs py-2 px-3.5"
-                      >
-                        <Upload size={13} />
-                        <span>{data.profile.bannerUrl ? "Change banner image" : "Upload custom banner"}</span>
-                      </button>
-                      {data.profile.bannerUrl && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch("/api/profile/me", {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ bannerUrl: "" }),
-                            });
-                            if (res.ok) {
-                              setData((prev) =>
-                                prev ? { ...prev, profile: { ...prev.profile, bannerUrl: "" } } : prev
-                              );
-                              setMsg({ kind: "ok", text: "Banner removed" });
-                            }
-                          }}
-                          className="tc-btn-subtle bg-[var(--bg)] text-[var(--error)] text-xs py-2 px-3.5"
-                        >
-                          Remove banner
-                        </button>
-                      )}
-                    </div>
-                  </div>
+              <CustomTooltip heading="copy profile link" detail="Share direct URL to this profile.">
+                <button
+                  type="button"
+                  aria-label="Copy profile link"
+                  onClick={handleShareProfile}
+                  className="tc-icon-btn p-2 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)] cursor-pointer"
+                >
+                  {shared ? (
+                    <Check size={16} strokeWidth={1.85} className="text-[var(--main)]" />
+                  ) : (
+                    <Link2 size={16} strokeWidth={1.85} />
+                  )}
+                </button>
+              </CustomTooltip>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div className="flex flex-col gap-2">
-                      <span className="text-[var(--sub)]">Accent color</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {ACCENT_SWATCHES.map((sw) => {
-                          const active =
-                            styleDraft.accentColor.toLowerCase() === sw.hex.toLowerCase();
-                          return (
-                            <button
-                              key={sw.label}
-                              type="button"
-                              onClick={() =>
-                                setStyleDraft((s) => ({ ...s, accentColor: sw.hex }))
-                              }
-                              title={sw.label}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg)] border cursor-pointer transition-colors ${
-                                active
-                                  ? "border-[var(--text)] text-[var(--text)]"
-                                  : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
-                              }`}
-                            >
-                              <span
-                                className="w-3 h-3 rounded-full shrink-0"
-                                style={{ backgroundColor: sw.hex || "var(--main)" }}
-                              />
-                              <span className="text-[0.72rem]">{sw.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+              <CustomTooltip heading="download png card" detail="Download profile summary image.">
+                <a
+                  href={`/api/og/profile/${encodeURIComponent(data.profile.username)}?v=8`}
+                  download={`typercodes-${data.profile.username}.png`}
+                  aria-label="Download profile PNG card"
+                  className="tc-icon-btn p-2 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
+                >
+                  <Download size={16} strokeWidth={1.85} />
+                </a>
+              </CustomTooltip>
+            </div>
+          </div>
 
-                    <div className="flex flex-col gap-2">
-                      <span className="text-[var(--sub)]">Avatar ring</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {RING_OPTIONS.map((opt) => {
-                          const active = styleDraft.avatarRing === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() =>
-                                setStyleDraft((s) => ({ ...s, avatarRing: opt.id }))
-                              }
-                              className={`px-3 py-1.5 rounded-lg bg-[var(--bg)] border cursor-pointer transition-colors ${
-                                active
-                                  ? "border-[var(--main)] text-[var(--text)]"
-                                  : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={styleSaving}
-                      className="tc-btn-primary text-xs py-2 px-5"
-                    >
-                      {styleSaving ? "Saving..." : "Save appearance"}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {editTab === "privacy" && (
-                <div className="flex flex-col gap-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {(
-                      [
-                        { key: "isPrivate", label: "Private profile", desc: "Hide your profile from others" },
-                        { key: "showStats", label: "Show stats & bests", desc: "Display WPM, rank & PBs" },
-                        { key: "showActivity", label: "Show activity & runs", desc: "Display heatmap & recent runs" },
-                        { key: "showAchievements", label: "Show achievements", desc: "Display unlocked badges" },
-                        { key: "showGithub", label: "Show GitHub handle", desc: "Link your GitHub account" },
-                        { key: "showOnLeaderboard", label: "Appear on leaderboards", desc: "Include your scores publicly" },
-                        ...(data.profile.isOg
-                          ? [{ key: "showOgTag" as const, label: "Show OG tag", desc: "Display OG badge on your profile" }]
-                          : []),
-                      ] as Array<{ key: keyof ProfilePrivacy; label: string; desc: string }>
-                    ).map((item) => {
-                      const active = privacyDraft[item.key];
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          disabled={privacySaving}
-                          onClick={() => void handleTogglePrivacy(item.key)}
-                          className={`rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-3 border cursor-pointer transition-colors ${
-                            active
-                              ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
-                              : "bg-[var(--bg)] border-transparent text-[var(--sub)]"
-                          }`}
-                        >
-                          <div className="flex flex-col gap-0.5 min-w-0">
-                            <span className="text-xs font-medium truncate">{item.label}</span>
-                            <span className="text-[0.68rem] text-[var(--sub)] truncate">{item.desc}</span>
-                          </div>
-                          <span
-                            className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
-                              active
-                                ? "bg-[var(--main)] text-[var(--bg)]"
-                                : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                            }`}
-                          >
-                            {active ? "on" : "off"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="pt-2 border-t border-[var(--bg)]">
-                    <button
-                      type="button"
-                      disabled={reminderSaving}
-                      onClick={() => void handleToggleStreakReminders()}
-                      className={`w-full sm:w-auto rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-4 border cursor-pointer transition-colors ${
-                        data.streak?.remindersEnabled
-                          ? "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
-                          : "bg-[var(--bg)] border-transparent text-[var(--sub)]"
-                      }`}
-                    >
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="text-xs font-medium">Daily streak reminder emails</span>
-                        <span className="text-[0.68rem] text-[var(--sub)]">
-                          Send an email if your active streak is at risk today
-                        </span>
-                      </div>
-                      <span
-                        className={`shrink-0 px-2 py-0.5 rounded text-[0.65rem] font-medium ${
-                          data.streak?.remindersEnabled
-                            ? "bg-[var(--main)] text-[var(--bg)]"
-                            : "bg-[var(--bg-alt)] text-[var(--sub)]"
-                        }`}
-                      >
-                        {data.streak?.remindersEnabled ? "on" : "off"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {editTab === "security" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
-                    <div className="text-sm font-medium text-[var(--text)]">Change password</div>
-                    <input
-                      type="password"
-                      value={curPw}
-                      onChange={(e) => setCurPw(e.target.value)}
-                      placeholder="Current password"
-                      required
-                      className="tc-input bg-[var(--bg)] text-xs py-2"
-                    />
-                    <input
-                      type="password"
-                      value={newPw}
-                      onChange={(e) => setNewPw(e.target.value)}
-                      placeholder="New password (min 8 chars)"
-                      minLength={8}
-                      required
-                      className="tc-input bg-[var(--bg)] text-xs py-2"
-                    />
-                    <button type="submit" className="tc-btn-subtle bg-[var(--bg)] text-xs py-2">
-                      Update password
-                    </button>
-                  </form>
-
-                  <form onSubmit={handleDeleteAccount} className="flex flex-col gap-3">
-                    <div className="text-sm font-medium text-[var(--error)]">Delete account</div>
-                    <p className="text-[var(--sub)] leading-relaxed">
-                      Permanently removes your account and signs out all sessions.
-                    </p>
-                    <input
-                      type="password"
-                      value={delPw}
-                      onChange={(e) => setDelPw(e.target.value)}
-                      placeholder="Confirm password"
-                      required
-                      className="tc-input bg-[var(--bg)] text-xs py-2"
-                    />
-                    <button
-                      type="submit"
-                      className="py-2 px-3 rounded-lg bg-[var(--bg)] text-[var(--error)] border border-[var(--error)]/30 hover:bg-[var(--error)] hover:text-white transition-colors duration-150 cursor-pointer"
-                    >
-                      Delete my account
-                    </button>
-                  </form>
-                </div>
-              )}
-                </div>
-              </div>
+          {isAdminViewer && data.adminMeta && user && (
+            <div className="pt-3 border-t border-[var(--bg)] flex justify-end">
+              <ProfileAdminBar
+                adminMeta={data.adminMeta}
+                currentAdminId={user.id}
+                username={data.profile.username}
+                isOg={Boolean(data.profile.isOg)}
+                bio={data.profile.bio}
+                githubHandle={data.profile.githubHandle}
+                customTag={data.profile.customTag}
+                levelOverride={data.profile.levelOverride ?? ""}
+                streakCurrent={data.streak?.current ?? 0}
+                streakLongest={data.streak?.longest ?? 0}
+                discordLinked={Boolean(data.profile.discordLinked)}
+                privacy={data.privacy}
+                onAddScore={() => {
+                  setScoreModalInitial(null);
+                  setScoreModalMode("create");
+                }}
+                onRefresh={reloadProfile}
+                onNotice={(kind, text) => setMsg({ kind, text })}
+              />
             </div>
           )}
         </div>
       </section>
 
-      {/* Dedicated Streak Card */}
-      {vis.showStats && data.streak && (() => {
-        const streakUrgent = isStreakUrgent(Boolean(data.streak.atRisk), new Date(), tzOffset);
-        const activeDaysCount = recentStreakDays.filter((day) => day.active).length;
-        const resetCountdown = getStreakResetCountdown(new Date(), tzOffset);
-        const currentStreak = data.streak.current;
-        const progressScale = nextMilestone ? nextMilestone.progress : 1;
-
-        return (
-          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 overflow-hidden grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--bg)]">
-            {/* Left panel: stats, reminder toggle, status, and milestone */}
-            <div className="md:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-[var(--sub)]">
-                  Daily streak
+      {/* Leaderboard Ranks Banner */}
+      {vis.showStats && data.leaderboardRanks && (
+        <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs text-[var(--sub)]">
+            <Crown size={14} strokeWidth={1.85} className="text-[var(--main)]" />
+            <span>All-Time Code Leaderboards</span>
+          </div>
+          {data.leaderboardRanks.eligible ? (
+            <div className="flex flex-wrap items-center gap-5 text-xs tabular-nums">
+              <span>
+                <span className="text-[var(--sub)]">time 15: </span>
+                <span className="text-[var(--text)] font-medium">
+                  {data.leaderboardRanks.time15 ? formatOrdinalRank(data.leaderboardRanks.time15) : "-"}
                 </span>
-                {isOwner && (
+              </span>
+              <span>
+                <span className="text-[var(--sub)]">time 30: </span>
+                <span className="text-[var(--text)] font-medium">
+                  {data.leaderboardRanks.time30 ? formatOrdinalRank(data.leaderboardRanks.time30) : "-"}
+                </span>
+              </span>
+              <span>
+                <span className="text-[var(--sub)]">time 60: </span>
+                <span className="text-[var(--text)] font-medium">
+                  {data.leaderboardRanks.time60 ? formatOrdinalRank(data.leaderboardRanks.time60) : "-"}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <span className="text-xs text-[var(--sub)] tabular-nums">
+              Type {formatClockDuration(Math.max(0, 600 - data.leaderboardRanks.totalTimeSec))} more to reach 10m eligibility
+            </span>
+          )}
+        </section>
+      )}
+
+      {/* 2-Column Mode Personal Bests Grid */}
+      {vis.showStats && data.modePbs && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {[
+            { title: "seconds", slots: timeSlots, map: data.modePbs.time },
+            { title: "lines", slots: linesSlots, map: data.modePbs.lines },
+          ].map((group) => (
+            <div
+              key={group.title}
+              className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 p-5 sm:px-6 sm:py-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center"
+            >
+              {group.slots.map((slot) => {
+                const pb = group.map[slot];
+                const langName = pb ? LANGUAGE_MAP[pb.language as LanguageId]?.name || pb.language : "";
+                const dateStr = pb
+                  ? new Date(pb.createdAt).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : "";
+                return (
                   <CustomTooltip
-                    heading={data.streak.remindersEnabled ? "Streak reminders on" : "Streak reminders off"}
+                    key={slot}
+                    heading={`${slot} ${group.title}`}
                     detail={
-                      data.streak.remindersEnabled
-                        ? "Daily streak email reminders on (click to turn off)"
-                        : "Daily streak email reminders off (click to turn on)"
+                      pb
+                        ? `${pb.wpm.toFixed(2)} wpm · ${pb.accuracy.toFixed(2)}% acc · ${pb.rawWpm.toFixed(2)} raw · ${langName} · ${dateStr}`
+                        : "No ranked test completed in this mode yet"
                     }
                   >
-                    <button
-                      type="button"
-                      disabled={reminderSaving}
-                      onClick={() => void handleToggleStreakReminders()}
-                      aria-label={
-                        data.streak.remindersEnabled
-                          ? "Turn off daily streak email reminders"
-                          : "Turn on daily streak email reminders"
-                      }
-                      className={`p-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
-                        data.streak.remindersEnabled
-                          ? "text-[var(--main)] hover:bg-[var(--bg)]"
-                          : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
-                      }`}
-                    >
-                      {data.streak.remindersEnabled ? (
-                        <Bell size={15} strokeWidth={2} />
-                      ) : (
-                        <BellOff size={15} strokeWidth={2} />
-                      )}
-                    </button>
+                    <div className="flex flex-col items-center gap-1 cursor-default py-1">
+                      <span className="text-[0.72rem] text-[var(--sub)]">
+                        {slot} {group.title}
+                      </span>
+                      <span className="text-2xl font-medium text-[var(--text)] tabular-nums leading-tight">
+                        {pb ? Math.round(pb.wpm) : "-"}
+                      </span>
+                      <span className="text-xs text-[var(--sub)] tabular-nums">
+                        {pb ? `${Math.round(pb.accuracy)}%` : "-"}
+                      </span>
+                    </div>
                   </CustomTooltip>
-                )}
-              </div>
+                );
+              })}
+            </div>
+          ))}
+        </section>
+      )}
 
-              <div className="flex items-baseline gap-3">
-                <span
-                  className={`flex items-center gap-2 text-4xl font-medium tabular-nums leading-none ${
-                    streakUrgent
-                      ? "text-[var(--error)]"
-                      : currentStreak > 0
-                      ? "text-[var(--main)]"
-                      : "text-[var(--text)]"
-                  }`}
-                >
-                  <Flame className="w-7 h-7" strokeWidth={1.75} />
-                  <span>{currentStreak}d</span>
-                </span>
-                <span className="text-xs text-[var(--sub)] tabular-nums">
-                  best {data.streak.longest}d
-                </span>
-              </div>
+      {/* Compact Horizontal Streak Bar */}
+      {vis.showStats && data.streak && (() => {
+        const streakUrgent = isStreakUrgent(Boolean(data.streak.atRisk), new Date(), tzOffset);
+        const resetCountdown = getStreakResetCountdown(new Date(), tzOffset);
+        const currentStreak = data.streak.current;
 
-              <div className="space-y-3">
-                <p
-                  className={`text-xs ${
-                    streakUrgent
-                      ? "text-[var(--error)]"
-                      : data.streak.atRisk && currentStreak > 0
-                      ? "text-[var(--sub)]"
-                      : data.streak.activeToday
-                      ? "text-[var(--main)]"
-                      : "text-[var(--sub)]"
-                  }`}
-                >
-                  {streakUrgent
-                    ? `at risk, ${resetCountdown} left today`
-                    : data.streak.atRisk && currentStreak > 0
-                    ? "type today to extend"
+        return (
+          <section className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <span
+                className={`inline-flex items-center gap-1.5 text-base font-medium tabular-nums ${
+                  streakUrgent
+                    ? "text-[var(--error)]"
+                    : currentStreak > 0
+                    ? "text-[var(--main)]"
+                    : "text-[var(--text)]"
+                }`}
+              >
+                <Flame size={16} strokeWidth={1.85} />
+                <span>{currentStreak}d streak</span>
+              </span>
+              <span className="text-xs text-[var(--sub)] tabular-nums">
+                best {data.streak.longest}d
+              </span>
+              <span
+                className={`text-xs ${
+                  streakUrgent
+                    ? "text-[var(--error)]"
                     : data.streak.activeToday
-                    ? "secured today"
-                    : "complete a ranked test today"}
-                </p>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-[var(--sub)] tabular-nums">
-                    <span>
-                      {nextMilestone
-                        ? `next milestone: ${nextMilestone.target}d`
-                        : "all milestones reached"}
-                    </span>
-                    <span>
-                      {nextMilestone
-                        ? `${currentStreak} / ${nextMilestone.target}d`
-                        : `${currentStreak}d`}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-[var(--bg)] overflow-hidden">
-                    <div
-                      className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        streakUrgent ? "bg-[var(--error)]" : "bg-[var(--main)]"
-                      }`}
-                      style={{ transform: `scaleX(${progressScale})` }}
-                    />
-                  </div>
-                </div>
-              </div>
+                    ? "text-[var(--main)]"
+                    : "text-[var(--sub)]"
+                }`}
+              >
+                {streakUrgent
+                  ? `at risk (${resetCountdown} left)`
+                  : data.streak.atRisk && currentStreak > 0
+                  ? "type today to extend"
+                  : data.streak.activeToday
+                  ? "secured today"
+                  : "complete a ranked test today"}
+              </span>
             </div>
 
-            {/* Right panel: full-width 7-day activity tiles */}
-            <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--sub)]">
-                  Last 7 days
-                </span>
-                <span className="text-xs text-[var(--sub)] tabular-nums">
-                  {activeDaysCount} / 7 active
-                </span>
-              </div>
-
-              <div className="grid grid-cols-7 gap-2">
-                {recentStreakDays.map((day) => {
-                  const statusDetail = day.active
-                    ? "Active typing day"
-                    : day.isToday
-                    ? streakUrgent
-                      ? `Type within ${resetCountdown} to keep your streak`
-                      : "No test yet today"
-                    : "No activity";
-
-                  return (
-                    <CustomTooltip
-                      key={day.date}
-                      className="block w-full"
-                      heading={day.date}
-                      detail={statusDetail}
+            <div className="flex items-center gap-3 ml-auto">
+              <div className="flex items-center gap-1">
+                {recentStreakDays.map((day) => (
+                  <CustomTooltip
+                    key={day.date}
+                    heading={day.date}
+                    detail={day.active ? "Active typing day" : day.isToday ? "Today" : "No activity"}
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-md text-[0.66rem] font-medium flex items-center justify-center border cursor-default ${
+                        day.active
+                          ? "bg-[var(--main)]/15 border-[var(--main)]/45 text-[var(--main)]"
+                          : day.isToday
+                          ? "bg-[var(--bg)] border-[var(--sub)]/60 text-[var(--text)]"
+                          : "bg-[var(--bg)] border-[var(--sub-alt)]/40 text-[var(--sub)]"
+                      }`}
                     >
-                      <div
-                        className={`w-full py-3.5 rounded-lg border flex flex-col items-center justify-center gap-2 transition-colors ${
-                          day.active
-                            ? "bg-[var(--main)]/12 border-[var(--main)]/40 text-[var(--main)]"
-                            : day.isToday
-                            ? streakUrgent
-                              ? "bg-[var(--bg)] border-[var(--error)]/50 text-[var(--error)]"
-                              : "bg-[var(--bg)] border-[var(--main)]/45 text-[var(--text)]"
-                            : "bg-[var(--bg)] border-[var(--sub-alt)]/40 text-[var(--sub)]"
-                        }`}
-                      >
-                        <span className="text-xs font-medium leading-none">
-                          {day.label}
-                        </span>
-                        {day.active ? (
-                          <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
-                        ) : day.isToday ? (
-                          <Flame className="w-3.5 h-3.5 opacity-75" strokeWidth={1.75} />
-                        ) : (
-                          <span className="h-3.5 flex items-center justify-center">
-                            <span className="w-2.5 h-0.5 rounded-full bg-[var(--sub)]/30" />
-                          </span>
-                        )}
-                      </div>
-                    </CustomTooltip>
-                  );
-                })}
+                      {day.label}
+                    </span>
+                  </CustomTooltip>
+                ))}
               </div>
+              {isOwner && (
+                <CustomTooltip
+                  heading={data.streak.remindersEnabled ? "Streak reminders on" : "Streak reminders off"}
+                  detail={
+                    data.streak.remindersEnabled
+                      ? "Click to disable daily streak email reminders"
+                      : "Click to enable daily streak email reminders"
+                  }
+                >
+                  <button
+                    type="button"
+                    disabled={reminderSaving}
+                    onClick={() => void handleToggleStreakReminders()}
+                    aria-label="Toggle daily streak email reminders"
+                    className={`tc-icon-btn p-1.5 rounded-lg cursor-pointer disabled:opacity-50 ${
+                      data.streak.remindersEnabled
+                        ? "text-[var(--main)] hover:bg-[var(--bg)]"
+                        : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]"
+                    }`}
+                  >
+                    {data.streak.remindersEnabled ? (
+                      <Bell size={14} strokeWidth={1.85} />
+                    ) : (
+                      <BellOff size={14} strokeWidth={1.85} />
+                    )}
+                  </button>
+                </CustomTooltip>
+              )}
             </div>
           </section>
         );
@@ -2275,6 +1837,502 @@ export function ProfileView({ username }: { username: string }) {
           </tbody>
         </table>
       </section>
+      )}
+
+      {isOwner && manageOpen && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 tc-modal-backdrop"
+          onMouseDown={() => setManageOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Profile"
+            className="w-full max-w-[480px] max-h-[86vh] rounded-2xl bg-[var(--bg)] border border-[var(--sub-alt)] flex flex-col overflow-hidden tc-modal-panel"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[var(--sub-alt)]/60 flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--text)]">Edit Profile</h2>
+              <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-alt)] p-0.5 text-[0.7rem]">
+                {(
+                  [
+                    { id: "profile", label: "profile" },
+                    { id: "appearance", label: "style" },
+                    { id: "privacy", label: "privacy" },
+                    { id: "security", label: "security" },
+                  ] as Array<{ id: EditTab; label: string }>
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setEditTab(t.id)}
+                    className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                      editTab === t.id
+                        ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                        : "text-[var(--sub)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setManageOpen(false)}
+                className="tc-icon-btn p-1 rounded-lg text-[var(--sub)] hover:text-[var(--text)] cursor-pointer"
+              >
+                <X size={16} strokeWidth={1.85} />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
+              {editTab === "profile" && (
+                <form onSubmit={handleSaveProfile} className="flex flex-col gap-4 text-xs">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[var(--sub)]">name</span>
+                    <p className="text-[var(--text)]/90 leading-relaxed">
+                      To update your name, go to{" "}
+                      <Link
+                        href="/settings#account"
+                        onClick={() => setManageOpen(false)}
+                        className="text-[var(--main)] hover:underline"
+                      >
+                        Account Settings &gt; Account
+                      </Link>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[var(--sub)]">avatar</span>
+                    <p className="text-[var(--text)]/90 leading-relaxed">
+                      Upload a custom cropped avatar or sync your profile picture from Discord.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManageOpen(false);
+                        setAvatarOpen(true);
+                      }}
+                      className="tc-mt-btn bg-[var(--bg-alt)] w-fit text-xs py-1.5 px-3"
+                    >
+                      <Camera size={13} strokeWidth={1.85} />
+                      <span>Upload &amp; crop avatar</span>
+                    </button>
+                  </div>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">bio</span>
+                    <textarea
+                      value={bioDraft}
+                      onChange={(e) => setBioDraft(e.target.value.slice(0, 250))}
+                      rows={3}
+                      maxLength={250}
+                      placeholder="Short bio..."
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2.5 resize-y"
+                    />
+                    <span className="text-[0.7rem] text-[var(--sub)] tabular-nums">
+                      {bioDraft.length}/250
+                    </span>
+                  </label>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">keyboard</span>
+                    <textarea
+                      value={styleDraft.keyboard}
+                      onChange={(e) =>
+                        setStyleDraft((s) => ({ ...s, keyboard: e.target.value.slice(0, 75) }))
+                      }
+                      rows={2}
+                      maxLength={75}
+                      placeholder="e.g. HHKB Hybrid, 45g Topre"
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2.5 resize-y"
+                    />
+                    <span className="text-[0.7rem] text-[var(--sub)] tabular-nums">
+                      {styleDraft.keyboard.length}/75
+                    </span>
+                  </label>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">github</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[var(--sub)] shrink-0">https://github.com/</span>
+                      <input
+                        type="text"
+                        value={ghDraft}
+                        onChange={(e) => setGhDraft(e.target.value)}
+                        placeholder="username"
+                        className="tc-input bg-[var(--bg-alt)] text-xs py-2 flex-1"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">twitter</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[var(--sub)] shrink-0">https://x.com/</span>
+                      <input
+                        type="text"
+                        value={styleDraft.twitterHandle}
+                        maxLength={32}
+                        onChange={(e) =>
+                          setStyleDraft((s) => ({
+                            ...s,
+                            twitterHandle: e.target.value.replace(/^@/, ""),
+                          }))
+                        }
+                        placeholder="handle"
+                        className="tc-input bg-[var(--bg-alt)] text-xs py-2 flex-1"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">website</span>
+                    <input
+                      type="url"
+                      value={styleDraft.website}
+                      maxLength={120}
+                      onChange={(e) =>
+                        setStyleDraft((s) => ({ ...s, website: e.target.value }))
+                      }
+                      placeholder="https://example.com"
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+                    />
+                  </label>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">badge</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {data.profile.isOg ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPrivacyDraft((p) => ({ ...p, showOgTag: false }))
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                              !privacyDraft.showOgTag
+                                ? "bg-[var(--sub-alt)] text-[var(--text)] font-medium"
+                                : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                            }`}
+                          >
+                            none
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPrivacyDraft((p) => ({ ...p, showOgTag: true }))
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                              privacyDraft.showOgTag
+                                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                                : "bg-[var(--bg-alt)] text-[var(--sub)]"
+                            }`}
+                          >
+                            OG
+                          </button>
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] text-[var(--sub)] text-xs w-fit">
+                          none
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[var(--sub)]">favorite language</span>
+                    <CustomSelect
+                      ariaLabel="Favorite language"
+                      value={styleDraft.favoriteLang}
+                      searchable
+                      searchPlaceholder="search language..."
+                      onChange={(val) =>
+                        setStyleDraft((s) => ({
+                          ...s,
+                          favoriteLang: val as LanguageId | "",
+                        }))
+                      }
+                      options={[
+                        { value: "", label: "None" },
+                        ...LANGUAGES.map((l) => ({
+                          value: l.id,
+                          label: l.name,
+                          hint: `.${l.short}`,
+                          icon: <LanguageIcon language={l.id} size={13} />,
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <span className="text-[var(--sub)]">public activity</span>
+                    <CustomCheckbox
+                      checked={privacyDraft.showActivity}
+                      onChange={(checked) =>
+                        setPrivacyDraft((p) => ({ ...p, showActivity: checked }))
+                      }
+                      label="Include test activity graph on your public profile."
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={styleSaving}
+                    className="tc-btn-primary w-full py-2.5 text-xs mt-2"
+                  >
+                    {styleSaving ? "saving..." : "save"}
+                  </button>
+                </form>
+              )}
+
+              {editTab === "appearance" && (
+                <form onSubmit={handleSaveAppearance} className="flex flex-col gap-5 text-xs">
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[var(--sub)]">custom banner (1500x300)</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManageOpen(false);
+                          setBannerOpen(true);
+                        }}
+                        className="tc-mt-btn bg-[var(--bg-alt)] text-xs py-2 px-3.5"
+                      >
+                        <Upload size={13} strokeWidth={1.85} />
+                        <span>{data.profile.bannerUrl ? "Change banner" : "Upload banner"}</span>
+                      </button>
+                      {data.profile.bannerUrl && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch("/api/profile/me", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ bannerUrl: "" }),
+                            });
+                            if (res.ok) {
+                              setData((prev) =>
+                                prev ? { ...prev, profile: { ...prev.profile, bannerUrl: "" } } : prev
+                              );
+                              setMsg({ kind: "ok", text: "Banner removed" });
+                            }
+                          }}
+                          className="tc-btn-subtle bg-[var(--bg-alt)] text-[var(--error)] text-xs py-2 px-3.5"
+                        >
+                          Remove banner
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[var(--sub)]">accent color</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ACCENT_SWATCHES.map((sw) => {
+                        const active =
+                          styleDraft.accentColor.toLowerCase() === sw.hex.toLowerCase();
+                        return (
+                          <button
+                            key={sw.label}
+                            type="button"
+                            onClick={() =>
+                              setStyleDraft((s) => ({ ...s, accentColor: sw.hex }))
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-alt)] border cursor-pointer transition-colors ${
+                              active
+                                ? "border-[var(--text)] text-[var(--text)]"
+                                : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: sw.hex || "var(--main)" }}
+                            />
+                            <span>{sw.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[var(--sub)]">avatar ring</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {RING_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setStyleDraft((s) => ({ ...s, avatarRing: opt.id }))
+                          }
+                          className={`px-3 py-1.5 rounded-lg bg-[var(--bg-alt)] border cursor-pointer transition-colors ${
+                            styleDraft.avatarRing === opt.id
+                              ? "border-[var(--main)] text-[var(--text)]"
+                              : "border-transparent text-[var(--sub)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={styleSaving}
+                    className="tc-btn-primary w-full py-2.5 text-xs"
+                  >
+                    {styleSaving ? "saving..." : "save appearance"}
+                  </button>
+                </form>
+              )}
+
+              {editTab === "privacy" && (
+                <div className="flex flex-col gap-3 text-xs">
+                  {(
+                    [
+                      { key: "isPrivate", label: "Private profile", desc: "Hide your profile from others" },
+                      { key: "showStats", label: "Show stats & bests", desc: "Display WPM, rank & PBs" },
+                      { key: "showActivity", label: "Show activity & runs", desc: "Display heatmap & recent runs" },
+                      { key: "showAchievements", label: "Show achievements", desc: "Display unlocked badges" },
+                      { key: "showGithub", label: "Show GitHub handle", desc: "Link your GitHub account" },
+                      { key: "showOnLeaderboard", label: "Appear on leaderboards", desc: "Include scores on global boards" },
+                    ] as Array<{ key: keyof ProfilePrivacy; label: string; desc: string }>
+                  ).map((item) => {
+                    const active = privacyDraft[item.key];
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        disabled={privacySaving}
+                        onClick={() => void handleTogglePrivacy(item.key)}
+                        className={`rounded-lg px-3.5 py-2.5 text-left flex items-center justify-between gap-3 border cursor-pointer transition-colors ${
+                          active
+                            ? "bg-[var(--bg-alt)] border-[var(--main)]/45 text-[var(--text)]"
+                            : "bg-[var(--bg-alt)] border-transparent text-[var(--sub)]"
+                        }`}
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-medium">{item.label}</span>
+                          <span className="text-[0.68rem] text-[var(--sub)]">{item.desc}</span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[0.65rem] font-medium shrink-0 ${
+                            active ? "bg-[var(--main)] text-[var(--bg)]" : "bg-[var(--bg)] text-[var(--sub)]"
+                          }`}
+                        >
+                          {active ? "on" : "off"}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <div className="rounded-lg bg-[var(--bg-alt)] p-3.5 flex flex-col gap-2.5 mt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text)]">
+                        <DiscordIcon size={13} />
+                        <span>Discord integration</span>
+                      </span>
+                      {data.profile.discordLinked && data.profile.discordUsername && (
+                        <span className="text-[0.7rem] text-[var(--sub)]">
+                          @{data.profile.discordUsername}
+                        </span>
+                      )}
+                    </div>
+                    {data.profile.discordLinked ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={discordBusy}
+                          onClick={handleDiscordSync}
+                          className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
+                        >
+                          {discordBusy ? "Syncing..." : "Sync roles"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={discordBusy}
+                          onClick={() =>
+                            setConfirmState({
+                              title: "disconnect discord?",
+                              description: "Stop syncing Discord roles.",
+                              confirmLabel: "disconnect",
+                              danger: true,
+                              onConfirm: handleDiscordDisconnect,
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-md border border-[var(--error)]/40 text-[var(--error)] text-xs cursor-pointer"
+                        >
+                          Disconnect
+                        </button>
+                      </div>
+                    ) : (
+                      <a
+                        href="/api/auth/discord/connect"
+                        className="tc-btn-primary text-xs py-1.5 px-3.5 w-fit inline-flex items-center gap-1.5"
+                      >
+                        <DiscordIcon size={13} />
+                        <span>Connect Discord</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {editTab === "security" && (
+                <div className="flex flex-col gap-6 text-xs">
+                  <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
+                    <div className="text-sm font-medium text-[var(--text)]">Change password</div>
+                    <input
+                      type="password"
+                      value={curPw}
+                      onChange={(e) => setCurPw(e.target.value)}
+                      placeholder="Current password"
+                      required
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+                    />
+                    <input
+                      type="password"
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      placeholder="New password (min 8 chars)"
+                      minLength={8}
+                      required
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+                    />
+                    <button type="submit" className="tc-btn-subtle bg-[var(--bg-alt)] text-xs py-2">
+                      Update password
+                    </button>
+                  </form>
+
+                  <form onSubmit={handleDeleteAccount} className="flex flex-col gap-3 pt-4 border-t border-[var(--sub-alt)]/50">
+                    <div className="text-sm font-medium text-[var(--error)]">Delete account</div>
+                    <p className="text-[var(--sub)] leading-relaxed">
+                      Permanently removes your account and signs out all sessions.
+                    </p>
+                    <input
+                      type="password"
+                      value={delPw}
+                      onChange={(e) => setDelPw(e.target.value)}
+                      placeholder="Confirm password"
+                      required
+                      className="tc-input bg-[var(--bg-alt)] text-xs py-2"
+                    />
+                    <button
+                      type="submit"
+                      className="py-2 px-3 rounded-lg bg-[var(--bg-alt)] text-[var(--error)] border border-[var(--error)]/30 hover:bg-[var(--error)] hover:text-white transition-colors duration-150 cursor-pointer"
+                    >
+                      Delete my account
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       {isOwner && (

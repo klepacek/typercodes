@@ -1235,7 +1235,10 @@ function SettingsContent() {
           icon={<Volume2 size={13} />}
           title="sound volume"
           description="Change the volume of the real recorded mechanical switch and synth sound effects."
-          visible={match("sound volume", "volume", "sound")}
+          visible={
+            (prefs.soundPack !== "off" || prefs.soundOnError !== "off" || prefs.playTimeWarning > 0) &&
+            match("sound volume", "volume", "sound")
+          }
         >
           <div className="flex items-center gap-4">
             <span className="text-xs text-[var(--sub)] tabular-nums w-8">
@@ -1334,7 +1337,7 @@ function SettingsContent() {
           icon={<MousePointer2 size={13} />}
           title="smooth caret"
           description="The caret will glide smoothly between characters and lines."
-          visible={match("smooth caret", "slow", "medium", "fast", "caret")}
+          visible={prefs.caretStyle !== "off" && match("smooth caret", "slow", "medium", "fast", "caret")}
         >
           <SegmentedButtons<SmoothCaretSpeed>
             value={prefs.smoothCaretSpeed}
@@ -1417,7 +1420,7 @@ function SettingsContent() {
           title="pace caret style"
           description="Change the shape of the ghost pace caret during the test."
           stack
-          visible={match("pace caret style", "caret")}
+          visible={prefs.paceCaret !== "off" && match("pace caret style", "caret")}
         >
           <SegmentedButtons<CaretStyle>
             value={prefs.paceCaretStyle}
@@ -1549,7 +1552,7 @@ function SettingsContent() {
           icon={<Keyboard size={13} />}
           title="keymap style"
           description="Choose staggered, uniform matrix, or split ergonomic row alignment."
-          visible={match("keymap style", "staggered", "matrix", "split", "keyboard", "appearance")}
+          visible={prefs.keymapMode !== "off" && match("keymap style", "staggered", "matrix", "split", "keyboard", "appearance")}
         >
           <SegmentedButtons<KeymapStyle>
             value={prefs.keymapStyle}
@@ -1566,7 +1569,7 @@ function SettingsContent() {
           icon={<Keyboard size={13} />}
           title="keymap legend style"
           description="Choose lowercase, uppercase, blank keycaps, or dynamic legends that follow Shift."
-          visible={match("keymap legend style", "lowercase", "uppercase", "blank", "dynamic", "keyboard", "appearance")}
+          visible={prefs.keymapMode !== "off" && match("keymap legend style", "lowercase", "uppercase", "blank", "dynamic", "keyboard", "appearance")}
         >
           <SegmentedButtons<KeymapLegendStyle>
             value={prefs.keymapLegendStyle}
@@ -1584,7 +1587,7 @@ function SettingsContent() {
           icon={<Keyboard size={13} />}
           title="keymap keys"
           description="Choose a minimal alpha layout, include the number row, or show full modifier keys."
-          visible={match("keymap keys", "minimal", "numrow", "full", "keyboard", "appearance")}
+          visible={prefs.keymapMode !== "off" && match("keymap keys", "minimal", "numrow", "full", "keyboard", "appearance")}
         >
           <SegmentedButtons<KeymapKeys>
             value={prefs.keymapKeys}
@@ -1601,7 +1604,7 @@ function SettingsContent() {
           icon={<Keyboard size={13} />}
           title="keymap size"
           description="Change the scale of the keymap."
-          visible={match("keymap size", "scale", "small", "big", "keyboard", "appearance")}
+          visible={prefs.keymapMode !== "off" && match("keymap size", "scale", "small", "big", "keyboard", "appearance")}
         >
           <div className="flex items-center gap-4">
             <span className="text-xs text-[var(--sub)] tabular-nums w-8">
@@ -1623,7 +1626,13 @@ function SettingsContent() {
           icon={<Palette size={13} />}
           title="live progress color"
           description="Change the color of the timer, progress bar, live speed, and accuracy text."
-          visible={match("live progress color", "color", "appearance")}
+          visible={
+            (prefs.liveProgressStyle !== "off" ||
+              prefs.liveSpeedStyle !== "off" ||
+              prefs.liveAccStyle !== "off" ||
+              prefs.liveBurstStyle !== "off") &&
+            match("live progress color", "color", "appearance")
+          }
         >
           <SegmentedButtons<LiveProgressColor>
             value={prefs.liveProgressColor}
@@ -1641,7 +1650,13 @@ function SettingsContent() {
           icon={<Eye size={13} />}
           title="live progress opacity"
           description="Change the opacity of the live timer, speed, and accuracy text."
-          visible={match("live progress opacity", "opacity", "appearance")}
+          visible={
+            (prefs.liveProgressStyle !== "off" ||
+              prefs.liveSpeedStyle !== "off" ||
+              prefs.liveAccStyle !== "off" ||
+              prefs.liveBurstStyle !== "off") &&
+            match("live progress opacity", "opacity", "appearance")
+          }
         >
           <SegmentedButtons<0.25 | 0.5 | 0.75 | 1>
             value={prefs.liveProgressOpacity}

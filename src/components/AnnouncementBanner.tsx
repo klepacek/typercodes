@@ -96,8 +96,9 @@ export function AnnouncementBanner() {
     <div
       className="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] tc-banner-in"
       style={{
-        gridTemplateRows: collapsing ? "0fr" : "1fr",
-        opacity: collapsing ? 0 : 1,
+        gridTemplateRows: collapsing || isTypingActive ? "0fr" : "1fr",
+        opacity: collapsing || isTypingActive ? 0 : 1,
+        pointerEvents: collapsing || isTypingActive ? "none" : undefined,
       }}
     >
       <div className="overflow-hidden">
@@ -114,7 +115,7 @@ export function AnnouncementBanner() {
             isTypingActive ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
           }`}
         >
-          <div className="max-w-[1536px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+          <div className="max-w-[1200px] mx-auto pr-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
             {hasMultiple && (
               <div className="inline-flex items-center gap-1 mr-1 shrink-0">
                 <button

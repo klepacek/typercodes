@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy, parseProfileStyle, parseTroll } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { parseIdList } from "@/lib/gamification";
-import { isStandardLeaderboardRun, round1 } from "@/lib/scoring";
+import { coreCodeLanguagesSql } from "@/lib/languages";
+import {
+  MIN_LEADERBOARD_TIME_SEC,
+  isLeaderboardEligible,
+  isStandardLeaderboardRun,
+  rankedResultsSql,
+  round1,
+} from "@/lib/scoring";
 import { computeStreaksFromDates, resolveEffectiveStreak } from "@/lib/streaks";
 import { dayStringForOffset, parseTzOffsetMinutes, toSqliteOffsetModifier } from "@/lib/timezone";
 import { DEFAULT_PROFILE_CUSTOMIZATION } from "@/lib/types";
@@ -121,6 +128,7 @@ export async function GET(
         isStandardLeaderboardRun(String(r.mode), String(r.sub_mode), String(r.source))
     );
     const totalTests = validResults.length;
+    const testsStarted = results.length;
     const totalTimeSec = validResults.reduce((acc, r) => acc + Number(r.duration_sec || 0), 0);
     const avgWpm =
       totalTests > 0 ? round1(validResults.reduce((a, r) => a + Number(r.wpm), 0) / totalTests) : 0;
@@ -155,18 +163,111 @@ export async function GET(
       string,
       { language: string; wpm: number; accuracy: number; mode: string; createdAt: string }
     >();
+    type ModePbSlot = {
+      wpm: number;
+      rawWpm: number;
+      accuracy: number;
+      consistency: number;
+      language: string;
+      createdAt: string;
+    };
+    const timePbs: Record<string, ModePbSlot | null> = {
+      "15": null,
+      "30": null,
+      "60": null,
+      "120": null,
+    };
+    const linesPbs: Record<string, ModePbSlot | null> = {
+      "6": null,
+      "12": null,
+      "24": null,
+      "40": null,
+    };
     for (const r of validResults) {
       const lang = String(r.language);
       const wpm = Number(r.wpm);
+      const mode = String(r.mode);
+      const subMode = String(r.sub_mode);
       const current = pbMap.get(lang);
       if (!current || wpm > current.wpm) {
         pbMap.set(lang, {
           language: lang,
           wpm,
           accuracy: Number(r.accuracy),
-          mode: String(r.mode),
+          mode,
           createdAt: String(r.created_at),
         });
+      }
+      const slotData: ModePbSlot = {
+        wpm,
+        rawWpm: Number(r.raw_wpm),
+        accuracy: Number(r.accuracy),
+        consistency: Number(r.consistency),
+        language: lang,
+        createdAt: String(r.created_at),
+      };
+      if (mode === "time" && subMode in timePbs) {
+        const cur = timePbs[subMode];
+        if (!cur || wpm > cur.wpm) timePbs[subMode] = slotData;
+      } else if (mode === "lines" && subMode in linesPbs) {
+        const cur = linesPbs[subMode];
+        if (!cur || wpm > cur.wpm) linesPbs[subMode] = slotData;
+      }
+    }
+
+    const eligibleForLb = isLeaderboardEligible(totalTimeSec);
+    const computeTimeRank = async (subMode: string): Promise<number | null> => {
+      if (!eligibleForLb || privacy.isPrivate || privacy.showOnLeaderboard === false) return null;
+      const myBest = timePbs[subMode]?.wpm;
+      if (!myBest) return null;
+      const row = await db.first<{ ahead: number }>(
+        `SELECT COUNT(*) AS ahead
+         FROM (
+           SELECT r.user_id, MAX(r.wpm) AS best_wpm
+           FROM test_results r
+           JOIN users u ON u.id = r.user_id
+           WHERE ${rankedResultsSql("r")}
+             AND ${coreCodeLanguagesSql("r")}
+             AND r.mode = 'time'
+             AND r.sub_mode = ?
+             AND r.user_id IS NOT NULL
+             AND u.is_banned = 0
+             AND u.privacy_json NOT LIKE '%"showOnLeaderboard":false%'
+             AND r.user_id IN (
+               SELECT er.user_id
+               FROM test_results er
+               WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+               GROUP BY er.user_id
+               HAVING SUM(er.duration_sec) >= ${MIN_LEADERBOARD_TIME_SEC}
+             )
+           GROUP BY r.user_id
+         )
+         WHERE best_wpm > ?`,
+        [subMode, myBest]
+      );
+      return Number(row?.ahead ?? 0) + 1;
+    };
+
+    const [rank15, rank30, rank60] = visibility.showStats
+      ? await Promise.all([
+          computeTimeRank("15"),
+          computeTimeRank("30"),
+          computeTimeRank("60"),
+        ])
+      : [null, null, null];
+
+    let friendship: "self" | "friends" | "outgoing" | "incoming" | "none" =
+      viewer?.id === userId ? "self" : "none";
+    if (viewer && viewer.id !== userId) {
+      const [u1, u2] = viewer.id < userId ? [viewer.id, userId] : [userId, viewer.id];
+      const fRow = await db.first<{ status: string; requester_id: string }>(
+        "SELECT status, requester_id FROM user_friends WHERE user_id = ? AND friend_id = ? LIMIT 1",
+        [u1, u2]
+      );
+      if (fRow) {
+        if (fRow.status === "accepted") friendship = "friends";
+        else if (fRow.requester_id === viewer.id) friendship = "outgoing";
+        else friendship = "incoming";
       }
     }
 
@@ -296,6 +397,8 @@ export async function GET(
       },
       stats: visibility.showStats
         ? {
+            testsStarted,
+            testsCompleted: totalTests,
             totalTests,
             totalTimeSec: Math.round(totalTimeSec),
             avgWpm,
@@ -309,6 +412,8 @@ export async function GET(
             dailyTests,
           }
         : {
+            testsStarted: 0,
+            testsCompleted: 0,
             totalTests: 0,
             totalTimeSec: 0,
             avgWpm: 0,
@@ -321,6 +426,22 @@ export async function GET(
             maxConsistency: 0,
             dailyTests: 0,
           },
+      modePbs: visibility.showStats
+        ? { time: timePbs, lines: linesPbs }
+        : {
+            time: { "15": null, "30": null, "60": null, "120": null },
+            lines: { "6": null, "12": null, "24": null, "40": null },
+          },
+      leaderboardRanks: visibility.showStats
+        ? {
+            eligible: eligibleForLb,
+            totalTimeSec: Math.round(totalTimeSec),
+            time15: rank15,
+            time30: rank30,
+            time60: rank60,
+          }
+        : null,
+      friendship,
       personalBests: visibility.showStats
         ? Array.from(pbMap.values()).sort((a, b) => b.wpm - a.wpm)
         : [],

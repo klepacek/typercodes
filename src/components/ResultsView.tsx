@@ -44,6 +44,7 @@ import type {
   TypingTierIconKind,
 } from "@/lib/gamification";
 import {
+  formatExactSpeed,
   formatMetric,
   formatSpeed,
   getSlowestSequences,
@@ -1084,12 +1085,12 @@ export function ResultsView({
 
   return (
     <div
-      className={`w-full max-w-[1360px] mx-auto py-4 flex flex-col gap-8 tc-results-enter ${
+      className={`w-full max-w-[1160px] mx-auto py-4 flex flex-col gap-8 tc-results-enter ${
         leaving ? "tc-stage-out" : ""
       }`}
     >
       {/* Top row: Hero WPM/ACC + Chart */}
-      <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[175px_1fr] gap-6 md:gap-10 items-center">
+      <div className="tc-stagger-1 grid grid-cols-1 md:grid-cols-[165px_1fr] gap-6 md:gap-10 items-center">
         <div className="flex flex-row md:flex-col gap-8 md:gap-4 justify-center md:justify-start">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -1099,20 +1100,30 @@ export function ResultsView({
               {stats.isNewPb && !stats.discardReason && stats.mode !== "custom" && stats.mode !== "zen" && (
                 <CustomTooltip heading="New personal best" detail="Fastest verified run in this mode and language.">
                   <span className="w-6 h-6 rounded-md bg-[var(--main)] text-[var(--bg-alt)] inline-flex items-center justify-center tc-tooltip-in">
-                    <Crown size={14} strokeWidth={2.2} />
+                    <Crown size={14} strokeWidth={1.85} />
                   </span>
                 </CustomTooltip>
               )}
             </div>
-            <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {formatSpeed(displayWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
-            </div>
+            <CustomTooltip
+              heading={`${formatExactSpeed(stats.wpm, prefs.typingSpeedUnit)} ${prefs.typingSpeedUnit}`}
+              detail={`raw: ${formatExactSpeed(stats.rawWpm, prefs.typingSpeedUnit)} ${prefs.typingSpeedUnit}`}
+            >
+              <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums cursor-default">
+                {formatSpeed(displayWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
+              </div>
+            </CustomTooltip>
           </div>
           <div>
             <div className="text-[1.15rem] sm:text-[1.3rem] text-[var(--sub)] leading-none mb-1">acc</div>
-            <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums">
-              {formatMetric(displayAcc, prefs.alwaysShowDecimal)}%
-            </div>
+            <CustomTooltip
+              heading={`${stats.accuracy.toFixed(2)}%`}
+              detail={`${stats.charsCorrect} correct / ${stats.charsIncorrect} incorrect`}
+            >
+              <div className="text-[3.4rem] sm:text-[4.4rem] font-medium text-[var(--main)] leading-none tracking-tight tabular-nums cursor-default">
+                {formatMetric(displayAcc, prefs.alwaysShowDecimal)}%
+              </div>
+            </CustomTooltip>
           </div>
         </div>
 
@@ -1291,12 +1302,16 @@ export function ResultsView({
             <div
               className="pointer-events-none absolute top-2 px-2.5 py-1.5 rounded bg-[var(--bg-alt)] border border-[var(--sub-alt)] text-[0.72rem] text-[var(--text)]"
               style={{
-                left: `min(calc(100% - 130px), max(40px, ${(chart.x(hoverIdx) / chart.W) * 100}%))`,
+                left: `min(calc(100% - 140px), max(40px, ${(chart.x(hoverIdx) / chart.W) * 100}%))`,
               }}
             >
               <div className="text-[var(--sub)]">{activePoint.sec}s</div>
-              <div className="text-[var(--main)]">wpm: {activePoint.wpm}</div>
-              <div className="text-[var(--sub)]">raw: {activePoint.raw}</div>
+              <div className="text-[var(--main)] tabular-nums">
+                wpm: {Number(activePoint.wpm).toFixed(2)}
+              </div>
+              <div className="text-[var(--sub)] tabular-nums">
+                raw: {Number(activePoint.raw).toFixed(2)}
+              </div>
               {activePoint.errors > 0 && (
                 <div className="text-[var(--error)]">errors: {activePoint.errors}</div>
               )}
@@ -1306,10 +1321,10 @@ export function ResultsView({
       </div>
 
       {/* Bottom stats strip */}
-      <div className="tc-stagger-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-6 pt-1 text-sm">
+      <div className="tc-stagger-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 pt-1 text-sm">
         <div>
           <div className="text-xs text-[var(--sub)] mb-1.5">test type</div>
-          <div className="text-[var(--main)] text-[0.82rem] leading-snug">
+          <div className="text-[var(--main)] text-[0.84rem] leading-snug">
             <div>
               {stats.mode} {stats.subMode}
             </div>
@@ -1317,58 +1332,69 @@ export function ResultsView({
             {stats.sourceRepo && (
               <div className="text-[var(--sub)] truncate">{stats.sourceRepo}</div>
             )}
+            {stats.dailyRank && (
+              <div className="text-[var(--sub)] mt-0.5 tabular-nums">
+                daily {formatOrdinalRank(stats.dailyRank)}
+              </div>
+            )}
           </div>
         </div>
 
         <div>
           <div className="text-xs text-[var(--sub)] mb-1.5">raw</div>
-          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
-            {formatSpeed(stats.rawWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
-          </div>
+          <CustomTooltip
+            heading={`${formatExactSpeed(stats.rawWpm, prefs.typingSpeedUnit)} ${prefs.typingSpeedUnit}`}
+            detail={`${stats.cpm} cpm`}
+          >
+            <div className="text-[1.95rem] sm:text-[2.15rem] text-[var(--main)] leading-none tabular-nums cursor-default">
+              {formatSpeed(stats.rawWpm, prefs.typingSpeedUnit, prefs.alwaysShowDecimal)}
+            </div>
+          </CustomTooltip>
         </div>
 
         <div>
           <div className="text-xs text-[var(--sub)] mb-1.5">characters</div>
-          <div className="text-[1.7rem] sm:text-[1.95rem] text-[var(--main)] leading-none tabular-nums" title="correct / incorrect / extra / missed">
-            {stats.charsCorrect}/{stats.charsIncorrect}/{stats.charsExtra}/{stats.charsMissed}
-          </div>
+          <CustomTooltip
+            heading="characters"
+            detail={`${stats.charsCorrect} correct / ${stats.charsIncorrect} incorrect / ${stats.charsExtra} extra / ${stats.charsMissed} missed`}
+          >
+            <div className="text-[1.75rem] sm:text-[2rem] text-[var(--main)] leading-none tabular-nums cursor-default">
+              {stats.charsCorrect}/{stats.charsIncorrect}/{stats.charsExtra}/{stats.charsMissed}
+            </div>
+          </CustomTooltip>
         </div>
 
         <div>
           <div className="text-xs text-[var(--sub)] mb-1.5">consistency</div>
-          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
-            {formatMetric(stats.consistency, prefs.alwaysShowDecimal)}%
-          </div>
+          <CustomTooltip
+            heading={`${stats.consistency.toFixed(2)}%`}
+            detail="measure of keystroke speed variance across the run"
+          >
+            <div className="text-[1.95rem] sm:text-[2.15rem] text-[var(--main)] leading-none tabular-nums cursor-default">
+              {formatMetric(stats.consistency, prefs.alwaysShowDecimal)}%
+            </div>
+          </CustomTooltip>
         </div>
 
         <div>
           <div className="text-xs text-[var(--sub)] mb-1.5">time</div>
-          <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
-            {Math.round(stats.durationSec)}s
-          </div>
-          {typeof stats.todayTimeSec === "number" && (
-            <div className="text-[0.68rem] text-[var(--sub)] mt-1 tabular-nums">
-              {formatClockDuration(stats.todayTimeSec)} today
+          <CustomTooltip
+            heading={`${stats.durationSec.toFixed(2)}s`}
+            detail={
+              typeof stats.todayTimeSec === "number"
+                ? `${formatClockDuration(stats.todayTimeSec)} typed today`
+                : "active typing time"
+            }
+          >
+            <div className="cursor-default">
+              <div className="text-[1.95rem] sm:text-[2.15rem] text-[var(--main)] leading-none tabular-nums">
+                {Math.round(stats.durationSec)}s
+              </div>
+              <div className="text-[0.72rem] text-[var(--sub)] mt-1 tabular-nums">
+                {formatClockDuration(Math.round(stats.durationSec))} session
+              </div>
             </div>
-          )}
-        </div>
-
-        <div>
-          {stats.dailyRank ? (
-            <>
-              <div className="text-xs text-[var(--sub)] mb-1.5">daily leaderboard</div>
-              <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
-                {formatOrdinalRank(stats.dailyRank)}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-xs text-[var(--sub)] mb-1.5">cpm</div>
-              <div className="text-[1.9rem] sm:text-[2.1rem] text-[var(--main)] leading-none tabular-nums">
-                {stats.cpm}
-              </div>
-            </>
-          )}
+          </CustomTooltip>
         </div>
       </div>
 

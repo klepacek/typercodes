@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { getDb, getLeaderboardChampionUserId, parsePrivacy } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { coreCodeLanguagesSql, isValidLanguage } from "@/lib/languages";
-import { rankedResultsSql } from "@/lib/scoring";
+import {
+  MIN_LEADERBOARD_TIME_SEC,
+  isLeaderboardEligible,
+  rankedResultsSql,
+} from "@/lib/scoring";
 import { resolveEffectiveStreak } from "@/lib/streaks";
 
 const PAGE_SIZE = 20;
@@ -62,6 +66,8 @@ export async function GET(req: Request) {
 
   const langParam = url.searchParams.get("lang") || (board === "weekly-xp" ? "all" : "code");
   const subModeParam = url.searchParams.get("subMode") || "all";
+  const scope: "everyone" | "friends" =
+    url.searchParams.get("scope") === "friends" ? "friends" : "everyone";
   const page = Math.max(1, Math.floor(Number(url.searchParams.get("page")) || 1));
 
   // Next 15-minute refresh boundary for the Monkeytype-style countdown timer
@@ -73,10 +79,66 @@ export async function GET(req: Request) {
     getCurrentUser().catch(() => null),
     getLeaderboardChampionUserId().catch(() => null),
   ]);
+
+  let eligibility: { requiredTimeSec: number; totalTimeSec: number; eligible: boolean } | null = null;
+  if (currentUser) {
+    const timeRow = await db.first<{ total_sec: number }>(
+      `SELECT COALESCE(SUM(duration_sec), 0) AS total_sec
+       FROM test_results
+       WHERE user_id = ? AND ${rankedResultsSql()}`,
+      [currentUser.id]
+    );
+    const totalTimeSec = Math.round(Number(timeRow?.total_sec ?? 0));
+    eligibility = {
+      requiredTimeSec: MIN_LEADERBOARD_TIME_SEC,
+      totalTimeSec,
+      eligible: isLeaderboardEligible(totalTimeSec),
+    };
+  }
+
+  let friendUserIds: string[] | null = null;
+  if (scope === "friends") {
+    if (!currentUser) {
+      return NextResponse.json(
+        {
+          board,
+          scope,
+          page: 1,
+          pageSize: PAGE_SIZE,
+          totalCount: 0,
+          totalPages: 1,
+          nextUpdateAt,
+          entries: [],
+          myEntry: null,
+          eligibility: null,
+          requiresAuth: true,
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    const friendRows = await db.all<{ other_id: string }>(
+      `SELECT CASE WHEN user_id = ? THEN friend_id ELSE user_id END AS other_id
+       FROM user_friends
+       WHERE status = 'accepted' AND (user_id = ? OR friend_id = ?)`,
+      [currentUser.id, currentUser.id, currentUser.id]
+    );
+    friendUserIds = Array.from(
+      new Set([currentUser.id, ...friendRows.map((r) => String(r.other_id))])
+    );
+  }
+
+  const eligibleUsersSubquery = `r.user_id IN (
+    SELECT er.user_id
+    FROM test_results er
+    WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+    GROUP BY er.user_id
+    HAVING SUM(er.duration_sec) >= ${MIN_LEADERBOARD_TIME_SEC}
+  )`;
+
   const lbCache = getLbCache();
   const lbKey = `${board}:${langParam}:${board === "weekly-xp" ? "all" : subModeParam}`;
   const nowMs = Date.now();
-  const cachedLb = lbCache.get(lbKey);
+  const cachedLb = scope === "everyone" ? lbCache.get(lbKey) : undefined;
 
   if (cachedLb && cachedLb.expiresAt > nowMs) {
     const totalCount = cachedLb.ranked.length;
@@ -91,6 +153,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         board,
+        scope,
         page: safePage,
         pageSize: PAGE_SIZE,
         totalCount,
@@ -98,6 +161,7 @@ export async function GET(req: Request) {
         nextUpdateAt,
         entries,
         myEntry,
+        eligibility,
       },
       {
         headers: {
@@ -117,8 +181,15 @@ export async function GET(req: Request) {
       "u.is_banned = 0",
       "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
       "r.created_at >= ?",
+      eligibleUsersSubquery,
     ];
     const params: Array<string | number> = [cutoff];
+
+    if (friendUserIds) {
+      const placeholders = friendUserIds.map(() => "?").join(", ");
+      where.push(`r.user_id IN (${placeholders})`);
+      params.push(...friendUserIds);
+    }
 
     if (langParam === "code") {
       where.push(coreCodeLanguagesSql("r"));
@@ -193,11 +264,13 @@ export async function GET(req: Request) {
       };
     });
 
-    if (lbCache.size >= LB_CACHE_MAX) {
-      const firstKey = lbCache.keys().next().value;
-      if (firstKey) lbCache.delete(firstKey);
+    if (scope === "everyone") {
+      if (lbCache.size >= LB_CACHE_MAX) {
+        const firstKey = lbCache.keys().next().value;
+        if (firstKey) lbCache.delete(firstKey);
+      }
+      lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
     }
-    lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
 
     const totalCount = ranked.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -211,6 +284,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         board,
+        scope,
         page: safePage,
         pageSize: PAGE_SIZE,
         totalCount,
@@ -218,6 +292,7 @@ export async function GET(req: Request) {
         nextUpdateAt,
         entries,
         myEntry,
+        eligibility,
       },
       {
         headers: {
@@ -229,14 +304,21 @@ export async function GET(req: Request) {
     );
   }
 
-  // all-time & daily: deduplicate to each developer's best run
+  // all-time & daily: deduplicate to each developer's best run (requires 10m typed minimum)
   const where: string[] = [
     rankedResultsSql("r"),
     "r.user_id IS NOT NULL",
     "u.is_banned = 0",
     "u.privacy_json NOT LIKE '%\"showOnLeaderboard\":false%'",
+    eligibleUsersSubquery,
   ];
   const params: Array<string | number> = [];
+
+  if (friendUserIds) {
+    const placeholders = friendUserIds.map(() => "?").join(", ");
+    where.push(`r.user_id IN (${placeholders})`);
+    params.push(...friendUserIds);
+  }
 
   if (langParam === "code") {
     where.push(coreCodeLanguagesSql("r"));
@@ -321,11 +403,13 @@ export async function GET(req: Request) {
     };
   });
 
-  if (lbCache.size >= LB_CACHE_MAX) {
-    const firstKey = lbCache.keys().next().value;
-    if (firstKey) lbCache.delete(firstKey);
+  if (scope === "everyone") {
+    if (lbCache.size >= LB_CACHE_MAX) {
+      const firstKey = lbCache.keys().next().value;
+      if (firstKey) lbCache.delete(firstKey);
+    }
+    lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
   }
-  lbCache.set(lbKey, { ranked, expiresAt: nowMs + LB_CACHE_TTL_MS });
 
   const totalCount = ranked.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -339,6 +423,7 @@ export async function GET(req: Request) {
   return NextResponse.json(
     {
       board,
+      scope,
       page: safePage,
       pageSize: PAGE_SIZE,
       totalCount,
@@ -346,6 +431,7 @@ export async function GET(req: Request) {
       nextUpdateAt,
       entries,
       myEntry,
+      eligibility,
     },
     {
       headers: {

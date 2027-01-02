@@ -16,6 +16,8 @@ import {
   Sun,
   Swords,
   User,
+  UserCheck,
+  Users,
 } from "lucide-react";
 import { CORE_CODE_LANGUAGES, LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
@@ -30,7 +32,15 @@ import { ReplayModal } from "@/components/ReplayModal";
 import type { LanguageId } from "@/lib/types";
 
 type BoardType = "all-time" | "weekly-xp" | "daily";
+type BoardScope = "everyone" | "friends";
 type SubModeFilter = "all" | "15" | "30" | "60" | "120";
+
+function formatMinutesLabel(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${String(rem).padStart(2, "0")}s`;
+}
 
 interface LeaderboardEntry {
   rank: number;
@@ -87,9 +97,7 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
         <UserTag icon="crown" label="Creator" size="sm" />
       ) : entry.role === "admin" ? (
         <UserTag icon="shield" label="Admin" size="sm" />
-      ) : null}
-      {entry.isOg && <UserTag icon="award" label="OG" size="sm" />}
-      {isChampion ? (
+      ) : isChampion ? (
         <UserTag
           icon={tier.icon}
           label={tier.label}
@@ -106,17 +114,6 @@ function UserBadge({ entry }: { entry: LeaderboardEntry }) {
           label={entry.customTag}
           size="sm"
         />
-      )}
-      {(entry.streakCurrent ?? 0) >= 2 && (
-        <CustomTooltip
-          heading={`${entry.streakCurrent}-day streak`}
-          detail={`Completed ranked typing tests ${entry.streakCurrent} days in a row`}
-        >
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-[5px] bg-[var(--bg)] text-[var(--main)] text-[0.65rem] leading-none tabular-nums shrink-0 cursor-default">
-            <Flame size={10} strokeWidth={1.85} />
-            <span>{entry.streakCurrent}d</span>
-          </span>
-        </CustomTooltip>
       )}
     </span>
   );
@@ -164,11 +161,18 @@ function AvatarCell({ entry }: { entry: { avatarUrl?: string; githubHandle: stri
   );
 }
 
+interface LeaderboardEligibility {
+  requiredTimeSec: number;
+  totalTimeSec: number;
+  eligible: boolean;
+}
+
 interface LeaderboardCacheEntry {
   entries: LeaderboardEntry[];
   myEntry: LeaderboardEntry | null;
   totalPages: number;
   nextUpdateAt: string | null;
+  eligibility: LeaderboardEligibility | null;
   ts: number;
 }
 
@@ -178,6 +182,7 @@ const leaderboardCache = new Map<string, LeaderboardCacheEntry>();
 export default function LeaderboardPage() {
   const { user } = useApp();
   const [board, setBoard] = useState<BoardType>("all-time");
+  const [scope, setScope] = useState<BoardScope>("everyone");
   const [lang, setLang] = useState<string>("code");
   const [subMode, setSubMode] = useState<SubModeFilter>("all");
   const [page, setPage] = useState<number>(1);
@@ -186,6 +191,7 @@ export default function LeaderboardPage() {
   const [countdown, setCountdown] = useState<string>("--:--");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
+  const [eligibility, setEligibility] = useState<LeaderboardEligibility | null>(null);
   const [loading, setLoading] = useState(true);
   const [playerQuery, setPlayerQuery] = useState("");
   const [playerResults, setPlayerResults] = useState<LeaderboardPlayerResult[]>([]);
@@ -225,7 +231,7 @@ export default function LeaderboardPage() {
   }, [playerQuery]);
 
   const loadLeaderboard = useCallback(async (force = false) => {
-    const cacheKey = `${board}:${lang}:${board === "weekly-xp" ? "all" : subMode}:${page}`;
+    const cacheKey = `${board}:${scope}:${user?.id || "anon"}:${lang}:${board === "weekly-xp" ? "all" : subMode}:${page}`;
     const cached = !force ? leaderboardCache.get(cacheKey) : undefined;
     const isFresh = Boolean(cached && Date.now() - cached.ts < LEADERBOARD_CLIENT_TTL_MS);
 
@@ -233,6 +239,7 @@ export default function LeaderboardPage() {
       setEntries(cached.entries);
       setMyEntry(cached.myEntry);
       setTotalPages(cached.totalPages);
+      setEligibility(cached.eligibility);
       if (cached.nextUpdateAt) {
         setNextUpdateAt(cached.nextUpdateAt);
         setCountdown(formatCountdown(cached.nextUpdateAt));
@@ -249,6 +256,7 @@ export default function LeaderboardPage() {
     try {
       const params = new URLSearchParams({
         board,
+        scope,
         lang,
         subMode: board === "weekly-xp" ? "all" : subMode,
         page: String(page),
@@ -268,21 +276,25 @@ export default function LeaderboardPage() {
         totalPages?: number;
         page?: number;
         nextUpdateAt?: string;
+        eligibility?: LeaderboardEligibility | null;
       }>(res, {});
       const nextEntries = data.entries ?? [];
       const nextMyEntry = data.myEntry ?? null;
       const nextTotalPages = Math.max(1, data.totalPages ?? 1);
       const nextUp = data.nextUpdateAt ?? null;
+      const nextElig = data.eligibility ?? null;
       leaderboardCache.set(cacheKey, {
         entries: nextEntries,
         myEntry: nextMyEntry,
         totalPages: nextTotalPages,
         nextUpdateAt: nextUp,
+        eligibility: nextElig,
         ts: Date.now(),
       });
       setEntries(nextEntries);
       setMyEntry(nextMyEntry);
       setTotalPages(nextTotalPages);
+      setEligibility(nextElig);
       if (nextUp) {
         setNextUpdateAt(nextUp);
         setCountdown(formatCountdown(nextUp));
@@ -296,7 +308,7 @@ export default function LeaderboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [board, lang, page, subMode]);
+  }, [board, lang, page, scope, subMode, user?.id]);
 
   useEffect(() => {
     void loadLeaderboard();
@@ -485,7 +497,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="w-full max-w-[1440px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-6 lg:gap-8 items-start">
+    <div className="w-full max-w-[1160px] mx-auto py-6 sm:py-8 pb-16 grid grid-cols-1 lg:grid-cols-[232px_1fr] gap-6 lg:gap-8 items-start">
       {/* Left Monkeytype-style sidebar */}
       <aside className="flex flex-col gap-3 lg:gap-4 lg:sticky lg:top-8">
         {/* Board picker */}
@@ -496,7 +508,7 @@ export default function LeaderboardPage() {
               setBoard("all-time");
               setPage(1);
             }}
-            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "all-time"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -512,7 +524,7 @@ export default function LeaderboardPage() {
               setBoard("weekly-xp");
               setPage(1);
             }}
-            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "weekly-xp"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -528,7 +540,7 @@ export default function LeaderboardPage() {
               setBoard("daily");
               setPage(1);
             }}
-            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-lg text-[0.78rem] lg:text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
               board === "daily"
                 ? "bg-[var(--main)] text-[var(--bg)] font-medium"
                 : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
@@ -536,6 +548,40 @@ export default function LeaderboardPage() {
           >
             <Sun size={14} strokeWidth={1.85} />
             <span>daily</span>
+          </button>
+        </div>
+
+        {/* Everyone / Friends only scope picker */}
+        <div className="rounded-xl bg-[var(--bg-alt)] p-2 flex flex-row lg:flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setScope("everyone");
+              setPage(1);
+            }}
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+              scope === "everyone"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+            }`}
+          >
+            <Users size={14} strokeWidth={1.85} />
+            <span>everyone</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setScope("friends");
+              setPage(1);
+            }}
+            className={`flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2 lg:gap-2.5 px-3 lg:px-3.5 py-2.5 rounded-lg text-[0.82rem] cursor-pointer transition-colors duration-125 ${
+              scope === "friends"
+                ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                : "text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg)]/45"
+            }`}
+          >
+            <UserCheck size={14} strokeWidth={1.85} />
+            <span>friends only</span>
           </button>
         </div>
 
@@ -708,13 +754,28 @@ export default function LeaderboardPage() {
           )}
         </div>
 
+        {/* 10-minute leaderboard eligibility notice */}
+        {!loading && eligibility && !eligibility.eligible && (
+          <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-4 text-center text-sm text-[var(--sub)]">
+            Your account must have 10 minutes typed to be placed on the leaderboard{" "}
+            <span className="text-[var(--text)] tabular-nums">
+              ({formatMinutesLabel(eligibility.totalTimeSec)} / 10m 00s)
+            </span>
+          </div>
+        )}
+        {!loading && !user && (
+          <div className="rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/50 px-5 py-3.5 text-center text-xs text-[var(--sub)]">
+            Sign in and log at least 10 minutes typed to qualify for the global leaderboard.
+          </div>
+        )}
+
         {/* Countdown + pagination controls */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => void loadLeaderboard(true)}
             title="Click to refresh now"
-            className="text-[0.8rem] text-[var(--sub)] hover:text-[var(--text)] transition-colors tabular-nums cursor-pointer"
+            className="text-[0.84rem] text-[var(--sub)] hover:text-[var(--text)] transition-colors tabular-nums cursor-pointer"
           >
             Next update in: {countdown}
           </button>
@@ -727,7 +788,7 @@ export default function LeaderboardPage() {
               aria-label="Jump to first place"
               className="tc-mt-btn w-9 h-8 p-0 text-xs"
             >
-              <Crown size={14} className="fill-current" />
+              <Crown size={14} strokeWidth={1.85} className="fill-current" />
             </button>
             <button
               type="button"
@@ -736,9 +797,9 @@ export default function LeaderboardPage() {
               aria-label="Previous page"
               className="tc-mt-btn w-9 h-8 p-0 text-xs"
             >
-              <ChevronLeft size={15} />
+              <ChevronLeft size={15} strokeWidth={1.85} />
             </button>
-            <span className="inline-flex items-center justify-center min-w-[54px] h-8 px-2.5 rounded-lg bg-[var(--bg-alt)] text-[var(--text)] text-[0.78rem] tabular-nums">
+            <span className="inline-flex items-center justify-center min-w-[54px] h-8 px-2.5 rounded-lg bg-[var(--bg-alt)] text-[var(--text)] text-[0.8rem] tabular-nums">
               # {page}
             </span>
             <button
@@ -748,14 +809,14 @@ export default function LeaderboardPage() {
               aria-label="Next page"
               className="tc-mt-btn w-9 h-8 p-0 text-xs"
             >
-              <ChevronRight size={15} />
+              <ChevronRight size={15} strokeWidth={1.85} />
             </button>
           </div>
         </div>
 
         {/* Zebra-striped Monkeytype table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[0.84rem] border-separate border-spacing-y-0.5">
+          <table className="w-full text-left text-[0.88rem] border-separate border-spacing-y-1">
             <thead>
               <tr className="text-[0.74rem] text-[var(--sub)]">
                 <th className="py-2 pl-4 pr-2 font-normal text-center w-12">#</th>
@@ -800,7 +861,11 @@ export default function LeaderboardPage() {
                     colSpan={7}
                     className="py-14 text-center text-xs text-[var(--sub)] bg-[var(--bg-alt)]/60 rounded-lg"
                   >
-                    no ranked runs yet for this filter. finish a test while signed in to claim #1.
+                    {scope === "friends" && !user
+                      ? "sign in to view your friends leaderboard."
+                      : scope === "friends"
+                      ? "no ranked runs from your friends yet. add friends from /friends or player profiles."
+                      : "no ranked runs yet for this filter (accounts need 10 minutes typed to qualify)."}
                   </td>
                 </tr>
               ) : (

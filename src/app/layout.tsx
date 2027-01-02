@@ -232,7 +232,7 @@ export default async function RootLayout({
                 <SeasonalOverlay />
                 <TrollOverlay />
                 <AnnouncementBanner />
-                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1536px] mx-auto px-4 sm:px-8">
+                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1200px] mx-auto px-4 sm:px-8">
                   <Header />
                   <main className="flex-1 flex flex-col justify-center">
                     <PageTransition>{children}</PageTransition>

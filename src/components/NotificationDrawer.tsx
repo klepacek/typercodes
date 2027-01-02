@@ -31,6 +31,7 @@ export function NotificationDrawer() {
     clearReadNotifications,
   } = useApp();
 
+  const [filter, setFilter] = useState<"all" | "inbox" | "updates">("all");
   const { mounted, closing } = useAnimatedPresence(drawerOpen, 160);
   const [dismissingIds, setDismissingIds] = useState<Set<string>>(() => new Set());
   const timersRef = useRef<number[]>([]);
@@ -141,22 +142,21 @@ export function NotificationDrawer() {
                 markNotificationRead(item.id);
               }
             }}
-            className="tc-stagger-1 group p-3.5 rounded-lg bg-[var(--bg-alt)] border border-transparent hover:border-[var(--sub-alt)] transition-colors"
+            className={`tc-stagger-1 group p-4 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)]/55 hover:border-[var(--sub)]/70 transition-colors ${
+              item.unread ? "border-l-2 border-l-[var(--main)]" : ""
+            }`}
           >
-            <div className="flex items-start justify-between gap-2 mb-1">
-              <h3 className="text-sm font-medium text-[var(--text)] flex flex-wrap items-center gap-1.5">
-                {item.unread && (
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--main)] shrink-0" />
-                )}
+            <div className="flex items-start justify-between gap-3 mb-1.5">
+              <h3 className="text-[0.88rem] font-medium text-[var(--text)] leading-snug flex flex-wrap items-center gap-2">
                 <span>{item.title}</span>
                 {item.tag && (
-                  <span className="text-[0.68rem] font-normal text-[var(--main)]">
+                  <span className="text-[0.7rem] font-normal px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)]">
                     {item.tag.toLowerCase()}
                   </span>
                 )}
               </h3>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[0.68rem] text-[var(--sub)]">{date}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[0.72rem] text-[var(--sub)] tabular-nums">{date}</span>
                 {item.isPersonal && (
                   <button
                     type="button"
@@ -167,14 +167,14 @@ export function NotificationDrawer() {
                         void deleteNotification(item.id);
                       });
                     }}
-                    className="text-[var(--sub)]/70 hover:text-[var(--error)] transition-colors cursor-pointer"
+                    className="tc-icon-btn p-1 rounded text-[var(--sub)]/75 hover:text-[var(--error)] cursor-pointer"
                   >
-                    <X size={13} />
+                    <X size={14} strokeWidth={1.85} />
                   </button>
                 )}
               </div>
             </div>
-            <p className="text-xs text-[var(--sub)] leading-relaxed">{item.message}</p>
+            <p className="text-[0.8rem] text-[var(--sub)] leading-relaxed">{item.message}</p>
             {item.linkUrl && item.linkText && (
               isExternal ? (
                 <a
@@ -242,62 +242,94 @@ export function NotificationDrawer() {
           closing ? "tc-drawer-panel-out" : "tc-drawer-panel"
         }`}
       >
-        <div className="px-5 py-3.5 border-b border-[var(--sub-alt)] flex items-center justify-between text-xs">
-          <span className="text-[var(--sub)]">updates</span>
-          <div className="flex items-center gap-4">
-            {hasAnyReadPersonal && (
+        <div className="px-5 pt-4 pb-3 border-b border-[var(--sub-alt)] flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-sm font-medium text-[var(--text)]">notifications</span>
+            <div className="flex items-center gap-3.5">
+              {hasAnyReadPersonal && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    scheduleDismiss(readPersonalIds, () => {
+                      void clearReadNotifications();
+                    })
+                  }
+                  className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                >
+                  clear read
+                </button>
+              )}
+              {hasAnyUnread && (
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="text-[var(--sub)] hover:text-[var(--main)] transition-colors cursor-pointer"
+                >
+                  mark read
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() =>
-                  scheduleDismiss(readPersonalIds, () => {
-                    void clearReadNotifications();
-                  })
-                }
-                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close notifications"
+                className="tc-icon-btn p-1.5 rounded-lg text-[var(--sub)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] cursor-pointer"
               >
-                clear read
+                <X size={16} strokeWidth={1.85} />
               </button>
-            )}
-            {hasAnyUnread && (
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[var(--bg-alt)] p-1 text-xs">
+            {(
+              [
+                { id: "all", label: "all", count: inboxItems.length + announcementItems.length + notificationItems.length },
+                { id: "inbox", label: "inbox", count: inboxItems.length },
+                { id: "updates", label: "updates", count: announcementItems.length + notificationItems.length },
+              ] as const
+            ).map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                onClick={markAllRead}
-                className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                onClick={() => setFilter(tab.id)}
+                className={`py-1.5 px-2 rounded-md flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  filter === tab.id
+                    ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                    : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
               >
-                mark read
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span className="text-[0.68rem] opacity-80 tabular-nums">{tab.count}</span>
+                )}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            >
-              close
-            </button>
+            ))}
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-5">
-          {renderSection(
-            "Inbox",
-            <Inbox size={18} strokeWidth={2} />,
-            inboxItems,
-            <span className="text-xs font-medium text-[var(--error)] tabular-nums">
-              {inboxUnread}/{inboxItems.length}
-            </span>
-          )}
-          <hr className="border-0 border-t border-[var(--sub-alt)]" />
-          {renderSection(
-            "Announcements",
-            <Megaphone size={18} strokeWidth={2} />,
-            announcementItems
-          )}
-          <hr className="border-0 border-t border-[var(--sub-alt)]" />
-          {renderSection(
-            "Notifications",
-            <MessageSquare size={18} strokeWidth={2} />,
-            notificationItems
-          )}
+          {(filter === "all" || filter === "inbox") &&
+            renderSection(
+              "Inbox",
+              <Inbox size={16} strokeWidth={1.85} />,
+              inboxItems,
+              <span className="text-xs font-medium text-[var(--main)] tabular-nums">
+                {inboxUnread} unread
+              </span>
+            )}
+          {filter === "all" && <hr className="border-0 border-t border-[var(--sub-alt)]" />}
+          {(filter === "all" || filter === "updates") &&
+            renderSection(
+              "Announcements",
+              <Megaphone size={16} strokeWidth={1.85} />,
+              announcementItems
+            )}
+          {filter === "all" && <hr className="border-0 border-t border-[var(--sub-alt)]" />}
+          {(filter === "all" || filter === "updates") &&
+            renderSection(
+              "Activity",
+              <MessageSquare size={16} strokeWidth={1.85} />,
+              notificationItems
+            )}
         </div>
       </aside>
     </div>

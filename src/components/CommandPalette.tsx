@@ -5,12 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
   Clock,
   Code2,
   Crown,
   Eye,
   Flame,
   Gamepad2,
+  Gauge,
   GitBranch,
   Hash,
   Info,
@@ -27,6 +29,7 @@ import {
   Terminal,
   Type,
   User,
+  Users,
   Volume2,
   X,
   Zap,
@@ -74,6 +77,8 @@ type PaletteView =
   | "highlight"
   | "difficulty"
   | "funbox"
+  | "keymap"
+  | "live"
   | "players"
   | "auto-write";
 
@@ -107,6 +112,8 @@ interface PlayerSearchHit {
 interface PaletteItem {
   id: string;
   label: string;
+  parentLabel?: string;
+  optionValue?: string;
   group?: string;
   hint?: string;
   keywords?: string[];
@@ -781,6 +788,26 @@ export function CommandPalette() {
         recordRecent: false,
         action: () => jumpToView("sound"),
       },
+      {
+        id: "open-keymap",
+        label: "keymap...",
+        group: "appearance",
+        hint: prefs.keymapMode,
+        keywords: ["keymap", "keyboard", "layout", "staggered", "matrix", "split"],
+        icon: <Keyboard {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("keymap"),
+      },
+      {
+        id: "open-live",
+        label: "live metrics & progress...",
+        group: "appearance",
+        hint: prefs.liveProgressStyle,
+        keywords: ["live", "progress", "wpm", "acc", "burst", "opacity", "color"],
+        icon: <Gauge {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => jumpToView("live"),
+      },
 
       // Toggles
       {
@@ -1048,6 +1075,17 @@ export function CommandPalette() {
           router.push(user ? "/profile" : "/login");
         },
       },
+      {
+        id: "nav-friends",
+        label: "go to friends",
+        group: "navigate",
+        keywords: ["friends", "social", "requests"],
+        icon: <Users {...ICON_PROPS} />,
+        action: () => {
+          closePalette();
+          router.push("/friends");
+        },
+      },
     ];
 
     if (user?.role === "admin") {
@@ -1092,24 +1130,341 @@ export function CommandPalette() {
     user,
   ]);
 
+  // Searchable Monkeytype-style "Setting name > [check] option" list
+  const settingOptionItems: PaletteItem[] = useMemo(() => {
+    const items: PaletteItem[] = [];
+    const addEnum = <T extends string | number>(
+      idPrefix: string,
+      parentLabel: string,
+      icon: React.ReactNode,
+      currentValue: T,
+      options: ReadonlyArray<{ val: T; label: string; extra?: string[] }>,
+      onSelect: (val: T) => void,
+      extraKeywords: string[] = []
+    ) => {
+      for (const opt of options) {
+        items.push({
+          id: `${idPrefix}-${String(opt.val)}`,
+          label: `${parentLabel} ${opt.label}`,
+          parentLabel,
+          optionValue: opt.label,
+          group: "settings",
+          icon,
+          active: currentValue === opt.val,
+          keywords: [parentLabel, opt.label, ...extraKeywords, ...(opt.extra ?? [])],
+          action: () => {
+            onSelect(opt.val);
+            closePalette();
+          },
+        });
+      }
+    };
+
+    const addBool = (
+      idPrefix: string,
+      parentLabel: string,
+      icon: React.ReactNode,
+      current: boolean,
+      onChange: (next: boolean) => void,
+      extraKeywords: string[] = []
+    ) => {
+      addEnum(
+        idPrefix,
+        parentLabel,
+        icon,
+        current ? "on" : "off",
+        [
+          { val: "off", label: "off" },
+          { val: "on", label: "on" },
+        ],
+        (v) => onChange(v === "on"),
+        extraKeywords
+      );
+    };
+
+    // Core typing & difficulty
+    addEnum("cfg-diff", "Test difficulty", <Flame {...ICON_PROPS} />, prefs.difficulty, [
+      { val: "normal", label: "normal" },
+      { val: "expert", label: "expert" },
+      { val: "master", label: "master" },
+    ], (difficulty) => updatePrefs({ difficulty }));
+
+    addEnum("cfg-qrestart", "Quick restart", <RotateCw {...ICON_PROPS} />, prefs.quickRestart, [
+      { val: "off", label: "off" },
+      { val: "tab", label: "tab" },
+      { val: "esc", label: "esc" },
+    ], (quickRestart) => updatePrefs({ quickRestart }));
+
+    addBool("cfg-blind", "Blind mode", <Eye {...ICON_PROPS} />, prefs.blindMode, (blindMode) => updatePrefs({ blindMode }));
+
+    addEnum("cfg-stoperr", "Stop on error", <SlidersHorizontal {...ICON_PROPS} />, prefs.stopOnErrorMode, [
+      { val: "off", label: "off" },
+      { val: "letter", label: "letter" },
+      { val: "word", label: "word" },
+    ], (stopOnErrorMode) => updatePrefs({ stopOnErrorMode, stopOnError: stopOnErrorMode !== "off" }));
+
+    addEnum("cfg-delerr", "Delete on error", <SlidersHorizontal {...ICON_PROPS} />, prefs.deleteOnError, [
+      { val: "off", label: "off" },
+      { val: "letter", label: "letter" },
+      { val: "word", label: "word" },
+    ], (deleteOnError) => updatePrefs({ deleteOnError }));
+
+    addEnum("cfg-conf", "Confidence mode", <Shield {...ICON_PROPS} />, prefs.confidenceMode, [
+      { val: "off", label: "off" },
+      { val: "on", label: "on" },
+      { val: "max", label: "max" },
+    ], (confidenceMode) => updatePrefs({ confidenceMode }));
+
+    addEnum("cfg-typoind", "Indicate typos", <Type {...ICON_PROPS} />, prefs.indicateTypos, [
+      { val: "off", label: "off" },
+      { val: "replace", label: "replace" },
+    ], (indicateTypos) => updatePrefs({ indicateTypos }));
+
+    // Caret + conditional smooth caret
+    addEnum("cfg-caret", "Caret style", <SlidersHorizontal {...ICON_PROPS} />, prefs.caretStyle, [
+      { val: "off", label: "off" },
+      { val: "line", label: "line" },
+      { val: "block", label: "block" },
+      { val: "outline", label: "outline" },
+      { val: "underline", label: "underline" },
+    ], (caretStyle) => updatePrefs({ caretStyle }));
+
+    if (prefs.caretStyle !== "off") {
+      addEnum("cfg-scaret", "Smooth caret", <SlidersHorizontal {...ICON_PROPS} />, prefs.smoothCaretSpeed, [
+        { val: "off", label: "off" },
+        { val: "slow", label: "slow" },
+        { val: "medium", label: "medium" },
+        { val: "fast", label: "fast" },
+      ], (smoothCaretSpeed) => updatePrefs({ smoothCaretSpeed, smoothCaret: smoothCaretSpeed !== "off" }));
+    }
+
+    // Pace caret + conditional sub-settings
+    addEnum("cfg-pace", "Pace caret", <Zap {...ICON_PROPS} />, prefs.paceCaret, [
+      { val: "off", label: "off" },
+      { val: "pb", label: "pb" },
+      { val: "custom", label: "custom" },
+    ], (paceCaret) => updatePrefs({ paceCaret }), ["ghost"]);
+
+    if (prefs.paceCaret !== "off") {
+      addEnum("cfg-pacestyle", "Pace caret style", <Zap {...ICON_PROPS} />, prefs.paceCaretStyle, [
+        { val: "off", label: "off" },
+        { val: "line", label: "line" },
+        { val: "block", label: "block" },
+        { val: "outline", label: "outline" },
+        { val: "underline", label: "underline" },
+      ], (paceCaretStyle) => updatePrefs({ paceCaretStyle }));
+    }
+
+    if (prefs.paceCaret === "custom") {
+      addEnum("cfg-pacewpm", "Pace caret speed", <Zap {...ICON_PROPS} />, prefs.paceCaretWpm, [
+        { val: 40, label: "40 wpm" },
+        { val: 60, label: "60 wpm" },
+        { val: 80, label: "80 wpm" },
+        { val: 100, label: "100 wpm" },
+        { val: 120, label: "120 wpm" },
+        { val: 150, label: "150 wpm" },
+      ], (paceCaretWpm) => updatePrefs({ paceCaretWpm }));
+    }
+
+    // Keymap + conditional keymap sub-settings
+    addEnum("cfg-keymap", "Keymap mode", <Keyboard {...ICON_PROPS} />, prefs.keymapMode, [
+      { val: "off", label: "off" },
+      { val: "static", label: "static" },
+      { val: "react", label: "react" },
+      { val: "live", label: "live" },
+      { val: "next", label: "next" },
+    ], (keymapMode) => updatePrefs({ keymapMode }), ["keyboard"]);
+
+    if (prefs.keymapMode !== "off") {
+      addEnum("cfg-kmstyle", "Keymap style", <Keyboard {...ICON_PROPS} />, prefs.keymapStyle, [
+        { val: "staggered", label: "staggered" },
+        { val: "matrix", label: "matrix" },
+        { val: "split", label: "split" },
+      ], (keymapStyle) => updatePrefs({ keymapStyle }));
+
+      addEnum("cfg-kmlegend", "Keymap legend style", <Keyboard {...ICON_PROPS} />, prefs.keymapLegendStyle, [
+        { val: "lowercase", label: "lowercase" },
+        { val: "uppercase", label: "uppercase" },
+        { val: "blank", label: "blank" },
+        { val: "dynamic", label: "dynamic" },
+      ], (keymapLegendStyle) => updatePrefs({ keymapLegendStyle }));
+
+      addEnum("cfg-kmkeys", "Keymap keys", <Keyboard {...ICON_PROPS} />, prefs.keymapKeys, [
+        { val: "minimal", label: "minimal" },
+        { val: "minimal_numrow", label: "minimal numrow" },
+        { val: "full", label: "full" },
+      ], (keymapKeys) => updatePrefs({ keymapKeys }));
+
+      addEnum("cfg-kmsize", "Keymap size", <Keyboard {...ICON_PROPS} />, Number((prefs.keymapSize ?? 1).toFixed(1)), [
+        { val: 0.7, label: "0.7" },
+        { val: 0.9, label: "0.9" },
+        { val: 1.0, label: "1.0" },
+        { val: 1.2, label: "1.2" },
+        { val: 1.4, label: "1.4" },
+      ], (keymapSize) => updatePrefs({ keymapSize }));
+    }
+
+    // Live progress & conditional color/opacity
+    addEnum("cfg-liveprog", "Live progress style", <Gauge {...ICON_PROPS} />, prefs.liveProgressStyle, [
+      { val: "off", label: "off" },
+      { val: "bar", label: "bar" },
+      { val: "text", label: "text" },
+      { val: "mini", label: "mini" },
+    ], (liveProgressStyle) => updatePrefs({ liveProgressStyle }));
+
+    addEnum("cfg-livespd", "Live speed style", <Gauge {...ICON_PROPS} />, prefs.liveSpeedStyle, [
+      { val: "off", label: "off" },
+      { val: "text", label: "text" },
+      { val: "mini", label: "mini" },
+    ], (liveSpeedStyle) => updatePrefs({ liveSpeedStyle, showLiveWpm: liveSpeedStyle !== "off" }));
+
+    addEnum("cfg-liveacc", "Live accuracy style", <Gauge {...ICON_PROPS} />, prefs.liveAccStyle, [
+      { val: "off", label: "off" },
+      { val: "text", label: "text" },
+      { val: "mini", label: "mini" },
+    ], (liveAccStyle) => updatePrefs({ liveAccStyle, showLiveAcc: liveAccStyle !== "off" }));
+
+    addEnum("cfg-liveburst", "Live burst style", <Gauge {...ICON_PROPS} />, prefs.liveBurstStyle, [
+      { val: "off", label: "off" },
+      { val: "text", label: "text" },
+      { val: "mini", label: "mini" },
+    ], (liveBurstStyle) => updatePrefs({ liveBurstStyle }));
+
+    const anyLiveOn =
+      prefs.liveProgressStyle !== "off" ||
+      prefs.liveSpeedStyle !== "off" ||
+      prefs.liveAccStyle !== "off" ||
+      prefs.liveBurstStyle !== "off";
+    if (anyLiveOn) {
+      addEnum("cfg-livecol", "Live progress color", <Palette {...ICON_PROPS} />, prefs.liveProgressColor, [
+        { val: "black", label: "black" },
+        { val: "sub", label: "sub" },
+        { val: "text", label: "text" },
+        { val: "main", label: "main" },
+      ], (liveProgressColor) => updatePrefs({ liveProgressColor }));
+
+      addEnum("cfg-liveop", "Live progress opacity", <Eye {...ICON_PROPS} />, prefs.liveProgressOpacity, [
+        { val: 0.25, label: "0.25" },
+        { val: 0.5, label: "0.5" },
+        { val: 0.75, label: "0.75" },
+        { val: 1, label: "1" },
+      ], (liveProgressOpacity) => updatePrefs({ liveProgressOpacity }));
+    }
+
+    // Sound + conditional sound volume
+    addEnum("cfg-errsound", "Play sound on error", <Volume2 {...ICON_PROPS} />, prefs.soundOnError, [
+      { val: "off", label: "off" },
+      { val: "damage", label: "damage" },
+      { val: "beep", label: "beep" },
+      { val: "triangle", label: "triangle" },
+      { val: "square", label: "square" },
+      { val: "missed_punch", label: "missed punch" },
+    ], (soundOnError) => updatePrefs({ soundOnError }));
+
+    if (prefs.soundPack !== "off" || prefs.soundOnError !== "off" || prefs.playTimeWarning > 0) {
+      addEnum("cfg-vol", "Sound volume", <Volume2 {...ICON_PROPS} />, Number(prefs.soundVolume.toFixed(1)), [
+        { val: 0.2, label: "0.2" },
+        { val: 0.4, label: "0.4" },
+        { val: 0.6, label: "0.6" },
+        { val: 0.8, label: "0.8" },
+        { val: 1.0, label: "1.0" },
+      ], (soundVolume) => updatePrefs({ soundVolume }));
+    }
+
+    // Typography, layout, visuals
+    addEnum("cfg-fw", "Font weight", <Type {...ICON_PROPS} />, prefs.fontWeight ?? 500, [
+      { val: 400, label: "regular 400" },
+      { val: 500, label: "medium 500" },
+      { val: 600, label: "semibold 600" },
+    ], (fontWeight) => updatePrefs({ fontWeight }));
+
+    addEnum("cfg-fs", "Font size", <Type {...ICON_PROPS} />, prefs.fontSize, [
+      { val: 20, label: "20px" },
+      { val: 24, label: "24px" },
+      { val: 28, label: "28px" },
+      { val: 32, label: "32px" },
+      { val: 36, label: "36px" },
+    ], (fontSize) => updatePrefs({ fontSize }));
+
+    addEnum("cfg-width", "Canvas width", <SlidersHorizontal {...ICON_PROPS} />, prefs.maxLineWidth, [
+      { val: "compact", label: "compact" },
+      { val: "default", label: "default" },
+      { val: "wide", label: "wide" },
+      { val: "full", label: "full" },
+    ], (maxLineWidth) => updatePrefs({ maxLineWidth }));
+
+    addEnum("cfg-randtheme", "Random theme", <Palette {...ICON_PROPS} />, prefs.randomTheme, [
+      { val: "off", label: "off" },
+      { val: "on", label: "on" },
+      { val: "favorite", label: "favorite" },
+      { val: "light", label: "light" },
+      { val: "dark", label: "dark" },
+      { val: "custom", label: "custom" },
+      { val: "auto", label: "auto" },
+    ], (randomTheme) => updatePrefs({ randomTheme }));
+
+    addEnum("cfg-hl", "Syntax highlighting", <Code2 {...ICON_PROPS} />, prefs.highlightMode, [
+      { val: "typed", label: "typed" },
+      { val: "full", label: "full" },
+      { val: "mono", label: "mono" },
+    ], (highlightMode) => updatePrefs({ highlightMode }));
+
+    addEnum("cfg-unit", "Typing speed unit", <Gauge {...ICON_PROPS} />, prefs.typingSpeedUnit, [
+      { val: "wpm", label: "wpm" },
+      { val: "cpm", label: "cpm" },
+      { val: "wps", label: "wps" },
+      { val: "cps", label: "cps" },
+    ], (typingSpeedUnit) => updatePrefs({ typingSpeedUnit }));
+
+    addBool("cfg-lig", "Code ligatures", <Code2 {...ICON_PROPS} />, prefs.codeLigatures, (codeLigatures) => updatePrefs({ codeLigatures }));
+    addBool("cfg-lnum", "Line numbers", <Hash {...ICON_PROPS} />, prefs.lineNumbers, (lineNumbers) => updatePrefs({ lineNumbers }));
+    addBool("cfg-ws", "Whitespace indicators", <Eye {...ICON_PROPS} />, prefs.showWhitespaces, (showWhitespaces) => updatePrefs({ showWhitespaces }));
+    addBool("cfg-alllines", "Show all lines", <SlidersHorizontal {...ICON_PROPS} />, prefs.showAllLines, (showAllLines) => updatePrefs({ showAllLines }));
+    addBool("cfg-sscroll", "Smooth line scroll", <SlidersHorizontal {...ICON_PROPS} />, prefs.smoothLineScroll, (smoothLineScroll) => updatePrefs({ smoothLineScroll }));
+    addBool("cfg-hc", "High contrast", <Eye {...ICON_PROPS} />, prefs.highContrast, (highContrast) => updatePrefs({ highContrast }));
+    addBool("cfg-flip", "Flip test colors", <Palette {...ICON_PROPS} />, prefs.flipTestColors, (flipTestColors) => updatePrefs({ flipTestColors }));
+    addBool("cfg-color", "Colorful mode", <Palette {...ICON_PROPS} />, prefs.colorfulMode, (colorfulMode) => updatePrefs({ colorfulMode }));
+    addBool("cfg-dec", "Always show decimal", <Hash {...ICON_PROPS} />, prefs.alwaysShowDecimal, (alwaysShowDecimal) => updatePrefs({ alwaysShowDecimal }));
+    addBool("cfg-zero", "Start graphs at zero", <Gauge {...ICON_PROPS} />, prefs.startGraphsAtZero, (startGraphsAtZero) => updatePrefs({ startGraphsAtZero }));
+    addBool("cfg-dna", "Show Syntax DNA", <Eye {...ICON_PROPS} />, prefs.showSyntaxDna !== false, (showSyntaxDna) => updatePrefs({ showSyntaxDna }));
+    addBool("cfg-confetti", "PB confetti", <Sparkles {...ICON_PROPS} />, prefs.pbConfetti, (pbConfetti) => updatePrefs({ pbConfetti }));
+    addBool("cfg-indent", "Auto indent", <Code2 {...ICON_PROPS} />, prefs.autoIndent, (autoIndent) => updatePrefs({ autoIndent }));
+    addBool("cfg-unindent", "Code unindent", <Code2 {...ICON_PROPS} />, prefs.codeUnindentOnBackspace, (codeUnindentOnBackspace) => updatePrefs({ codeUnindentOnBackspace }));
+    addBool("cfg-strictsp", "Strict space", <Keyboard {...ICON_PROPS} />, prefs.strictSpace, (strictSpace) => updatePrefs({ strictSpace }));
+    addBool("cfg-autoclose", "Auto-close pairs", <Code2 {...ICON_PROPS} />, prefs.autoClosePairs, (autoClosePairs) => updatePrefs({ autoClosePairs }));
+    addBool("cfg-tips", "Show key tips", <Keyboard {...ICON_PROPS} />, prefs.showKeyTips, (showKeyTips) => updatePrefs({ showKeyTips }));
+    addBool("cfg-oof", "Out of focus warning", <Eye {...ICON_PROPS} />, prefs.showOutOfFocusWarning, (showOutOfFocusWarning) => updatePrefs({ showOutOfFocusWarning }));
+    addBool("cfg-caps", "Caps Lock warning", <Keyboard {...ICON_PROPS} />, prefs.capsLockWarning, (capsLockWarning) => updatePrefs({ capsLockWarning }));
+
+    return items;
+  }, [closePalette, prefs, updatePrefs]);
+
   const flatSearchItems: PaletteItem[] = useMemo(() => {
     const langs = langItems.map((l) => ({
       ...l,
-      label: `language: ${l.label}`,
+      parentLabel: "Language",
+      optionValue: l.label,
+      label: `language ${l.label}`,
     }));
     const themes = themeItems.map((t) => ({
       ...t,
-      label: `theme: ${t.label}`,
+      parentLabel: "Theme",
+      optionValue: t.label,
+      label: `theme ${t.label}`,
     }));
     const fonts = fontItems.map((f) => ({
       ...f,
-      label: `font: ${f.label}`,
+      parentLabel: "Font family",
+      optionValue: f.label,
+      label: `font ${f.label}`,
     }));
     const sounds: PaletteItem[] = (Object.keys(SOUND_LABELS) as SoundPack[]).map((p) => ({
       id: `sound-${p}`,
-      label: `sound: ${SOUND_LABELS[p]}`,
+      label: `play sound on click ${SOUND_LABELS[p]}`,
+      parentLabel: "Play sound on click",
+      optionValue: SOUND_LABELS[p],
       group: "sounds",
-      keywords: ["sound", p, SOUND_LABELS[p]],
+      keywords: ["sound", "click", p, SOUND_LABELS[p]],
       icon: <Volume2 {...ICON_PROPS} />,
       active: prefs.soundPack === p,
       action: () => {
@@ -1120,7 +1475,9 @@ export function CommandPalette() {
     }));
     const funboxes: PaletteItem[] = FUNBOX_OPTIONS.map((f) => ({
       id: `funbox-${f.id}`,
-      label: `funbox: ${f.label}`,
+      label: `funbox ${f.label}`,
+      parentLabel: "Funbox",
+      optionValue: f.label,
       group: "funbox",
       hint: f.hint,
       keywords: ["funbox", f.id, f.label],
@@ -1131,8 +1488,28 @@ export function CommandPalette() {
         closePalette();
       },
     }));
-    return [...rootItems, ...modeItems, ...langs, ...themes, ...fonts, ...sounds, ...funboxes];
-  }, [closePalette, fontItems, langItems, modeItems, prefs.funbox, prefs.soundPack, prefs.soundVolume, rootItems, themeItems, updatePrefs]);
+    return [
+      ...rootItems,
+      ...settingOptionItems,
+      ...modeItems,
+      ...langs,
+      ...themes,
+      ...fonts,
+      ...sounds,
+      ...funboxes,
+    ];
+  }, [
+    closePalette,
+    fontItems,
+    langItems,
+    modeItems,
+    prefs.soundPack,
+    prefs.soundVolume,
+    rootItems,
+    settingOptionItems,
+    themeItems,
+    updatePrefs,
+  ]);
 
   const recentItems: PaletteItem[] = useMemo(() => {
     if (recentIds.length === 0) return [];
@@ -1238,16 +1615,46 @@ export function CommandPalette() {
     }
 
     if (effectiveView === "sound") {
-      return (Object.keys(SOUND_LABELS) as SoundPack[]).map((p) => ({
-        id: `sound-${p}`,
-        label: SOUND_LABELS[p],
-        active: prefs.soundPack === p,
-        action: () => {
-          updatePrefs({ soundPack: p });
-          previewKeySound(p, prefs.soundVolume);
-          closePalette();
-        },
-      }));
+      return settingOptionItems
+        .filter((it) => it.id.startsWith("cfg-vol-") || it.id.startsWith("cfg-errsound-"))
+        .concat(
+          (Object.keys(SOUND_LABELS) as SoundPack[]).map((p) => ({
+            id: `sound-${p}`,
+            label: SOUND_LABELS[p],
+            parentLabel: "Play sound on click",
+            optionValue: SOUND_LABELS[p],
+            active: prefs.soundPack === p,
+            icon: <Volume2 {...ICON_PROPS} />,
+            action: () => {
+              updatePrefs({ soundPack: p });
+              previewKeySound(p, prefs.soundVolume);
+              closePalette();
+            },
+          }))
+        );
+    }
+
+    if (effectiveView === "keymap") {
+      return settingOptionItems.filter(
+        (it) =>
+          it.id.startsWith("cfg-keymap-") ||
+          it.id.startsWith("cfg-kmstyle-") ||
+          it.id.startsWith("cfg-kmlegend-") ||
+          it.id.startsWith("cfg-kmkeys-") ||
+          it.id.startsWith("cfg-kmsize-")
+      );
+    }
+
+    if (effectiveView === "live") {
+      return settingOptionItems.filter(
+        (it) =>
+          it.id.startsWith("cfg-liveprog-") ||
+          it.id.startsWith("cfg-livespd-") ||
+          it.id.startsWith("cfg-liveacc-") ||
+          it.id.startsWith("cfg-liveburst-") ||
+          it.id.startsWith("cfg-livecol-") ||
+          it.id.startsWith("cfg-liveop-")
+      );
     }
 
     if (effectiveView === "players") {
@@ -1318,6 +1725,7 @@ export function CommandPalette() {
     recentItems,
     rootItems,
     router,
+    settingOptionItems,
     themeItems,
     updatePrefs,
   ]);
@@ -1507,7 +1915,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 bg-black/65 ${
+      className={`fixed inset-0 z-50 flex items-start justify-center pt-[6vh] sm:pt-[10vh] px-3 sm:px-4 bg-black/65 ${
         closing ? "tc-modal-backdrop-out" : "tc-modal-backdrop"
       }`}
       onMouseDown={closePalette}
@@ -1750,7 +2158,7 @@ export function CommandPalette() {
             </div>
           </div>
         ) : (
-        <div className="max-h-[380px] overflow-y-auto py-1.5">
+        <div className="max-h-[min(380px,54dvh)] overflow-y-auto py-1.5">
           {filtered.length === 0 ? (
             <div className="px-5 py-10 text-center text-xs text-[var(--sub)] flex flex-col items-center gap-1.5">
               <span>nothing matched &quot;{effectiveQuery.trim()}&quot;</span>
@@ -1784,10 +2192,10 @@ export function CommandPalette() {
                       }
                     }}
                     onClick={() => runItem(item)}
-                    className={`w-full px-4 py-2 flex items-center justify-between text-left text-[0.84rem] cursor-pointer transition-colors duration-100 border-l-2 ${
+                    className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-[0.86rem] cursor-pointer transition-colors duration-75 ${
                       selected
-                        ? "bg-[var(--bg-alt)] border-[var(--main)] text-[var(--text)]"
-                        : "border-transparent text-[var(--text)]/85 hover:bg-[var(--bg-alt)]/55"
+                        ? "bg-[var(--text)] text-[var(--bg)] font-medium"
+                        : "text-[var(--text)]/85 hover:bg-[var(--bg-alt)]/55"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -1799,26 +2207,46 @@ export function CommandPalette() {
                       ) : (
                         <span
                           className={`w-5 flex items-center justify-center shrink-0 ${
-                            selected ? "text-[var(--main)]" : "text-[var(--sub)]"
+                            selected ? "text-[var(--bg)]" : "text-[var(--sub)]"
                           }`}
                         >
                           {item.icon}
                         </span>
                       )}
-                      <span
-                        className="truncate"
-                        style={item.fontPreview ? { fontFamily: item.fontPreview } : undefined}
-                      >
-                        <HighlightedLabel text={item.label} indices={item.labelIndices} />
-                      </span>
-                      {item.player && <PalettePlayerBadges player={item.player} />}
-                      {item.active && (
-                        <Check
-                          size={13}
-                          strokeWidth={2}
-                          className="text-[var(--main)] shrink-0"
-                          aria-label="active"
-                        />
+                      {item.parentLabel && item.optionValue ? (
+                        <span className="flex items-center gap-2 min-w-0 truncate">
+                          <span className="opacity-80 shrink-0">{item.parentLabel}</span>
+                          <ChevronRight size={13} strokeWidth={2} className="opacity-65 shrink-0" />
+                          <span className="w-3.5 inline-flex items-center justify-center shrink-0">
+                            {item.active && (
+                              <Check
+                                size={13}
+                                strokeWidth={2.4}
+                                className={selected ? "text-[var(--bg)]" : "text-[var(--main)]"}
+                                aria-label="active"
+                              />
+                            )}
+                          </span>
+                          <span className="truncate">{item.optionValue}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            className="truncate"
+                            style={item.fontPreview ? { fontFamily: item.fontPreview } : undefined}
+                          >
+                            <HighlightedLabel text={item.label} indices={item.labelIndices} />
+                          </span>
+                          {item.player && <PalettePlayerBadges player={item.player} />}
+                          {item.active && (
+                            <Check
+                              size={13}
+                              strokeWidth={2.2}
+                              className={selected ? "text-[var(--bg)] shrink-0" : "text-[var(--main)] shrink-0"}
+                              aria-label="active"
+                            />
+                          )}
+                        </>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-3">
@@ -1829,7 +2257,7 @@ export function CommandPalette() {
                             fontVariantLigatures: prefs.codeLigatures ? "contextual" : "none",
                           }}
                           className={`hidden sm:inline-block text-[0.75rem] tabular-nums transition-colors ${
-                            selected ? "text-[var(--text)]/80" : "text-[var(--sub)]"
+                            selected ? "text-[var(--bg)]/80" : "text-[var(--sub)]"
                           }`}
                         >
                           {"const fn = () => 0 != 1"}
@@ -1847,7 +2275,11 @@ export function CommandPalette() {
                         </span>
                       )}
                       {item.hint && (
-                        <span className="text-[0.72rem] text-[var(--sub)] tabular-nums">
+                        <span
+                          className={`text-[0.72rem] tabular-nums ${
+                            selected ? "text-[var(--bg)]/75" : "text-[var(--sub)]"
+                          }`}
+                        >
                           {item.hint}
                         </span>
                       )}

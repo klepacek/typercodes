@@ -46,6 +46,16 @@ test("isStandardLeaderboardRun filters custom time durations", () => {
   assert.equal(scoring.isStandardLeaderboardRun("daily", "daily"), true);
 });
 
+test("isLeaderboardEligible enforces minimum 10 minutes typed", () => {
+  assert.equal(scoring.MIN_LEADERBOARD_TIME_SEC, 600);
+  assert.equal(scoring.isLeaderboardEligible(0), false);
+  assert.equal(scoring.isLeaderboardEligible(599), false);
+  assert.equal(scoring.isLeaderboardEligible(599.9), false);
+  assert.equal(scoring.isLeaderboardEligible(600), true);
+  assert.equal(scoring.isLeaderboardEligible(3600), true);
+  assert.equal(scoring.formatExactSpeed(73.184, "wpm"), "73.18");
+});
+
 test("compileReplayTimeline excludes auto-indent spaces from keystrokes and correctChars", () => {
   const target = "a:\n    b";
   const frames = [

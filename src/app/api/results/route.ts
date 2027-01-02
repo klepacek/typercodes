@@ -19,6 +19,7 @@ import { runInBackground } from "@/lib/env";
 import {
   evaluateAntiCheat,
   getIncompleteTestReason,
+  isLeaderboardEligible,
   isStandardLeaderboardRun,
   mergeSyntaxDna,
   rankedResultsSql,
@@ -512,14 +513,26 @@ export async function POST(req: Request) {
         [user.id, sqlMod, localToday]
       );
       todayTimeSec = Math.round(Number(todayRow?.total_sec ?? durationSec));
-      if (mode === "daily" && dailyDate) {
+      const eligibleForLb = isLeaderboardEligible(
+        Number(prevAgg?.total_time_sec ?? 0) + (isRankedMode ? durationSec : 0)
+      );
+      if (mode === "daily" && dailyDate && eligibleForLb) {
         const rankRow = await db.first<{ ahead: number }>(
           `SELECT COUNT(*) AS ahead
            FROM (
-             SELECT user_id, MAX(wpm) AS best_wpm
-             FROM test_results
-             WHERE is_flagged = 0 AND daily_date = ? AND user_id IS NOT NULL
-             GROUP BY user_id
+             SELECT r.user_id, MAX(r.wpm) AS best_wpm
+             FROM test_results r
+             WHERE ${rankedResultsSql("r")}
+               AND r.daily_date = ?
+               AND r.user_id IS NOT NULL
+               AND r.user_id IN (
+                 SELECT er.user_id
+                 FROM test_results er
+                 WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
+                 GROUP BY er.user_id
+                 HAVING SUM(er.duration_sec) >= 600
+               )
+             GROUP BY r.user_id
            )
            WHERE best_wpm > ?`,
           [dailyDate, wpm]
@@ -534,7 +547,9 @@ export async function POST(req: Request) {
     try {
       const langName = LANGUAGE_MAP[language]?.name || language;
       const visibleOnLeaderboard =
-        !user.privacy.isPrivate && user.privacy.showOnLeaderboard !== false;
+        !user.privacy.isPrivate &&
+        user.privacy.showOnLeaderboard !== false &&
+        isLeaderboardEligible(Number(prevAgg?.total_time_sec ?? 0) + (isRankedMode ? durationSec : 0));
 
       // 1. #1 Leaderboard overtaken (Inbox to previous #1) / claimed (Notification to user)
       if (

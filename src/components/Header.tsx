@@ -7,6 +7,7 @@ import {
   Bell,
   Crown,
   Flame,
+  Globe,
   Info,
   Keyboard,
   LogOut,
@@ -15,7 +16,9 @@ import {
   Settings,
   Shield,
   Swords,
+  TrendingUp,
   User,
+  Users,
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { BrandLogo } from "./BrandLogo";
@@ -40,6 +43,8 @@ export function Header() {
   const router = useRouter();
   const lastNotifRefreshRef = useRef(0);
   const bellButtonRef = useRef<HTMLButtonElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const profileHoverTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const burstIdRef = useRef(0);
   const {
@@ -76,6 +81,7 @@ export function Header() {
   const [isFirstVisit, setIsFirstVisit] = useState(true);
   const [dismissedPeekKey, setDismissedPeekKey] = useState<string | null>(null);
   const [seasonalBurst, setSeasonalBurst] = useState<SeasonalBurstState | null>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const logoSeason = siteSettings.seasonal?.headerBadge
     ? resolveEffectiveSeason(siteSettings.seasonal)
     : "none";
@@ -93,7 +99,49 @@ export function Header() {
 
   useEffect(() => () => {
     if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    if (profileHoverTimerRef.current !== null) window.clearTimeout(profileHoverTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    setProfileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onPointerDown = (e: globalThis.MouseEvent) => {
+      const target = e.target as Node;
+      if (profileMenuRef.current && !profileMenuRef.current.contains(target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileMenuOpen]);
+
+  const openProfileMenu = () => {
+    if (profileHoverTimerRef.current !== null) {
+      window.clearTimeout(profileHoverTimerRef.current);
+      profileHoverTimerRef.current = null;
+    }
+    setProfileMenuOpen(true);
+  };
+
+  const scheduleCloseProfileMenu = () => {
+    if (profileHoverTimerRef.current !== null) {
+      window.clearTimeout(profileHoverTimerRef.current);
+    }
+    profileHoverTimerRef.current = window.setTimeout(() => {
+      setProfileMenuOpen(false);
+      profileHoverTimerRef.current = null;
+    }, 150);
+  };
 
   const handleSeasonalBurst = (event: MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -447,39 +495,99 @@ export function Header() {
                 </CustomTooltip>
               );
             })()}
-            <Link
-              href="/profile"
-              onMouseEnter={() => router.prefetch("/profile")}
-              className={`flex items-center gap-1.5 text-xs p-1 sm:p-0 transition-colors duration-150 ${
-                pathname === "/profile"
-                  ? "text-[var(--main)]"
-                  : "text-[var(--sub)] hover:text-[var(--text)]"
-              }`}
-              title={user.username}
+            <div
+              ref={profileMenuRef}
+              className="relative"
+              onMouseEnter={openProfileMenu}
+              onMouseLeave={scheduleCloseProfileMenu}
             >
-              {user.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--sub-alt)]"
-                />
-              ) : (
-                <User size={19} strokeWidth={1.85} />
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                className={`tc-icon-btn gap-2 text-xs sm:text-[0.84rem] px-2 py-1.5 rounded-lg cursor-pointer ${
+                  pathname === "/profile" || pathname.startsWith("/u/") || pathname === "/friends" || profileMenuOpen
+                    ? "text-[var(--main)] bg-[var(--bg-alt)]/80"
+                    : "text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
+                title={user.username}
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--sub-alt)]"
+                  />
+                ) : (
+                  <User size={19} strokeWidth={1.85} />
+                )}
+                <span className="hidden sm:inline font-medium">{user.username}</span>
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.72rem] font-medium leading-none tabular-nums">
+                  {getLevelProgress(user.xp ?? 0).level}
+                </span>
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="absolute right-0 top-[calc(100%+6px)] min-w-[210px] rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] py-1.5 z-50 tc-popover-in"
+                >
+                  <Link
+                    role="menuitem"
+                    href="/profile"
+                    onClick={() => setProfileMenuOpen(false)}
+                    onMouseEnter={() => router.prefetch("/profile")}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
+                  >
+                    <TrendingUp size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>User stats</span>
+                  </Link>
+                  <Link
+                    role="menuitem"
+                    href="/friends"
+                    onClick={() => setProfileMenuOpen(false)}
+                    onMouseEnter={() => router.prefetch("/friends")}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
+                  >
+                    <Users size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>Friends</span>
+                  </Link>
+                  <Link
+                    role="menuitem"
+                    href={`/u/${encodeURIComponent(user.username)}`}
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
+                  >
+                    <Globe size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>Public profile</span>
+                  </Link>
+                  <Link
+                    role="menuitem"
+                    href="/settings#account"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--main)] transition-colors"
+                  >
+                    <Settings size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>Account settings</span>
+                  </Link>
+                  <div className="my-1 border-t border-[var(--bg)]" />
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      void handleLogout();
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-[0.84rem] text-[var(--text)] hover:bg-[var(--bg)] hover:text-[var(--error)] transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut size={15} strokeWidth={1.85} className="text-[var(--sub)] shrink-0" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
               )}
-              <span className="hidden sm:inline">{user.username}</span>
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--sub-alt)] text-[var(--text)] text-[0.7rem] font-medium leading-none tabular-nums">
-                {getLevelProgress(user.xp ?? 0).level}
-              </span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="sign out"
-              aria-label="sign out"
-              className="tc-icon-btn p-1.5 sm:p-1 text-[var(--sub)] hover:text-[var(--error)] cursor-pointer"
-            >
-              <LogOut size={18} strokeWidth={1.85} />
-            </button>
+            </div>
 
             {xpGainToast && isResultScreenOpen && !isTypingActive && (() => {
               const prevProg = getLevelProgress(xpGainToast.prevXp);

@@ -132,15 +132,17 @@ export function NotificationPopover({
       role="status"
       aria-live="polite"
       style={{ top: activePos.top, left: activePos.left, width: activePos.width }}
-      className={`fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.32)] flex flex-col gap-2.5 origin-top-right ${
+      className={`fixed z-40 rounded-xl bg-[var(--bg-alt)] border border-[var(--sub-alt)] p-4 flex flex-col gap-3 origin-top-right ${
         closing ? "tc-popover-out pointer-events-none" : "tc-popover-in"
       }`}
     >
-      <div className="flex items-center justify-between gap-3 px-0.5">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-sm font-medium text-[var(--text)]">notifications</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[0.86rem] font-medium text-[var(--text)]">notifications</span>
           {activeUnread > 1 && (
-            <span className="text-xs text-[var(--sub)] tabular-nums">({activeUnread})</span>
+            <span className="text-xs text-[var(--main)] tabular-nums">
+              {activeUnread} unread
+            </span>
           )}
         </div>
         <button
@@ -152,20 +154,20 @@ export function NotificationPopover({
         </button>
       </div>
 
-      <div className="rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/50 hover:border-[var(--sub-alt)] transition-colors p-3 flex flex-col gap-2.5">
-        <div className="flex items-start justify-between gap-2.5">
+      <div className="rounded-lg bg-[var(--bg)] border border-[var(--sub-alt)]/70 border-l-2 border-l-[var(--main)] p-3.5 flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[var(--bg-alt)] flex items-center justify-center shrink-0 text-[var(--main)]">
+            <div className="w-7 h-7 rounded-md bg-[var(--bg-alt)] flex items-center justify-center shrink-0 text-[var(--main)]">
               {renderSourceIcon(activeItem)}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-[var(--text)] leading-tight truncate">
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="text-xs font-medium text-[var(--text)] truncate">
                 {sourceLabel}
-              </div>
+              </span>
               {timestamp && (
-                <div className="text-[0.68rem] text-[var(--sub)] leading-tight mt-0.5 tabular-nums">
+                <span className="text-[0.7rem] text-[var(--sub)] tabular-nums shrink-0">
                   {timestamp}
-                </div>
+                </span>
               )}
             </div>
           </div>
@@ -173,9 +175,9 @@ export function NotificationPopover({
             type="button"
             onClick={onDismiss}
             aria-label="dismiss notification"
-            className="p-1 -mr-1 -mt-1 text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+            className="tc-icon-btn p-1.5 -mr-1.5 -mt-1 text-[var(--sub)] hover:text-[var(--text)] cursor-pointer shrink-0"
           >
-            <X size={14} />
+            <X size={15} strokeWidth={1.85} />
           </button>
         </div>
 
@@ -184,23 +186,23 @@ export function NotificationPopover({
           onClick={onOpenDrawer}
           className="group text-left cursor-pointer focus:outline-none"
         >
-          <div className="text-[0.82rem] font-medium text-[var(--text)] group-hover:text-[var(--main)] transition-colors leading-snug line-clamp-1">
+          <div className="text-[0.88rem] font-medium text-[var(--text)] group-hover:text-[var(--main)] transition-colors leading-snug line-clamp-1">
             {activeItem.title}
           </div>
-          <p className="text-xs text-[var(--sub)] leading-relaxed line-clamp-2 mt-1">
+          <p className="text-[0.8rem] text-[var(--sub)] leading-relaxed line-clamp-2 mt-1">
             {activeItem.message}
           </p>
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-0.5 text-[0.7rem]">
+      <div className="flex items-center justify-between gap-2 text-xs">
         {activeUnread > 1 ? (
           <button
             type="button"
             onClick={onOpenDrawer}
             className="text-[var(--sub)] hover:text-[var(--text)] transition-colors cursor-pointer tabular-nums"
           >
-            +{activeUnread - 1} more unread
+            +{activeUnread - 1} more
           </button>
         ) : (
           <span />

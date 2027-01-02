@@ -51,10 +51,21 @@
     min-height: 100dvh;
     margin: 0;
     padding: 0;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 280ms var(--ease-out-smooth), color 180ms ease;
+  }
+
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 }
 
