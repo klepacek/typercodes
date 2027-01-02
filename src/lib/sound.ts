@@ -62,6 +62,7 @@ const WHOLETONE_HZ = [261.63, 293.66, 329.63, 369.99, 415.3, 466.16];
 
 let audioCtx: AudioContext | null = null;
 let masterBus: AudioNode | null = null;
+let visibilityListenerAttached = false;
 let scaleIdx = 0;
 
 const bufferCache = new Map<string, AudioBuffer[]>();
@@ -70,6 +71,12 @@ const lastIdxMap = new Map<string, number>();
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
+  if (audioCtx && audioCtx.state === "closed") {
+    audioCtx = null;
+    masterBus = null;
+    bufferCache.clear();
+    inflightCache.clear();
+  }
   if (!audioCtx) {
     const AudioCtx =
       window.AudioContext ||
@@ -88,7 +95,15 @@ function getCtx(): AudioContext | null {
     compressor.connect(audioCtx.destination);
     masterBus = compressor;
   }
-  if (audioCtx.state === "suspended") {
+  if (!visibilityListenerAttached && typeof document !== "undefined") {
+    visibilityListenerAttached = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && audioCtx && (audioCtx.state as string) !== "running") {
+        void audioCtx.resume().catch(() => undefined);
+      }
+    });
+  }
+  if ((audioCtx.state as string) !== "running") {
     void audioCtx.resume().catch(() => undefined);
   }
   return audioCtx;
@@ -101,6 +116,17 @@ function makeOutputNode(ctx: AudioContext, spread = 0.08): AudioNode {
   panner.pan.value = (Math.random() * 2 - 1) * spread;
   panner.connect(target);
   return panner;
+}
+
+function makeOwnedOutputNode(ctx: AudioContext, spread = 0.08): { node: AudioNode; owned: boolean } {
+  const target = masterBus ?? ctx.destination;
+  if (spread <= 0 || typeof ctx.createStereoPanner !== "function") {
+    return { node: target, owned: false };
+  }
+  const panner = ctx.createStereoPanner();
+  panner.pan.value = (Math.random() * 2 - 1) * spread;
+  panner.connect(target);
+  return { node: panner, owned: true };
 }
 
 function triggerSoftTone(
@@ -128,9 +154,10 @@ function triggerSoftTone(
   env.gain.linearRampToValueAtTime(gainLevel, start + attackSec);
   env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
+  let lp: BiquadFilterNode | null = null;
   osc.connect(env);
   if (lowpassFreq) {
-    const lp = ctx.createBiquadFilter();
+    lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.setValueAtTime(lowpassFreq, start);
     lp.Q.value = 0.7;
@@ -140,6 +167,15 @@ function triggerSoftTone(
     env.connect(dest);
   }
 
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      env.disconnect();
+      lp?.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+  };
   osc.start(start);
   osc.stop(start + duration + 0.01);
 }
@@ -208,28 +244,56 @@ function playDecodedBuffer(
     panSpread?: number;
   }
 ) {
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  if (options.rate && options.rate !== 1) {
-    src.playbackRate.setValueAtTime(Math.max(0.25, Math.min(4, options.rate)), ctx.currentTime);
-  }
+  const queuedAt = performance.now();
+  const startNow = () => {
+    if ((ctx.state as string) === "closed") return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    if (options.rate && options.rate !== 1) {
+      src.playbackRate.setValueAtTime(Math.max(0.25, Math.min(4, options.rate)), ctx.currentTime);
+    }
 
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(Math.min(1.4, Math.max(0.001, options.volume)), ctx.currentTime);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.min(1.4, Math.max(0.001, options.volume)), ctx.currentTime);
 
-  const dest = makeOutputNode(ctx, options.panSpread ?? 0.08);
-  if (options.lowpass) {
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(options.lowpass, ctx.currentTime);
-    lp.Q.value = 0.7;
-    src.connect(lp);
-    lp.connect(gain);
-  } else {
-    src.connect(gain);
+    const dest = makeOwnedOutputNode(ctx, options.panSpread ?? 0.08);
+    let lp: BiquadFilterNode | null = null;
+    if (options.lowpass) {
+      lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(options.lowpass, ctx.currentTime);
+      lp.Q.value = 0.7;
+      src.connect(lp);
+      lp.connect(gain);
+    } else {
+      src.connect(gain);
+    }
+    gain.connect(dest.node);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        lp?.disconnect();
+        gain.disconnect();
+        if (dest.owned) dest.node.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+    };
+    src.start();
+  };
+
+  if ((ctx.state as string) !== "running") {
+    void ctx
+      .resume()
+      .then(() => {
+        if (performance.now() - queuedAt < 300) {
+          startNow();
+        }
+      })
+      .catch(() => undefined);
+    return;
   }
-  gain.connect(dest);
-  src.start();
+  startNow();
 }
 
 function playSampleDir(
