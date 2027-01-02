@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.50.1",
+    date: "Jan 2, 2027",
+    title: "Account Settings page, live audio preview, contrast guard & UI polish",
+    ping: false,
+    changes: [
+      { kind: "feat", prefix: "feat(account)", text: "added a dedicated /account-settings page with Discord integration, profile details, leaderboard opt-out, data export, password and session management, and history clearing; clicking your username in the header now goes straight to /profile", commit: "c97ea42" },
+      { kind: "impr", prefix: "impr(leaderboard)", text: "limited leaderboard badges to non-leaderboard role/status tags (Creator, Admin, OG, Partner, custom tags), unified Watch and Race Ghost button backgrounds, and aligned action columns on your own row", commit: "c97ea42" },
+      { kind: "impr", prefix: "impr(audio)", text: "added live keyboard preview when hovering over click and error sounds in Settings, and layered error cues cleanly over active click sound packs", commit: "c97ea42" },
+      { kind: "fix", prefix: "fix(ui)", text: "fixed button hover text contrast on secondary surfaces, added a high-contrast recovery bar when custom themes become unreadable, removed Major Mono Display with proportional retro font scaling, kept footer links on one desktop row, cleaned NotificationDrawer section styling, and kept fast-typing carets and timer bars overlap-free", commit: "c97ea42" },
+    ],
+  },
+  {
     version: "v2.50.0",
     date: "Jan 2, 2027",
     title: "Purple retheme, Tape Mode, Friends, 102 themes, 40 fonts & Admin overhaul",
