@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.50.0",
+    date: "Jan 2, 2027",
+    title: "Purple retheme, Tape Mode, Friends, 102 themes, 40 fonts & Admin overhaul",
+    ping: true,
+    changes: [
+      { kind: "feat", prefix: "feat(themes)", text: "launched the purple Typer Dark default theme, expanded branding pack and favicons, 102 built-in themes, custom theme color editor with random theme modes, URL or local image backgrounds (cover/contain/max), 40 built-in fonts with custom font imports, and shareable preset codes for settings and themes", commit: "336a5ac" },
+      { kind: "feat", prefix: "feat(typing)", text: "added silky-smooth Tape Mode (letter and word tracking with configurable tape margin and edge fades), full-cell measured block and outline carets, persistent keypress sounds on errors, expanded Funboxes with mutual-exclusivity conflict rules, and full Tab keyboard navigation across test controls and footer", commit: "8e393b0" },
+      { kind: "feat", prefix: "feat(social)", text: "introduced the Friends system (/friends page, requests, profile add/remove buttons) plus Everyone and Friends Only leaderboard filtering with pagination and a 10-minute typing eligibility requirement", commit: "d562498" },
+      { kind: "feat", prefix: "feat(ui)", text: "rebuilt the Profile page, Edit Profile modal, Results screen with exact decimal hover values, searchable Esc Command Palette, compact username hover menu, Notification popover, borderless tonal surfaces sitewide, and responsive mobile layout", commit: "079351e" },
+      { kind: "feat", prefix: "feat(race)", text: "overhauled 1v1 Race Mode with a ready and countdown phase, Tab + Enter restart, Shift + Enter early finish, and optional ghost caret and progress bar toggles", commit: "0431e1c" },
+      { kind: "impr", prefix: "impr(qol)", text: "improved Drill Slowest to guarantee repeated weak symbol pairs with a target header, enforced strict line counts in Lines Mode, cached GitHub repository file trees with inline error reporting, matched code comments per template, tagged Core vs Beta language tiers, and added report bad snippet on results", commit: "0431e1c" },
+      { kind: "security", prefix: "security(anticheat)", text: "upgraded anti-cheat to multi-signal scoring to eliminate key-spam false positives, added player/run reporting, and expanded CSP rules for custom background images and fonts", commit: "b3f6cb2" },
+      { kind: "feat", prefix: "feat(admin)", text: "redesigned the Admin Panel with a two-tier navigation bar, Analytics Insights tab (DAU/WAU/MAU, retention cohorts, speed/accuracy distributions, peak hours), User Reports queue, shadowbanning, per-user leaderboard include/exclude overrides, and PB/replay recalculation when deleting runs", commit: "addab5b" },
+    ],
+  },
+  {
     version: "v2.49.1",
     date: "Dec 31, 2026",
     title: "Internal admin diagnostics & maintenance",
