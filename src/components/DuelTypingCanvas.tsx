@@ -47,6 +47,12 @@ function tokenColorVar(kind: TokenKind): string {
   }
 }
 
+function typedTokenColorVar(kind: TokenKind): string {
+  if (kind === "cmt") return "color-mix(in srgb, var(--text) 78%, var(--syn-cmt) 22%)";
+  if (kind === "op") return "color-mix(in srgb, var(--text) 70%, var(--syn-op) 30%)";
+  return tokenColorVar(kind);
+}
+
 interface LineSegment {
   isSpace: boolean;
   localIndices: number[];
@@ -132,7 +138,7 @@ const DuelCodeLine = React.memo(function DuelCodeLine({
                   : "var(--sub)";
               } else {
                 color =
-                  highlightMode === "mono" && !colorfulMode ? "var(--text)" : tokenColorVar(tok);
+                  highlightMode === "mono" && !colorfulMode ? "var(--text)" : typedTokenColorVar(tok);
               }
             } else if (highlightMode === "full" || colorfulMode) {
               color = tokenColorVar(tok);

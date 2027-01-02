@@ -2433,20 +2433,20 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 {!overview.recentTests || overview.recentTests.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">no completed runs yet.</p>
                 ) : (
-                  <div className="overflow-x-auto max-h-[280px] overflow-y-auto">
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs">
-                      <thead className="text-[0.66rem] text-[var(--sub)] border-b border-[var(--bg)] sticky top-0 bg-[var(--bg-alt)]">
+                      <thead className="text-[0.66rem] text-[var(--sub)] border-b border-[var(--bg)]">
                         <tr>
-                          <th className="text-left py-2 pr-3 font-normal">player</th>
+                          <th className="text-left py-2 pl-2 pr-3 font-normal">player</th>
                           <th className="text-left py-2 pr-3 font-normal">lang</th>
                           <th className="text-left py-2 pr-3 font-normal">mode</th>
                           <th className="text-right py-2 pr-3 font-normal">wpm</th>
                           <th className="text-right py-2 pr-3 font-normal">acc</th>
-                          <th className="text-right py-2 font-normal">when</th>
+                          <th className="text-right py-2 pr-2 font-normal">when</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {overview.recentTests.map((r) => (
+                        {overview.recentTests.slice(0, 10).map((r) => (
                           <tr
                             key={r.id}
                             className={
@@ -2455,7 +2455,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                                 : "border-b border-[var(--bg)]/60 last:border-b-0"
                             }
                           >
-                            <td className="py-2 pr-3 whitespace-nowrap">
+                            <td className="py-2 pl-2 pr-3 whitespace-nowrap">
                               <span
                                 className={
                                   r.isFlagged
@@ -2497,7 +2497,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                               {Math.round(r.accuracy)}%
                             </td>
                             <td
-                              className={`py-2 text-right text-[0.66rem] whitespace-nowrap ${
+                              className={`py-2 pr-2 text-right text-[0.66rem] whitespace-nowrap ${
                                 r.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"
                               }`}
                             >
@@ -2519,8 +2519,8 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 {overview.auditLogs.length === 0 ? (
                   <p className="text-xs text-[var(--sub)] py-4">no admin changes logged yet.</p>
                 ) : (
-                  <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
-                    {overview.auditLogs.slice(0, 12).map((log) => (
+                  <div className="space-y-2">
+                    {overview.auditLogs.slice(0, 10).map((log) => (
                       <div
                         key={log.id}
                         className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--bg)]/70 last:border-b-0"

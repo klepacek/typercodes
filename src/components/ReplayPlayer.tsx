@@ -33,6 +33,12 @@ function tokenColorVar(kind: TokenKind): string {
   }
 }
 
+function typedTokenColorVar(kind: TokenKind): string {
+  if (kind === "cmt") return "color-mix(in srgb, var(--text) 78%, var(--syn-cmt) 22%)";
+  if (kind === "op") return "color-mix(in srgb, var(--text) 70%, var(--syn-op) 30%)";
+  return tokenColorVar(kind);
+}
+
 const SPEEDS = [0.5, 1, 1.5, 2] as const;
 
 export function ReplayPlayer({
@@ -297,7 +303,7 @@ export function ReplayPlayer({
 
                   let color = "var(--sub)";
                   if (isError) color = "var(--error)";
-                  else if (isCorrect) color = tokenColorVar(tok);
+                  else if (isCorrect) color = typedTokenColorVar(tok);
 
                   return (
                     <span
